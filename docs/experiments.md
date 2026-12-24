@@ -225,9 +225,12 @@ per seed. Seeds of the pilot model are cheap. Raise the count if the
 development variance asks for it. Average directions and worlds within
 each seed. Report the seed-level paired differences and a t interval on
 them, which targets the mean. R can be zero in most seeds and skewed in
-the few that retrieve the focal episode. Report the share of seeds with
-any focal read, and check the interval with a studentized bootstrap over
-seeds using 10,000 draws and a recorded analysis seed. A sign-flip test
+the few that retrieve the focal episode. Report the number of seeds with
+any focal read. Below 16 of 64, report insufficient retrieval and give
+no interval for R. H2 is then untested. At 16 or more, show beside the t
+interval a percentile bootstrap of the mean over seeds, with 10,000
+draws and a recorded analysis seed. It is defined for every resample,
+all-zero ones included. Label it descriptive. A sign-flip test
 assumes differences symmetric about zero. Use it only for the sharp null
 that the intervention changes nothing in any seed, which is what the
 arms with inert reads predict. If seeds
@@ -305,8 +308,9 @@ of the same cell separately from the comparison of scientific outcomes.
 length. First require the trace gradient to equal a 16-step unroll at
 frozen weights with the same cuts, the gradient stopped where each
 layer's state enters the layer above. Give the 8-step baseline those
-cuts too, so the two arms differ in horizon alone. Then place the cue 4, 32 and 256
-steps before its use, among noise symbols as surprising as the cue.
+cuts too, so the two arms differ in horizon alone. Then place the cue
+4, 32 and 256 steps before its use, among noise symbols as surprising
+as the cue.
 Measure the learned gate on cue and on noise, and later recall. Report
 staleness as the angle between the online trace gradient and the
 frozen-weight gradient. If the gate separates cue from noise only with
@@ -390,18 +394,25 @@ critic loses only where the best policy changes. Verify by enumeration
 that the first library has a strict reversal between costs 0.2 and 0.8.
 The remembered-mark library has none, since skipping gives (1,0) at
 both costs. Use it as a control in which the critic should not lose.
-Fix in the manifest whether a policy is chosen before or after the mark
-is seen. Three further comparisons put H4 at risk.
+Choose the policy at the start of the episode, after the calibration and
+before the mark. Give the critic the same boundary. A selector that sees
+the mark can pick the fixed handle that is correct and skip, scoring 1 at
+both costs. That case has no reversal either and belongs with the
+control. Three further comparisons put H4 at risk.
 
-- **Outside the span.** Each head conditions on the first action, and
-  that action fixes the inspection count. Every goal over success and
-  inspections is therefore computable from the existing forecasts. A
-  goal outside the span needs a quantity no head predicts. Charge w for
-  each pull of the left handle. The oracle values are 0.5 − w for
-  always-left, 0.5 for always-right and 1 − cost − 0.5w for inspecting
-  and choosing correctly. Give every learner the old log and no new
-  episodes. The bank adds a left-pull question trained off-policy from
-  the log. The critic is retrained on the log with rewards relabelled.
+- **Outside the span.** The calibration and the mark fix the correct
+  handle, and the first action fixes the inspection count. Any outcome
+  that is a function of success and the conditioning history is
+  therefore computable from the existing forecasts. That includes which
+  handle was pulled. A goal outside the span needs an outcome with
+  randomness of its own. From the start, let each pull make a noise with
+  probability q_L or q_R by handle, fixed per seed, unequal, and logged
+  as an observation that no head predicts. After the change charge w for
+  a noise. The oracle values are 0.5 − w q_L for always-left, 0.5 − w q_R
+  for always-right and 1 − cost − w (q_L + q_R)/2 for inspecting and
+  choosing correctly. Give every learner the old log and no new
+  episodes. The bank adds a noise question trained off-policy from the
+  log. The critic is retrained on the log with rewards relabelled.
   Report the ranking each gives before retraining and the updates each
   needs to reach the oracle ranking. The bank has no advantage here
   until that count shows one.
@@ -453,8 +464,9 @@ does not specify a matching denominator. Do not treat it as a target score.
 
 Run E0, then one paired seed on the float64 reference with width 64,
 exact keys, a fixed bonus of 4 logits and 64 slots. Use a single
-labelled event per update and no dropout. Try SGD at 0.01 on development data and momentum 0.9 at
-0.001 as a first steady-gradient scale match. Save a pre-exposure
+labelled event per update and no dropout. Try SGD at 0.01 on
+development data and momentum 0.9 at 0.001 as a first steady-gradient
+scale match. Save a pre-exposure
 checkpoint after familiarization. Generate the A→c and B→c forks and run
 each for 256 events under zero gradients and unrelated tape. Log strict
 probe scores at every specified delay up to 256. Re-run with the momentum

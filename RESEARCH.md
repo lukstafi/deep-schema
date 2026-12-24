@@ -418,8 +418,9 @@ policy library from its forecasts is [successor features with generalized
 policy improvement](https://arxiv.org/abs/1606.05312). A critic trained
 at the old weights can at best tie, and it loses wherever the best
 policy changes. With exact forecasts this checks the implementation.
-H4 is at risk in three other places: a goal that needs a quantity no
-head predicts, a critic retrained after the change, and a one-step model
+H4 is at risk in three other places: a goal that needs an outcome no
+head predicts or can derive, a critic retrained after the change, and a
+one-step model
 fitted to the same log and solved by backward induction.
 [E3](docs/experiments.md) specifies each.
 
