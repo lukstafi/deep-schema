@@ -16,6 +16,14 @@ program can resume exactly, cut gradients at the intended boundaries, and
 run long enough at acceptable cost. Make those tests before opening work
 in the compiler.
 
+Two goals meet here and should not gate each other. The first study
+(M0–M2) runs on the float64 reference in plain OCaml. Its model has
+57,792 parameters and a fork is an array copy. Its results do not wait
+on a checkpoint format. Exercising OCANNL as its first stateful consumer
+is the second goal. It proceeds in parallel as a parity track against
+that reference. OCANNL carries the experiments from M3, with the
+width-256 hierarchy.
+
 The highest-priority pending OCANNL feature for the hierarchy is
 [#952](https://github.com/ahrefs/ocannl/issues/952), the proposed user-facing
 semiring recurrence. It is open in the undated v1.4 milestone as of this
@@ -28,7 +36,8 @@ DeepSchema owns the streams, worlds, causal ordering, recurrent cell,
 episode selection, losses, clocks, traces, numerical reference, interventions
 and scoring. OCANNL owns differentiable tensor expressions, compilation,
 persistent numeric buffers, backend execution and device checkpointing.
-Start with a pure OCaml reference and one CPU backend. Add Metal once replay
+Start with a pure OCaml reference and one CPU backend. The reference is
+a complete learner for the pilot, not only an oracle. Add Metal once replay
 and gradients pass. Add other backends only to answer a portability or
 performance question.
 
@@ -104,7 +113,8 @@ into the application.
 | Embedding, GRU matrices and biases, readout | see [size formula](../RESEARCH.md#start-with-the-small-end) | optimizer | retain |
 | Old and new hidden states | layers × batch × width | recurrence | initialize to zero |
 | Last bare forecast and clock accumulators | batch × vocabulary, layers × batch | predictor | fresh start |
-| Keys, values, IDs, ages, occupancy and utility | batch × slots × fields | episodic store | empty |
+| Keys, values, raw cues, IDs, ages, occupancy and utility | batch × slots × fields | episodic store | empty |
+| Slow-cell sensitivities P_W, P_V and their biases | batch × layer parameter shape | trace recurrence | no access |
 | Moments, update counter, clip statistics | per parameter or scalar | optimizer | no access |
 | Question weights, auxiliary weights and traces | questions × action-feature width | GQ update | retain prediction weights only when testing those heads |
 | RNGs, stream cursor, environment, intervention flags | host record | runner | separate probe instance |
@@ -196,6 +206,20 @@ computed from the previous all-layer forecast, even when detached.
 Detaching cuts a gradient, not a forward dependency. The fast GRU remains
 unrolled. Measure the time it takes separately.
 
+**A second consumer.** The [exact trace](../RESEARCH.md#credit-beyond-the-block)
+of the affine cell is the same recurrence with one more axis. For W use
+the channel coefficient A[t] = 1 − d[t] broadcast along the input axis,
+and B[t] the outer product of d[t] (1 − u[t]²) with x[t]. The carry has
+the shape of W for each lane, 256 KiB at width 256 in FP32. Read it at
+every step where a loss arrives. Resets and padding follow the rules
+for h. Do not differentiate through it. The fixture adds
+one comparison: at frozen weights, diag(∂L/∂h[t]) P_W[t] equals the
+gradient of an unroll with the same cuts for every t in a 16-step
+stream. Stop the gradient where each layer's state enters the layer
+above, or the two will differ. Under online
+updates the trace is carried across parameter changes by design. Record
+that as staleness, not as an error.
+
 For frozen features and a recorded action stream the GQ eligibility trace
 also fits, with A = γλρ and B = x. Compare a trace trajectory against
 the online reference. The head weights and auxiliary weights still
@@ -216,7 +240,7 @@ schedule or a speedup does not follow from #952 alone.
 | Static unroll is costly for the affine slow layer | [#952](https://github.com/ahrefs/ocannl/issues/952) with the fixture above. The existing [prefix scan rewrite](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/arrayjit/lib/prefix_scan.mli) covers special reductions. | Short static unroll |
 | Dense recurrent gates or feedback dominate | [General scan design on #60](https://github.com/ahrefs/ocannl/issues/60#issuecomment-6601980926) and [#1759](https://github.com/ahrefs/ocannl/issues/1759) for memory carries | Short static unroll, host carry, smaller width |
 | Per-symbol transfers dominate the learned reader | [#1757](https://github.com/ahrefs/ocannl/issues/1757) covers small top-k separately. Test masks, ties and empty slots, then indexed reads and one-slot writes. | Dense scoring, host ranking, one-hot selection and masked replacement |
-| Frequent disk restores dominate paired trials | Checked in-memory export/import of a declared device state set with independent buffers | Fresh-process resume and verified sidecars |
+| Frequent disk restores dominate paired trials | Checked in-memory export/import of a declared device state set with independent buffers | Fresh-process resume and verified sidecars. The reference learner, which forks by copy, covers M0–M2. |
 | Custom optimizer silently loses state under scheduling | Minimal recurring update with explicit persistent writes and a failing two-step test | Reference host update and materialization |
 | GPU and CPU disagree beyond tolerance | Minimized program, same weights, input and first divergent tensor, backend flags and a scalar oracle | Keep confirmation on the validated backend |
 
@@ -236,10 +260,10 @@ longer trajectories statistically after one-step agreement.
 | Path to create | Responsibility | First executable check |
 |---|---|---|
 | `lib/stream.ml`, `lib/drawer.ml` | Pure typed generators and exact simulator | Same seed gives identical tape. Enumerate both actions at both stages. |
-| `lib/reference.ml`, `lib/gq.ml` | Float64 cell, moments and linear predictions | Central differences with step 1e-5, frozen teacher targets, terminal and zero-ratio cases |
-| `lib/store.ml`, `lib/fork.ml` | Episodes, masks, committed snapshots | Refuse an invalid hit or missing host blob. Delay forks commute with probe order. |
+| `lib/reference.ml`, `lib/gq.ml` | Float64 learner with backward pass, the three optimizers, slow-cell traces and linear predictions | Central differences with step 1e-5, the E0 pulse tables, trace against an unroll with the same cuts, frozen teacher targets, terminal and zero-ratio cases |
+| `lib/store.ml`, `lib/replay.ml`, `lib/fork.ml` | Episodes, masks, replay schedules, committed snapshots | Refuse an invalid hit or missing host blob. Delay forks commute with probe order. A replay leaves the stream's state and generators unchanged. |
 | `lib/model.ml`, `lib/step.ml` | OCANNL graph and compiled execution | E0, two-step gradients and a frozen-parameter checksum |
-| `bin/run.ml`, `bin/analyze.ml` | Manifest-driven execution and paired analysis | A tiny run emits raw records and an independently recomputable summary |
+| `bin/run.ml`, `bin/analyze.ml` | Manifest-driven execution, per-update attribution and paired analysis | A tiny run emits raw records and an independently recomputable summary. Attribution sums to the measured change within a stated residual. |
 
 Keep pure tests independent of accelerator availability. The intended entry
 point is `dune runtest` once these files exist. Save a result under
