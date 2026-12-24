@@ -10,35 +10,37 @@ on 22 December 2026. Record the actual revision used in each run.
 An interface and a neighbouring test are evidence to build on. We have not
 yet compiled a DeepSchema model on any backend.
 
-**No OCANNL compiler change is a prerequisite for the pilot that we can
-identify today.** The first question is whether a small, stateful user
-program can resume exactly, cut gradients at the intended boundaries, and
-run long enough at acceptable cost. Make those tests before opening work
-in the compiler.
+**No OCANNL change is a prerequisite for the study.** Milestones M0 to
+M4 run on a float64 reference in plain OCaml. The learner there is a
+few hundred linear heads and recurrences small enough to write by hand.
+Results do not wait on a compiler feature or a checkpoint format.
 
-Two goals meet here and should not gate each other. The first study
-(M0–M2) runs on the float64 reference in plain OCaml. Its model has
-57,792 parameters and a fork is an array copy. Its results do not wait
-on a checkpoint format. Exercising OCANNL as its first stateful consumer
-is the second goal. It proceeds in parallel as a parity track against
-that reference. OCANNL carries the experiments from M3, with the
-width-256 hierarchy.
+Exercising OCANNL as a stateful consumer is a second goal, M5. It
+proceeds in parallel as a parity track against the reference. The
+workload is unusual for a tensor compiler in three ways, and each is a
+test worth having.
 
-The highest-priority pending OCANNL feature for the hierarchy is
+- **An update that is not the gradient of a loss.** GQ(λ) moves two
+  weight vectors from a temporal-difference error and a trace.
+- **State carried across steps with no unroll.** The trace cell keeps a
+  sensitivity the shape of its weights and updates it at every step.
+- **Batch size one, an update per step.** Nothing is amortized over a
+  minibatch.
+
+The highest-priority pending OCANNL feature for this is
 [#952](https://github.com/ahrefs/ocannl/issues/952), the proposed user-facing
 semiring recurrence. It is open in the undated v1.4 milestone as of this
-survey. M3 can supply a small consumer and a gradient oracle before the
-feature lands. M0–M2 can proceed independently.
+survey. M5 can supply a small consumer and a gradient oracle before the
+feature lands.
 
 ## Boundary between the projects
 
-DeepSchema owns the streams, worlds, causal ordering, recurrent cell,
-episode selection, losses, clocks, traces, numerical reference, interventions
-and scoring. OCANNL owns differentiable tensor expressions, compilation,
-persistent numeric buffers, backend execution and device checkpointing.
-Start with a pure OCaml reference and one CPU backend. The reference is
-a complete learner for the pilot, not only an oracle. Add Metal once replay
-and gradients pass. Add other backends only to answer a portability or
+DeepSchema owns the worlds, their exact filters, the questions, the
+creation tests, items, traces, the numerical reference and scoring.
+OCANNL owns differentiable tensor expressions, compilation, persistent
+numeric buffers, backend execution and device checkpointing. Start with
+the pure OCaml reference and one CPU backend. Add Metal once parity and
+gradients pass. Add other backends only to answer a portability or
 performance question.
 
 Build DeepSchema as a separate Dune project. Pin the packages from the same
@@ -56,26 +58,27 @@ into the application.
 
 | Requirement | Starting point in staging | Acceptance test in DeepSchema |
 |---|---|---|
-| Mutable event inputs and token lookup | [Recurring host feeds](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/bench_host_feed_step.ml), [embedding gradient test](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/embedding_ids.ml), [NN blocks](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/nn_blocks.ml) | Feed two IDs without rebuilding. Compare a logical one-hot times a table to direct array lookup. Repeated IDs accumulate into one row. |
-| Stable loss with soft targets | [Classifier test](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/fused_classifier.ml), `Nn_blocks.softmax` and `cross_entropy_loss` | E0 scalar and multiclass gradients, extreme logits, masked padding. Normalize by valid predictions, never by zero. |
-| Teacher isolation and truncated differentiation | [Operations](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/tensor/operation.ml), [training API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.mli) | `Operation.stop_gradient` on teacher probabilities. Detach the boundary carry. Changing a teacher-only parameter changes the target but gets no loss gradient through it. |
-| Shared weights through time | [Tensor expressions](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/docs/syntax_extensions.md), [training example](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/bigram.ml) | Allocate parameters once. Unroll 1, 2 and 8 cells with shared leaves. Trainable count stays fixed. Compare a two-step gradient to a reference that sums both uses. |
-| Persistent parameters and optimizer state | [Training API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.mli), [SGD implementation](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.ml) | Repeat one routine over a known pulse and zero gradients. Compare all weights and velocities. A skipped step leaves both intact. |
-| Multiple independent futures | [Checkpoint API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/checkpoint.mli), [fresh process example](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/resume_checkpoint.ml) | An uninterrupted CPU trajectory equals the restored trajectory. A diagnostic load of weights alone differs on a momentum-sensitive continuation. |
-| Materialized observations | [Context API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/arrayjit/lib/context.mli) | Read logits, selected state and counters only at requested boundaries. Repeating a probe cannot alter the training trajectory. |
+| Mutable event inputs and action lookup | [Recurring host feeds](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/bench_host_feed_step.ml), [embedding gradient test](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/embedding_ids.ml), [NN blocks](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/nn_blocks.ml) | Feed two action IDs without rebuilding. Compare a logical one-hot times a table to direct array lookup. Repeated IDs accumulate into one row. |
+| A bank of linear heads | [Classifier test](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/fused_classifier.ml), [tensor expressions](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/docs/syntax_extensions.md) | All heads as one matrix times the features, with a mask selecting the activated head. Normalize by valid predictions, never by zero. |
+| An update that is not a gradient | [Operations](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/tensor/operation.ml), [training API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.mli) | GQ(λ) with θ, w and e all computed from old values. Reproduce item 1 of [E0](experiments.md#e0--numbers-to-reproduce-first), then the reference trajectory on the door log. |
+| Cut gradients at a step boundary | `Operation.stop_gradient` | The item recursion takes no gradient through the previous item values. Changing an upstream parameter changes the carried value but gets no loss gradient through it. |
+| Shared weights through time | [Tensor expressions](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/docs/syntax_extensions.md), [training example](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/bigram.ml) | For the GRU baseline, allocate parameters once. Unroll 1, 2 and 8 cells with shared leaves. Trainable count stays fixed. Compare a two-step gradient to a reference that sums both uses. |
+| Persistent state between steps | [Training API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.mli), [SGD implementation](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.ml) | Traces, sensitivities and item values survive from one launch to the next. A skipped step leaves them intact. |
+| Multiple independent futures | [Checkpoint API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/checkpoint.mli), [fresh process example](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/resume_checkpoint.ml) | An uninterrupted CPU trajectory equals the restored trajectory. The restart arms of Q3 fork from one checkpoint. |
+| Materialized observations | [Context API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/arrayjit/lib/context.mli) | Read answers and state only at requested boundaries. Scoring against the filter cannot alter the training trajectory. |
 
 ### Routine construction
 
 1. Build a fixed graph per shape and unroll length with `%op`. Use dense
    affine operations, tanh and elementwise gates. A sigmoid can be expressed
-   as 0.5 × (1 + tanh(x/2)). Specify the reset gate placement once. Use
-   candidate tanh(Wx + U(reset × h) + b), and new state
+   as 0.5 × (1 + tanh(x/2)). For the GRU baseline specify the reset gate
+   placement once. Use candidate tanh(Wx + U(reset × h) + b), and new state
    (1 − update) × h + update × candidate in both implementations.
-2. Start with host-owned detached carry, episodic offsets and the lookup
-   mask. Supply them as writable inputs. Materialize the outgoing hidden
-   state before applying the parameter update. At a boundary the outgoing
-   state is a numeric input to the next graph. Distinct input/output buffers
-   prevent a later layer from reading a partially overwritten old state.
+2. Start with host-owned detached carry and the action mask. Supply them
+   as writable inputs. Materialize the outgoing state before applying
+   the parameter update. At a boundary the outgoing state is a numeric
+   input to the next graph. Distinct input/output buffers prevent a
+   later computation from reading a partially overwritten old state.
 3. Build a scoring path with `Train.forward` and a training path with
    `Train.grad_update`, then `Train.sgd_update`. Use
    `Ir.Assignments.sequence` for the ordered update. Inspect
@@ -90,42 +93,37 @@ into the application.
    First check that a scoring call and training forward on identical
    pre-update data agree. If sharing graph roots is awkward, use a separate
    evaluator with explicit checked parameter transfer.
-5. For additional optimizers, keep a host implementation as oracle.
-   Then express the update in `%cd` with persistent materialized state and
+5. For GQ(λ), the residual-test regressor and the trace-cell
+   sensitivities, keep the host implementation as oracle. Then express
+   each update in `%cd` with persistent materialized state and
    `Ir.Assignments.persisting` for parameter mutations. The scalar
-   `update_gate` on built-in SGD skips an entire step. It does not implement
-   a coordinate-wise consistency estimate. Test read-before-write order
-   for m, v, n and θ against saved old values.
-6. Move the ring to device only after profiling. Exact-key reads need
-   no learned gather. A small dense similarity matrix plus host top-k
-   suffices for a first learned reader. Blocked reads return a valid mask
-   and zero offset even when every slot is absent. A row of all minus
-   infinity followed by softmax is invalid. For unrolled blocks, begin
-   with externally known exact keys. A host reader driven by learned hidden
-   states requires a per-step round trip or a second causal pass. Keep
-   unroll one for that reader until a measured alternative passes parity.
+   `update_gate` on built-in SGD skips an entire step. It does not
+   select which head learns. Use a mask on the error for that. Test
+   read-before-write order for θ, w and e against saved old values.
+6. Item creation changes how many state features exist. Allocate items
+   at their cap and mask the unused ones, so the graph stays fixed when
+   an item is created or pruned. A graph that does change needs a
+   checked parameter mapping.
 
 ### Shapes and ownership
 
-| Buffer | Logical shape | Mutated by | Probe from weights alone |
-|---|---|---|---|
-| IDs, targets, valid mask, lane reset | batch × time | feeder | new prompt |
-| Embedding, GRU matrices and biases, readout | see [size formula](../RESEARCH.md#start-with-the-small-end) | optimizer | retain |
-| Old and new hidden states | layers × batch × width | recurrence | initialize to zero |
-| Last bare forecast and clock accumulators | batch × vocabulary, layers × batch | predictor | fresh start |
-| Keys, values, raw cues, IDs, ages, occupancy and utility | batch × slots × fields | episodic store | empty |
-| Slow-cell sensitivities P_W, P_V and their biases | batch × layer parameter shape | trace recurrence | no access |
-| Moments, update counter, clip statistics | per parameter or scalar | optimizer | no access |
-| Question weights, auxiliary weights and traces | questions × action-feature width | GQ update | retain prediction weights only when testing those heads |
-| RNGs, stream cursor, environment, intervention flags | host record | runner | separate probe instance |
+| Buffer | Logical shape | Mutated by |
+|---|---|---|
+| Action IDs, observations, valid mask, lane reset | batch × time | feeder |
+| Head weights θ, auxiliary weights w, traces e | questions × features | GQ update |
+| Item values, item mask | batch × item cap | item recursion, creation and pruning |
+| Item recursion weights | item cap × input features | item update |
+| Residual-test weights | hosts × history features | creation test |
+| Trace cell W, V and biases | width × input, width | trace update |
+| Trace cell state h and sensitivities P_W, P_V | batch × width, batch × shape of W and V | recurrence |
+| GRU matrices, biases and state | by the usual formula | optimizer, recurrence |
+| RNGs, stream cursor, world state, filter, intervention flags | host record | runner |
 
-A slot with a width-256 float32 key and an int32 target costs at least
-1,028 bytes. A 256-slot bank costs 257 KiB per lane before IDs, metadata
-and staging copies. The 1,444,352-parameter core with FP32 weights,
-gradients and two moments costs about 22 MiB before activations, scratch
-buffers, a second parameter copy or compiler allocations. Check measured
-peaks, including the host. Running forks sequentially from one checkpoint
-bounds live model memory.
+At 256 drawers the bank is 512 heads over at most 129 features. The
+residual test holds about 1.8 million weights. A trace cell of width
+128 reading the previous action and the observation has a 514-wide
+input, so W, V and each sensitivity hold 65,792 values, 257 KiB per
+lane in FP32. Check measured peaks, including the host.
 
 ## Checkpoint semantics are part of the experiment
 
@@ -148,40 +146,38 @@ not a full-state restore. `Tensor.checkpoint` and `Tensor.rewind` concern
 graph inference. They do not fork a live trained learner.
 
 First exercise this protocol in fresh processes. Run 32 updates, save, and
-resume for another 32. Compare all 64 pre-update scores, slot decisions,
-state digests and the next sampled event with an uninterrupted run. Require
+resume for another 32. Compare all 64 pre-update answers, item decisions,
+state digests and the next sampled action with an uninterrupted run. Require
 bit equality on a deterministic CPU configuration. Add one omission test
-per field family. A lost optimizer moment must change the pulse trajectory,
-a lost cursor must change the next event, and a wrong slot mask must change
-a known hit. A mutation on one branch must leave the sibling unchanged.
+per field family. A lost trace must change the next GQ update, a lost
+cursor must change the next event, and a wrong item mask must change a
+known answer. A mutation on one branch must leave the sibling unchanged.
 
 ## The first recurrence to compile
 
-Use the [affine slow layer](../RESEARCH.md#can-the-slow-layers-listen-to-the-fast-one)
-as the first workload for #952. Start with ordinary addition and
+Use the [trace cell](../RESEARCH.md#state-constructed-or-trained) as the
+first workload for #952. Start with ordinary addition and
 multiplication, no final pointwise activation, time as the scan axis and
-one independent carry per lane and channel. The current elementwise gate
-and candidate are ordinary tensor expressions. The following specifies
+one independent carry per lane and channel. The elementwise gate and
+candidate are ordinary tensor expressions. The following specifies
 semantics, not an API that exists today.
 
 ```text
-A[t] = 1 − d[t]                  B[t] = d[t] u[t]
+A[t] = 1 − g[t]                  B[t] = g[t] u[t]
 h[t] = A[t] h[t−1] + B[t]        h[−1] = incoming carry
 ```
 
 For a reset before a valid event, replace A by zero and retain B. For
-padding use A=1 and B=0, mask that loss, and advance no clocks. Never
-reset on padding. At a truncation boundary pass the last valid state by
-value and cut gradients. Preserve the previous fast forecast for the
-first surprise of the next block. A new episode uses the fixed start
-clock. Materialize the training trajectory and budget it at storage
+padding use A=1 and B=0 and mask that loss. Never reset on padding. At
+a truncation boundary pass the last valid state by value and cut
+gradients. Materialize the training trajectory and budget it at storage
 precision. Begin with FP32.
 
 **Acceptance fixture.** Use a nonzero initial state, two lanes with
-different reset positions, a broadcast scalar clock per lane and time,
-and distinct channel gates. Compare a float64 host loop, static unroll
-and the future primitive. Check every output, final state and gradient.
-For upstream trajectory gradients G and a length T, sweep backwards.
+different reset positions and distinct channel gates. Compare a float64
+host loop, static unroll and the future primitive. Check every output,
+final state and gradient. For upstream trajectory gradients G and a
+length T, sweep backwards.
 
 ```text
 H[T−1] = G[T−1]
@@ -192,40 +188,37 @@ H[t]   = G[t] + A[t+1] H[t+1]
 
 In a valid unmasked step the gate derivative is H[t] times
 (u[t] − h[t−1]). At a reset the previous state in that expression
-is zero. Check the reduction of broadcast gradients with a differentiable
-test clock, then restore the detached production clock. Test length one,
-an exact zero coefficient, a reset inside the block and a padded tail.
-A loss only after a reset must send no gradient to the preceding carry.
-At frozen weights, two concatenated forward blocks must agree with one
-long block. Test the intentional backward cut separately.
+is zero. Test length one, an exact zero coefficient, a reset inside the
+block and a padded tail. A loss only after a reset must send no
+gradient to the preceding carry. At frozen weights, two concatenated
+forward blocks must agree with one long block. Test the intentional
+backward cut separately.
 
 **Limits of the proposed primitive.** All A and B values must be
-available before scanning their layer. A GRU gate reading a dense transform
-of the previous hidden vector violates this condition. So does a clock
-computed from the previous all-layer forecast, even when detached.
-Detaching cuts a gradient, not a forward dependency. The fast GRU remains
-unrolled. Measure the time it takes separately.
+available before scanning. A GRU gate reading a dense transform of the
+previous hidden vector violates this condition, so the GRU baseline
+remains unrolled. The graded item recursion is affine in the vector of
+item values, with a matrix coefficient chosen by the action and the
+observation. It fits only if the primitive admits a matrix carry. Do
+not assume that it does.
 
-**A second consumer.** The [exact trace](../RESEARCH.md#credit-beyond-the-block)
-of the affine cell is the same recurrence with one more axis. For W use
-the channel coefficient A[t] = 1 − d[t] broadcast along the input axis,
-and B[t] the outer product of d[t] (1 − u[t]²) with x[t]. The carry has
-the shape of W for each lane, 256 KiB at width 256 in FP32. Read it at
-every step where a loss arrives. Resets and padding follow the rules
-for h. Do not differentiate through it. The fixture adds
-one comparison: at frozen weights, diag(∂L/∂h[t]) P_W[t] equals the
-gradient of an unroll with the same cuts for every t in a 16-step
-stream. Stop the gradient where each layer's state enters the layer
-above, or the two will differ. Under online
-updates the trace is carried across parameter changes by design. Record
-that as staleness, not as an error.
+**A second consumer.** The [exact sensitivity](../RESEARCH.md#state-constructed-or-trained)
+of the trace cell is the same recurrence with one more axis. For W use
+the channel coefficient A[t] = 1 − g[t] broadcast along the input axis,
+and B[t] the outer product of g[t] (1 − u[t]²) with x[t]. The carry has
+the shape of W for each lane. Read it at every step where a loss
+arrives. Resets and padding follow the rules for h. Do not
+differentiate through it. The fixture adds one comparison: at frozen
+weights, diag(∂L/∂h[t]) P_W[t] equals the gradient of an unroll from
+the same initial state for every t in a 16-step stream. Under online
+updates the sensitivity is carried across parameter changes by design.
+Record that as staleness, not as an error.
 
-For frozen features and a recorded action stream the GQ eligibility trace
+For fixed features and a recorded action stream the GQ eligibility trace
 also fits, with A = γλρ and B = x. Compare a trace trajectory against
 the online reference. The head weights and auxiliary weights still
-interact at each step. Likewise, an EMA over supplied gradients fits, but
-the next online gradient depends on the preceding weight update. Keep
-those updates sequential. Batching them changes the experiment.
+interact at each step. Keep those updates sequential. Batching them
+changes the experiment.
 
 Two consecutive affine steps compose as (A₂ A₁, A₂ B₁ + B₂). This gives
 [#1122](https://github.com/ahrefs/ocannl/issues/1122) an associative
@@ -237,33 +230,31 @@ schedule or a speedup does not follow from #952 alone.
 
 | Trigger observed in the prototype | Smallest upstream capability worth investigating | Local fallback |
 |---|---|---|
-| Static unroll is costly for the affine slow layer | [#952](https://github.com/ahrefs/ocannl/issues/952) with the fixture above. The existing [prefix scan rewrite](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/arrayjit/lib/prefix_scan.mli) covers special reductions. | Short static unroll |
-| Dense recurrent gates or feedback dominate | [General scan design on #60](https://github.com/ahrefs/ocannl/issues/60#issuecomment-6601980926) and [#1759](https://github.com/ahrefs/ocannl/issues/1759) for memory carries | Short static unroll, host carry, smaller width |
-| Per-symbol transfers dominate the learned reader | [#1757](https://github.com/ahrefs/ocannl/issues/1757) covers small top-k separately. Test masks, ties and empty slots, then indexed reads and one-slot writes. | Dense scoring, host ranking, one-hot selection and masked replacement |
-| Frequent disk restores dominate paired trials | Checked in-memory export/import of a declared device state set with independent buffers | Fresh-process resume and verified sidecars. The reference learner, which forks by copy, covers M0–M2. |
-| Custom optimizer silently loses state under scheduling | Minimal recurring update with explicit persistent writes and a failing two-step test | Reference host update and materialization |
+| Static unroll is costly for the trace cell | [#952](https://github.com/ahrefs/ocannl/issues/952) with the fixture above. The existing [prefix scan rewrite](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/arrayjit/lib/prefix_scan.mli) covers special reductions. | Short static unroll |
+| Dense recurrent gates or the item recursion dominate | [General scan design on #60](https://github.com/ahrefs/ocannl/issues/60#issuecomment-6601980926) and [#1759](https://github.com/ahrefs/ocannl/issues/1759) for memory carries | Short static unroll, host carry, smaller width |
+| Frequent disk restores dominate the restart arms | Checked in-memory export/import of a declared device state set with independent buffers | Fresh-process resume and verified sidecars. The reference, which forks by copy, carries the study. |
+| A custom update silently loses state under scheduling | Minimal recurring update with explicit persistent writes and a failing two-step test | Reference host update and materialization |
 | GPU and CPU disagree beyond tolerance | Minimized program, same weights, input and first divergent tensor, backend flags and a scalar oracle | Keep confirmation on the validated backend |
 
 Profile 100 warmup steps and at least 1,000 timed steps, with synchronization
 at timing boundaries. Separate compile latency, host input, forward/backward,
-optimizer, retrieval and checkpoint overhead. Compare an empty reader, dense
-reader and host loop at fixed weights and tape. Flag a component for work
+the update and checkpoint overhead. Flag a component for work
 if it exceeds a quarter of steady-state time on two representative runs,
 or if a correctness failure blocks an experiment. This is a prioritization
 rule, not a performance claim. A cross-device check starts with FP32,
 absolute tolerance 1e-5 and relative tolerance 1e-4 for one-step tensors.
-Use non-tied scores for selection parity and an explicit tie test. Compare
-longer trajectories statistically after one-step agreement.
+Compare longer trajectories statistically after one-step agreement.
 
 ## Proposed first files and tests
 
 | Path to create | Responsibility | First executable check |
 |---|---|---|
-| `lib/stream.ml`, `lib/drawer.ml` | Pure typed generators and exact simulator | Same seed gives identical tape. Enumerate both actions at both stages. |
-| `lib/reference.ml`, `lib/gq.ml` | Float64 learner with backward pass, the three optimizers, slow-cell traces and linear predictions | Central differences with step 1e-5, the E0 pulse tables, trace against an unroll with the same cuts, frozen teacher targets, terminal and zero-ratio cases |
-| `lib/store.ml`, `lib/replay.ml`, `lib/fork.ml` | Episodes, masks, replay schedules, committed snapshots | Refuse an invalid hit or missing host blob. Delay forks commute with probe order. A replay leaves the stream's state and generators unchanged. |
-| `lib/model.ml`, `lib/step.ml` | OCANNL graph and compiled execution | E0, two-step gradients and a frozen-parameter checksum |
-| `bin/run.ml`, `bin/analyze.ml` | Manifest-driven execution, per-update attribution and paired analysis | A tiny run emits raw records and an independently recomputable summary. Attribution sums to the measured change within a stated residual. |
+| `lib/flip.ml`, `lib/float_reset.ml`, `lib/workshop.ml`, `lib/drawer.ml` | Pure typed generators, each with its exact filter or solver | Same seed gives identical tape. Every number in [E0](experiments.md#e0--numbers-to-reproduce-first). |
+| `lib/gq.ml`, `lib/bank.ml` | Float64 GQ(λ) heads and scoring against the filter | Items 1 and 2 of E0, terminal and zero-ratio cases, refusal without support |
+| `lib/items.ml` | Creation tests, maintenance rules, pruning | The verdict table from exact statistics. An item is created and removed without changing any other head's answer at that step. |
+| `lib/cell.ml` | Trace cell with sensitivities, GRU with a backward pass | Central differences with step 1e-5. Sensitivity against an unroll at frozen weights. |
+| `lib/model.ml`, `lib/step.ml` | OCANNL graph and compiled execution | Item 1 of E0, two-step gradients, parity with the reference over 64 steps |
+| `bin/run.ml`, `bin/analyze.ml` | Manifest-driven execution and analysis | A tiny run emits raw records and an independently recomputable summary. |
 
 Keep pure tests independent of accelerator availability. The intended entry
 point is `dune runtest` once these files exist. Save a result under
