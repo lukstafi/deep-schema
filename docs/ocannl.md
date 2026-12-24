@@ -214,7 +214,9 @@ the shape of W for each lane, 256 KiB at width 256 in FP32. Read it at
 every step where a loss arrives. Resets and padding follow the rules
 for h. Do not differentiate through it. The fixture adds
 one comparison: at frozen weights, diag(∂L/∂h[t]) P_W[t] equals the
-gradient of a full unroll for every t in a 16-step stream. Under online
+gradient of an unroll with the same cuts for every t in a 16-step
+stream. Stop the gradient where each layer's state enters the layer
+above, or the two will differ. Under online
 updates the trace is carried across parameter changes by design. Record
 that as staleness, not as an error.
 
@@ -258,7 +260,7 @@ longer trajectories statistically after one-step agreement.
 | Path to create | Responsibility | First executable check |
 |---|---|---|
 | `lib/stream.ml`, `lib/drawer.ml` | Pure typed generators and exact simulator | Same seed gives identical tape. Enumerate both actions at both stages. |
-| `lib/reference.ml`, `lib/gq.ml` | Float64 learner with backward pass, the three optimizers, slow-cell traces and linear predictions | Central differences with step 1e-5, the E0 pulse tables, trace against full unroll, frozen teacher targets, terminal and zero-ratio cases |
+| `lib/reference.ml`, `lib/gq.ml` | Float64 learner with backward pass, the three optimizers, slow-cell traces and linear predictions | Central differences with step 1e-5, the E0 pulse tables, trace against an unroll with the same cuts, frozen teacher targets, terminal and zero-ratio cases |
 | `lib/store.ml`, `lib/replay.ml`, `lib/fork.ml` | Episodes, masks, replay schedules, committed snapshots | Refuse an invalid hit or missing host blob. Delay forks commute with probe order. A replay leaves the stream's state and generators unchanged. |
 | `lib/model.ml`, `lib/step.ml` | OCANNL graph and compiled execution | E0, two-step gradients and a frozen-parameter checksum |
 | `bin/run.ml`, `bin/analyze.ml` | Manifest-driven execution, per-update attribution and paired analysis | A tiny run emits raw records and an independently recomputable summary. Attribution sums to the measured change within a stated residual. |

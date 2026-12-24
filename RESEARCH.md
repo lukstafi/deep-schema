@@ -171,7 +171,10 @@ and learned schedules to place this clock against.
 
 Raw surprise cannot tell noise from news. As a second arm use excess
 surprise, s minus the entropy of the same detached forecast, floored at
-zero and calibrated to the same mean rates. It vanishes on input the
+zero and calibrated to the same mean rates. Its rate cannot exceed the
+share of events with positive excess, so a target may be out of reach.
+Then match every clock to the largest rate it attains, or mark the
+comparison unmatched. It vanishes on input the
 model predicts as uniform noise. It also vanishes on an informative
 outcome the model expects to be uncertain, such as the colour of a fresh
 key. The two clocks fail on opposite events. Neither scalar knows whether
@@ -234,7 +237,10 @@ stay cut. So does the path into the fast layer beyond the block.
 The trace costs one tensor the shape of the weights per lane. It is the
 recurrence of the forward state and of the GQ trace below, so one scan
 serves all three. With an update at every event it mixes old and new
-weights. First match a full unroll at frozen weights. Then measure the
+weights. First match an unroll at frozen weights that has the same cuts:
+stop the gradient where each layer's state enters the layer above, or
+test the top slow layer alone. An ordinary unroll also credits a layer
+through the layers above it and will not agree. Then measure the
 staleness under online updates. [Columnar networks](https://arxiv.org/abs/2302.05326)
 and [e-prop](https://doi.org/10.1038/s41467-020-17236-y) are neighbouring
 approximations for cells without this structure.
@@ -311,12 +317,13 @@ the nearest baseline for a store that tunes weights.
 | Uniform | a seeded draw over valid slots every n-th event | Gain per replay and its cost to other slots |
 | Prioritized | write-time surprise, then the eviction utility | Whether selection beats chance at equal count |
 | Read-triggered | the slot the reader just returned, after the event is scored | Whether reading selects useful replays. Blocking the read removes the replay. |
+| Yoked uniform | a seeded draw over valid slots at the times the read-triggered run replayed | Selection by reading, with count and timing held equal |
 | Matched control | the same schedule with stored values permuted across slots | The effect of the extra updates alone |
 
 A gain under uniform replay is rehearsal and will surprise no one. The
 open quantities are the gain per replay against one further real
 exposure, the collateral loss on other slots, and whether read-triggered
-selection beats uniform at the same count. A wrong stored value replays
+selection beats the yoked uniform draw. A wrong stored value replays
 an error. Reuse the contradictory definitions here.
 
 ### What keeps changing after exposure?
@@ -344,8 +351,17 @@ fresh key is such a coordinate. There the rule learns one exposure at
 about a fortieth of the SGD step, and it shows a delayed gain on any
 tape, zero gradients included. That is the shape of the effect we set
 out to explain, produced with no consolidation. The moment reset and the
-zero-gradient delay identify it. Add an arm whose count is kept per
-coordinate and advances only on a nonzero gradient.
+zero-gradient delay identify it.
+
+These ratios hold while (1−β)g² stays far above ε, a coordinate gradient
+well above 4.5e-4. Below that ε suppresses the step further, and just
+after a reset a gradient of 1e-4 already takes half the SGD step. Report
+the distribution of coordinate gradients in the actual clipped exposure
+step before applying the unit-gradient figures to it.
+
+Add an arm whose count is kept per coordinate. It starts at one on the
+coordinate's first nonzero gradient and advances on every update after
+that. A coordinate not yet used has zero moments and takes no step.
 
 Compare against ungated bias-corrected momentum, a gate on the
 *current* gradient instead of M, and a scalar step-size control matched on
@@ -400,10 +416,11 @@ does not carry over automatically to a moving representation.
 When the goal is a weighted sum of the predicted cumulants, re-ranking a
 policy library from its forecasts is [successor features with generalized
 policy improvement](https://arxiv.org/abs/1606.05312). A critic trained
-at the old weights cannot win that comparison. It checks the
-implementation. H4 is at risk in three other places: a goal outside the
-span of the cumulants, a critic retrained after the change, and a one-step
-model fitted to the same log and solved by backward induction.
+at the old weights can at best tie, and it loses wherever the best
+policy changes. With exact forecasts this checks the implementation.
+H4 is at risk in three other places: a goal that needs a quantity no
+head predicts, a critic retrained after the change, and a one-step model
+fitted to the same log and solved by backward induction.
 [E3](docs/experiments.md) specifies each.
 
 ### Inventing a question

@@ -39,8 +39,13 @@ answer starts a new exploratory series.
    0.2373, and the blanks sum to 0.5127. With the count large and no
    history the first step is 0.0025 and the total 0.025641, of which
    9.75% is immediate. Ungated bias-corrected momentum totals 3.653 and
-   1 in the two cases. A count kept per coordinate must reproduce the
-   first case on a fresh row whatever the global count.
+   1 in the two cases. A count kept per coordinate starts at one on the
+   first nonzero gradient and advances on every update after it. It must
+   reproduce the first case on a fresh row whatever the global count,
+   and take no step before first use. These figures assume a unit
+   gradient. Repeat the table at 1e-2, 1e-3 and 1e-4, where ε=1e-8
+   shrinks the step. Just after a reset a gradient of 1e-4 takes half
+   the SGD step.
 
 The first check limits the claim we can make about teaching. A borrowed
 answer can restore an attenuated gradient without improving on the bare
@@ -110,8 +115,10 @@ recorded.
 
 For replay the comparisons are these. Uniform against none gives the
 gain per replay. Uniform against the permuted control removes the effect
-of extra updates. Read-triggered against uniform at equal count tests
-whether reading selects well. Blocking focal reads under the
+of extra updates. Read-triggered against the yoked uniform draw, made
+at the same recorded times, tests whether reading selects well. The
+periodic uniform schedule differs in timing too and is a separate
+comparison. Blocking focal reads under the
 read-triggered schedule is the test of H2. Log every replayed slot. With
 64 occupied slots a uniform schedule reaches the focal slot about four
 times in 256 events. Record the realized count per world.
@@ -161,10 +168,14 @@ inner product with the parameter change actually applied.
 
 ```text
 a_j   = dot(grad log p(A=c | θ_j), θ_{j+1} − θ_j)
-T(k)  = sum of a_j over the first k delay updates, exposed minus control
+T(k)  = sum of a_j over every update before checkpoint k, exposed minus control
 ```
 
-T approximates the change in the advantage to first order. Report the
+Checkpoint k follows k distractor events. Sum every parameter update a
+branch applied before it, replays included, and subtract the branches
+afterwards. With one replay per event that is 2k updates. Branches under
+read-triggered replay can differ in count. T approximates the change in
+the advantage to first order. Report the
 residual G − T and distrust the attribution where it is large. Split T
 by source: the optimizer tail carried from the exposure, each kind of
 tape event, each replay and each read. Under momentum, separate the part
@@ -212,10 +223,14 @@ Start with three development seeds and eight paired worlds per seed. For a
 confirmation run budget 64 independent training seeds and 32 paired worlds
 per seed. Seeds of the pilot model are cheap. Raise the count if the
 development variance asks for it. Average directions and worlds within
-each seed. Report the seed-level paired differences, a t interval on them
-and a sign-flip randomization test with 10,000 draws and a recorded
-analysis seed. A percentile bootstrap over a handful of seeds covers less
-than its nominal level. Keep it out of the planned contrasts. If seeds
+each seed. Report the seed-level paired differences and a t interval on
+them, which targets the mean. R can be zero in most seeds and skewed in
+the few that retrieve the focal episode. Report the share of seeds with
+any focal read, and check the interval with a studentized bootstrap over
+seeds using 10,000 draws and a recorded analysis seed. A sign-flip test
+assumes differences symmetric about zero. Use it only for the sharp null
+that the intervention changes nothing in any seed, which is what the
+arms with inert reads predict. If seeds
 share a trained checkpoint, treat
 that checkpoint as a cluster and say how many independent trainings remain.
 Repeated probes of one model do not increase that count.
@@ -259,7 +274,10 @@ switch. One violates a confident forecast. The other is a draw the model
 expects to be uncertain, such as one of eight equally likely colours.
 Raw surprise should fire on the noise and excess surprise should miss
 the second switch. Record both failures. Match rates using development
-data only. Record realized
+data only. On stretched filler the excess-surprise clock may not reach
+1/4 or 1/16 for any constant. Check that before the comparison. Then
+rematch all clocks to the largest common rate or report the arm as
+unmatched. Record realized
 rates by event type, cumulative updates, retention versus elapsed bytes and
 versus relevant events. Regressing on the test trajectory to choose a clock
 would leak the answer. A time-shuffled clock is a diagnostic on logged
@@ -284,8 +302,10 @@ of the same cell separately from the comparison of scientific outcomes.
 
 **Credit horizon.** On the affine cell compare the 8-step unroll with the
 [exact trace](../RESEARCH.md#credit-beyond-the-block) at equal block
-length. First require the trace gradient to equal a full unroll at
-frozen weights on a 16-step stream. Then place the cue 4, 32 and 256
+length. First require the trace gradient to equal a 16-step unroll at
+frozen weights with the same cuts, the gradient stopped where each
+layer's state enters the layer above. Give the 8-step baseline those
+cuts too, so the two arms differ in horizon alone. Then place the cue 4, 32 and 256
 steps before its use, among noise symbols as surprising as the cue.
 Measure the learned gate on cue and on noise, and later recall. Report
 staleness as the angle between the online trace gradient and the
@@ -365,16 +385,26 @@ and recompute the oracle. To test the representation itself, exchange
 recurrent states between histories with opposite marks and identical final
 observations. Check whether handle forecasts follow the exchanged mark.
 
-Inside the span of the cumulants the bank wins this test by linearity.
-Three further comparisons put H4 at risk.
+With exact forecasts the bank ranks policies correctly at any cost. The
+critic loses only where the best policy changes. Verify by enumeration
+that the first library has a strict reversal between costs 0.2 and 0.8.
+The remembered-mark library has none, since skipping gives (1,0) at
+both costs. Use it as a control in which the critic should not lose.
+Fix in the manifest whether a policy is chosen before or after the mark
+is seen. Three further comparisons put H4 at risk.
 
-- **Outside the span.** Add a goal that counts success only on episodes
-  with no inspection. Add a policy that inspects with probability one
-  half, chooses correctly when the mark is visible and flips a coin
-  otherwise. Its forecasts are (0.75, 0.5) and its value under the new
-  goal is 0.25. The product of the two means would give 0.375. The bank
-  needs a new cumulant or it loses. Report which, with the data needed
-  to learn a question added after the change.
+- **Outside the span.** Each head conditions on the first action, and
+  that action fixes the inspection count. Every goal over success and
+  inspections is therefore computable from the existing forecasts. A
+  goal outside the span needs a quantity no head predicts. Charge w for
+  each pull of the left handle. The oracle values are 0.5 − w for
+  always-left, 0.5 for always-right and 1 − cost − 0.5w for inspecting
+  and choosing correctly. Give every learner the old log and no new
+  episodes. The bank adds a left-pull question trained off-policy from
+  the log. The critic is retrained on the log with rewards relabelled.
+  Report the ranking each gives before retraining and the updates each
+  needs to reach the oracle ranking. The bank has no advantage here
+  until that count shows one.
 - **A critic that catches up.** Let the scalar critic keep learning after
   the cost changes. Report the episodes it needs to reach the bank's
   regret.
