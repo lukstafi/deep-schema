@@ -81,12 +81,16 @@ Here are the ones that shaped the plan.
   ratio and no bootstrap. Counts suffice. Gradient TD matters only for
   questions about behaviour that runs for several steps.
 - **Context can remove most of an apparent need for hidden state.** On
-  the float/reset benchmark a predictor with no history is 0.0739 from
-  the exact answer in mean squared distance. One that reads the previous
-  action is 0.0021 away. One invented element with the best linear
-  update is 0.0012 away. Four chained predictions are exact. Holmes and
-  Isbell's contexts held sensor values and no actions. Their error of
-  0.134 is the no-history error.
+  the float/reset benchmark a predictor that sees nothing is 0.0739
+  from the exact answer in mean squared distance. One that reads the
+  current observation is 0.0324 away, and one that reads the previous
+  action 0.0021. One invented element with the best linear update is
+  0.0012 away. Four chained predictions are exact. Holmes and Isbell's
+  contexts held sensor values and no actions. Their error of 0.134 is
+  what a learner with no history gets.
+- **The residual test stops early there.** Once a head reads the
+  previous action, history explains under 2% of its remaining error.
+  At the reference threshold of 10% no item is made.
 - **The three creation tests disagree on known cases.** The table in
   [Three tests for a new item](#three-tests-for-a-new-item) gives each
   verdict. No experiment is needed to know which test fires where.
@@ -112,7 +116,7 @@ change.
 | Quantity | Comparison | What would change the plan |
 |---|---|---|
 | Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, at equal state width, on the workshop at 16, 64 and 256 drawers | If trained state arrives within a factor of two at every size, drop item construction and keep schemas as a source of auxiliary questions |
-| Q2. Items made per hidden cause, online | Three creation tests, random hosts, and random hosts with pruning by use | If the count follows the number of hosts under every test, report the size at which construction stops paying. Holmes and Isbell reached that point on speech |
+| Q2. Items made per hidden cause, online | Three creation tests, random hosts, and random hosts with pruning by use, with the number of hosts per cause varied | If the count follows the number of hosts under every test, report the size at which construction stops paying. Holmes and Isbell reached that point on speech |
 | Q3. Recovery when structure changes | Regroup the drawers at the midpoint. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else |
 | Q4. One real stream | Speech frames, against a published table learner and a persistence baseline | If items must be switched off here too, the mechanism stays a small-world result |
 
@@ -213,6 +217,23 @@ its observation, at rates 0.5 and 0.9.
 | A drawer that sticks after opening | 0.52 | less likely than usual | yes, by time since the last pull | silent | fires | fires |
 | A drawer that opens on a coin | 0.5 | unchanged | no | silent | fires | silent |
 
+The verdicts are for a fixed reference setting, so that the table can
+be an acceptance test. Heads read the current observation and nothing
+else. A host has reliability between 0.1 and 0.9. Local consistency
+compares success within a window after a success with overall
+reliability, and fires on a margin of 0.2. The window is one step on
+the two benchmarks and 2N steps in the workshop. Exhausted context
+fires when no value of the current observation raises reliability by a
+ratio of 1.2. On float/reset an observation of 1 does, from 0.73 to 1.
+For that test alone the host there is the question refined by "the
+last observation was 0", with reliability 0.58. The residual test
+fires on a share of 0.1.
+For the reference verdict compute the share with the exact filter's
+answer in place of the linear predictor. It is 0.86 for the convention
+drawer, 0.21 for float/reset, 1 for flip, 0.31 for the sticking drawer
+and zero for the coin. Tune thresholds for online use separately and
+leave these fixed.
+
 Local consistency misses any condition that the action itself uses up.
 Exhausted context cannot tell a hidden condition from chance. On these
 five cases the residual test agrees with the truth. That is by
@@ -228,14 +249,26 @@ maintain it.
 |---|---|---|
 | Duration, as in Drescher | The outcome | Held for the mean duration seen so far, then off |
 | Predicted, as in Holmes and Isbell | The outcome | Set when a reliable schema with the item as result fires. Binary |
-| Graded recursion | A linear function of the previous action, the new observation and the previous values of all items, regressed on the host's outcomes | The same function |
+| Graded recursion | A linear function of the previous action, the new observation and the previous values of all items, regressed on the observed outcomes of the item's question | The same function |
 | Recurrent cell | Whatever the cell learned | Whatever the cell learned |
 
 The graded recursion is the update of a predictive state representation
-with the questions chosen by the tests above. A chain forms when the
-question "what will this item be after that action?" itself has a
-predictable residual and receives an item. On float/reset the exact
-filter needs a chain of four.
+with the questions chosen by the tests above. A chain needs longer
+questions. When a host has an item, pose for each action the question
+"take this action, then would the host succeed?". Its outcome is the
+host's observed outcome two steps on, available whenever the behaviour
+takes that action and then activates the host. Its head reads the
+current items. If history predicts that head's residual, the question
+receives an item of its own, and the step repeats from there. The
+test must use observed outcomes. Where an action's observation is
+fixed, as after a float, an item's own next value is a linear function
+of what the heads already read. A question about that value leaves no
+residual however poor the item is.
+
+On float/reset the exact filter needs a chain of four. The share that
+history explains after the first item is about 1%, so the reference
+threshold stops at one. Whether a longer chain is ever worth its items
+is part of Q2.
 
 ### State: constructed or trained
 

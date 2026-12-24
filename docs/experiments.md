@@ -12,9 +12,12 @@ Every world below has an exact filter or solver. It gives the true
 answer to every question at every step, whichever action was taken.
 The primary measure is **D**, the squared distance between a head's
 answer and the exact one, averaged over steps and over the questions
-named. D needs no importance weights and no clipping. Report log loss
-and the share of wrong most-likely predictions beside it, since the
-published tables use the latter.
+named. D needs no importance weights and no clipping. It is computed on
+the raw output of a head, which is linear and can leave the unit
+interval. Report the share of outputs that do. For log loss clip the
+output to between 0.001 and 0.999. Report log loss and the share of
+wrong most-likely predictions beside D, since the published tables use
+the latter.
 
 ## E0 · Numbers to reproduce first
 
@@ -59,11 +62,16 @@ has found a bug in the world, the filter or this page.
    filter. The previous action alone also reaches 0.1160, because
    p[1] and p[2] sit exactly at one half. Published: 0.134 and 0.136
    for the schema learner, 0.115 for the predictive state
-   representation. D on the reset question is 0.0739 with no history
-   and 0.0021 with the previous action. One item set to 1 after a
-   reset and updated as 0.333 + 0.180 y after a float reaches 0.0012,
-   the best any single linear item can do. Four chained predictions
-   are exact and three are not.
+   representation. D on the reset question is 0.0739 for a constant
+   answer. An observation of 1 means the last action was a reset from
+   the reset state, so the next reset succeeds. A head that reads the
+   current observation answers 1 after a 1 and 0.577 after a 0, and
+   its D is 0.0324. It still predicts 1 everywhere, so its share of
+   wrong predictions stays at 0.1340. Reading the previous action
+   gives D of 0.0021. One item set to 1 after a reset and updated as
+   0.333 + 0.180 y after a float reaches 0.0012, the best any single
+   linear item can do. Four chained predictions are exact and three
+   are not.
 5. **The workshop.** With the [default settings](#e2--the-workshop) at
    16 drawers, the three kinds of drawer have reliability 0.50, 0.52
    and 0.50. The exact filter's squared error on the outcome is 0.035
@@ -80,7 +88,11 @@ has found a bug in the world, the filter or this page.
    none.
 7. **The verdicts.** From exact statistics of each world, the three
    creation tests must give the table in
-   [Three tests for a new item](../RESEARCH.md#three-tests-for-a-new-item).
+   [Three tests for a new item](../RESEARCH.md#three-tests-for-a-new-item)
+   at the reference setting stated under it. The shares that history
+   explains are 0.86, 0.21, 1, 0.31 and 0 in the table's order. With
+   the previous action added to the head on float/reset the share is
+   0.017 and the residual test is silent.
 
 ## E1 · Two benchmarks with published answers
 
@@ -94,8 +106,12 @@ predictions in blocks of 100 steps as the published curves do.
 
 What is already known:
 
-- The no-history and previous-action rows, from E0.
-- Which creation test fires on which host.
+- The rows for a constant answer, the current observation and the
+  previous action, from E0.
+- Which creation test fires on which host, at the reference setting.
+- That the residual test makes one item on float/reset when heads read
+  the observation alone, none when they read the previous action, and
+  one on flip.
 - On float/reset the share of wrong predictions cannot separate any
   source that reads the previous action from the exact filter. Use D.
 - The trace cell can represent flip and cannot represent float/reset
@@ -111,8 +127,11 @@ What the run adds:
   and step sizes that decay. If no rule gets below 0.0012, record that
   the last 0.002 on this benchmark is a limit of the learning rule.
   The workshop needs no chain, so M3 does not wait on this.
-- **Does the residual test build the chain unaided?** Count the items
-  it creates and compare with four on float/reset and one on flip.
+- **Does the online test match the reference verdicts?** Count the
+  items it creates on each benchmark and compare with the counts
+  above. Then lower the threshold until a chain forms on float/reset
+  through the [longer questions](../RESEARCH.md#keeping-an-items-state),
+  and record what it costs in items made for nothing.
 - **How many steps does each source need?** Record the first
   checkpoint from which D stays under 0.004 on float/reset, twice the
   previous-action figure, and under 0.01 on flip. Holmes and Isbell
@@ -143,10 +162,12 @@ stick and a quarter are coins.
   probability 1/N.
 - **Coin drawers** open on either handle with probability one half.
 
-Set h = 0.16/N, so 0.01 at 16 drawers. Behaviour is uniform over the 2N
-actions unless stated. Run sizes 16, 64 and 256, for 65,536 × N steps.
-All three kinds are about 50% reliable. Only their history tells them
-apart.
+Set h = 0.16/N, so 0.01 at 16 drawers. For a group of G drawers in
+place of four use h = 0.04 G/N, which keeps the steps between pulls of
+a group in the same proportion to the life of its bit. Behaviour is
+uniform over the 2N actions unless stated. Run sizes 16, 64 and 256,
+for 65,536 × N steps. All three kinds are about 50% reliable. Only
+their history tells them apart.
 
 The exact filter is short. For a convention group it holds the bit seen
 at the group's last pull and the k steps since. For any drawer of the
@@ -189,13 +210,19 @@ machinery here.
 
 ### Q2 · Items per cause
 
-At the end of each run count the items alive and divide by the number
-of hidden causes. Run the three creation tests, a control that picks
-hosts at random among those with reliability between 0.1 and 0.9, and
-the same control with pruning: at the cap, remove the item whose mean
-absolute contribution to the heads that read it is smallest. That last
-arm is [generate-and-test](https://arxiv.org/abs/2210.14361) in
-miniature. Run each in the serial and the parallel variant.
+Across the three sizes hosts and causes grow in step, so those runs
+cannot say which of the two the item count follows. Fix 64 drawers and
+vary the convention group size over 2, 4, 8 and 16. The hosts stay at
+128. The causes fall from 32 to 18. Raise the cap to one item per host
+for these runs. Record three counts: items alive at the end, creations
+the test asked for, and creations a cap refused.
+
+Run the three creation tests, a control that picks hosts at random
+among those with reliability between 0.1 and 0.9, and the same control
+with pruning: at the cap, remove the item whose mean absolute
+contribution to the heads that read it is smallest. That last arm is
+[generate-and-test](https://arxiv.org/abs/2210.14361) in miniature and
+runs at a cap of N/2. Run each in the serial and the parallel variant.
 
 With exact statistics the serial residual test makes one item per
 cause and stops, because an item for one drawer of a group explains
@@ -209,11 +236,14 @@ consistency should make none for sticking drawers. Both are checks.
 
 At the midpoint, reassign the convention drawers to new groups, redraw
 their marks, and exchange half of the sticking drawers with coins.
-Compare, for the item source: all items kept, items pruned by use, and
-every item deleted at the change. Compare, for each trained source:
-continuing, and restarted from fresh weights at the change. Measure the
-steps from the change until D is back under δ. A source that recovers
-more slowly than its own restart is paying for what it learned before.
+Compare, for the item source: all items kept, items pruned by use,
+every item deleted at the change, and a learner reinitialized in full.
+Deleting items is not a fresh start, since head weights, host
+statistics and the residual test's weights still describe the old
+structure. Compare, for each trained source: continuing, and restarted
+from fresh weights with fresh heads. Measure the steps from the change
+until D is back under δ. A source that recovers more slowly than its
+own fresh start is paying for what it learned before.
 
 ### A decision readout
 
@@ -223,20 +253,26 @@ exploration ε. Change the values at a fixed step. For each state source
 report the regret over the next 1,000 steps against acting on the exact
 filter under the same exploration, at ε = 1, 0.3, 0.1 and 0.03. At
 small ε the stream covers few drawers. The filter's own answers for
-the rest decay toward one half, and a learner that keeps a confident
-answer there is wrong. Count those answers. A scalar critic trained on
-the old values is the reference that has to relearn.
+the rest drift to their limits, one half for a convention drawer and
+one for a sticking drawer. Count the answers that lie more than 0.25
+from the filter's for the same drawer at the same step. A scalar
+critic trained on the old values is the reference that has to relearn.
 
 ## E3 · The drawer game
 
 This is the two-step game for questions that run for more than one
 step. Everything in it can be enumerated, so it checks the build.
 
-Use two independent binary variables. A visible mark m is red or blue.
-The hidden workshop convention b reverses the mapping between marks and
-handles. The correct handle is m XOR b. Hold b fixed within a workshop.
-At each episode start give one calibration trial with a known mark,
-chosen handle and success bit. This identifies b.
+Use two binary variables. A visible mark m is red or blue. The hidden
+workshop convention b reverses the mapping between marks and handles.
+The correct handle is m XOR b. Draw b with a fair coin for each
+workshop and hold it fixed there. Draw m with a fair coin at every
+episode, independently of b, of the calibration and of earlier
+episodes. At each episode start give one calibration trial with a
+known mark, chosen handle and success bit. This identifies b. The
+fair mark matters. With a mark that is red nine times in ten, one
+fixed handle succeeds nine times in ten and beats inspecting at any
+cost above 0.1.
 
 Each episode has two decisions and a terminal outcome.
 
@@ -323,8 +359,9 @@ stay switched on at this size is the second.
 
 Build the float/reset generator and its filter. Reproduce item 4 of E0
 from exact arithmetic. Then run tabular one-step heads for 100,000
-steps on one seed, once with no history and once reading the previous
-action. D on the reset question should settle near 0.0739 and 0.0021.
+steps on one seed, with three heads for the reset question: a bias
+alone, the current observation, and the previous action. D should
+settle near 0.0739, 0.0324 and 0.0021.
 This run needs no item, no recurrent state and no OCANNL. It should
 take an afternoon and it exercises the generator, the filter, the
 bank, the scoring and the record format.
