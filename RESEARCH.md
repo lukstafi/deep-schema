@@ -228,11 +228,13 @@ ratio of 1.2. On float/reset an observation of 1 does, from 0.73 to 1.
 For that test alone the host there is the question refined by "the
 last observation was 0", with reliability 0.58. The residual test
 fires on a share of 0.1.
-For the reference verdict compute the share with the exact filter's
-answer in place of the linear predictor. It is 0.86 for the convention
-drawer, 0.21 for float/reset, 1 for flip, 0.31 for the sticking drawer
-and zero for the coin. Tune thresholds for online use separately and
-leave these fixed.
+For the reference verdict replace the linear predictor's r by the
+exact filter's answer minus the head's answer, both for the same step.
+Then δ − r is the outcome minus the filter's answer, and the share is
+the head's D divided by the sum of D and the filter's own squared
+error. It is 0.86 for the convention drawer, 0.21 for float/reset, 1
+for flip, 0.31 for the sticking drawer and zero for the coin. Tune
+thresholds for online use separately and leave these fixed.
 
 Local consistency misses any condition that the action itself uses up.
 Exhausted context cannot tell a hidden condition from chance. On these
@@ -249,11 +251,21 @@ maintain it.
 |---|---|---|
 | Duration, as in Drescher | The outcome | Held for the mean duration seen so far, then off |
 | Predicted, as in Holmes and Isbell | The outcome | Set when a reliable schema with the item as result fires. Binary |
-| Graded recursion | A linear function of the previous action, the new observation and the previous values of all items, regressed on the observed outcomes of the item's question | The same function |
+| Graded recursion | For each pair of previous action and new observation, an offset plus a linear function of the previous values of all items, regressed on the observed outcomes of the item's question | The same function |
 | Recurrent cell | Whatever the cell learned | Whatever the cell learned |
 
 The graded recursion is the update of a predictive state representation
-with the questions chosen by the tests above. A chain needs longer
+with the questions chosen by the tests above. Its coefficients belong
+to the pair of action and observation. One set of coefficients for
+all pairs is not enough. On float/reset a reset sets the item to 1
+whatever it held, and a float gives 0.333 + 0.180 y. The first needs a
+coefficient of zero on the old value and the second 0.180. On the two
+benchmarks keep a full matrix per pair. In the workshop keep, per
+pair, an offset and a coefficient on the item's own previous value.
+That is enough there: a pull on the item's host sets it from the
+observation, and any other action moves it toward its resting value.
+
+A chain needs longer
 questions. When a host has an item, pose for each action the question
 "take this action, then would the host succeed?". Its outcome is the
 host's observed outcome two steps on, available whenever the behaviour

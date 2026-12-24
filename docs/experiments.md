@@ -181,9 +181,11 @@ conventions and N/4 sticking drawers: 6, 24 and 96 at the three sizes.
 
 Pose one question per action, "pull this handle, see it open". Each
 head is linear in a bias and the state source. Give the item source a
-cap of N/2 items and the recurrent sources a width of N/2. Record
-parameter counts, since they differ: an item's recursion reads the
-previous action, the observation and the other items.
+cap of N/2 items and the recurrent sources a width of N/2. The item
+recursion keeps an offset and one coefficient for each item and each
+pair of action and observation, 4N pairs in all. At 256 drawers that
+is 262,144 weights. Full matrices over the items would take 17
+million. Record parameter counts for every source, since they differ.
 
 Check for new items every 1,000 steps. In the serial variant create at
 most one, at the host with the best score. In the parallel variant

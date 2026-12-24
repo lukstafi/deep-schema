@@ -114,7 +114,7 @@ into the application.
 | Action IDs, observations, valid mask, lane reset | batch × time | feeder |
 | Head weights θ, auxiliary weights w, traces e | questions × features | GQ update |
 | Item values, item mask | batch × item cap | item recursion, creation and pruning |
-| Item recursion weights | item cap × input features | item update |
+| Item recursion weights | pairs of action and observation × item cap × 2, or × (item cap + 1) with a full matrix | item update |
 | Residual-test weights | hosts × history features | creation test |
 | Trace cell W, V and biases | width × input, width | trace update |
 | Trace cell state h and sensitivities P_W, P_V | batch × width, batch × shape of W and V | recurrence |
@@ -200,8 +200,11 @@ backward cut separately.
 available before scanning. A GRU gate reading a dense transform of the
 previous hidden vector violates this condition, so the GRU baseline
 remains unrolled. The graded item recursion is affine in the vector of
-item values, with a matrix coefficient chosen by the action and the
-observation. It fits only if the primitive admits a matrix carry. Do
+item values, with coefficients chosen by the action and the
+observation. In the workshop's form, an offset and a coefficient on
+the item's own value, it is the channel recurrence above with A and B
+looked up by the pair. With a full matrix per pair, as on the two
+benchmarks, it fits only if the primitive admits a matrix carry. Do
 not assume that it does.
 
 **A second consumer.** The [exact sensitivity](../RESEARCH.md#state-constructed-or-trained)
