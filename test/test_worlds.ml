@@ -96,6 +96,75 @@ let filter_uses_observations () =
   require "the generator takes only steps the kernel and the filter allow"
     (generator_agrees_with_kernel w ~steps:2000 ~seed:1)
 
+let one_update () =
+  print_endline "E0 item 1: one GQ(λ) update";
+  (* A scalar terminal step with a zero old trace. *)
+  let h = Gq.create 1 in
+  h.theta.(0) <- 0.2;
+  h.w.(0) <- 0.1;
+  let x = [| 1.0 |] in
+  Gq.trace h ~x ~gamma:1.0 ~lambda:0.5 ~rho:1.0;
+  let delta =
+    Gq.update h ~x ~x_next:[| 0.0 |] ~c:1.0 ~gamma_next:0.0 ~lambda:0.5 ~alpha:0.1
+      ~alpha_w:0.2
+  in
+  check_float "delta" delta "gq.update.delta";
+  check_float "new theta" h.theta.(0) "gq.update.theta";
+  check_float "new w" h.w.(0) "gq.update.w";
+  (* The same step through the one-step entry point. *)
+  let g = Gq.create 1 in
+  g.theta.(0) <- 0.2;
+  g.w.(0) <- 0.1;
+  g.e.(0) <- 5.0;
+  let delta' = Gq.one_step g ~x ~c:1.0 ~alpha:0.1 ~alpha_w:0.2 in
+  require "a one-step question gives the same update whatever trace it inherits"
+    (delta' = delta && g.theta.(0) = h.theta.(0) && g.w.(0) = h.w.(0));
+  (* A nonterminal trace: e = x + γ λ ρ e_previous. *)
+  let trace rho =
+    let t = Gq.create 1 in
+    t.e.(0) <- 2.0;
+    Gq.trace t ~x ~gamma:1.0 ~lambda:0.5 ~rho;
+    t.e.(0)
+  in
+  check_float "trace with a ratio of 2" (trace 2.0) "gq.trace.ratio_two";
+  check_float "trace with a ratio of 0" (trace 0.0) "gq.trace.ratio_zero";
+  (* The ratio belongs to the action of the transition being entered. Two steps: the
+     target policy would take the first action and not the second. The second step's
+     zero ratio cuts the first step's features out of the trace. *)
+  let two_steps ~first ~second =
+    let t = Gq.create 2 in
+    Gq.trace t ~x:[| 1.0; 0.0 |] ~gamma:1.0 ~lambda:0.5 ~rho:first;
+    Gq.trace t ~x:[| 0.0; 1.0 |] ~gamma:1.0 ~lambda:0.5 ~rho:second;
+    (t.e.(0), t.e.(1))
+  in
+  require "a zero ratio at the second step cuts the first step's credit"
+    (two_steps ~first:2.0 ~second:0.0 = (0.0, 1.0));
+  require "and a zero ratio at the first step does not"
+    (two_steps ~first:0.0 ~second:2.0 = (1.0, 1.0));
+  (* A nonterminal update with two features, by hand. θ = (1, 2), w = (0.5, -1),
+     e = x = (1, 1), x' = (0, 1), c = 0.5, γ' = 0.9, λ = 0.5, α = 0.1, α_w = 0.2.
+     δ = 0.5 + 0.9 x 2 - 3 = -0.7, dot(w, e) = dot(w, x) = -0.5.
+     θ' = θ + 0.1 [-0.7 (1, 1) - 0.9 x 0.5 x (-0.5) (0, 1)] = (0.93, 1.9525).
+     w' = w + 0.2 [-0.7 (1, 1) + 0.5 (1, 1)] = (0.46, -1.04). *)
+  let h = Gq.create 2 in
+  h.theta.(0) <- 1.0;
+  h.theta.(1) <- 2.0;
+  h.w.(0) <- 0.5;
+  h.w.(1) <- -1.0;
+  let x = [| 1.0; 1.0 |] in
+  Gq.trace h ~x ~gamma:1.0 ~lambda:0.5 ~rho:1.0;
+  let delta =
+    Gq.update h ~x ~x_next:[| 0.0; 1.0 |] ~c:0.5 ~gamma_next:0.9 ~lambda:0.5 ~alpha:0.1
+      ~alpha_w:0.2
+  in
+  let near a b = abs_float (a -. b) < 1e-12 in
+  require "a nonterminal update with two features matches the hand computation"
+    (near delta (-0.7)
+    && near h.theta.(0) 0.93
+    && near h.theta.(1) 1.9525
+    && near h.w.(0) 0.46
+    && near h.w.(1) (-1.04))
+
 let least_squares () =
   print_endline "Weighted least squares";
   let fit rows targets =
@@ -289,6 +358,7 @@ let float_reset () =
   require "four chained predictions are exact" (chain_exact 4)
 
 let () =
+  one_update ();
   filter_uses_observations ();
   least_squares ();
   flip ();

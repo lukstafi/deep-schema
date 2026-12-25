@@ -7,6 +7,13 @@
 #
 # Change a value here and in the documents together.
 
+# E0 item 1: one GQ(lambda) update
+gq.update.delta = 4/5
+gq.update.theta = 7/25
+gq.update.w = 6/25
+gq.trace.ratio_two = 3
+gq.trace.ratio_zero = 1
+
 # E0 item 3: flip
 flip.wrong.no_history = 1/3
 flip.wrong.previous_actions.1 = 1/9
