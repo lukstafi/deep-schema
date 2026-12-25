@@ -76,16 +76,29 @@ let stationary w =
   let b = Array.init (n + 1) (fun row -> if row = n then Q.one else Q.zero) in
   Rational.solve a b
 
+(** A uniform integer in [0, bound), from whole random bits. *)
+let rec uniform_below rng bound =
+  let draw = ref Z.zero and remaining = ref (Z.numbits bound) in
+  while !remaining > 0 do
+    let take = min 30 !remaining in
+    let bits = Random.State.bits rng land ((1 lsl take) - 1) in
+    draw := Z.add (Z.shift_left !draw take) (Z.of_int bits);
+    remaining := !remaining - take
+  done;
+  if Z.lt !draw bound then !draw else uniform_below rng bound
+
+(** Draw from a distribution with rational probabilities, exactly: an outcome of
+    probability 2^-60 is drawn that often and not never. *)
 let pick rng (weighted : ('a * Q.t) list) =
-  let u = Random.State.float rng 1.0 in
+  let denominator = List.fold_left (fun d (_, p) -> Z.lcm d (Q.den p)) Z.one weighted in
+  let u = uniform_below rng denominator in
   let rec go acc = function
-    | [] -> invalid_arg "World.pick: empty"
-    | [ (x, _) ] -> x
+    | [] -> invalid_arg "World.pick: the probabilities do not sum to one"
     | (x, p) :: rest ->
-        let acc = acc +. Q.to_float p in
-        if u < acc then x else go acc rest
+        let acc = Z.add acc (Z.divexact (Z.mul (Q.num p) denominator) (Q.den p)) in
+        if Z.lt u acc then x else go acc rest
   in
-  go 0.0 weighted
+  go Z.zero weighted
 
 (** Draw an action from the behaviour. *)
 let sample_action rng w =

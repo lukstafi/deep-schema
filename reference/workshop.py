@@ -186,6 +186,11 @@ for k in range(1, 201):
     ok = ok and abs(same - 0.5 * (1 + (1 - 2 * h) ** k)) < 1e-12
 require("persistence formula matches the two-state chain for k up to 200", ok)
 
+SHARES = (("convention", 0.86), ("sticking", 0.31), ("coin", 0.0))
+print("E0 item 7: the share that history explains, for a constant answer")
+for kind, doc_share in SHARES:
+    show(f"closed form, {kind}", c[kind]["share"], doc_share, places=2)
+
 if args.simulate:
     print("E0 item 7: the verdict statistics, by kind of drawer")
     # Predictable residual. At the reference setting a head reads the
@@ -195,8 +200,7 @@ if args.simulate:
     # is for a constant answer. The observation moves the answer only for
     # a sticking drawer, and little: it matters when the previous pull was
     # of the same drawer, one step in N.
-    for kind, doc_share in (("convention", 0.86), ("sticking", 0.31),
-                            ("coin", 0.0)):
+    for kind, doc_share in SHARES:
         s = sim[kind]
         d_obs = 0.0
         for n_o, opened, sum_p, sum_pp in s["by_obs"]:
@@ -206,8 +210,6 @@ if args.simulate:
         share = d_obs / (d_obs + s["err"] / s["n"])
         show(f"share that history explains, {kind}", share, doc_share,
              tol=0.01)
-        show(f"the same for a constant answer, closed form, {kind}",
-             c[kind]["share"], doc_share, places=2)
         require(f"predictable residual {'fires' if doc_share else 'silent'}"
                 f" for {kind} (share 0.1)", (share >= 0.1) == bool(doc_share))
     # Local consistency, window of 2N steps: among activations of a host

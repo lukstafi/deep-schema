@@ -96,6 +96,24 @@ let filter_uses_observations () =
   require "the generator takes only steps the kernel and the filter allow"
     (generator_agrees_with_kernel w ~steps:2000 ~seed:1)
 
+let least_squares () =
+  print_endline "Weighted least squares";
+  let fit rows targets =
+    Linear.least_squares ~rows ~weights:(List.map (fun _ -> 1.0) rows) ~targets
+  in
+  (* The line through (0, 1), (1, 3), (2, 5) is 1 + 2 x. *)
+  let residual, coef =
+    fit [ [| 1.0; 0.0 |]; [| 1.0; 1.0 |]; [| 1.0; 2.0 |] ] [ 1.0; 3.0; 5.0 ]
+  in
+  require "an exact line is recovered"
+    (abs_float residual < 1e-12
+    && abs_float (coef.(0) -. 1.0) < 1e-9
+    && abs_float (coef.(1) -. 2.0) < 1e-9);
+  require "two identical features are refused, not answered with a NaN"
+    (match fit [ [| 1.0; 1.0 |]; [| 1.0; 1.0 |] ] [ 0.0; 1.0 ] with
+    | _ -> false
+    | exception Invalid_argument _ -> true)
+
 let flip () =
   print_endline "E0 item 3: flip";
   let w = Flip.world in
@@ -272,6 +290,7 @@ let float_reset () =
 
 let () =
   filter_uses_observations ();
+  least_squares ();
   flip ();
   float_reset ();
   match !failures with
