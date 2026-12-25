@@ -25,4 +25,4 @@ around its cell's answer: what a constant step size a would leave in a running
 average if outcomes within a cell were independent. They are not, so read it
 as a guide to the size of the gap and not as a prediction.
 
-631142 steps per second of processor time, 1542 KiB peak heap, stream digest 5ac5a5f5436beaf547ea5ebaeb309af9
+650119 steps per second of processor time, 1542 KiB peak heap, stream digest 5ac5a5f5436beaf547ea5ebaeb309af9
