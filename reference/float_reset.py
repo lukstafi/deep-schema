@@ -14,7 +14,7 @@ Run: python3 reference/float_reset.py
 import math
 from fractions import Fraction as F
 
-from _check import finish, require, show
+from _check import check, finish, require
 
 K = 300
 
@@ -43,42 +43,42 @@ def mean(f):
 
 
 print("E0 item 4: float/reset")
-for k, doc in enumerate([1, F(1, 2), F(1, 2), F(3, 8), F(3, 8), F(5, 16),
-                         F(5, 16)]):
-    show(f"p[{k}]", p[k], doc, places=9)
+for k in range(7):
+    check(f"p[{k}]", p[k], f"float_reset.p.{k}")
 require("p[k+4] = (1 - p[k])/16 + (3/4) p[k+2] for every k computed",
         all(p[k + 4] == (1 - p[k]) / 16 + F(3, 4) * p[k + 2]
             for k in range(K - 4)))
 
 occupied = mean(lambda k: p[k])
-show("share of steps in the reset state", occupied, F(153, 209), places=12)
-show("the same, as a decimal", occupied, 0.732, places=3)
+check("share of steps in the reset state", occupied, "float_reset.occupied")
+check("the same, as a decimal", occupied, "float_reset.occupied.decimal")
 
 # Share of wrong most-likely predictions, over all steps. Half the
 # steps are floats, whose observation is always 0 and never wrong.
 # With no history the predictor says 1 for every reset.
-show("wrong share, no history", F(1, 2) * mean(lambda k: 1 - p[k]),
-     F(28, 209), places=12)
-show("the same, as a decimal", F(1, 2) * mean(lambda k: 1 - p[k]), 0.1340,
-     places=4)
-show("wrong share, exact filter",
-     F(1, 2) * mean(lambda k: min(p[k], 1 - p[k])), F(97, 836), places=12)
-show("the same, as a decimal",
-     F(1, 2) * mean(lambda k: min(p[k], 1 - p[k])), 0.1160, places=4)
+wrong_none = F(1, 2) * mean(lambda k: 1 - p[k])
+check("wrong share, no history", wrong_none, "float_reset.wrong.no_history")
+check("the same, as a decimal", wrong_none,
+      "float_reset.wrong.no_history.decimal")
+wrong_filter = F(1, 2) * mean(lambda k: min(p[k], 1 - p[k]))
+check("wrong share, exact filter", wrong_filter, "float_reset.wrong.filter")
+check("the same, as a decimal", wrong_filter,
+      "float_reset.wrong.filter.decimal")
 # Reading the previous action: 1 after a reset, else the majority
 # outcome over all k >= 1.
 after_float = sum(P[k] * p[k] for k in range(1, K)) / sum(P[1:])
 wrong_prev = F(1, 2) * sum(
     P[k] * ((1 - p[k]) if after_float > F(1, 2) else p[k])
     for k in range(1, K))
-show("wrong share, previous action", wrong_prev, 0.1160, places=4)
+check("wrong share, previous action", wrong_prev,
+      "float_reset.wrong.previous_action")
 require("p[1] and p[2] sit exactly at one half",
         p[1] == F(1, 2) and p[2] == F(1, 2))
 
 # D on the reset question: the squared distance between a head's answer
 # and p[k], averaged over all steps, whichever action is then taken.
 d_constant = mean(lambda k: (occupied - p[k]) ** 2)
-show("D, constant answer", d_constant, 0.0739, places=4)
+check("D, constant answer", d_constant, "float_reset.d.constant")
 # The current observation is 1 exactly when the previous action was a
 # reset taken in the reset state. That happens on a share occupied/2 of
 # steps, and the exact answer is then p[0] = 1. A previous reset from
@@ -87,16 +87,18 @@ saw_one = occupied / 2
 answer_after_zero = ((F(1, 2) * (1 - occupied) * 1
                       + sum(P[k] * p[k] for k in range(1, K)))
                      / (1 - saw_one))
-show("answer after an observation of 0", answer_after_zero, 0.577, places=3)
+check("answer after an observation of 0", answer_after_zero,
+      "float_reset.answer.after_zero")
 d_observation = (F(1, 2) * (1 - occupied) * (1 - answer_after_zero) ** 2
                  + sum(P[k] * (p[k] - answer_after_zero) ** 2
                        for k in range(1, K)))
-show("D, head reading the current observation", d_observation, 0.0324,
-     places=4)
+check("D, head reading the current observation", d_observation,
+      "float_reset.d.observation")
 require("that head still predicts 1 everywhere",
         answer_after_zero > F(1, 2))
 d_previous = sum(P[k] * (p[k] - after_float) ** 2 for k in range(1, K))
-show("D, head reading the previous action", d_previous, 0.0021, places=4)
+check("D, head reading the previous action", d_previous,
+      "float_reset.d.previous_action")
 
 
 def one_item(b):
@@ -122,9 +124,10 @@ for _ in range(80):
         lo = m1
 best_b = (lo + hi) / 2
 best_d, best_a = one_item(best_b)
-show("one linear item: offset a", best_a, 0.334, places=3)
-show("one linear item: coefficient b", best_b, 0.178, places=3)
-show("one linear item: D", best_d, 0.0012, places=4)
+check("one linear item: offset a", best_a, "float_reset.item.offset")
+check("one linear item: coefficient b", best_b,
+      "float_reset.item.coefficient")
+check("one linear item: D", best_d, "float_reset.item.d")
 
 
 def least_squares(rows, weights, targets):
@@ -172,8 +175,8 @@ for _ in range(80):
     else:
         lo = m1
 free_d = free_item((lo + hi) / 2)
-show("one linear item, value after a reset learned too: D", free_d, 0.0012,
-     places=4)
+check("one linear item, value after a reset learned too: D", free_d,
+      "float_reset.item.free.d")
 require("learning that value lowers D by less than 0.000001",
         0 <= best_d - free_d < 1e-6)
 
@@ -206,35 +209,36 @@ require("three chained predictions are not exact", not chain_exact(3))
 require("four chained predictions are exact", chain_exact(4))
 
 print("E0 item 7: the verdict statistics for \"reset, see 1\"")
-show("reliability", occupied, 0.73, places=2)
+check("reliability", occupied, "float_reset.reliability")
 # Local consistency, window of one step: a reset leaves the reset
 # state whether or not it succeeded, so an immediate repeat succeeds.
 after_success = p[0]
-show("success if repeated at once after a success", after_success, 1,
-     places=6)
+check("success if repeated at once after a success", after_success,
+      "float_reset.repeat_after_success")
 require("the same holds after a failure", p[0] == 1)
 require("local consistency fires (margin 0.2)",
         after_success - occupied >= F(1, 5))
 # Exhausted context: an observation of 1 raises reliability to 1.
 ratio = 1 / occupied
-show("ratio by which an observation of 1 raises reliability", ratio, 1.366,
-     places=3)
+check("ratio by which an observation of 1 raises reliability", ratio,
+      "float_reset.ratio.observation")
 require("so the host is refined by \"the last observation was 0\"",
         ratio >= F(6, 5))
-show("reliability of the refined host", answer_after_zero, 0.58, places=2)
+check("reliability of the refined host", answer_after_zero,
+      "float_reset.refined.reliability")
 require("exhausted context fires on the refined host",
         F(1, 10) <= answer_after_zero <= F(9, 10))
 # Predictable residual: share = D / (D + the filter's own squared
 # error on the outcome), over all steps.
 filter_error = mean(lambda k: p[k] * (1 - p[k]))
 share_observation = d_observation / (d_observation + filter_error)
-show("share that history explains, head reading the observation",
-     share_observation, 0.21, places=2)
+check("share that history explains, head reading the observation",
+      share_observation, "float_reset.share.observation")
 require("predictable residual fires (share 0.1)",
         share_observation >= F(1, 10))
 share_previous = d_previous / (d_previous + filter_error)
-show("share, head reading the previous action", share_previous, 0.017,
-     places=3)
+check("share, head reading the previous action", share_previous,
+      "float_reset.share.previous_action")
 require("the residual test is then silent", share_previous < F(1, 10))
 
 # After the first item, the next item would belong to the longer
@@ -250,8 +254,8 @@ longer = [float(p[k + 1]) for k in step_k]
 d_longer, _ = least_squares(rows, step_weights, longer)
 err_longer = sum(w * t * (1 - t) for w, t in zip(step_weights, longer))
 share_longer = d_longer / (d_longer + err_longer)
-show("share for the longer question after the first item", share_longer,
-     0.01, places=2)
+check("share for the longer question after the first item", share_longer,
+      "float_reset.share.longer_question")
 require("the reference threshold stops the chain at one item",
         share_longer < 0.1)
 
