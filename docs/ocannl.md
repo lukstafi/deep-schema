@@ -59,8 +59,8 @@ into the application.
 | Requirement | Starting point in staging | Acceptance test in DeepSchema |
 |---|---|---|
 | Mutable event inputs and action lookup | [Recurring host feeds](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/bench_host_feed_step.ml), [embedding gradient test](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/embedding_ids.ml), [NN blocks](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/nn_blocks.ml) | Feed two action IDs without rebuilding. Compare a logical one-hot times a table to direct array lookup. Repeated IDs accumulate into one row. |
-| A bank of linear heads | [Classifier test](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/fused_classifier.ml), [tensor expressions](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/docs/syntax_extensions.md) | All heads as one matrix times the features, with a mask selecting the activated head. Normalize by valid predictions, never by zero. |
-| An update that is not a gradient | [Operations](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/tensor/operation.ml), [training API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.mli) | GQ(λ) with θ, w and e all computed from old values. Reproduce item 1 of [E0](experiments.md#e0--numbers-to-reproduce-first), then the reference trajectory on the door log. Include a head that is not activated and has nonzero θ and w. It must not move. |
+| A bank of linear heads | [Classifier test](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/fused_classifier.ml), [tensor expressions](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/docs/syntax_extensions.md) | All heads as one matrix times the features. For one-step questions a mask selects the head whose action was taken. Normalize by valid predictions, never by zero. |
+| An update that is not a gradient | [Operations](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/tensor/operation.ml), [training API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.mli) | GQ(λ) with θ, w and e all computed from old values. Reproduce item 1 of [E0](experiments.md#e0--numbers-to-reproduce-first), then the reference trajectory on the door log. Include a one-step head whose action was not taken, with nonzero θ and w. It must not move. Include a two-step head at λ > 0 whose first action was taken. Its trace and weights must follow the reference through the second transition. |
 | Cut gradients at a step boundary | `Operation.stop_gradient` | The item recursion takes no gradient through the previous item values. Changing an upstream parameter changes the carried value but gets no loss gradient through it. |
 | Shared weights through time | [Tensor expressions](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/docs/syntax_extensions.md), [training example](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/bigram.ml) | For the GRU baseline, allocate parameters once. Unroll 1, 2 and 8 cells with shared leaves. Trainable count stays fixed. Compare a two-step gradient to a reference that sums both uses. |
 | Persistent state between steps | [Training API](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.mli), [SGD implementation](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/lib/train.ml) | Traces, sensitivities and item values survive from one launch to the next. A skipped step leaves them intact. |
@@ -98,10 +98,16 @@ into the application.
    each update in `%cd` with persistent materialized state and
    `Ir.Assignments.persisting` for parameter mutations. The scalar
    `update_gate` on built-in SGD skips an entire step. It does not
-   select which head learns. Mask the whole update of an inactive
-   head: θ, w and the trace. Masking the error alone is not enough,
-   since w still moves by −dot(w,x) x when δ is zero. Test
-   read-before-write order for θ, w and e against saved old values.
+   select which head learns. For a one-step question mask the whole
+   update of a head whose action was not taken: θ, w and the trace.
+   Masking the error alone is not enough, since w still moves by
+   −dot(w,x) x when δ is zero. A question that runs for several steps
+   has no such mask. Its head processes every transition from the
+   start of an episode to termination, and the ratio ρ does the
+   selecting: a zero ratio cuts the trace and a later outcome still
+   reaches the earlier action through it. Mask such a head only
+   outside its episodes. Test read-before-write order for θ, w and e
+   against saved old values.
 6. Item creation changes how many state features exist. Allocate items
    at their cap and mask the unused ones, so the graph stays fixed when
    an item is created or pruned. A graph that does change needs a
