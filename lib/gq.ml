@@ -32,9 +32,10 @@ let answer h x = dot h.theta x
 (** Zero the trace, at the start of an episode. *)
 let forget h = Array.fill h.e 0 (Array.length h.e) 0.0
 
-(** Advance the trace to the transition that starts with features [x]. [gamma] is the
-    continuation at its first state and [rho] the ratio of the target policy's probability
-    of the previous action to the behaviour's. A zero ratio cuts what was inherited. *)
+(** Advance the trace to the transition that starts with features [x], the features of its
+    state and action. [gamma] is the continuation at that state and [rho] the ratio of the
+    target policy's probability of that action to the behaviour's. A zero ratio cuts what
+    was inherited and leaves the action taken free to train its own value. *)
 let trace h ~x ~gamma ~lambda ~rho =
   Array.iteri (fun i xi -> h.e.(i) <- xi +. (gamma *. lambda *. rho *. h.e.(i))) x
 

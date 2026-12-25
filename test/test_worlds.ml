@@ -128,6 +128,19 @@ let one_update () =
   in
   check_float "trace with a ratio of 2" (trace 2.0) "gq.trace.ratio_two";
   check_float "trace with a ratio of 0" (trace 0.0) "gq.trace.ratio_zero";
+  (* The ratio belongs to the action of the transition being entered. Two steps: the
+     target policy would take the first action and not the second. The second step's
+     zero ratio cuts the first step's features out of the trace. *)
+  let two_steps ~first ~second =
+    let t = Gq.create 2 in
+    Gq.trace t ~x:[| 1.0; 0.0 |] ~gamma:1.0 ~lambda:0.5 ~rho:first;
+    Gq.trace t ~x:[| 0.0; 1.0 |] ~gamma:1.0 ~lambda:0.5 ~rho:second;
+    (t.e.(0), t.e.(1))
+  in
+  require "a zero ratio at the second step cuts the first step's credit"
+    (two_steps ~first:2.0 ~second:0.0 = (0.0, 1.0));
+  require "and a zero ratio at the first step does not"
+    (two_steps ~first:0.0 ~second:2.0 = (1.0, 1.0));
   (* A nonterminal update with two features, by hand. θ = (1, 2), w = (0.5, -1),
      e = x = (1, 1), x' = (0, 1), c = 0.5, γ' = 0.9, λ = 0.5, α = 0.1, α_w = 0.2.
      δ = 0.5 + 0.9 x 2 - 3 = -0.7, dot(w, e) = dot(w, x) = -0.5.

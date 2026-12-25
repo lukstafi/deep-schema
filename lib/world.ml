@@ -100,6 +100,10 @@ let pick rng (weighted : ('a * Q.t) list) =
   in
   go Z.zero weighted
 
+(** Draw a state from the stationary distribution, which is the exact filter's prior. *)
+let sample_stationary rng w =
+  pick rng (Array.to_list (Array.mapi (fun state p -> (state, p)) (stationary w)))
+
 (** Draw an action from the behaviour. *)
 let sample_action rng w =
   pick rng (Array.to_list (Array.mapi (fun a p -> (a, p)) w.policy))
