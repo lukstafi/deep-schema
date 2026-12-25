@@ -127,6 +127,57 @@ show("one linear item: coefficient b", best_b, 0.178, places=3)
 show("one linear item: D", best_d, 0.0012, places=4)
 
 
+def least_squares(rows, weights, targets):
+    """Weighted least squares by the normal equations. Returns the
+    weighted squared residual and the coefficients."""
+    n = len(rows[0])
+    M = [[sum(w * r[i] * r[j] for r, w in zip(rows, weights))
+          for j in range(n)]
+         + [sum(w * r[i] * t for r, w, t in zip(rows, weights, targets))]
+         for i in range(n)]
+    for c in range(n):
+        piv = max(range(c, n), key=lambda i: abs(M[i][c]))
+        M[c], M[piv] = M[piv], M[c]
+        for i in range(n):
+            if i != c:
+                f = M[i][c] / M[c][c]
+                M[i] = [x - f * y for x, y in zip(M[i], M[c])]
+    coef = [M[i][n] / M[i][i] for i in range(n)]
+    residual = sum(w * (sum(c * x for c, x in zip(coef, r)) - t) ** 2
+                   for r, w, t in zip(rows, weights, targets))
+    return residual, coef
+
+
+# Rows for a head at every step: (k = 0, observation 1), (k = 0,
+# observation 0), then k = 1, 2, .. with observation 0.
+KF = 120
+step_weights = ([float(occupied / 2), float((1 - occupied) / 2)]
+                + [float(P[k]) for k in range(1, KF)])
+step_k = [0, 0] + list(range(1, KF))
+step_obs = [1.0, 0.0] + [0.0] * (KF - 1)
+
+
+def free_item(b):
+    """The same item with its value after a reset learned too. Any
+    such item, read by a linear head, answers A + B b^k."""
+    rows = [[1.0, b**k] for k in step_k]
+    return least_squares(rows, step_weights, [float(p[k]) for k in step_k])[0]
+
+
+lo, hi = 0.01, 0.9
+for _ in range(80):
+    m1, m2 = hi - g * (hi - lo), lo + g * (hi - lo)
+    if free_item(m1) < free_item(m2):
+        hi = m2
+    else:
+        lo = m1
+free_d = free_item((lo + hi) / 2)
+show("one linear item, value after a reset learned too: D", free_d, 0.0012,
+     places=4)
+require("learning that value lowers D by less than 0.000001",
+        0 <= best_d - free_d < 1e-6)
+
+
 def rank(rows):
     rows = [list(r) for r in rows]
     r = 0
@@ -186,9 +237,23 @@ show("share, head reading the previous action", share_previous, 0.017,
      places=3)
 require("the residual test is then silent", share_previous < F(1, 10))
 
-# After the best single item the head's D is 0.0012.
-show("share after the first item (the plan says about 1%)",
-     best_d / (best_d + float(filter_error)))
+# After the first item, the next item would belong to the longer
+# question "float, then reset, see 1", whose exact answer at a step
+# with k floats behind it is p[k+1]. Its head reads a bias, the current
+# observation and the first item. The outcome's own variance under the
+# filter is p[k+1] (1 - p[k+1]).
+item = [1.0]
+for k in range(1, KF):
+    item.append(best_a + best_b * item[-1])
+rows = [[1.0, o, item[k]] for k, o in zip(step_k, step_obs)]
+longer = [float(p[k + 1]) for k in step_k]
+d_longer, _ = least_squares(rows, step_weights, longer)
+err_longer = sum(w * t * (1 - t) for w, t in zip(step_weights, longer))
+share_longer = d_longer / (d_longer + err_longer)
+show("share for the longer question after the first item", share_longer,
+     0.01, places=2)
+require("the reference threshold stops the chain at one item",
+        share_longer < 0.1)
 
 print("The trace cell and float/reset")
 # p[k] is a sum of five geometric sequences. The ratios are the

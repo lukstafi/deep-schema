@@ -9,7 +9,10 @@ y is a learned linear function of the previous y. Each row is trained
 by a plain one-step rule with a fixed step size.
 
 The score is D on the reset question: the squared distance between
-y[1] and the exact answer, averaged over a block of steps.
+y[1] and the exact answer, averaged over a block of steps. Predictions
+are scored and fed back as they come, with no clipping, as the
+protocols specify. The original scratch run clipped them to the unit
+interval. The block means agree with it to four decimals.
 
 Run: python3 reference/pilot_chain.py          (about fifteen seconds)
      python3 reference/pilot_chain.py --quick
@@ -56,8 +59,7 @@ def run(n, steps, alpha, seed=0, blocks=5):
             if k is not None:
                 k += 1
         x_next = [1.0, 0.0] + [0.0] * n if reset else [0.0, 1.0] + y
-        y_next = [min(max(sum(w * v for w, v in zip(row, x_next)), 0.0), 1.0)
-                  for row in W]
+        y_next = [sum(w * v for w, v in zip(row, x_next)) for row in W]
         if reset:
             # y[1] predicted this reset's observation from x.
             err = o - sum(w * v for w, v in zip(W[0], x))

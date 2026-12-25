@@ -41,7 +41,9 @@ Three kinds of figure in the documents are outside their reach.
 - **Statistics that have no closed form here.** In the workshop, the
   local-consistency and exhausted-context statistics come from the
   simulation alone. The scripts check the verdict they lead to and
-  print the statistic without a documented value to compare.
+  print the statistic without a documented value to compare. The
+  shares for heads that read the current observation also come from
+  the simulation, beside a closed form for a constant answer.
 
 A documented value is written twice, once in the documents and once in
 a script. Change both together. A script that fails after an edit to

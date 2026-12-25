@@ -71,9 +71,9 @@ definition and compare it with the value printed here.
    its D is 0.0324. It still predicts 1 everywhere, so its share of
    wrong predictions stays at 0.1340. Reading the previous action
    gives D of 0.0021. One item set to 1 after a reset and updated as
-   0.334 + 0.178 y after a float reaches 0.0012, the best any single
-   linear item can do. Four chained predictions are exact and three
-   are not.
+   0.334 + 0.178 y after a float reaches 0.0012. Learning the value
+   after a reset as well lowers that by less than 0.000001. Four
+   chained predictions are exact and three are not.
 5. **The workshop.** With the [default settings](#e2--the-workshop) at
    16 drawers, the three kinds of drawer have reliability 0.50, 0.52
    and 0.50. The exact filter's squared error on the outcome is 0.035
@@ -199,8 +199,9 @@ because it grows with the square of the world.
 ### Q1 · Steps to the filter
 
 Evaluate D over all 2N questions on a block of 10,000 steps at
-checkpoints that double from 1,000. Let δ be 5% of the no-history D,
-0.0064 here. T is the first checkpoint from which D stays under δ. Use
+checkpoints that double from 1,000. Let δ be 5% of the exact
+no-history D at that size: 0.0063 at 16 drawers and 0.0064 at 64 and
+256. T is the first checkpoint from which D stays under δ. Use
 30 seeds per arm at 16 and 64 drawers and 10 at 256. Report the median
 of log T with an interval over seeds, and the number of runs that never
 arrive. Compare the item source under the residual test and graded

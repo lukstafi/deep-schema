@@ -77,8 +77,10 @@ def simulate(N, steps, seed):
     armed = [True] * N
     gap = [None] * N                 # steps since a sticking drawer's pull
     last = {}                        # (drawer, handle) -> (step, outcome)
+    # by_obs[o]: count, successes, sum and sum of squares of the
+    # filter's answer, over activations whose current observation is o.
     stats = {k: dict(n=0, opened=0, err=0.0, after=[0, 0, 0, 0],
-                     by_obs=[[0, 0], [0, 0]])
+                     by_obs=[[0, 0, 0.0, 0.0], [0, 0, 0.0, 0.0]])
              for k in ("convention", "sticking", "coin")}
     previous_obs = 0
     for t in range(steps):
@@ -106,6 +108,8 @@ def simulate(N, steps, seed):
             s["err"] += (p - o) ** 2
             s["by_obs"][previous_obs][0] += 1
             s["by_obs"][previous_obs][1] += o
+            s["by_obs"][previous_obs][2] += p
+            s["by_obs"][previous_obs][3] += p * p
             key = (drawer, handle)
             if key in last and t - last[key][0] <= window:
                 i = 0 if last[key][1] else 2
@@ -177,13 +181,27 @@ for k in range(1, 201):
 require("persistence formula matches the two-state chain for k up to 200", ok)
 
 print("E0 item 7: the verdict statistics, by kind of drawer")
+# Predictable residual. At the reference setting a head reads the
+# current observation, the outcome of the previous step's pull. It
+# answers with the host's reliability given that observation, and
+# share = D / (D + the filter's squared error). The closed form above
+# is for a constant answer. The observation moves the answer only for
+# a sticking drawer, and little: it matters when the previous pull was
+# of the same drawer, one step in N.
 for kind, doc_share in (("convention", 0.86), ("sticking", 0.31),
                         ("coin", 0.0)):
-    show(f"share that history explains, {kind}", c[kind]["share"], doc_share,
-         places=2)
+    s = sim[kind]
+    d_obs = 0.0
+    for n_o, opened, sum_p, sum_pp in s["by_obs"]:
+        answer = opened / n_o
+        d_obs += sum_pp - 2 * answer * sum_p + n_o * answer * answer
+    d_obs /= s["n"]
+    share = d_obs / (d_obs + s["err"] / s["n"])
+    show(f"share that history explains, {kind}", share, doc_share, tol=0.01)
+    show(f"the same for a constant answer, closed form, {kind}",
+         c[kind]["share"], doc_share, places=2)
     require(f"predictable residual {'fires' if doc_share else 'silent'}"
-            f" for {kind} (share 0.1)", (c[kind]["share"] >= 0.1)
-            == bool(doc_share))
+            f" for {kind} (share 0.1)", (share >= 0.1) == bool(doc_share))
 # Local consistency, window of 2N steps: among activations of a host
 # whose previous activation was at most 2N steps earlier and succeeded,
 # the share that succeed, against the host's reliability.
@@ -207,6 +225,11 @@ for kind in ("convention", "sticking", "coin"):
     show(f"largest ratio by the current observation, {kind}", ratio)
     require(f"exhausted context fires for {kind} (ratio 1.2)",
             0.1 <= rel <= 0.9 and ratio < 1.2)
+
+print("E2 Q1: the arrival threshold, 5% of the no-history D at each size")
+for N, doc in ((16, 0.0063), (64, 0.0064), (256, 0.0064)):
+    show(f"threshold at {N} drawers",
+         0.05 * closed_forms(N)["overall"]["d_const"], doc, places=4)
 
 print("E2: hidden causes and parameter counts")
 for N, doc in ((16, 6), (64, 24), (256, 96)):

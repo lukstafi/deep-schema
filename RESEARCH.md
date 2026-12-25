@@ -278,9 +278,10 @@ fixed, as after a float, an item's own next value is a linear function
 of what the heads already read. A question about that value leaves no
 residual however poor the item is.
 
-On float/reset the exact filter needs a chain of four. The share that
-history explains after the first item is about 1%, so the reference
-threshold stops at one. Whether a longer chain is ever worth its items
+On float/reset the exact filter needs a chain of four. After the
+first item, history explains about 1% of the error on the longer
+question "float, then reset", so the reference threshold stops at
+one. Whether a longer chain is ever worth its items
 is part of Q2.
 
 ### State: constructed or trained
