@@ -10,11 +10,14 @@ type t =
       observer : 's Exact.observer;
       dim : int;
       features : 's -> float array;
+      constant : float -> float array;
+          (** the weights with which a head answers the given value in every state *)
     }
       -> t
 
 let name (Context c) = c.name
 let dim (Context c) = c.dim
+let constant (Context c) = c.constant
 let one_hot n i = Array.init n (fun j -> if j = i then 1.0 else 0.0)
 
 (** The current observation, as one of two cells. Observations are 0 or 1. *)
@@ -25,6 +28,7 @@ let observation =
       observer = Exact.last_observation;
       dim = 2;
       features = one_hot 2;
+      constant = Array.make 2;
     }
 
 (** One cell for each pair of current observation and previous action. *)
@@ -39,6 +43,7 @@ let observation_and_action (w : World.t) =
         (function
         | obs, Some action -> one_hot (2 * n) ((obs * n) + action)
         | _, None -> Array.make (2 * n) 0.0);
+      constant = Array.make (2 * n);
     }
 
 (** The current observation and the previous action as features that a linear head adds
@@ -59,6 +64,10 @@ let observation_plus_action (w : World.t) =
       features =
         (fun (obs, action) ->
           Array.append [| 1.0; float_of_int obs |] (indicators action));
+      (* Only the constant feature carries the answer: every feature set to it would add
+         up to more wherever two are active. *)
+      constant =
+        (fun answer -> Array.init (2 + (n - 1)) (fun i -> if i = 0 then answer else 0.0));
     }
 
 (** A context being stepped along a stream. *)

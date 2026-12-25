@@ -31,6 +31,7 @@ for seed in seeds:
     for arm in manifest["arms"]:
         key = (arm["reads"], arm["question"], arm["lambda"], arm["step_size"])
         actions = list(arm["d_last_half_by_first_action"])
+        arm["seed"] = manifest["seed"]
         arms.setdefault(key, []).append(arm)
         settles[key] = arm
         rows.append([manifest["seed"], manifest["stream_digest_md5"], *key,
@@ -50,17 +51,46 @@ if seeds_csv:
         out.writerows(rows)
 
 
+def finite(value):
+    """A run writes a number that does not exist as null."""
+    return isinstance(value, (int, float)) and math.isfinite(value)
+
+
+missing = []   # (seed, head, figure) for each figure a run could not give
+
+
+def column(key, records, figure, read):
+    """The finite values of one figure over seeds, noting the others."""
+    values = []
+    for r in records:
+        v = read(r)
+        if finite(v):
+            values.append(v)
+        else:
+            missing.append((r["seed"], " | ".join(map(str, key)), figure))
+    return values
+
+
 def stats(values):
-    """Mean and its standard error, or None where one seed leaves no spread."""
+    """Mean and its standard error; None for each where there is no value,
+    and for the error where one seed leaves no spread."""
     n = len(values)
+    if n == 0:
+        return None, None
     mean = sum(values) / n
     if n < 2:
         return mean, None
     return mean, math.sqrt(sum((v - mean) ** 2 for v in values) / (n - 1) / n)
 
 
+def number(value, width, digits):
+    return (f"{value:{width}.{digits}f}" if value is not None
+            else f"{'-':>{width}s}")
+
+
 def in_se(mean, se, target):
-    return f"{(mean - target) / se:+7.1f}" if se else f"{'-':>7s}"
+    return (f"{(mean - target) / se:+7.1f}" if mean is not None and se
+            else f"{'-':>7s}")
 
 
 def se_text(se):
@@ -76,15 +106,17 @@ head = f"{'head reads':40s} {'question':16s} {'λ':4s} {'step':16s}"
 print(f"{world}: E1 with the questions given, {len(seeds)} seeds, the last "
       "half of each run")
 print()
-print("D, the mean over first actions. n counts the seeds; se is the standard")
-print("error of the mean; settles is the D of the weights the head should")
-print("settle at, from the kernel; the last column is the mean's distance from")
-print("it in standard errors.")
+print("D, the mean over first actions. n counts the seeds that gave a figure;")
+print("se is the standard error of the mean; settles is the D of the weights")
+print("the head should settle at, from the kernel; the last column is the")
+print("mean's distance from it in standard errors. A dash marks what cannot be")
+print("computed.")
 print(f"{head} {'n':>3s} {'mean':>8s} {'se':>8s} {'settles':>8s} {'in se':>7s}")
 for key, records in arms.items():
-    mean, se = stats([r["d_last_half"] for r in records])
+    values = column(key, records, "D", lambda r: r["d_last_half"])
+    mean, se = stats(values)
     target = settles[key]["d_settles"]
-    print(f"{label(key)} {len(records):3d} {mean:8.5f} {se_text(se)} "
+    print(f"{label(key)} {len(values):3d} {number(mean, 8, 5)} {se_text(se)} "
           f"{target:8.5f} {in_se(mean, se, target)}")
 
 print()
@@ -93,8 +125,10 @@ print(f"{head} " + " ".join(f"{a:>8s} {'settles':>8s}" for a in actions))
 for key, records in arms.items():
     cells = []
     for a in actions:
-        mean, _ = stats([r["d_last_half_by_first_action"][a] for r in records])
-        cells.append(f"{mean:8.5f} "
+        mean, _ = stats(column(
+            key, records, "D after " + a,
+            lambda r, a=a: r["d_last_half_by_first_action"][a]))
+        cells.append(f"{number(mean, 8, 5)} "
                      f"{settles[key]['d_settles_by_first_action'][a]:8.5f}")
     print(f"{label(key)} " + " ".join(cells))
 
@@ -106,19 +140,42 @@ print(f"{'head reads':40s} {'step':16s} {'wrong':>8s} {'se':>8s} "
 for key, records in arms.items():
     if "wrong_last_half" not in records[0]:
         continue
-    mean, se = stats([r["wrong_last_half"] for r in records])
-    loss, _ = stats([r["log_loss_last_half"] for r in records])
+    mean, se = stats(column(key, records, "wrong calls",
+                            lambda r: r["wrong_last_half"]))
+    loss, _ = stats(column(key, records, "log loss",
+                           lambda r: r["log_loss_last_half"]))
     target = settles[key]["wrong_settles"]
-    print(f"{key[0]:40s} {key[3]:16s} {mean:8.4f} {se_text(se)} "
-          f"{target:8.4f} {in_se(mean, se, target)} {loss:9.4f}")
+    print(f"{key[0]:40s} {key[3]:16s} {number(mean, 8, 4)} {se_text(se)} "
+          f"{target:8.4f} {in_se(mean, se, target)} {number(loss, 9, 4)}")
 
 print()
-outside = max(r["outside_last_half"] for rs in arms.values() for r in rs)
-excess = max(r["excess_last_half"] for rs in arms.values() for r in rs)
+
+
+def largest(figure, field):
+    """The largest value of a monitor over heads and seeds, and where."""
+    best = None
+    for key, records in arms.items():
+        for v, r in zip(column(key, records, figure, lambda r: r[field]),
+                        records):
+            if best is None or v > best[0]:
+                best = (v, key)
+    return best
+
+
+print("Answers are linear and can leave the unit interval. Over all first")
+print("actions of a head, in one seed:")
+for figure, field, digits in (("share outside", "outside_last_half", 4),
+                              ("mean distance outside", "excess_last_half", 5)):
+    best = largest(figure, field)
+    if best:
+        reads, question, lam, step = best[1]
+        print(f"  largest {figure}: {best[0]:.{digits}f}, for the head that "
+              f"reads the {reads}, on \"{question}\", λ = {lam:g}, step {step}")
 refused = sum(r["refused"] for rs in arms.values() for r in rs)
-print("Answers are linear and can leave the unit interval. Where the exact")
-print("answer is 0 or 1, any noise puts about half of them outside.")
-print(f"Largest share outside in any head and seed: {outside:.4f}")
-print(f"Largest mean distance outside in any head and seed: {excess:.5f}")
 print(f"Answers refused for want of support, over all heads and seeds: "
       f"{refused}")
+if missing:
+    print()
+    print("Figures a run could not give, left out of the means above:")
+    for seed, head, figure in sorted(set(missing)):
+        print(f"  seed {seed}: {figure} of {head}")

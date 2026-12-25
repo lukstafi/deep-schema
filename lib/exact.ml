@@ -36,8 +36,10 @@ let filter w =
   { init = Filter.prior w; next = (fun b ~action ~obs -> Filter.update w b ~action ~obs) }
 
 (** For each observer state reached after [steps] steps, the joint probability of that
-    state with each hidden state. Observer states are compared structurally. *)
-let joint w observer ~steps : ('s * Q.t array) list =
+    state with each hidden state. Observer states are compared structurally. With [limit],
+    raises [Invalid_argument] as soon as any step would hold more observer states than
+    that, before they are built. *)
+let joint ?limit w observer ~steps : ('s * Q.t array) list =
   let n = w.World.n_states in
   let current = ref [ (observer.init, World.stationary w) ] in
   for _ = 1 to steps do
@@ -55,6 +57,10 @@ let joint w observer ~steps : ('s * Q.t array) list =
                 match Hashtbl.find_opt table seen' with
                 | Some t -> t
                 | None ->
+                    (match limit with
+                    | Some most when Hashtbl.length table >= most ->
+                        invalid_arg "Exact.joint: more observer states than the limit"
+                    | _ -> ());
                     let t = Array.make n Q.zero in
                     Hashtbl.add table seen' t;
                     t
@@ -176,7 +182,8 @@ let question_rows w observer (q : Question.t) ~action ~depth ~steps =
     The head reads [features] of the observer's state, crossed with the action as in
     {!Bank}. The expectation is taken by carrying the trace in the observer, so it is
     exact when the trace takes finitely many values, as it does for a question that the
-    target policy ends within a few steps. [limit] bounds the situations enumerated.
+    target policy ends within a few steps. [limit] bounds the situations held at any step
+    of the enumeration, which stops with [Invalid_argument] when it is passed.
 
     A feature that is never active is left at zero. Raises [Invalid_argument] when the
     remaining equations do not fix the weights. *)
@@ -213,9 +220,7 @@ let settles (w : World.t) observer ~features ~dim (q : Question.t) ~lambda ~step
             Q.to_float (q.continues ~action ~obs) ));
     }
   in
-  let situations = joint w tracing ~steps in
-  if List.length situations > limit then
-    invalid_arg "Exact.settles: the trace takes too many values to enumerate";
+  let situations = joint ~limit w tracing ~steps in
   let a = Array.make_matrix size size 0.0 and b = Array.make size 0.0 in
   let used = Array.make size false in
   List.iter

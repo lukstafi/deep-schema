@@ -38,25 +38,49 @@ type t = {
   mutable updates : int;
   visits : int array;  (** for each feature, the updates in which it was active *)
   seen : int array;  (** for each action, the logged steps that took it *)
-  continued : bool array;
-      (** for each action, whether the question ever went on after it *)
+  may_continue : bool array;
+      (** for each action, whether the question can go on after it: whether some outcome
+          the kernel allows from some state has a continuation above zero *)
 }
 
-let create (w : World.t) question ~dim ~lambda ~rule ?(initial_answer = 0.0) () =
+(** [initial] gives the starting weights of one action's block, the same for every action:
+    {!Context.constant} for a head that should start at one answer everywhere. Zero when
+    absent. *)
+let create (w : World.t) (question : Question.t) ~dim ~lambda ~rule ?initial () =
   let n_actions = World.n_actions w in
+  let gq = Gq.create ~theta:0.0 (dim * n_actions) in
+  Option.iter
+    (fun block ->
+      if Array.length block <> dim then
+        invalid_arg "Bank.create: the initial weights must be one for each feature";
+      for action = 0 to n_actions - 1 do
+        Array.blit block 0 gq.theta (action * dim) dim
+      done)
+    initial;
+  let may_continue =
+    Array.init n_actions (fun action ->
+        List.exists
+          (fun state ->
+            List.exists
+              (fun (_, obs, p) ->
+                (not (Q.equal p Q.zero))
+                && not (Q.equal (question.continues ~action ~obs) Q.zero))
+              (w.kernel state action))
+          (List.init w.n_states Fun.id))
+  in
   {
     question;
     n_actions;
     dim;
     lambda;
     rule;
-    gq = Gq.create ~theta:initial_answer (dim * n_actions);
+    gq;
     target = Array.map Q.to_float question.target;
     gamma_previous = 0.0;
     updates = 0;
     visits = Array.make (dim * n_actions) 0;
     seen = Array.make n_actions 0;
-    continued = Array.make n_actions false;
+    may_continue;
   }
 
 (** The context's features placed in the block of [action]. *)
@@ -103,18 +127,18 @@ let learn h ~context ~action ~behaviour ~obs ~next_context =
     (Gq.update_each h.gq ~x ~x_next ~c ~gamma_next ~lambda:h.lambda ~alpha:step
        ~alpha_w:step);
   h.gamma_previous <- gamma_next;
-  h.seen.(action) <- h.seen.(action) + 1;
-  if gamma_next <> 0.0 then h.continued.(action) <- true
+  h.seen.(action) <- h.seen.(action) + 1
 
 (** Whether the log supports the question for the first action [action]: the log must hold
-    at least [at_least] steps that took it, and, if the question goes on after it, as many
-    steps for every action the target policy would then take. Otherwise the actions the
-    log lacks are returned. *)
+    at least [at_least] steps that took it, and, if the question can go on after it, as
+    many steps for every action the target policy would then take. Whether it can go on is
+    read from the kernel and not from the log, so a continuation the log happens not to
+    show still counts. Otherwise the actions the log lacks are returned. *)
 let support h ~action ~at_least =
   let lacking a = h.seen.(a) < at_least in
   let missing =
     if lacking action then [ action ]
-    else if h.continued.(action) then
+    else if h.may_continue.(action) then
       List.filter
         (fun a -> h.target.(a) > 0.0 && lacking a)
         (List.init h.n_actions Fun.id)

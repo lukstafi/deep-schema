@@ -123,7 +123,8 @@ let () =
                       one_step;
                       head =
                         Bank.create world question ~dim:c.dim ~lambda ~rule
-                          ~initial_answer:0.5 ();
+                          ~initial:(Context.constant context 0.5)
+                          ();
                       live = None;
                       tally = Tally.create ~columns ~steps ~block;
                       settled;

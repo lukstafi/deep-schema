@@ -16,12 +16,15 @@ type t = {
   target : Q.t array;  (** the probability the target policy gives each action *)
 }
 
+(** 1 when the observation is 1 and 0 otherwise, whatever else a world can show. *)
+let shows_one obs = if obs = 1 then Q.one else Q.zero
+
 (** "Take this action, see 1." It stops after one step, so the target policy never acts.
 *)
 let one_step (w : World.t) =
   {
     name = "see 1";
-    cumulant = (fun ~action:_ ~obs -> Q.of_int obs);
+    cumulant = (fun ~action:_ ~obs -> shows_one obs);
     continues = (fun ~action:_ ~obs:_ -> Q.zero);
     target = w.policy;
   }
@@ -31,7 +34,7 @@ let one_step (w : World.t) =
 let then_take (w : World.t) ~follow =
   {
     name = Printf.sprintf "then %s, see 1" w.actions.(follow);
-    cumulant = (fun ~action ~obs -> if action = follow then Q.of_int obs else Q.zero);
+    cumulant = (fun ~action ~obs -> if action = follow then shows_one obs else Q.zero);
     continues = (fun ~action ~obs:_ -> if action = follow then Q.zero else Q.one);
     target =
       Array.init (World.n_actions w) (fun a -> if a = follow then Q.one else Q.zero);

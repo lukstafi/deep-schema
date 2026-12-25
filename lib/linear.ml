@@ -58,10 +58,13 @@ let least_squares ~rows ~weights ~targets =
   score rows weights targets;
   (!residual, coef)
 
-(** The [x] with [a x = b], by elimination with pivoting. Raises [Invalid_argument] when
-    the system does not fix [x]. *)
+(** The [x] with [a x = b], by elimination with pivoting. [a] must be square, with as many
+    rows as [b] has entries. Raises [Invalid_argument] otherwise, and when the system does
+    not fix [x]. *)
 let solve (a : float array array) (b : float array) =
   let n = Array.length b in
+  if Array.length a <> n || Array.exists (fun row -> Array.length row <> n) a then
+    invalid_arg "Linear.solve: the matrix must be square and match the right-hand side";
   let m = Array.mapi (fun i row -> Array.append row [| b.(i) |]) a in
   let scale =
     Array.fold_left

@@ -79,7 +79,7 @@ let by_hand () =
      wf = 0.1 + 0.1 (-0.05 - 0.1) = 0.085. *)
   let run lambda =
     let h =
-      Bank.create fr then_reset ~dim:1 ~lambda ~rule:(Constant 0.1) ~initial_answer:0.5 ()
+      Bank.create fr then_reset ~dim:1 ~lambda ~rule:(Constant 0.1) ~initial:[| 0.5 |] ()
     in
     let c = [| 1.0 |] in
     let step action obs =
@@ -104,8 +104,8 @@ let by_hand () =
     && near h.gq.w.(r) 0.05
     && h.gq.e.(f) = 1.0
     && h.gq.e.(r) = 0.0);
-  require "the head counted what the log showed"
-    (h.seen.(f) = 2 && h.seen.(r) = 1 && h.continued.(f) && not h.continued.(r));
+  require "the head counted what the log showed, and knows where the question goes on"
+    (h.seen.(f) = 2 && h.seen.(r) = 1 && h.may_continue.(f) && not h.may_continue.(r));
   (* λ = 0: nothing is inherited, so the reset trains its own answer alone. The float's
      answer then moves toward the reset's by bootstrapping: δ = 0.55 - 0.5 = 0.05. The
      correction term is zero while w is zero along the trace. *)
@@ -340,6 +340,72 @@ let settling () =
   require "so on the two-step answer λ = 0 settles further from the filter than λ = 1"
     ((d zero).(f) > (d one).(f) +. 1e-6 && near ~within:1e-9 (d zero).(r) (d one).(r))
 
+let guards () =
+  print_endline "Starting weights and guards";
+  (* A head started at 0.5 answers 0.5 wherever the world can take it, whether its
+     features are cells or are added up. *)
+  let starts_at (w : World.t) (Context.Context c) =
+    let start = c.constant 0.5 in
+    List.for_all
+      (fun (seen, _) ->
+        let x = c.features seen in
+        let answer = ref 0.0 in
+        Array.iteri (fun i v -> answer := !answer +. (start.(i) *. v)) x;
+        near !answer 0.5)
+      (Exact.joint w c.observer ~steps:6)
+  in
+  require "a head started at 0.5 answers 0.5 in every situation, in each context"
+    (List.for_all
+       (fun (w : World.t) ->
+         starts_at w Context.observation
+         && starts_at w (Context.observation_and_action w)
+         && starts_at w (Context.observation_plus_action w))
+       [ fr; Flip.world ]);
+  let h =
+    Bank.create Flip.world then_left ~dim:4 ~lambda:0.0 ~rule:(Constant 0.1)
+      ~initial:(Context.constant (Context.observation_plus_action Flip.world) 0.5)
+      ()
+  in
+  require "and the bank gives each action's block those weights"
+    (Bank.answer h [| 1.0; 1.0; 1.0; 0.0 |] ~action:Flip.stay = 0.5);
+  (* Support is read from what the question can do. This one goes on after a reset that
+     shows 1, and then floats. A log of thirty resets that all showed 0 has never seen it
+     go on, and still cannot answer it without a float. *)
+  let f = Float_reset.float and r = Float_reset.reset in
+  let question : Question.t =
+    {
+      name = "after a reset that shows 1, does a float show 1";
+      cumulant =
+        (fun ~action ~obs -> if action = f then Question.shows_one obs else Q.zero);
+      continues = (fun ~action ~obs -> if action = r && obs = 1 then Q.one else Q.zero);
+      target = [| Q.one; Q.zero |];
+    }
+  in
+  let h = Bank.create fr question ~dim:1 ~lambda:0.0 ~rule:(Constant 0.1) () in
+  for _ = 1 to 30 do
+    Bank.learn h ~context:[| 1.0 |] ~action:r ~behaviour:1.0 ~obs:0
+      ~next_context:[| 1.0 |]
+  done;
+  require "a continuation the log never showed still needs its support"
+    (Bank.ask h [| 1.0 |] ~action:r ~at_least:30 = Refused [ f ]);
+  require "\"see 1\" counts an observation of 1 and nothing else"
+    (let q = Question.one_step fr and t = Question.then_take fr ~follow:r in
+     Q.equal (q.cumulant ~action:r ~obs:2) Q.zero
+     && Q.equal (q.cumulant ~action:r ~obs:1) Q.one
+     && Q.equal (t.cumulant ~action:r ~obs:2) Q.zero);
+  let refused f = match f () with _ -> false | exception Invalid_argument _ -> true in
+  let all = List.length (Exact.joint fr (Exact.filter fr) ~steps:12) in
+  require "the enumeration stops at its limit, and not below it"
+    (refused (fun () -> Exact.joint ~limit:(all - 1) fr (Exact.filter fr) ~steps:12)
+    && List.length (Exact.joint ~limit:all fr (Exact.filter fr) ~steps:12) = all);
+  require "a linear system is solved"
+    (let x = Linear.solve [| [| 2.0; 1.0 |]; [| 1.0; 3.0 |] |] [| 5.0; 10.0 |] in
+     near x.(0) 1.0 && near x.(1) 3.0);
+  require "one that is not square, or does not fix its unknowns, is refused"
+    (refused (fun () -> Linear.solve [| [| 1.0; 2.0 |] |] [| 3.0 |])
+    && refused (fun () ->
+        Linear.solve [| [| 1.0; 2.0 |]; [| 2.0; 4.0 |] |] [| 1.0; 2.0 |]))
+
 let agrees () =
   print_endline "The float statistics agree with the exact ones";
   (* A one-step head over cells settles at the best answer for each cell, so its D and
@@ -397,4 +463,5 @@ let () =
   running_mean ();
   settling ();
   agrees ();
+  guards ();
   finish ()
