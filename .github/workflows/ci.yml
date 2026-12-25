@@ -1,0 +1,26 @@
+name: ci
+
+# Exact checks only: arithmetic, enumeration and closed forms on the
+# worlds and their filters. No run with a learner belongs here.
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Reference scripts
+        run: python3 reference/check_all.py
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5
+      - name: Dependencies
+        run: opam install . --deps-only --with-test
+      - name: Build
+        run: opam exec -- dune build
+      - name: Tests
+        run: opam exec -- dune runtest

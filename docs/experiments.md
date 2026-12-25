@@ -24,7 +24,8 @@ the latter.
 Each item is a test for M0 or M1. A run that departs from one of these
 has found a bug in the world, the filter or this page. The scripts in
 [reference/](../reference/README.md) compute each number from its
-definition and compare it with the value printed here.
+definition and compare it with the value printed here. For items 3 and
+4 the OCaml worlds do the same under `dune runtest`.
 
 1. **One update.** For a scalar terminal step let x=1, θ=0.2, w=0.1,
    old trace zero, c=1, α=0.1 and α_w=0.2. Then δ=0.8, the new θ is

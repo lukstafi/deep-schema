@@ -7,10 +7,12 @@ a quarter are coins. Behaviour is uniform over the actions.
 The figures come twice: from closed forms, for any size, and from a
 step-by-step simulation of the world with its exact filter at 16
 drawers, which shares no formula with the closed forms except the
-filter's own.
+filter's own. The simulation is a seeded run compared within a
+tolerance, so it is asked for and not run by default.
 
-Run: python3 reference/workshop.py            (about ten seconds)
-     python3 reference/workshop.py --steps 3000000
+Run: python3 reference/workshop.py
+     python3 reference/workshop.py --simulate
+     python3 reference/workshop.py --simulate --steps 3000000
 """
 
 import argparse
@@ -133,6 +135,9 @@ def simulate(N, steps, seed):
 parser = argparse.ArgumentParser()
 parser.add_argument("--steps", type=int, default=600_000)
 parser.add_argument("--seed", type=int, default=2)
+parser.add_argument("--simulate", action="store_true",
+                    help="also run the simulation and the checks that "
+                         "depend on it")
 args = parser.parse_args()
 
 print("E0 item 5: the workshop at 16 drawers, closed forms")
@@ -149,19 +154,20 @@ show("squared error with no history, overall", c["overall"]["const_err"],
      0.25, places=2)
 show("D with no history, overall", c["overall"]["d_const"], 0.127, places=3)
 
-print("The same from a step-by-step simulation "
-      f"({args.steps} steps, seed {args.seed})")
-sim = simulate(16, args.steps, args.seed)
-total = sum(s["n"] for s in sim.values())
-for kind in ("convention", "sticking", "coin"):
-    s = sim[kind]
-    show(f"reliability, {kind}", s["opened"] / s["n"], c[kind]["rel"],
-         tol=0.01, ref="closed form")
-    show(f"filter squared error, {kind}", s["err"] / s["n"], c[kind]["err"],
+if args.simulate:
+    print("The same from a step-by-step simulation "
+          f"({args.steps} steps, seed {args.seed})")
+    sim = simulate(16, args.steps, args.seed)
+    total = sum(s["n"] for s in sim.values())
+    for kind in ("convention", "sticking", "coin"):
+        s = sim[kind]
+        show(f"reliability, {kind}", s["opened"] / s["n"], c[kind]["rel"],
+             tol=0.01, ref="closed form")
+        show(f"filter squared error, {kind}", s["err"] / s["n"],
+             c[kind]["err"], tol=0.005, ref="closed form")
+    show("filter squared error, overall",
+         sum(s["err"] for s in sim.values()) / total, c["overall"]["err"],
          tol=0.005, ref="closed form")
-show("filter squared error, overall",
-     sum(s["err"] for s in sim.values()) / total, c["overall"]["err"],
-     tol=0.005, ref="closed form")
 
 print("E0 item 5: the larger sizes")
 for N in (64, 256):
@@ -180,51 +186,57 @@ for k in range(1, 201):
     ok = ok and abs(same - 0.5 * (1 + (1 - 2 * h) ** k)) < 1e-12
 require("persistence formula matches the two-state chain for k up to 200", ok)
 
-print("E0 item 7: the verdict statistics, by kind of drawer")
-# Predictable residual. At the reference setting a head reads the
-# current observation, the outcome of the previous step's pull. It
-# answers with the host's reliability given that observation, and
-# share = D / (D + the filter's squared error). The closed form above
-# is for a constant answer. The observation moves the answer only for
-# a sticking drawer, and little: it matters when the previous pull was
-# of the same drawer, one step in N.
-for kind, doc_share in (("convention", 0.86), ("sticking", 0.31),
-                        ("coin", 0.0)):
-    s = sim[kind]
-    d_obs = 0.0
-    for n_o, opened, sum_p, sum_pp in s["by_obs"]:
-        answer = opened / n_o
-        d_obs += sum_pp - 2 * answer * sum_p + n_o * answer * answer
-    d_obs /= s["n"]
-    share = d_obs / (d_obs + s["err"] / s["n"])
-    show(f"share that history explains, {kind}", share, doc_share, tol=0.01)
-    show(f"the same for a constant answer, closed form, {kind}",
-         c[kind]["share"], doc_share, places=2)
-    require(f"predictable residual {'fires' if doc_share else 'silent'}"
-            f" for {kind} (share 0.1)", (share >= 0.1) == bool(doc_share))
-# Local consistency, window of 2N steps: among activations of a host
-# whose previous activation was at most 2N steps earlier and succeeded,
-# the share that succeed, against the host's reliability.
-fires = {"convention": True, "sticking": False, "coin": False}
-for kind in ("convention", "sticking", "coin"):
-    s = sim[kind]
-    after = s["after"][1] / s["after"][0]
-    rel = s["opened"] / s["n"]
-    show(f"success soon after a success, {kind}", after)
-    require(f"local consistency {'fires' if fires[kind] else 'silent'}"
-            f" for {kind} (margin 0.2)", (after - rel >= 0.2) == fires[kind])
-after_stick = sim["sticking"]["after"][1] / sim["sticking"]["after"][0]
-require("a sticking drawer is less likely to open soon after a success",
-        after_stick < sim["sticking"]["opened"] / sim["sticking"]["n"])
-# Exhausted context: reliability given the current observation, which
-# is the outcome of the previous step's pull, whatever drawer it was.
-for kind in ("convention", "sticking", "coin"):
-    s = sim[kind]
-    rel = s["opened"] / s["n"]
-    ratio = max(s["by_obs"][o][1] / s["by_obs"][o][0] for o in (0, 1)) / rel
-    show(f"largest ratio by the current observation, {kind}", ratio)
-    require(f"exhausted context fires for {kind} (ratio 1.2)",
-            0.1 <= rel <= 0.9 and ratio < 1.2)
+SHARES = (("convention", 0.86), ("sticking", 0.31), ("coin", 0.0))
+print("E0 item 7: the share that history explains, for a constant answer")
+for kind, doc_share in SHARES:
+    show(f"closed form, {kind}", c[kind]["share"], doc_share, places=2)
+
+if args.simulate:
+    print("E0 item 7: the verdict statistics, by kind of drawer")
+    # Predictable residual. At the reference setting a head reads the
+    # current observation, the outcome of the previous step's pull. It
+    # answers with the host's reliability given that observation, and
+    # share = D / (D + the filter's squared error). The closed form above
+    # is for a constant answer. The observation moves the answer only for
+    # a sticking drawer, and little: it matters when the previous pull was
+    # of the same drawer, one step in N.
+    for kind, doc_share in SHARES:
+        s = sim[kind]
+        d_obs = 0.0
+        for n_o, opened, sum_p, sum_pp in s["by_obs"]:
+            answer = opened / n_o
+            d_obs += sum_pp - 2 * answer * sum_p + n_o * answer * answer
+        d_obs /= s["n"]
+        share = d_obs / (d_obs + s["err"] / s["n"])
+        show(f"share that history explains, {kind}", share, doc_share,
+             tol=0.01)
+        require(f"predictable residual {'fires' if doc_share else 'silent'}"
+                f" for {kind} (share 0.1)", (share >= 0.1) == bool(doc_share))
+    # Local consistency, window of 2N steps: among activations of a host
+    # whose previous activation was at most 2N steps earlier and succeeded,
+    # the share that succeed, against the host's reliability.
+    fires = {"convention": True, "sticking": False, "coin": False}
+    for kind in ("convention", "sticking", "coin"):
+        s = sim[kind]
+        after = s["after"][1] / s["after"][0]
+        rel = s["opened"] / s["n"]
+        show(f"success soon after a success, {kind}", after)
+        require(f"local consistency {'fires' if fires[kind] else 'silent'}"
+                f" for {kind} (margin 0.2)",
+                (after - rel >= 0.2) == fires[kind])
+    after_stick = sim["sticking"]["after"][1] / sim["sticking"]["after"][0]
+    require("a sticking drawer is less likely to open soon after a success",
+            after_stick < sim["sticking"]["opened"] / sim["sticking"]["n"])
+    # Exhausted context: reliability given the current observation, which
+    # is the outcome of the previous step's pull, whatever drawer it was.
+    for kind in ("convention", "sticking", "coin"):
+        s = sim[kind]
+        rel = s["opened"] / s["n"]
+        ratio = max(s["by_obs"][o][1] / s["by_obs"][o][0]
+                    for o in (0, 1)) / rel
+        show(f"largest ratio by the current observation, {kind}", ratio)
+        require(f"exhausted context fires for {kind} (ratio 1.2)",
+                0.1 <= rel <= 0.9 and ratio < 1.2)
 
 print("E2 Q1: the arrival threshold, 5% of the no-history D at each size")
 for N, doc in ((16, 0.0063), (64, 0.0064), (256, 0.0064)):

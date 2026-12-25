@@ -1,13 +1,52 @@
 """Shared reporting for the reference scripts.
 
-Each script computes a number from its definition and passes it to
-`show` with the value the documents quote. A mismatch is printed and
-makes the script exit with status 1.
+Each script computes a number from its definition and compares it with
+the value the documents quote. A mismatch is printed and makes the
+script exit with status 1. `check` takes the documented value from
+expected.txt, which the OCaml tests read too. `show` takes it as an
+argument, for the scripts whose worlds have no OCaml counterpart yet.
 """
 
+import os
 import sys
+from fractions import Fraction
 
 _failures = []
+_expected = None
+
+
+def expected(key):
+    """The value the documents quote for `key`, as written in
+    expected.txt, with the difference its notation allows: an integer
+    or a fraction is exact, a decimal is good to half a unit in its
+    last printed place."""
+    global _expected
+    if _expected is None:
+        _expected = {}
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "expected.txt")) as f:
+            for line in f:
+                line = line.split("#")[0].strip()
+                if line:
+                    name, text = (part.strip() for part in line.split("="))
+                    _expected[name] = text
+    text = _expected[key]
+    tol = 1e-12
+    if "." in text:
+        tol += 0.5 * 10.0 ** (-len(text.split(".")[1]))
+    return text, Fraction(text), tol
+
+
+def check(label, value, key):
+    """Print `value` and compare it with the documented value for `key`."""
+    text, documented, tol = expected(key)
+    value = float(value)
+    ok = abs(value - float(documented)) <= tol
+    print(f"  {label}: {value:.6g}   documented {text}   "
+          f"{'ok' if ok else 'MISMATCH'}")
+    if not ok:
+        _failures.append(label)
+    return value
 
 
 def show(label, value, documented=None, places=None, tol=None,

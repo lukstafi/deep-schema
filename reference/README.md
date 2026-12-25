@@ -12,24 +12,55 @@ standard library.
 python3 reference/check_all.py
 ```
 
+That runs the exact checks: arithmetic, enumeration and closed forms,
+with no seed and no tolerance of their own. Continuous integration runs
+the same command. The workshop simulation is a seeded run compared
+within a tolerance, so it is asked for:
+
+```bash
+python3 reference/check_all.py --simulate
+```
+
 | Script | Covers | How |
 |---|---|---|
 | `gq_door.py` | E0 items 1 and 2: one GQ(λ) update, the door | arithmetic |
 | `flip.py` | E0 item 3, and the flip row of item 7 | exact enumeration |
 | `float_reset.py` | E0 item 4, and the float/reset row of item 7 | exact fractions, sums cut below 2^-300 |
-| `workshop.py` | E0 item 5, the three drawer rows of item 7, the counts in E2 | closed forms, and a simulation at 16 drawers |
+| `workshop.py` | E0 item 5 and the counts in E2; with `--simulate`, the three drawer rows of item 7 | closed forms; a simulation at 16 drawers when asked |
 | `drawer_game.py` | E0 item 6 and the oracle values of E3 | exact enumeration |
 | `pilot_chain.py` | the pilot figure of 0.0018 in the research plan | one seeded run, not checked |
 
 `check_all.py` runs the first five. `pilot_chain.py` is kept apart: it
 reproduces a single exploratory run and asserts nothing.
 
+## The same numbers from the OCaml worlds
+
+Milestone M0 builds each world in OCaml with its exact filter. The
+tests in [test/](../test/test_worlds.ml) compute the numbers again from
+that code and compare them with the same documented values:
+
+```bash
+dune runtest
+```
+
+So far that covers flip and float/reset, E0 items 3 and 4. The two
+derivations share no code. The scripts here use what is known about
+each world, such as the count of floats since the last reset. The OCaml
+tests use only the world's kernel: they solve for the stationary
+distribution and enumerate what an observer can have seen.
+
+[expected.txt](expected.txt) holds the documented values for those two
+worlds, and both sides read it. A fraction or an integer there must be
+matched exactly, and a decimal to half a unit in its last printed
+place. The scripts for the worlds that have no OCaml counterpart yet
+still carry their documented values in their own text.
+
 ## What the scripts settle and what they do not
 
-They are a second derivation, independent of the OCaml worlds that
-milestone M0 will build. When those worlds exist, both must print the
-same values. Until then these scripts are the only executable form of
-E0.
+They are a second derivation, independent of the OCaml worlds. Where a
+world exists in both, both must reproduce the same documented values.
+For the workshop, the drawer game and the single update they are still
+the only executable form of E0.
 
 Three kinds of figure in the documents are outside their reach.
 
@@ -46,6 +77,7 @@ Three kinds of figure in the documents are outside their reach.
   the simulation, beside a closed form for a constant answer.
 
 A documented value is written twice, once in the documents and once in
-a script. Change both together. A script that fails after an edit to
-the documents has found a disagreement between a number and the
-sentence that defines it, which is the case these scripts exist for.
+`expected.txt` or a script. Change both together. A check that fails
+after an edit to the documents has found a disagreement between a
+number and the sentence that defines it, which is the case these checks
+exist for.

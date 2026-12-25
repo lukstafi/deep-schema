@@ -1,0 +1,5 @@
+(test
+ (name test_worlds)
+ (libraries deep_schema zarith)
+ (deps
+  (file ../reference/expected.txt)))

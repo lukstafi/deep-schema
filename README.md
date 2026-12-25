@@ -18,5 +18,13 @@ predictions, on worlds small enough that every answer can be computed.
 - [One exposure and a delay](docs/one-exposure.md) — what the plan of 22 to 24 December established
 
 The first deliverable is a set of small worlds with exact filters and
-the numbers they must reproduce. These documents describe proposed
-work. There is no implementation in this repository yet.
+the numbers they must reproduce. Two of the four worlds exist: flip and
+float/reset, in [lib/](lib/), with tests that reproduce their reference
+numbers from the world's kernel alone.
+
+```bash
+dune runtest
+```
+
+The tests need OCaml, dune and zarith. There is no learner yet. The
+rest of the documents describe proposed work.

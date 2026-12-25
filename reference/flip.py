@@ -10,7 +10,7 @@ Run: python3 reference/flip.py
 from fractions import Fraction as F
 from itertools import product
 
-from _check import finish, require, show
+from _check import check, finish, require
 
 ACTIONS = "lru"
 
@@ -68,15 +68,18 @@ def distance_left_question(k):
 
 
 print("E0 item 3: flip")
-show("wrong share, no history", wrong_share(0), F(1, 3), places=9)
+check("wrong share, no history", wrong_share(0), "flip.wrong.no_history")
 for k in (1, 2, 3):
-    show(f"wrong share, {k} previous action(s)", wrong_share(k),
-         F(1, 3) ** (k + 1), places=9)
-show("D of the left question, no history", distance_left_question(0),
-     F(1, 4), places=9)
+    check(f"wrong share, {k} previous action(s)", wrong_share(k),
+          f"flip.wrong.previous_actions.{k}")
+    require(f"which is (1/3)^{k + 1}", wrong_share(k) == F(1, 3) ** (k + 1))
+check("D of the left question, no history", distance_left_question(0),
+      "flip.d_left.no_history")
 for k in (1, 2, 3):
-    show(f"D of the left question, {k} previous action(s)",
-         distance_left_question(k), F(1, 4) * F(1, 3) ** k, places=9)
+    check(f"D of the left question, {k} previous action(s)",
+          distance_left_question(k), f"flip.d_left.previous_actions.{k}")
+    require(f"which is 1/4 x (1/3)^{k}",
+            distance_left_question(k) == F(1, 4) * F(1, 3) ** k)
 
 print("E0 item 7: the verdict statistics for \"move left, see 1\"")
 # The outcome of the question is 1 exactly when the state is right.
@@ -88,14 +91,14 @@ for start in (0, 1):
         state, o = step(start, a)
         joint[(o, state)] = joint.get((o, state), 0) + F(1, 6)
 reliability = sum(w for (o, state), w in joint.items() if state == 1)
-show("reliability", reliability, 0.5, places=6)
+check("reliability", reliability, "flip.reliability")
 # Local consistency, window of one step: after a success, repeat at once.
 success = [(st, w) for st in (0, 1)
            for w in [window_statistics(0)[((), st)]] if step(st, "l")[1] == 1]
 after_success = (sum(w * step(step(st, "l")[0], "l")[1] for st, w in success)
                  / sum(w for _, w in success))
-show("success if repeated at once after a success", after_success, 0,
-     places=6)
+check("success if repeated at once after a success", after_success,
+      "flip.repeat_after_success")
 require("local consistency silent (margin 0.2)",
         after_success - reliability < F(1, 5))
 # Exhausted context: reliability given each value of the current
@@ -103,8 +106,8 @@ require("local consistency silent (margin 0.2)",
 answer = {}
 for o in (0, 1):
     answer[o] = joint[(o, 1)] / (joint[(o, 0)] + joint[(o, 1)])
-    show(f"reliability when the current observation is {o}", answer[o], 0.5,
-         places=6)
+    check(f"reliability when the current observation is {o}", answer[o],
+          f"flip.reliability.observation.{o}")
 require("exhausted context fires (no ratio reaches 1.2)",
         F(1, 10) <= reliability <= F(9, 10)
         and max(answer.values()) / reliability < F(6, 5))
@@ -112,13 +115,14 @@ require("exhausted context fires (no ratio reaches 1.2)",
 # answers with the reliability given it. Its D is the squared distance
 # to the exact answer, which is the state itself.
 head_d = sum(w * (answer[o] - state) ** 2 for (o, state), w in joint.items())
-show("D of a head that reads the current observation", head_d, 0.25,
-     places=6)
+check("D of a head that reads the current observation", head_d,
+      "flip.d.observation")
 # The filter knows the state after the first move, and the outcome is
 # a function of the state, so its squared error on the outcome is zero.
 filter_error = F(0)
 share = head_d / (head_d + filter_error)     # share = D / (D + filter error)
-show("share of the error that history explains", share, 1, places=6)
+check("share of the error that history explains", share,
+      "flip.share.observation")
 require("predictable residual fires (share 0.1)", share >= F(1, 10))
 
 finish()
