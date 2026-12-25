@@ -1,0 +1,3 @@
+(executable
+ (name minimal_run)
+ (libraries deep_schema zarith))

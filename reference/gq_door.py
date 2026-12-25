@@ -6,7 +6,7 @@ Run: python3 reference/gq_door.py
 import math
 from fractions import Fraction as F
 
-from _check import finish, show
+from _check import check, finish, show
 
 print("E0 item 1: one update")
 # A scalar terminal step. All right-hand sides use the old values.
@@ -20,12 +20,12 @@ delta = c + gamma_next * theta * x_next - theta * x
 theta_new = theta + alpha * (
     delta * e - gamma_next * (1 - lam) * (w * e) * x_next)
 w_new = w + alpha_w * (delta * e - (w * x) * x)
-show("delta", delta, 0.8, places=6)
-show("new theta", theta_new, 0.28, places=6)
-show("new w", w_new, 0.24, places=6)
+check("delta", delta, "gq.update.delta")
+check("new theta", theta_new, "gq.update.theta")
+check("new w", w_new, "gq.update.w")
 # A nonterminal trace: e = x + gamma lambda rho e_previous.
-show("trace with rho = 2", 1 + 1 * 0.5 * 2 * 2, 3, places=6)
-show("trace with rho = 0", 1 + 1 * 0.5 * 0 * 2, 1, places=6)
+check("trace with rho = 2", 1 + 1 * 0.5 * 2 * 2, "gq.trace.ratio_two")
+check("trace with rho = 0", 1 + 1 * 0.5 * 0 * 2, "gq.trace.ratio_zero")
 
 print("E0 item 2: the door")
 # Junction: detour ends with reward 2, approach gives 0. At the door,
