@@ -15,6 +15,7 @@ predictions, on worlds small enough that every answer can be computed.
 - [Experiment protocols](docs/experiments.md) — worlds, reference numbers, comparisons and decision rules
 - [OCANNL integration](docs/ocannl.md) — existing interfaces, tests to build and potential upstream work
 - [Reference numbers](reference/README.md) — scripts that compute every number the protocols quote
+- [Run records](runs/README.md) — what each run saved and how to regenerate it
 - [One exposure and a delay](docs/one-exposure.md) — what the plan of 22 to 24 December established
 
 The first deliverable is a set of small worlds with exact filters and
@@ -26,5 +27,14 @@ numbers from the world's kernel alone.
 dune runtest
 ```
 
-The tests need OCaml, dune and zarith. There is no learner yet. The
-rest of the documents describe proposed work.
+The tests need OCaml, dune and zarith. The first run with a learner is
+the [minimal run](docs/experiments.md#minimal-run-to-schedule-first):
+tabular one-step heads on float/reset, which reach the exact figures.
+Its records are in [runs/](runs/README.md).
+
+```bash
+dune exec bin/minimal_run.exe
+```
+
+There are no items and no recurrent state yet. The rest of the
+documents describe proposed work.

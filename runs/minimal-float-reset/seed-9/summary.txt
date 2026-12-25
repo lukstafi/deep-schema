@@ -1,0 +1,26 @@
+float/reset, 100000 steps, seed 9, constant step size 0.01
+
+D on "reset, see 1": mean squared distance to the exact filter's answer
+head reads           step        all last half     exact   + noise
+nothing              1/n      0.0737    0.0738    0.0739         -
+nothing              0.01     0.0747    0.0749    0.0739    0.0749
+current observation  1/n      0.0324    0.0323    0.0324         -
+current observation  0.01     0.0338    0.0335    0.0324    0.0332
+previous action      1/n      0.0021    0.0020    0.0021         -
+previous action      0.01     0.0029    0.0028    0.0021    0.0027
+
+Share of wrong most-likely predictions, log loss, and D on "float, see 1"
+head reads           step      wrong     exact  log loss   D float   outside
+nothing              1/n      0.1340    0.1340    0.2923         0         0
+nothing              0.01     0.1340    0.1340    0.2935  9.7e-222         0
+current observation  1/n      0.1340    0.1340    0.2170         0         0
+current observation  0.01     0.1340    0.1340    0.2181   4.9e-84         0
+previous action      1/n      0.1163    0.1160    0.1736         0         0
+previous action      0.01     0.1179    0.1160    0.1742  3.9e-112         0
+(these columns are over the last half of the run)
+
+"+ noise" is the exact D plus a/(2 - a) times the variance of one outcome
+around its cell's answer: what a constant step size a leaves in a running
+average if outcomes within a cell were independent.
+
+765884 steps per second of processor time, 1347 KiB peak heap, stream digest 1653a9ddafa9c35c9b27e670f082bc88

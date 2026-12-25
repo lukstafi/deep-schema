@@ -1,0 +1,30 @@
+{
+  "run": "minimal run, docs/experiments.md",
+  "world": "float/reset",
+  "behaviour": "uniform over actions",
+  "questions": "take each action, see 1",
+  "update": "GQ one-step, the question of the action taken",
+  "initial_answer": 0.5,
+  "steps": 100000,
+  "unscored_steps_first": 1,
+  "block": 10000,
+  "seed": 5,
+  "constant_step_size": 0.01,
+  "stream_digest_md5": "25f1c63bbe73b1b6944ba010619179a4",
+  "commit": "ae04455f4cb29c665f3961ae9ce3e1325b575e52",
+  "command": "dune exec bin/minimal_run.exe -- --steps 100000 --seed 5 --block 10000 --alpha 0.01",
+  "ocaml": "5.5.1",
+  "os_type": "Unix",
+  "word_size": 64,
+  "processor_seconds": 0.129,
+  "steps_per_second": 773647,
+  "peak_heap_bytes": 1379680,
+  "arms": [
+    {"reads": "nothing", "step_size": "1/n", "parameters": 4, "updates": 100000},
+    {"reads": "nothing", "step_size": "0.01", "parameters": 4, "updates": 100000},
+    {"reads": "current observation", "step_size": "1/n", "parameters": 8, "updates": 100000},
+    {"reads": "current observation", "step_size": "0.01", "parameters": 8, "updates": 100000},
+    {"reads": "previous action", "step_size": "1/n", "parameters": 8, "updates": 100000},
+    {"reads": "previous action", "step_size": "0.01", "parameters": 8, "updates": 100000}
+  ]
+}

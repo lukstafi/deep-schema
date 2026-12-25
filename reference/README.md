@@ -43,24 +43,25 @@ that code and compare them with the same documented values:
 dune runtest
 ```
 
-So far that covers flip and float/reset, E0 items 3 and 4. The two
-derivations share no code. The scripts here use what is known about
-each world, such as the count of floats since the last reset. The OCaml
-tests use only the world's kernel: they solve for the stationary
-distribution and enumerate what an observer can have seen.
+So far that covers the single update, flip and float/reset: E0 items
+1, 3 and 4. The two derivations share no code. The scripts here use
+what is known about each world, such as the count of floats since the
+last reset. The OCaml tests use only the world's kernel: they solve for
+the stationary distribution and enumerate what an observer can have
+seen.
 
-[expected.txt](expected.txt) holds the documented values for those two
-worlds, and both sides read it. A fraction or an integer there must be
+[expected.txt](expected.txt) holds the documented values for those
+three items, and both sides read it. A fraction or an integer there must be
 matched exactly, and a decimal to half a unit in its last printed
-place. The scripts for the worlds that have no OCaml counterpart yet
-still carry their documented values in their own text.
+place. The scripts for what has no OCaml counterpart yet still carry
+their documented values in their own text.
 
 ## What the scripts settle and what they do not
 
 They are a second derivation, independent of the OCaml worlds. Where a
 world exists in both, both must reproduce the same documented values.
-For the workshop, the drawer game and the single update they are still
-the only executable form of E0.
+For the door, the workshop and the drawer game they are still the only
+executable form of E0.
 
 Three kinds of figure in the documents are outside their reach.
 

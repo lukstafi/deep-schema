@@ -24,8 +24,8 @@ the latter.
 Each item is a test for M0 or M1. A run that departs from one of these
 has found a bug in the world, the filter or this page. The scripts in
 [reference/](../reference/README.md) compute each number from its
-definition and compare it with the value printed here. For items 3 and
-4 the OCaml worlds do the same under `dune runtest`.
+definition and compare it with the value printed here. For items 1, 3
+and 4 the OCaml code does the same under `dune runtest`.
 
 1. **One update.** For a scalar terminal step let x=1, θ=0.2, w=0.1,
    old trace zero, c=1, α=0.1 and α_w=0.2. Then δ=0.8, the new θ is
@@ -371,6 +371,21 @@ settle near 0.0739, 0.0324 and 0.0021.
 This run needs no item, no recurrent state and no OCANNL. It should
 take an afternoon and it exercises the generator, the filter, the
 bank, the scoring and the record format.
+
+**Result, 25 December 2026.** The run is
+[bin/minimal_run.ml](../bin/minimal_run.ml), and its records for ten
+seeds are in [runs/minimal-float-reset](../runs/README.md). With the
+step size of each cell set to one over its count of updates, D over the
+last half of the run averages 0.0739, 0.0323 and 0.0021 across the
+seeds. Every seed is within 0.0005 of the exact figure.
+
+A constant step size leaves more. At α = 0.01 the three heads settle at
+0.0749, 0.0334 and 0.0027. A running average with step α holds
+α/(2 − α) of the variance of one outcome around its cell's answer, if
+outcomes within a cell were independent. Adding that to the exact D
+gives 0.0749, 0.0332 and 0.0027. So a head trained with a constant step
+cannot reach its exact D, and the gap is known in advance. A threshold
+on D for such a head has to allow for it, or the step has to decay.
 
 ## Record for every result
 
