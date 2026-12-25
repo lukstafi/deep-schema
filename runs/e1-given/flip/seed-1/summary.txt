@@ -1,0 +1,48 @@
+flip, 100000 steps, seed 1, constant step size 0.01
+
+D over the last 50000 steps, the mean over first actions, beside the D of the
+weights the head should settle at
+head reads                               question             λ   step                   D   settles
+current observation                      see 1                0    1/n              0.16669   0.16667
+current observation                      see 1                0    0.01             0.16735   0.16667
+current observation                      then l, see 1        0    1/n              0.24874   0.25000
+current observation                      then l, see 1        0    0.1/(1+n/1e+03)   0.25196   0.25000
+current observation                      then l, see 1        0    0.01             0.25285   0.25000
+current observation                      then l, see 1        0.5  1/n              0.18740   0.18750
+current observation                      then l, see 1        0.5  0.1/(1+n/1e+03)   0.18797   0.18750
+current observation                      then l, see 1        0.5  0.01             0.18865   0.18750
+current observation                      then l, see 1        1    1/n              0.16670   0.16667
+current observation                      then l, see 1        1    0.1/(1+n/1e+03)   0.16686   0.16667
+current observation                      then l, see 1        1    0.01             0.16888   0.16667
+observation and previous action, cells   see 1                0    1/n              0.05567   0.05556
+observation and previous action, cells   see 1                0    0.01             0.05591   0.05556
+observation and previous action, cells   then l, see 1        0    1/n              0.11409   0.11111
+observation and previous action, cells   then l, see 1        0    0.1/(1+n/1e+03)   0.11115   0.11111
+observation and previous action, cells   then l, see 1        0    0.01             0.11120   0.11111
+observation and previous action, cells   then l, see 1        0.5  1/n              0.06928   0.06944
+observation and previous action, cells   then l, see 1        0.5  0.1/(1+n/1e+03)   0.06896   0.06944
+observation and previous action, cells   then l, see 1        0.5  0.01             0.06921   0.06944
+observation and previous action, cells   then l, see 1        1    1/n              0.05570   0.05556
+observation and previous action, cells   then l, see 1        1    0.1/(1+n/1e+03)   0.05579   0.05556
+observation and previous action, cells   then l, see 1        1    0.01             0.05652   0.05556
+observation and previous action, added   see 1                0    0.1/(1+n/1e+03)   0.05569   0.05556
+observation and previous action, added   see 1                0    0.01             0.05592   0.05556
+observation and previous action, added   then l, see 1        0    0.1/(1+n/1e+03)   0.11116   0.11111
+observation and previous action, added   then l, see 1        0    0.01             0.11131   0.11111
+observation and previous action, added   then l, see 1        0.5  0.1/(1+n/1e+03)   0.06906   0.06944
+observation and previous action, added   then l, see 1        0.5  0.01             0.06980   0.06944
+observation and previous action, added   then l, see 1        1    0.1/(1+n/1e+03)   0.05593   0.05556
+observation and previous action, added   then l, see 1        1    0.01             0.05788   0.05556
+
+One-step heads: the share of wrong calls beside what the settled weights give,
+and the log loss
+head reads                               step               wrong   settles  log loss
+current observation                      1/n               0.3344    0.3333    0.4620
+current observation                      0.01              0.3347    0.3333    0.4636
+observation and previous action, cells   1/n               0.1109    0.1111    0.1550
+observation and previous action, cells   0.01              0.1107    0.1111    0.1555
+observation and previous action, added   0.1/(1+n/1e+03)    0.1104    0.1111    0.1559
+observation and previous action, added   0.01              0.1109    0.1111    0.1582
+
+0 of 90 answers refused for want of support; 39554 steps per second of processor
+time, 1702 KiB peak heap, stream digest 9178bcb60d614a80912fd2923036174a

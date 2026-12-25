@@ -36,5 +36,13 @@ Its records are in [runs/](runs/README.md).
 dune exec bin/minimal_run.exe
 ```
 
+The second is [E1 with the questions given](docs/experiments.md#e1--two-benchmarks-with-published-answers):
+a bank of GQ(λ) heads on both benchmarks, answering one-step and
+two-step questions. Each head lands where the kernel says it should.
+
+```bash
+dune exec bin/e1_given.exe -- --world flip
+```
+
 There are no items and no recurrent state yet. The rest of the
 documents describe proposed work.

@@ -146,6 +146,82 @@ What the run adds:
 Binary maintenance rules cannot express a belief of 3/8. Report their D
 as a reference and do not tune them toward it.
 
+**Result with the questions given, 25 December 2026.** The run is
+[bin/e1_given.ml](../bin/e1_given.ml), and its records are in
+[runs/e1-given](../runs/README.md). Every head is told its question and
+learns by GQ(λ) from one stream of uniformly random actions, 100,000
+steps on each of 30 seeds. No head has an item or a recurrent state.
+One kind of head reads the current observation alone. A second has a
+cell for each pair of observation and previous action. A third adds up
+a constant, the observation and the previous action. Beside each
+measured D stands the D of the weights the head should settle at,
+computed from the kernel by `Exact.settles` in
+[lib/exact.ml](../lib/exact.ml). All figures are over the last half of
+a run.
+
+The one-step rows land on the figures of E0. D here is the mean over
+first actions; for the reset question alone it is 0.0324 and 0.0021.
+
+| Benchmark | Head reads | Wrong calls | From the kernel | D | From the kernel |
+|---|---|---|---|---|---|
+| flip | current observation | 0.3333 | 1/3 | 0.1667 | 1/6 |
+| flip | and the previous action | 0.1110 | 1/9 | 0.0556 | 1/18 |
+| float/reset | current observation | 0.1341 | 0.1340 | 0.0162 | 0.0162 |
+| float/reset | and the previous action | 0.1160 | 0.1160 | 0.0010 | 0.0010 |
+
+The two-step question is "take this action, then move left: does that
+show 1?" on flip, and the same with a reset on float/reset. The table
+gives D for one first action, measured with a decaying step, beside
+where it settles.
+
+| Question | Head reads | λ = 0 | λ = 0.5 | λ = 1 |
+|---|---|---|---|---|
+| flip: right, then left | current observation | 0.2503, 1/4 | 0.0628, 1/16 | 0.0004, 0 |
+| flip: right, then left | and the previous action | 0.0000, 0 | 0.0000, 0 | 0.0000, 0 |
+| flip: stay, then left | current observation | 0.2501, 1/4 | 0.2502, 1/4 | 0.2505, 1/4 |
+| flip: stay, then left | and the previous action | 0.2501, 1/4 | 0.1250, 1/8 | 0.0838, 1/12 |
+| float/reset: float, then reset | current observation | 0.0169, 0.0170 | 0.0069, 0.0068 | 0.0038, 0.0034 |
+| float/reset: float, then reset | and the previous action | 0.0042, 0.0041 | 0.0033, 0.0032 | 0.0032, 0.0029 |
+
+Four things follow.
+
+- **The bank is built to the reference.** Each head lands where the
+  kernel says it should, for every λ, to within the noise its step
+  size leaves.
+- **λ decides what a head without state can answer.** At λ = 0 a head
+  builds its two-step answer from its own one-step answer at the
+  middle step, so it is limited by what it can read there. On flip a
+  head that reads the previous action knows the state after a move.
+  After "stay" it does not, and at λ = 0 its answer to "stay, then
+  left" is no better than a coin. At λ = 1 it learns from outcomes
+  and reaches 1/12, the best its features allow. "Right, then left"
+  always shows 1. A head that reads the observation alone learns that
+  at λ = 1 and misses it at λ = 0. This gap is what a state source
+  should close. The item rows of E1 report D at λ = 0 and at λ = 1: a
+  source that closes the gap only at λ = 1 has not given the head a
+  state.
+- **A step of one over the visit count is wrong for these heads.** It
+  makes a one-step head on cells a running mean. A head that builds on
+  its own answers is still in transit after 100,000 steps: on flip the
+  λ = 0 head on cells is at 0.1141 against 0.1111, 23 standard errors
+  away. One seed run for a million steps on float/reset was at 0.0234
+  against 0.0247. The cause is the correction term of GQ, whose
+  auxiliary weights decay slowly under this step. With the term
+  removed, one seed landed on the figure. A step of 0.1/(1 + n/1000)
+  reaches the figure for every λ and is the one to use.
+- **λ = 1 costs variance.** With a constant step of 0.01 the head for
+  "stay, then left" sits 0.0030 above its figure at λ = 1 and 0.0002
+  above at λ = 0.
+
+Answers are linear and can leave the unit interval. Where the exact
+answer is 0 or 1 about half of them do, by 0.01 at most on average in
+any head and seed. No answer was refused, since uniform behaviour
+supports every question here. Refusal is covered by a test with a
+behaviour that never resets. The questions of the
+[drawer game](#e3--the-drawer-game) wait for that world. Blocks are
+10,000 steps, so these records do not give the curves in blocks of 100
+or the steps each source needs.
+
 ## E2 · The workshop
 
 ### The world
