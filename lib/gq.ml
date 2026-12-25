@@ -41,19 +41,26 @@ let trace h ~x ~gamma ~lambda ~rho =
 
 (** Update the weights on one transition whose trace has been advanced. [x_next] is the
     target policy's expected features at the next state and [gamma_next] the continuation
-    there, zero at termination. Returns δ. *)
-let update h ~x ~x_next ~c ~gamma_next ~lambda ~alpha ~alpha_w =
+    there, zero at termination. [alpha i] and [alpha_w i] are the step sizes of feature
+    [i]. Returns δ. *)
+let update_each h ~x ~x_next ~c ~gamma_next ~lambda ~alpha ~alpha_w =
   let delta = c +. (gamma_next *. dot h.theta x_next) -. dot h.theta x in
   let we = dot h.w h.e and wx = dot h.w x in
   Array.iteri
     (fun i ei ->
       h.theta.(i) <-
         h.theta.(i)
-        +. alpha
+        +. alpha i
            *. ((delta *. ei) -. (gamma_next *. (1.0 -. lambda) *. we *. x_next.(i)));
-      h.w.(i) <- h.w.(i) +. (alpha_w *. ((delta *. ei) -. (wx *. x.(i)))))
+      h.w.(i) <- h.w.(i) +. (alpha_w i *. ((delta *. ei) -. (wx *. x.(i)))))
     h.e;
   delta
+
+(** The same with one step size for every feature. *)
+let update h ~x ~x_next ~c ~gamma_next ~lambda ~alpha ~alpha_w =
+  update_each h ~x ~x_next ~c ~gamma_next ~lambda
+    ~alpha:(fun _ -> alpha)
+    ~alpha_w:(fun _ -> alpha_w)
 
 (** The whole update for a one-step question: the trace is [x] and the question ends with
     outcome [c]. Returns δ. *)

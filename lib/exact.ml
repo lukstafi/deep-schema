@@ -155,3 +155,160 @@ let tabular_distance rows =
   distance rows (fun seen ->
       let _, _, answer = List.find (fun (s, _, _) -> s = seen) answers in
       answer)
+
+(** {1 Questions that run for more than one step} *)
+
+(** The situations for a question and one first action: what the observer holds, how often
+    the situation occurs, and the exact answer in it. *)
+let question_rows w observer (q : Question.t) ~action ~depth ~steps =
+  List.map
+    (fun ((seen, belief), weights) ->
+      {
+        seen;
+        mass = Rational.sum weights;
+        exact = Question.exact w q belief ~action ~depth;
+      })
+    (joint w (pair observer (filter w)) ~steps)
+
+(** Where a linear GQ(λ) head settles: the weights θ with E[e (c + γ' θ·x' - θ·x)] = 0
+    over the behaviour's stream, where e is the trace.
+
+    The head reads [features] of the observer's state, crossed with the action as in
+    {!Bank}. The expectation is taken by carrying the trace in the observer, so it is
+    exact when the trace takes finitely many values, as it does for a question that the
+    target policy ends within a few steps. [limit] bounds the situations enumerated.
+
+    A feature that is never active is left at zero. Raises [Invalid_argument] when the
+    remaining equations do not fix the weights. *)
+let settles (w : World.t) observer ~features ~dim (q : Question.t) ~lambda ~steps
+    ?(limit = 20_000) () =
+  let n_actions = World.n_actions w in
+  let size = dim * n_actions in
+  let policy = Array.map Q.to_float w.policy in
+  let target = Array.map Q.to_float q.target in
+  let cross context action =
+    let x = Array.make size 0.0 in
+    Array.blit context 0 x (action * dim) dim;
+    x
+  in
+  let expected context =
+    let x = Array.make size 0.0 in
+    Array.iteri
+      (fun action pi ->
+        if pi <> 0.0 then
+          Array.iteri (fun i c -> x.((action * dim) + i) <- pi *. c) context)
+      target;
+    x
+  in
+  (* The observer's state with the trace so far and the continuation it inherits through. *)
+  let tracing =
+    {
+      init = (observer.init, Array.make size 0.0, 0.0);
+      next =
+        (fun (seen, e, gamma) ~action ~obs ->
+          let x = cross (features seen) action in
+          let rho = target.(action) /. policy.(action) in
+          ( observer.next seen ~action ~obs,
+            Array.mapi (fun i xi -> xi +. (gamma *. lambda *. rho *. e.(i))) x,
+            Q.to_float (q.continues ~action ~obs) ));
+    }
+  in
+  let situations = joint w tracing ~steps in
+  if List.length situations > limit then
+    invalid_arg "Exact.settles: the trace takes too many values to enumerate";
+  let a = Array.make_matrix size size 0.0 and b = Array.make size 0.0 in
+  let used = Array.make size false in
+  List.iter
+    (fun ((seen, e, gamma), weights) ->
+      Array.iteri
+        (fun state ws ->
+          if not (Q.equal ws Q.zero) then
+            Array.iteri
+              (fun action mu ->
+                if mu <> 0.0 then
+                  List.iter
+                    (fun (_, obs, p) ->
+                      let weight = Q.to_float ws *. mu *. Q.to_float p in
+                      let x = cross (features seen) action in
+                      let rho = target.(action) /. mu in
+                      let e' =
+                        Array.mapi (fun i xi -> xi +. (gamma *. lambda *. rho *. e.(i))) x
+                      in
+                      let x' = expected (features (observer.next seen ~action ~obs)) in
+                      let c = Q.to_float (q.cumulant ~action ~obs) in
+                      let gamma' = Q.to_float (q.continues ~action ~obs) in
+                      for i = 0 to size - 1 do
+                        if e'.(i) <> 0.0 then begin
+                          used.(i) <- true;
+                          b.(i) <- b.(i) +. (weight *. e'.(i) *. c);
+                          for j = 0 to size - 1 do
+                            a.(i).(j) <-
+                              a.(i).(j)
+                              +. (weight *. e'.(i) *. (x.(j) -. (gamma' *. x'.(j))))
+                          done
+                        end
+                      done)
+                    (w.kernel state action))
+              policy)
+        weights)
+    situations;
+  (* Solve a θ = b on the features that are ever active. *)
+  let active = List.filter (fun i -> used.(i)) (List.init size Fun.id) in
+  let rows =
+    List.map (fun i -> Array.of_list (List.map (fun j -> a.(i).(j)) active)) active
+  in
+  let solved =
+    Linear.solve (Array.of_list rows) (Array.of_list (List.map (fun i -> b.(i)) active))
+  in
+  let theta = Array.make size 0.0 in
+  List.iteri (fun k i -> theta.(i) <- solved.(k)) active;
+  theta
+
+(** D of a head with weights [theta], for each first action: the mean squared distance
+    between its answer and the exact one, over the situations the world reaches. *)
+let distance_of_weights (w : World.t) observer ~features ~dim (q : Question.t) theta
+    ~depth ~steps =
+  let n_actions = World.n_actions w in
+  let d = Array.make n_actions 0.0 in
+  List.iter
+    (fun ((seen, belief), weights) ->
+      let mass = Q.to_float (Rational.sum weights) in
+      let context = features seen in
+      for action = 0 to n_actions - 1 do
+        let answer = ref 0.0 in
+        Array.iteri
+          (fun i c -> answer := !answer +. (theta.((action * dim) + i) *. c))
+          context;
+        let exact = Q.to_float (Question.exact w q belief ~action ~depth) in
+        d.(action) <- d.(action) +. (mass *. ((!answer -. exact) ** 2.0))
+      done)
+    (joint w (pair observer (filter w)) ~steps);
+  d
+
+(** The share of steps on which a head with weights [theta], asked the one-step question
+    about the action taken, calls the wrong observation. It says 1 when its answer is
+    above one half. *)
+let wrong_share_of_weights (w : World.t) observer ~features ~dim theta ~steps =
+  List.fold_left
+    (fun total (seen, weights) ->
+      let mass = Q.to_float (Rational.sum weights) in
+      let context = features seen in
+      let wrong = ref 0.0 in
+      Array.iteri
+        (fun action mu ->
+          let answer = ref 0.0 in
+          Array.iteri
+            (fun i c -> answer := !answer +. (theta.((action * dim) + i) *. c))
+            context;
+          let one = ref 0.0 in
+          Array.iteri
+            (fun state ws ->
+              one :=
+                !one
+                +. (Q.to_float ws *. Q.to_float (World.likelihood w ~state ~action ~obs:1)))
+            weights;
+          wrong :=
+            !wrong +. (Q.to_float mu *. if !answer > 0.5 then mass -. !one else !one))
+        w.policy;
+      total +. !wrong)
+    0.0 (joint w observer ~steps)

@@ -16,6 +16,8 @@ type context = {
   observation : int;  (** what the previous step showed: the current observation *)
   exact : float array;
       (** for each action, the exact filter's probability that taking it now shows 1 *)
+  belief : Filter.belief;
+      (** the exact filter's belief, for scoring. A learner must not read it. *)
 }
 
 type outcome = { action : int; obs : int }
@@ -56,6 +58,7 @@ let run (world : World.t) ~seed ~steps ~(answer : context -> 'a)
         exact =
           Array.init (World.n_actions world) (fun action ->
               Q.to_float (Filter.predict world !belief ~action ~obs:1));
+        belief = !belief;
       }
     in
     let answered = answer context in
