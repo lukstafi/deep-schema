@@ -213,9 +213,10 @@ Four things follow.
   "stay, then left" sits 0.0030 above its figure at λ = 1 and 0.0002
   above at λ = 0.
 
-Answers are linear and can leave the unit interval. Where the exact
-answer is 0 or 1 about half of them do, by 0.01 at most on average in
-any head and seed. No answer was refused, since uniform behaviour
+Answers are linear and can leave the unit interval. The largest share
+outside in any head and seed is 0.57 and the largest mean distance
+outside is 0.0097, both for heads with added features. No answer was
+refused, since uniform behaviour
 supports every question here. Refusal is covered by a test with a
 behaviour that never resets. The questions of the
 [drawer game](#e3--the-drawer-game) wait for that world. Blocks are

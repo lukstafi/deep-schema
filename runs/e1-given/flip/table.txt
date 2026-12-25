@@ -1,9 +1,10 @@
 flip: E1 with the questions given, 30 seeds, the last half of each run
 
-D, the mean over first actions. n counts the seeds; se is the standard
-error of the mean; settles is the D of the weights the head should
-settle at, from the kernel; the last column is the mean's distance from
-it in standard errors.
+D, the mean over first actions. n counts the seeds that gave a figure;
+se is the standard error of the mean; settles is the D of the weights
+the head should settle at, from the kernel; the last column is the
+mean's distance from it in standard errors. A dash marks what cannot be
+computed.
 head reads                               question         λ    step               n     mean       se  settles   in se
 current observation                      see 1            0    1/n               30  0.16668  2.5e-06  0.16667    +6.4
 current observation                      see 1            0    0.01              30  0.16742  2.0e-05  0.16667   +38.4
@@ -79,8 +80,8 @@ observation and previous action, cells   0.01               0.1112  2.6e-04   0.
 observation and previous action, added   0.1/(1+n/1e+03)    0.1113  2.1e-04   0.1111    +0.8    0.1559
 observation and previous action, added   0.01               0.1112  2.7e-04   0.1111    +0.2    0.1581
 
-Answers are linear and can leave the unit interval. Where the exact
-answer is 0 or 1, any noise puts about half of them outside.
-Largest share outside in any head and seed: 0.4543
-Largest mean distance outside in any head and seed: 0.00966
+Answers are linear and can leave the unit interval. Over all first
+actions of a head, in one seed:
+  largest share outside: 0.4567, for the head that reads the observation and previous action, added, on "then l, see 1", λ = 1, step 0.1/(1+n/1e+03)
+  largest mean distance outside: 0.00966, for the head that reads the observation and previous action, added, on "then l, see 1", λ = 1, step 0.01
 Answers refused for want of support, over all heads and seeds: 0

@@ -44,5 +44,5 @@ observation and previous action, cells   0.01              0.1151    0.1160    0
 observation and previous action, added   0.1/(1+n/1e+03)    0.1125    0.1160    0.1731
 observation and previous action, added   0.01              0.1170    0.1160    0.1753
 
-0 of 60 answers refused for want of support; 56073 steps per second of processor
+0 of 60 answers refused for want of support; 51563 steps per second of processor
 time, 1638 KiB peak heap, stream digest 9e3f1464654a2df2f563545f795f6901
