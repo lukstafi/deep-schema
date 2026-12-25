@@ -1,8 +1,8 @@
 D on "reset, see 1" over the last half of each run, 10 seeds
-head reads           step      mean      min      max
-nothing              1/n     0.0739   0.0736   0.0743
-nothing              0.01    0.0749   0.0745   0.0752
-current observation  1/n     0.0323   0.0320   0.0325
-current observation  0.01    0.0334   0.0331   0.0336
-previous action      1/n     0.0021   0.0020   0.0022
-previous action      0.01    0.0027   0.0025   0.0028
+head reads           step      mean      min      max    exact
+nothing              1/n     0.0739   0.0736   0.0743   0.0739
+nothing              0.01    0.0749   0.0745   0.0752   0.0739
+current observation  1/n     0.0323   0.0320   0.0325   0.0324
+current observation  0.01    0.0334   0.0331   0.0336   0.0324
+previous action      1/n     0.0021   0.0020   0.0022   0.0021
+previous action      0.01    0.0027   0.0025   0.0028   0.0021

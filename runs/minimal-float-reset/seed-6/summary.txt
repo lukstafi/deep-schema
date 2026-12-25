@@ -11,16 +11,18 @@ previous action      0.01     0.0031    0.0027    0.0021    0.0027
 
 Share of wrong most-likely predictions, log loss, and D on "float, see 1"
 head reads           step      wrong     exact  log loss   D float   outside
-nothing              1/n      0.1342    0.1340    0.2909         0         0
-nothing              0.01     0.1342    0.1340    0.2923  1.8e-222         0
-current observation  1/n      0.1342    0.1340    0.2172         0         0
-current observation  0.01     0.1343    0.1340    0.2184   4.7e-84         0
-previous action      1/n      0.1162    0.1160    0.1737         0         0
-previous action      0.01     0.1188    0.1160    0.1744  9.1e-113         0
-(these columns are over the last half of the run)
+nothing              1/n      0.1342    0.1340    0.2909         0    0.0000
+nothing              0.01     0.1342    0.1340    0.2923  1.7e-222    0.0000
+current observation  1/n      0.1342    0.1340    0.2172         0    0.0000
+current observation  0.01     0.1343    0.1340    0.2184   4.7e-84    0.0000
+previous action      1/n      0.1162    0.1160    0.1737         0    0.0000
+previous action      0.01     0.1188    0.1160    0.1744  9.1e-113    0.0000
+(these columns are over the last 50000 steps; "outside" is the share of answers
+outside the unit interval)
 
 "+ noise" is the exact D plus a/(2 - a) times the variance of one outcome
-around its cell's answer: what a constant step size a leaves in a running
-average if outcomes within a cell were independent.
+around its cell's answer: what a constant step size a would leave in a running
+average if outcomes within a cell were independent. They are not, so read it
+as a guide to the size of the gap and not as a prediction.
 
-772708 steps per second of processor time, 1347 KiB peak heap, stream digest 7340d8845231bfb0947163a833069e47
+679260 steps per second of processor time, 1347 KiB peak heap, stream digest 3759c862a832998365fb4c90c541ff8d

@@ -15,18 +15,20 @@ continuous integration.
 
 - `manifest.json`: the world, the seed, the settings, the command, the
   commit of the code, the OCaml version, processor time, steps per
-  second, peak heap, and for each arm its parameters and updates. It
-  also holds a digest of the stream of actions and observations, so a
-  rerun can show that it saw the same stream.
+  second and peak heap. For each arm it gives the parameters, the
+  updates, and D over the whole run and over its last half beside the
+  exact figure. It also holds a digest of the stream of actions and
+  observations, so a rerun can show that it saw the same stream.
 - `blocks.csv`: for each block of steps and each arm, D on each
   question, the share of wrong most-likely predictions, the log loss
-  with answers clipped to between 0.001 and 0.999, and the count of
+  with answers clipped to between 0.001 and 0.999, and the share of
   answers outside the unit interval.
 - `summary.txt`: what the run printed, with the exact figures from the
   kernel beside what it reached.
 
 `table.txt` in the experiment's folder summarises the seeds, and
-`table.py` rebuilds it from the `blocks.csv` files.
+`table.py` rebuilds it from the manifests. The last half of a run is
+its steps from the midpoint on, whatever the block size.
 
 A rerun reproduces every figure except the three that measure the
 machine: processor time, steps per second and peak heap. The manifest

@@ -380,12 +380,17 @@ last half of the run averages 0.0739, 0.0323 and 0.0021 across the
 seeds. Every seed is within 0.0005 of the exact figure.
 
 A constant step size leaves more. At α = 0.01 the three heads settle at
-0.0749, 0.0334 and 0.0027. A running average with step α holds
-α/(2 − α) of the variance of one outcome around its cell's answer, if
-outcomes within a cell were independent. Adding that to the exact D
-gives 0.0749, 0.0332 and 0.0027. So a head trained with a constant step
-cannot reach its exact D, and the gap is known in advance. A threshold
-on D for such a head has to allow for it, or the step has to decay.
+0.0749, 0.0334 and 0.0027, above their exact D by 0.0010, 0.0010 and
+0.0006. For scale: a running average with step α would hold α/(2 − α)
+of the variance of one outcome around its cell's answer if outcomes
+within a cell were independent. Adding that to the exact D gives
+0.0749, 0.0332 and 0.0027. Outcomes within a cell are not independent,
+and the head that reads the current observation sits 0.0002 above the
+figure, so it is a guide to the size of the gap and not a prediction.
+The measured point stands: a head trained with a constant step settles
+above its exact D by an amount of the order of α. E1 has to measure
+that gap for each step size before it reads a D as a limit of a
+learning rule, or let the step decay.
 
 ## Record for every result
 
