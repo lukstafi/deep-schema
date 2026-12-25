@@ -22,7 +22,9 @@ the latter.
 ## E0 · Numbers to reproduce first
 
 Each item is a test for M0 or M1. A run that departs from one of these
-has found a bug in the world, the filter or this page.
+has found a bug in the world, the filter or this page. The scripts in
+[reference/](../reference/README.md) compute each number from its
+definition and compare it with the value printed here.
 
 1. **One update.** For a scalar terminal step let x=1, θ=0.2, w=0.1,
    old trace zero, c=1, α=0.1 and α_w=0.2. Then δ=0.8, the new θ is
@@ -69,17 +71,17 @@ has found a bug in the world, the filter or this page.
    its D is 0.0324. It still predicts 1 everywhere, so its share of
    wrong predictions stays at 0.1340. Reading the previous action
    gives D of 0.0021. One item set to 1 after a reset and updated as
-   0.333 + 0.180 y after a float reaches 0.0012, the best any single
-   linear item can do. Four chained predictions are exact and three
-   are not.
+   0.334 + 0.178 y after a float reaches 0.0012. Learning the value
+   after a reset as well lowers that by less than 0.000001. Four
+   chained predictions are exact and three are not.
 5. **The workshop.** With the [default settings](#e2--the-workshop) at
    16 drawers, the three kinds of drawer have reliability 0.50, 0.52
    and 0.50. The exact filter's squared error on the outcome is 0.035
    for convention drawers, 0.17 for sticking drawers and 0.25 for coin
    drawers, 0.123 overall, against 0.25 with no history. D with no
    history is therefore 0.127. With the hazard scaled as stated, the
-   filter's figures hold to two places at 64 and 256 drawers, and the
-   sticking drawers' reliability falls to 0.50. A convention revealed
+   filter's figures stay within 0.005 of these at 64 and 256 drawers,
+   and the sticking drawers' reliability falls to 0.50. A convention revealed
    k steps ago still holds with probability ½ (1 + (1 − 2h)^k).
 6. **The drawer game.** Enumerate [E3](#e3--the-drawer-game). Inspecting
    and then choosing correctly gives success 1 at one inspection.
@@ -197,8 +199,9 @@ because it grows with the square of the world.
 ### Q1 · Steps to the filter
 
 Evaluate D over all 2N questions on a block of 10,000 steps at
-checkpoints that double from 1,000. Let δ be 5% of the no-history D,
-0.0064 here. T is the first checkpoint from which D stays under δ. Use
+checkpoints that double from 1,000. Let δ be 5% of the exact
+no-history D at that size: 0.0063 at 16 drawers and 0.0064 at 64 and
+256. T is the first checkpoint from which D stays under δ. Use
 30 seeds per arm at 16 and 64 drawers and 10 at 256. Report the median
 of log T with an interval over seeds, and the number of runs that never
 arrive. Compare the item source under the residual test and graded

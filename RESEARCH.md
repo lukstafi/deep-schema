@@ -105,8 +105,9 @@ Here are the ones that shaped the plan.
 A pilot belongs to the same rule. A short script gave the chain of four
 predictions to a one-step temporal-difference learner on float/reset.
 It stalled near 0.0018, short of the one-item optimum and far from
-exact. That is one seed in a scratch file. It is recorded here so that
-M2 has something to reproduce or refute.
+exact. That is one seed, kept as
+[reference/pilot_chain.py](reference/pilot_chain.py). It is recorded
+here so that M2 has something to reproduce or refute.
 
 ### What cannot be derived
 
@@ -258,8 +259,8 @@ The graded recursion is the update of a predictive state representation
 with the questions chosen by the tests above. Its coefficients belong
 to the pair of action and observation. One set of coefficients for
 all pairs is not enough. On float/reset a reset sets the item to 1
-whatever it held, and a float gives 0.333 + 0.180 y. The first needs a
-coefficient of zero on the old value and the second 0.180. On the two
+whatever it held, and a float gives 0.334 + 0.178 y. The first needs a
+coefficient of zero on the old value and the second 0.178. On the two
 benchmarks keep a full matrix per pair. In the workshop keep, per
 pair, an offset and a coefficient on the item's own previous value.
 That is enough there: a pull on the item's host sets it from the
@@ -277,9 +278,10 @@ fixed, as after a float, an item's own next value is a linear function
 of what the heads already read. A question about that value leaves no
 residual however poor the item is.
 
-On float/reset the exact filter needs a chain of four. The share that
-history explains after the first item is about 1%, so the reference
-threshold stops at one. Whether a longer chain is ever worth its items
+On float/reset the exact filter needs a chain of four. After the
+first item, history explains about 1% of the error on the longer
+question "float, then reset", so the reference threshold stops at
+one. Whether a longer chain is ever worth its items
 is part of Q2.
 
 ### State: constructed or trained
