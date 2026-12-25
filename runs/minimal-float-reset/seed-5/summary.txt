@@ -2,21 +2,21 @@ float/reset, 100000 steps, seed 5, constant step size 0.01
 
 D on "reset, see 1": mean squared distance to the exact filter's answer
 head reads           step        all last half     exact   + noise
-nothing              1/n      0.0736    0.0736    0.0739         -
-nothing              0.01     0.0745    0.0745    0.0739    0.0749
-current observation  1/n      0.0325    0.0324    0.0324         -
-current observation  0.01     0.0337    0.0334    0.0324    0.0332
-previous action      1/n      0.0021    0.0020    0.0021         -
-previous action      0.01     0.0028    0.0025    0.0021    0.0027
+nothing              1/n      0.0738    0.0739    0.0739         -
+nothing              0.01     0.0749    0.0751    0.0739    0.0749
+current observation  1/n      0.0323    0.0322    0.0324         -
+current observation  0.01     0.0337    0.0335    0.0324    0.0332
+previous action      1/n      0.0021    0.0021    0.0021         -
+previous action      0.01     0.0030    0.0029    0.0021    0.0027
 
 Share of wrong most-likely predictions, log loss, and D on "float, see 1"
 head reads           step      wrong     exact  log loss   D float   outside
-nothing              1/n      0.1349    0.1340    0.2928         0    0.0000
-nothing              0.01     0.1349    0.1340    0.2940  4.3e-221    0.0000
-current observation  1/n      0.1349    0.1340    0.2179         0    0.0000
-current observation  0.01     0.1351    0.1340    0.2191   1.6e-84    0.0000
-previous action      1/n      0.1168    0.1160    0.1746         0    0.0000
-previous action      0.01     0.1203    0.1160    0.1753  1.9e-111    0.0000
+nothing              1/n      0.1327    0.1340    0.2899         0    0.0000
+nothing              0.01     0.1327    0.1340    0.2909  9.1e-223    0.0000
+current observation  1/n      0.1327    0.1340    0.2154         0    0.0000
+current observation  0.01     0.1331    0.1340    0.2164   5.8e-84    0.0000
+previous action      1/n      0.1159    0.1160    0.1725         0    0.0000
+previous action      0.01     0.1182    0.1160    0.1730  4.8e-113    0.0000
 (these columns are over the last 50000 steps; "outside" is the share of answers
 outside the unit interval)
 
@@ -25,4 +25,4 @@ around its cell's answer: what a constant step size a would leave in a running
 average if outcomes within a cell were independent. They are not, so read it
 as a guide to the size of the gap and not as a prediction.
 
-669335 steps per second of processor time, 1347 KiB peak heap, stream digest 25f1c63bbe73b1b6944ba010619179a4
+626331 steps per second of processor time, 1542 KiB peak heap, stream digest 15fdae179acaacd7d785f6b016e2034a

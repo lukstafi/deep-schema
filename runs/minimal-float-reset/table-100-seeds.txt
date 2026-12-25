@@ -1,0 +1,10 @@
+D on "reset, see 1" over the last half of each run, 100 seeds
+se is the standard error of the mean; the last column is the mean's
+distance from the exact figure in standard errors
+head reads           step      mean      min      max       se    exact  in se
+nothing              1/n    0.07384  0.07335  0.07441  0.00002  0.07387   -1.4
+nothing              0.01   0.07483  0.07429  0.07539  0.00002  0.07387  +43.6
+current observation  1/n    0.03241  0.03191  0.03322  0.00002  0.03242   -0.5
+current observation  0.01   0.03351  0.03301  0.03434  0.00002  0.03242  +44.9
+previous action      1/n    0.00208  0.00198  0.00219  0.00000  0.00207   +0.3
+previous action      0.01   0.00270  0.00249  0.00290  0.00001  0.00207  +74.8
