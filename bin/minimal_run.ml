@@ -28,16 +28,7 @@ type rule =
   | Count  (** one over the number of updates the cell has had: a running mean *)
   | Constant of float
 
-(** The shortest decimal that reads back as the same float, so that a recorded setting
-    replays the run it came from. *)
-let exactly f =
-  let rec go digits =
-    let text = Printf.sprintf "%.*g" digits f in
-    if digits >= 17 || float_of_string text = f then text else go (digits + 1)
-  in
-  go 1
-
-let rule_name = function Count -> "1/n" | Constant alpha -> exactly alpha
+let rule_name = function Count -> "1/n" | Constant alpha -> Record.exactly alpha
 
 type arm = {
   reader : reader;
@@ -63,31 +54,8 @@ let make_arm reader rule =
 let features reader cell =
   Array.init reader.cells (fun i -> if i = cell then 1.0 else 0.0)
 
-type tally = {
-  mutable steps : int;
-  mutable d_reset : float;  (** squared distance to the filter, the reset question *)
-  mutable d_float : float;  (** the same for the float question *)
-  mutable wrong : int;  (** most likely observation was not the one that came *)
-  mutable log_loss : float;
-  mutable outside : int;  (** answers outside the unit interval, of two a step *)
-}
-(** Sums over a stretch of steps. *)
-
-let new_tally () =
-  { steps = 0; d_reset = 0.0; d_float = 0.0; wrong = 0; log_loss = 0.0; outside = 0 }
-
-let add into from =
-  into.steps <- into.steps + from.steps;
-  into.d_reset <- into.d_reset +. from.d_reset;
-  into.d_float <- into.d_float +. from.d_float;
-  into.wrong <- into.wrong + from.wrong;
-  into.log_loss <- into.log_loss +. from.log_loss;
-  into.outside <- into.outside + from.outside
-
-let mean total t = if t.steps = 0 then nan else total /. float_of_int t.steps
-
-(** The share of answers outside the unit interval. Both questions answer at each step. *)
-let outside_share t = mean (float_of_int t.outside /. float_of_int n_actions) t
+(** What is tallied for each arm at each step. *)
+let columns = [| "d_reset"; "d_float"; "wrong"; "log_loss"; "outside" |]
 
 let () =
   let steps = ref 100_000
@@ -147,69 +115,36 @@ let () =
     (pick (fun (d, _, _) -> d), pick (fun (_, w, _) -> w), pick (fun (_, _, n) -> n))
   in
 
-  (* The run. The first state is drawn from the stationary distribution, which is the
-     prior the filter starts from. One unscored step follows, so that a previous action
-     and a current observation exist. *)
-  let rng = Random.State.make [| seed |] in
-  let stream = Buffer.create (2 * (steps + 1)) in
-  let state = ref (World.sample_stationary rng world) in
-  let belief = ref (Filter.prior world) in
-  let last_action = ref 0 and last_obs = ref 0 in
-  let advance () =
-    let action = World.sample_action rng world in
-    let state', obs = World.sample rng world ~state:!state ~action in
-    Buffer.add_char stream (Char.chr (48 + action));
-    Buffer.add_char stream (Char.chr (48 + obs));
-    (action, state', obs)
-  in
-  let settle (action, state', obs) =
-    belief := Filter.update world !belief ~action ~obs;
-    state := state';
-    last_action := action;
-    last_obs := obs
-  in
-  settle (advance ());
-  let blocks = (steps + block - 1) / block in
-  (* For each arm: its blocks, the whole run, and the last half of the steps. *)
-  let tallies =
+  (* The run. A head answers both questions from its cell before the step is taken.
+     Then only the question about the action taken learns from the step. *)
+  let tallies = List.map (fun arm -> (arm, Tally.create ~columns ~steps ~block)) arms in
+  let answer (context : Run.context) =
     List.map
-      (fun arm ->
-        (arm, Array.init blocks (fun _ -> new_tally ()), new_tally (), new_tally ()))
-      arms
-  in
-  let half = steps / 2 in
-  let started = Sys.time () in
-  for t = 0 to steps - 1 do
-    let exact =
-      Array.init n_actions (fun action ->
-          Q.to_float (Filter.predict world !belief ~action ~obs:1))
-    in
-    let ((action, _, obs) as step) = advance () in
-    List.iter
-      (fun (arm, by_block, all, late) ->
-        let cell = arm.reader.cell ~action:!last_action ~obs:!last_obs in
+      (fun (arm, _) ->
+        let cell =
+          arm.reader.cell ~action:context.previous_action ~obs:context.observation
+        in
         let x = features arm.reader cell in
-        let answers = Array.init n_actions (fun q -> Gq.answer arm.heads.(q) x) in
-        let sq question = (answers.(question) -. exact.(question)) ** 2.0 in
+        (cell, x, Array.init n_actions (fun q -> Gq.answer arm.heads.(q) x)))
+      tallies
+  in
+  let learn (context : Run.context) answered ({ action; obs } : Run.outcome) =
+    List.iter2
+      (fun (arm, tally) (cell, x, answers) ->
+        let sq question = (answers.(question) -. context.exact.(question)) ** 2.0 in
         let p = answers.(action) in
         let clipped = Float.min 0.999 (Float.max 0.001 p) in
-        let score =
-          {
-            steps = 1;
-            d_reset = sq Float_reset.reset;
-            d_float = sq Float_reset.float;
-            wrong = (if (if p > 0.5 then 1 else 0) <> obs then 1 else 0);
-            log_loss = -.log (if obs = 1 then clipped else 1.0 -. clipped);
-            outside =
-              Array.fold_left
-                (fun n a -> if a < 0.0 || a > 1.0 then n + 1 else n)
-                0 answers;
-          }
+        let outside =
+          Array.fold_left (fun n a -> if a < 0.0 || a > 1.0 then n + 1 else n) 0 answers
         in
-        add by_block.(t / block) score;
-        add all score;
-        if t >= half then add late score;
-        (* Only the question about the action taken learns from this step. *)
+        Tally.add tally ~step:context.step
+          [|
+            sq Float_reset.reset;
+            sq Float_reset.float;
+            (if (if p > 0.5 then 1 else 0) <> obs then 1.0 else 0.0);
+            -.log (if obs = 1 then clipped else 1.0 -. clipped);
+            float_of_int outside /. float_of_int n_actions;
+          |];
         arm.counts.(action).(cell) <- arm.counts.(action).(cell) + 1;
         arm.updates <- arm.updates + 1;
         let alpha =
@@ -219,20 +154,21 @@ let () =
         in
         ignore
           (Gq.one_step arm.heads.(action) ~x ~c:(float_of_int obs) ~alpha ~alpha_w:alpha))
-      tallies;
-    settle step
-  done;
-  let elapsed = Sys.time () -. started in
+      tallies answered
+  in
+  let run = Run.run world ~seed ~steps ~answer ~learn in
+  let half = Tally.last_half_from (snd (List.hd tallies)) in
 
   (* The report. *)
   let lines = Buffer.create 2048 in
   let say fmt = Printf.ksprintf (fun s -> Buffer.add_string lines (s ^ "\n")) fmt in
-  say "float/reset, %d steps, seed %d, constant step size %s" steps seed (exactly alpha);
+  say "float/reset, %d steps, seed %d, constant step size %s" steps seed
+    (Record.exactly alpha);
   say "";
   say "D on \"reset, see 1\": mean squared distance to the exact filter's answer";
   say "%-20s %-5s %9s %9s %9s %9s" "head reads" "step" "all" "last half" "exact" "+ noise";
   List.iter
-    (fun (arm, _, all, late) ->
+    (fun (arm, tally) ->
       let exact = List.assoc arm.reader.name exact_d in
       let noise =
         match arm.rule with
@@ -242,18 +178,21 @@ let () =
               (exact +. (a /. (2.0 -. a) *. List.assoc arm.reader.name cell_noise))
       in
       say "%-20s %-5s %9.4f %9.4f %9.4f %9s" arm.reader.name (rule_name arm.rule)
-        (mean all.d_reset all) (mean late.d_reset late) exact noise)
+        (Tally.whole tally "d_reset")
+        (Tally.last_half tally "d_reset")
+        exact noise)
     tallies;
   say "";
   say "Share of wrong most-likely predictions, log loss, and D on \"float, see 1\"";
   say "%-20s %-5s %9s %9s %9s %9s %9s" "head reads" "step" "wrong" "exact" "log loss"
     "D float" "outside";
   List.iter
-    (fun (arm, _, _, late) ->
+    (fun (arm, tally) ->
+      let late = Tally.last_half tally in
       say "%-20s %-5s %9.4f %9.4f %9.4f %9.2g %9.4f" arm.reader.name (rule_name arm.rule)
-        (mean (float_of_int late.wrong) late)
+        (late "wrong")
         (List.assoc arm.reader.name exact_wrong)
-        (mean late.log_loss late) (mean late.d_float late) (outside_share late))
+        (late "log_loss") (late "d_float") (late "outside"))
     tallies;
   say "(these columns are over the last %d steps; \"outside\" is the share of answers"
     (steps - half);
@@ -263,88 +202,72 @@ let () =
   say "around its cell's answer: what a constant step size a would leave in a running";
   say "average if outcomes within a cell were independent. They are not, so read it";
   say "as a guide to the size of the gap and not as a prediction.";
-  let digest = Digest.to_hex (Digest.string (Buffer.contents stream)) in
-  let rate = if elapsed > 0.0 then Some (float_of_int steps /. elapsed) else None in
-  let rate_text =
-    match rate with Some r -> Printf.sprintf "%.0f" r | None -> "unmeasured"
-  in
-  let peak = (Gc.quick_stat ()).top_heap_words * (Sys.word_size / 8) in
   say "";
   say "%s steps per second of processor time, %d KiB peak heap, stream digest %s"
-    rate_text (peak / 1024) digest;
+    (match Run.steps_per_second run with
+    | Some r -> Printf.sprintf "%.0f" r
+    | None -> "unmeasured")
+    (run.peak_heap_bytes / 1024) run.stream_digest;
   print_string (Buffer.contents lines);
 
   if !out <> "" then begin
     let dir = !out in
-    if not (Sys.file_exists dir) then Sys.mkdir dir 0o755;
-    let write name f =
-      let oc = open_out (Filename.concat dir name) in
-      f oc;
-      close_out oc
-    in
-    write "summary.txt" (fun oc -> output_string oc (Buffer.contents lines));
-    write "blocks.csv" (fun oc ->
+    Record.write ~dir "summary.txt" (Buffer.contents lines);
+    Record.with_file ~dir "blocks.csv" (fun oc ->
         output_string oc
-          "block,first_step,steps,reads,step_size,d_reset,d_float,wrong,log_loss,outside\n";
+          (Record.csv_line
+             ([ "block"; "first_step"; "steps"; "reads"; "step_size" ]
+             @ Array.to_list columns));
         List.iter
-          (fun (arm, by_block, _, _) ->
-            Array.iteri
-              (fun i (b : tally) ->
-                Printf.fprintf oc "%d,%d,%d,%s,%s,%.9g,%.9g,%.9g,%.9g,%.9g\n" i
-                  (i * block) b.steps arm.reader.name (rule_name arm.rule)
-                  (mean b.d_reset b) (mean b.d_float b)
-                  (mean (float_of_int b.wrong) b)
-                  (mean b.log_loss b) (outside_share b))
-              by_block)
+          (fun (arm, tally) ->
+            Tally.iter_blocks tally (fun b first_step n means ->
+                output_string oc
+                  (Record.csv_line
+                     ([
+                        string_of_int b;
+                        string_of_int first_step;
+                        string_of_int n;
+                        arm.reader.name;
+                        rule_name arm.rule;
+                      ]
+                     @ List.map Record.measure (Array.to_list means)))))
           tallies);
-    write "manifest.json" (fun oc ->
-        let arm_json (arm, _, all, late) =
-          Printf.sprintf
-            "    {\"reads\": \"%s\", \"step_size\": \"%s\", \"parameters\": %d, \
-             \"updates\": %d,\n\
-            \     \"d_reset\": %.9g, \"d_reset_last_half\": %.9g, \"d_reset_exact\": %.9g,\n\
-            \     \"wrong_last_half\": %.9g, \"log_loss_last_half\": %.9g, \
-             \"outside_last_half\": %.9g}"
-            arm.reader.name (rule_name arm.rule)
-            (2 * n_actions * arm.reader.cells)
-            arm.updates (mean all.d_reset all) (mean late.d_reset late)
-            (List.assoc arm.reader.name exact_d)
-            (mean (float_of_int late.wrong) late)
-            (mean late.log_loss late) (outside_share late)
-        in
-        Printf.fprintf oc
-          "{\n\
-          \  \"run\": \"minimal run, docs/experiments.md\",\n\
-          \  \"world\": \"%s\",\n\
-          \  \"behaviour\": \"uniform over actions\",\n\
-          \  \"questions\": \"take each action, see 1\",\n\
-          \  \"update\": \"GQ one-step, the question of the action taken\",\n\
-          \  \"first_state\": \"drawn from the stationary distribution\",\n\
-          \  \"initial_answer\": %s,\n\
-          \  \"steps\": %d,\n\
-          \  \"unscored_steps_first\": 1,\n\
-          \  \"last_half_from_step\": %d,\n\
-          \  \"block\": %d,\n\
-          \  \"seed\": %d,\n\
-          \  \"constant_step_size\": %s,\n\
-          \  \"stream_digest_md5\": \"%s\",\n\
-          \  \"commit\": \"%s\",\n\
-          \  \"command\": \"dune exec bin/minimal_run.exe -- --steps %d --seed %d \
-           --block %d --alpha %s\",\n\
-          \  \"ocaml\": \"%s\",\n\
-          \  \"os_type\": \"%s\",\n\
-          \  \"word_size\": %d,\n\
-          \  \"processor_seconds\": %.3f,\n\
-          \  \"steps_per_second\": %s,\n\
-          \  \"peak_heap_bytes\": %d,\n\
-          \  \"arms\": [\n\
-           %s\n\
-          \  ]\n\
-           }\n"
-          world.name (exactly initial_answer) steps half block seed (exactly alpha) digest
-          !commit steps seed block (exactly alpha) Sys.ocaml_version Sys.os_type
-          Sys.word_size elapsed
-          (match rate with Some r -> Printf.sprintf "%.0f" r | None -> "null")
-          peak
-          (String.concat ",\n" (List.map arm_json tallies)))
+    let arm_json (arm, tally) : Record.json =
+      Object
+        [
+          ("reads", String arm.reader.name);
+          ("step_size", String (rule_name arm.rule));
+          ("parameters", Int (2 * n_actions * arm.reader.cells));
+          ("updates", Int arm.updates);
+          ("d_reset", Float (Tally.whole tally "d_reset"));
+          ("d_reset_last_half", Float (Tally.last_half tally "d_reset"));
+          ("d_reset_exact", Float (List.assoc arm.reader.name exact_d));
+          ("wrong_last_half", Float (Tally.last_half tally "wrong"));
+          ("log_loss_last_half", Float (Tally.last_half tally "log_loss"));
+          ("outside_last_half", Float (Tally.last_half tally "outside"));
+        ]
+    in
+    let manifest : Record.json =
+      Object
+        ([
+           ("run", Record.String "minimal run, docs/experiments.md");
+           ("behaviour", String "uniform over actions");
+           ("questions", String "take each action, see 1");
+           ("update", String "GQ one-step, the question of the action taken");
+           ("initial_answer", Float initial_answer);
+           ("constant_step_size", Float alpha);
+           ("block", Int block);
+           ("last_half_from_step", Int half);
+           ("commit", String !commit);
+           ( "command",
+             String
+               (Printf.sprintf
+                  "dune exec bin/minimal_run.exe -- --steps %d --seed %d --block %d \
+                   --alpha %s"
+                  steps seed block (Record.exactly alpha)) );
+         ]
+        @ Run.manifest run
+        @ [ ("arms", List (List.map arm_json tallies)) ])
+    in
+    Record.write ~dir "manifest.json" (Record.to_string manifest ^ "\n")
   end

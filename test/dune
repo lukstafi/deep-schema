@@ -1,5 +1,5 @@
-(test
- (name test_worlds)
+(tests
+ (names test_worlds test_run)
  (libraries deep_schema zarith)
  (deps
   (file ../reference/expected.txt)))

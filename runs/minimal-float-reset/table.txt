@@ -1,8 +1,11 @@
 D on "reset, see 1" over the last half of each run, 10 seeds
-head reads           step      mean      min      max    exact
-nothing              1/n     0.0739   0.0736   0.0743   0.0739
-nothing              0.01    0.0749   0.0745   0.0752   0.0739
-current observation  1/n     0.0323   0.0320   0.0325   0.0324
-current observation  0.01    0.0334   0.0331   0.0336   0.0324
-previous action      1/n     0.0021   0.0020   0.0022   0.0021
-previous action      0.01    0.0027   0.0025   0.0028   0.0021
+n counts the seeds that ran the arm; se is the standard error of the
+mean; the last column is the mean's distance from the exact figure in
+standard errors; a dash marks what cannot be computed
+head reads                   step    n     mean      min      max       se    exact  in se
+nothing                       1/n   10  0.07388  0.07372  0.07417  4.2e-05  0.07387   +0.4
+nothing                      0.01   10  0.07488  0.07469  0.07512  4.8e-05  0.07387  +21.0
+current observation           1/n   10  0.03260  0.03221  0.03322  9.5e-05  0.03242   +1.9
+current observation          0.01   10  0.03372  0.03336  0.03434  8.4e-05  0.03242  +15.4
+previous action               1/n   10  0.00209  0.00206  0.00219  1.2e-05  0.00207   +1.0
+previous action              0.01   10  0.00273  0.00264  0.00290  3.1e-05  0.00207  +21.2

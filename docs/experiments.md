@@ -373,19 +373,20 @@ take an afternoon and it exercises the generator, the filter, the
 bank, the scoring and the record format.
 
 **Result, 25 December 2026.** The run is
-[bin/minimal_run.ml](../bin/minimal_run.ml), and its records for ten
-seeds are in [runs/minimal-float-reset](../runs/README.md). With the
-step size of each cell set to one over its count of updates, D over the
-last half of the run averages 0.0739, 0.0323 and 0.0021 across the
-seeds. Every seed is within 0.0005 of the exact figure.
+[bin/minimal_run.ml](../bin/minimal_run.ml), and its records are in
+[runs/minimal-float-reset](../runs/README.md). With the step size of
+each cell set to one over its count of updates, D over the last half of
+the run averages 0.0738, 0.0324 and 0.0021 over 100 seeds. Each mean is
+within two standard errors of the exact figure, and no single seed is
+further than 0.0008 from it.
 
 A constant step size leaves more. At α = 0.01 the three heads settle at
-0.0749, 0.0334 and 0.0027, above their exact D by 0.0010, 0.0010 and
+0.0748, 0.0335 and 0.0027, above their exact D by 0.0010, 0.0011 and
 0.0006. For scale: a running average with step α would hold α/(2 − α)
 of the variance of one outcome around its cell's answer if outcomes
 within a cell were independent. Adding that to the exact D gives
 0.0749, 0.0332 and 0.0027. Outcomes within a cell are not independent,
-and the head that reads the current observation sits 0.0002 above the
+and the head that reads the current observation sits 0.0003 above the
 figure, so it is a guide to the size of the gap and not a prediction.
 The measured point stands: a head trained with a constant step settles
 above its exact D by an amount of the order of α. E1 has to measure
