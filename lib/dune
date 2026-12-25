@@ -1,0 +1,4 @@
+(library
+ (name deep_schema)
+ (public_name deep_schema)
+ (libraries zarith))
