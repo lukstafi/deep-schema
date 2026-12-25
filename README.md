@@ -5,14 +5,17 @@ The project DeepSchema explores a cognitive architecture inspired by Gary Dresch
 
 ## Research direction · December 2026
 
-Can a learner use an episode to improve a prediction it will later have to
-make without the episode? Can it learn what would happen if it acted
-differently? We plan to test both questions on one small recurrent learner.
+A learner can prepare for goals it has not met by predicting what many
+ways of behaving would achieve. Who poses the questions? Drescher's
+schema mechanism invents them, including state for conditions it cannot
+see. We plan to test those rules as a way to grow a bank of off-policy
+predictions, on worlds small enough that every answer can be computed.
 
-- [Research plan](RESEARCH.md) — hypotheses, architecture, learning rules and milestones
-- [Experiment protocols](docs/experiments.md) — streams, controls, estimands and failure cases
+- [Research plan](RESEARCH.md) — what can and cannot be derived, the learner and the milestones
+- [Experiment protocols](docs/experiments.md) — worlds, reference numbers, comparisons and decision rules
 - [OCANNL integration](docs/ocannl.md) — existing interfaces, tests to build and potential upstream work
+- [One exposure and a delay](docs/one-exposure.md) — what the plan of 22 to 24 December established
 
-The first deliverable is a controlled one-exposure memory experiment.
-These documents describe proposed work. There is no trained model or
-implementation in this repository yet.
+The first deliverable is a set of small worlds with exact filters and
+the numbers they must reproduce. These documents describe proposed
+work. There is no implementation in this repository yet.

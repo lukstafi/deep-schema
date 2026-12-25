@@ -1,391 +1,161 @@
-# DeepSchema · What survives the lookup?
+# DeepSchema · Where do the questions come from?
 
-Research plan, 22 December 2026, revised 24 December · [Experiments](docs/experiments.md) · [OCANNL](docs/ocannl.md)
+Research plan, 25 December 2026 · [Experiments](docs/experiments.md) · [OCANNL](docs/ocannl.md) · [The earlier plan](docs/one-exposure.md)
 
-An agent sees a red mark on a drawer. Later, out of sight of the mark, it can
-predict which handle will open the drawer. Perhaps it retrieved the observation.
-Perhaps its recurrent state still carries the colour. Perhaps the agent learned
-a regularity about marked drawers. We can clear the first two stores, show the mark on a new drawer
-and see whether the agent can apply the regularity. We can also ask what would happen if the agent
-pulled the *other* handle, and try both on copies of the world.
+An agent pulls the left handle of a drawer with a red mark. Over a year
+that works half the time. In this workshop it has worked every time. A
+learner that records "red, left: opens half the time" has an accurate
+prediction and has missed what there was to learn.
 
-Build the smallest learner on which these explanations can be separated.
-The first study replaces drawers with invented words. It needs no
-exploration policy, language corpus or robot. The second restores action and
-the original DeepSchema question about off-policy predictions. A byte stream
-then tests how much survives outside a world we designed.
+Drescher's schema mechanism responds by making something up. It adds a
+state element that stands for whatever unseen condition makes the pull
+work. Then it asks what else predicts that element, and which actions
+bring it about. The original DeepSchema proposal, in 2013, was to rebuild
+that mechanism on gradient temporal-difference learning. GQ(λ) and Horde
+say how to learn the answer to a question about a way of behaving. They
+do not say which questions to pose. This plan tests Drescher's answer.
 
 ## Scope and provenance
 
-[Constructor's CLA-1](https://constructoragi.com/cla-1) reports online changes
-to core weights, recurrent layers paced by surprise, episodic recall, short
-temporal credit assignment and selective updates. Its Figure 6 reports
-improving recall after one exposure while the model reads unrelated text,
-tested with recurrent and episodic memory cleared. It leaves open when those
-stores were available during the delay, how recall was scored, and how the
-updates were computed. Reproduce a **qualitative effect** and identify a
-mechanism that suffices for it. Even success will not identify Constructor's
-implementation. All formulas and sizes below are DeepSchema design choices.
+The [project](https://github.com/lukstafi/deep-schema/tree/d4c3201e72e122b228627065a26ab91af040bf69)
+began as a wish to redo [*Made-Up Minds*](https://lukstafi.github.io/notes/drescher-made-up-minds.html)
+with the off-policy methods of [Maei and Sutton](https://doi.org/10.2991/agi.2010.22).
+[Learning About What You Do Not Do](https://lukstafi.github.io/notes/learning-about-what-you-do-not-do.html)
+restates the case and names what is missing. A learner can prepare for
+goals it has not met by predicting, off-policy, what many behaviours
+would achieve. But every such prediction answers a question someone
+posed. "The world supplies the answers, but not the questions."
 
-[Link](https://constructoragi.com/papers/link-technical-report.pdf) is a
-separate experiment on Qwen3.5-9B. Sections 4 and 6.6 motivate training a
-reader first by imitation and later by the consequences of its choices.
-Link's cache grows with the log, and its weights are frozen at evaluation.
-We have no evidence that CLA-1 uses Link. A large sparse attention system is
-outside the first build.
+The plan of 22 to 24 December started from a company announcement about
+recall that strengthens after one exposure. An audit found that most of
+its first study could be derived on paper. [A note](docs/one-exposure.md)
+keeps what that work established. This plan replaces it.
 
-The distinctive commitment of [the original project](https://github.com/lukstafi/deep-schema/tree/d4c3201e72e122b228627065a26ab91af040bf69)
-is to learn predictions about several ways of behaving from a single stream.
-[Drescher's schemas](https://lukstafi.github.io/notes/drescher-made-up-minds.html)
-suggest what to predict. Context, action and consequence become features,
-a policy or first action, and an observable outcome with a stopping rule.
-A recurrent state may come to represent a hidden condition like a latch.
-We will test that separately from the accuracy of the predictions it supports.
+Others have been here. State what they settled before claiming anything.
 
-## Claims to try to break
+- [Holmes and Isbell](https://proceedings.neurips.cc/paper/2004/hash/18bb68e2b38e4a8ce7cf4f6b2625768c-Abstract.html)
+  (2004) extended the schema mechanism to discrete sensors and to worlds
+  with hidden state. They kept counts for one-step schemas under random
+  actions, with no goals. They found Drescher's test for inventing a
+  state element "simply too restrictive" and replaced it. They let other
+  schemas predict the invented element where Drescher used a timer. On
+  four small benchmarks their learner came within 0.02 of
+  [predictive state representations](https://proceedings.neurips.cc/paper/2001/hash/1e4d36177d71bbb3558e43af9577d70e-Abstract.html)
+  in error. On speech frames they switched invented elements off to keep
+  the run tractable. They list three limits: effects that take more than
+  one step, continuous sensors, and no way to abstract over similar
+  schemas.
+- [Temporal-difference networks](https://doi.org/10.1145/1102351.1102463)
+  learn predictions about predictions, and
+  [Makino and Takagi](https://doi.org/10.1145/1390156.1390236) grow such
+  a network online.
+- For deep agents, [Veeriah and colleagues](https://arxiv.org/abs/1909.04607)
+  find auxiliary questions by meta-gradients and
+  [Rafiee and colleagues](https://arxiv.org/abs/2210.14361) by generating
+  questions and keeping the useful ones. Questions chosen
+  [at random](https://arxiv.org/abs/2102.04897) are a strong baseline.
+- [Bellman-error basis functions](https://doi.org/10.1145/1273496.1273589)
+  add a feature that predicts what the current features leave
+  unexplained. The residual test below applies that idea to history.
+- [Successor features](https://arxiv.org/abs/1606.05312) turn a bank of
+  predictions into decisions when the goal changes.
 
-| Claim | Decisive comparison | What would change the plan |
+We have not found these pieces compared on worlds where the right answer
+can be computed, with the schema operators acting as rules for growing a
+bank learned by gradient TD. The search took a few hours. Treat novelty
+as unverified. The project is worth doing if it yields three things: a
+checked implementation of the mechanism, the cost curves named below,
+and a recurrent workload for OCANNL.
+
+## What a world this small can tell us
+
+The audit of the earlier plan left a rule. Before running an experiment,
+try to derive its outcome. An outcome that a page of algebra or a short
+script settles is a test of the build. It is not a finding. Almost
+everything in a designed world of a few dozen states is of that kind.
+The [protocols](docs/experiments.md) list those outcomes with numbers.
+Here are the ones that shaped the plan.
+
+- **One-step questions need no off-policy machinery.** A question about
+  the next step, learned as an action value at λ=0, uses no importance
+  ratio and no bootstrap. Counts suffice. Gradient TD matters only for
+  questions about behaviour that runs for several steps.
+- **Context can remove most of an apparent need for hidden state.** On
+  the float/reset benchmark a predictor that sees nothing is 0.0739
+  from the exact answer in mean squared distance. One that reads the
+  current observation is 0.0324 away, and one that reads the previous
+  action 0.0021. One invented element with the best linear update is
+  0.0012 away. Four chained predictions are exact. Holmes and Isbell's
+  contexts held sensor values and no actions. Their error of 0.134 is
+  what a learner with no history gets.
+- **The residual test stops early there.** Once a head reads the
+  previous action, history explains under 2% of its remaining error.
+  At the reference threshold of 10% no item is made.
+- **The three creation tests disagree on known cases.** The table in
+  [Three tests for a new item](#three-tests-for-a-new-item) gives each
+  verdict. No experiment is needed to know which test fires where.
+- **A greedy search cannot find an exclusive-or context.** In the drawer
+  the mark alone and the convention alone each leave reliability at one
+  half. Neither will be added first.
+- **With exact forecasts a bank ranks any policy library correctly.** A
+  critic trained for the old goal loses exactly where the best policy
+  changes. A model fitted to a two-step game matches the oracle wherever
+  the log has support.
+
+A pilot belongs to the same rule. A short script gave the chain of four
+predictions to a one-step temporal-difference learner on float/reset.
+It stalled near 0.0018, short of the one-item optimum and far from
+exact. That is one seed in a scratch file. It is recorded here so that
+M2 has something to reproduce or refute.
+
+### What cannot be derived
+
+These four quantities are the study. Each has a rule for what it would
+change.
+
+| Quantity | Comparison | What would change the plan |
 |---|---|---|
-| H1. Further experience can strengthen a single association in the weights. | Change in the exposed versus matched unexposed advantage, immediately and after a cue-free delay. Probe with weights alone, in log probability and in a margin normalized for readout gain. | If only the intact learner gains, study access and report no durable gain. If only the unnormalized score gains, report sharpening. |
-| H2. Reading the episode contributes to that change. | Block just its reads after exposure, in an arm where a read can act on the episode's own cue. Cross the intervention with resets of optimizer state and recurrent carry. | If resetting momentum explains it, treat delayed gain as continued optimization. If a read helps no more than a uniformly chosen replay at equal count, reading adds nothing beyond rehearsal. |
-| H3. Surprise allocates slow state better than elapsed time. | Hold the mean update rate fixed and change which events advance the upper layers. | Keep fixed clocks if the benefit disappears on rate matching or unpredictable noise. |
-| H4. Predicting alternative actions improves decisions when the goal changes. | On identical logs, compare a bank of forecasts to a single task value, an equal-size predictive control, a learned one-step model and an exact simulator. Include a goal outside the span of the predicted quantities and a critic retrained after the change. | Separate coverage failure, representation failure and bad off-policy estimation before scaling. If the retrained critic catches up within a few episodes, the bank buys little. |
+| Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, at equal state width, on the workshop at 16, 64 and 256 drawers | If trained state arrives within a factor of two at every size, drop item construction and keep schemas as a source of auxiliary questions |
+| Q2. Items made per hidden cause, online | Three creation tests, random hosts, and random hosts with pruning by use, with the number of hosts per cause varied | If the count follows the number of hosts under every test, report the size at which construction stops paying. Holmes and Isbell reached that point on speech |
+| Q3. Recovery when structure changes | Regroup the drawers at the midpoint. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else |
+| Q4. One real stream | Speech frames, against a published table learner and a persistence baseline | If items must be switched off here too, the mechanism stays a small-world result |
 
-H1 and H2 are separable. One can get a gain without recall, or a substantial
-benefit from recall that merely slows forgetting. A negative answer to either
-is useful enough to publish with the stream, controls and checkpoints.
+Decision quality after a change of goal is a fifth readout. With
+one-step questions it follows from prediction quality, so it is reported
+and not counted among the open quantities.
 
-### What the design already predicts
+## The learner
 
-Several outcomes follow from the definitions below. Derive each number
-on the scalar oracle and record it before M2. A run that matches checks
-the apparatus. A run that departs is a finding or a bug.
+### A schema is a question
 
-- **Exact keys, no focal cue.** The ring is never asked for the focal
-  key, so the intact and blocked delays coincide and R is exactly zero.
-  This is a negative control. It cannot test H2.
-- **A learned read with a detached bonus.** A spontaneous hit happens on
-  an event about another key, at a state that resembles the focal one.
-  The assisted loss then moves colour c by q_c − [y=c] at that state.
-  With eight balanced colours the label differs seven times in eight,
-  and the weights learn to oppose the bonus near the focal key. Expect
-  R ≤ 0 in the assisted arm.
-- **Teaching on labelled events.** At κ=1 the taught gradient equals the
-  bare one, so the weights follow the bare trajectory. Expect R = 0.
-  A nonzero value signals a leak.
-- **Optimizer state.** Plain SGD leaves a private embedding row untouched
-  by distractors, so any gain comes through shared weights. Momentum
-  gives a positive G that a reset removes. The selective rule delivers
-  most of a one-off update after the event. The numbers are given with
-  the rule below.
-- **Readout gain.** The delay tape keeps training the format of a
-  definition. A sharper readout widens a fixed preference in log
-  probability with no change to the association.
+Drescher's vocabulary maps onto [general value functions](https://lukstafi.github.io/notes/learning-about-what-you-do-not-do.html#questions-and-answers)
+almost term by term.
 
-None of these arms lets a read strengthen the episode it returns.
-[Replay from the store](#replay-from-the-store) supplies that path.
-
-## A learner in layers
-
-### Start with the small end
-
-| Build | Inputs | Core | Episodic capacity | Update interval |
-|---|---|---|---|---|
-| Oracle | one key, two labels | one logit, scalar SGD | one fixed offset | one labelled event |
-| Pilot | synthetic symbols, vocabulary at most 256 | one width-64 gated cell, 64-wide embeddings | 64 slots | one event |
-| Hierarchy | same streams, then action and observation symbols | three width-256 gated cells | 256 slots | one event or an explicit 8-step block |
-| Scale check | raw bytes | three cells, width 256 then 512 | 256 then 1,024 slots | 8 or 32 steps |
-
-Start with batch size one. Later batches contain independent lanes with
-private state and memory. A shared parameter update mixes lanes. Use independent
-model replicas for paired exposure controls so a gradient from the exposed
-lane cannot reach its control.
-
-Use GRU cells with a single bias per gate and width-matched inputs. For
-vocabulary V, width d and depth L, an embedding, the cells and an untied
-linear readout of all layers use
-`V*d + 3*L*(2*d*d+d) + V*(L*d+1)` parameters. At V=256 the pilot
-has 57,792 parameters. At depth three the larger models are about 1.44M
-and 5.25M before auxiliary heads. Log actual trainable and frozen counts,
-slot bytes, gradients, optimizer state and peak working memory separately.
-Increase width only after measuring a bottleneck in learning or capacity.
-
-### Causal update order
-
-For a symbol stream, score `x[t]` from the state after `x[t-1]`. A single event
-in the pilot can be a key with an observed label. In the action experiment,
-consume the action before predicting its consequence. A query cannot use
-the answer as input.
-
-1. From the current state compute bare logits z and a retrieval query. Read
-   only previously committed slots. Compute assisted logits z+r. Record both
-   predictions **before** seeing the target.
-2. Reveal the target. Score the two predictions, measure surprise and
-   construct the training losses. A label supplied only to an evaluator
-   never enters this step.
-3. Consume the observation and update the recurrent layers from bottom to top.
-   Use the pre-update parameters throughout the block. Store detached copies
-   of eligible keys and values only after scoring the event.
-4. At the boundary, differentiate the mean loss over valid predictions.
-   Clip the global gradient norm at 1 for the first comparison. Apply one
-   update, carry the numeric recurrent state forward, and cut its gradient
-   history. Keep the state produced by the old weights. Record the resulting
-   one-block lag. Snapshot only at committed boundaries.
-5. A probe starts from a disposable copy. It can read the prompt and build
-   fresh state. It cannot change parameters, optimizer statistics, episode
-   retention scores or the training stream's random generators.
-
-For a one-event training example, build the query representation from the
-key **inside** the differentiated step, then predict the label, then consume
-it. For a byte block, consume `x[t]` and predict `x[t+1]` within the same graph.
-Carry the boundary token exactly once. Check with a hand-enumerated stream.
-This avoids cutting the only gradient path into the cell at unroll length one.
-
-### Three time scales
-
-Use ordinary GRU updates in the first layer. For each higher layer compute
-a candidate u from the new lower state and its own old state h. Interpolate
-with a scalar per layer and lane. The following is a first testable clock.
-
-```text
-s[t]      = min(8, -log p_bare(x[t] | past))          # nats, detached
-a[l,t]    = 1 - exp(-c[l] * s[t])
-h[l,t]    = (1 - a[l,t]) * h[l,t-1] + a[l,t] * u[l,t]
-```
-
-Calibrate c on development streams for mean rates 1/4 and 1/16. Freeze
-them before testing. Compute surprise from the forecast made before the
-observed symbol, never from its own updated state. Use a fixed start clock
-where no forecast exists. An assisted-surprise arm asks whether a good
-lookup suppresses the very clock that would have registered the event.
-Soft interpolation spends the same cell computation on predictable input.
-Measure retention separately from throughput. Hard skipping is a later
-engineering experiment.
-
-Advancing a slow layer only on unpredicted input is the principle of the
-[history compressor](https://doi.org/10.1162/neco.1992.4.2.234).
-[Clockwork](https://arxiv.org/abs/1402.3511),
-[hierarchical multiscale](https://arxiv.org/abs/1609.01704) and
-[skip](https://arxiv.org/abs/1708.06834) recurrent networks are the fixed
-and learned schedules to place this clock against.
-
-Raw surprise cannot tell noise from news. As a second arm use excess
-surprise, s minus the entropy of the same detached forecast, floored at
-zero and calibrated to the same mean rates. Its rate cannot exceed the
-share of events with positive excess, so a target may be out of reach.
-Then match every clock to the largest rate it attains, or mark the
-comparison unmatched. It vanishes on input the
-model predicts as uniform noise. It also vanishes on an informative
-outcome the model expects to be uncertain, such as the colour of a fresh
-key. The two clocks fail on opposite events. Neither scalar knows whether
-an event will matter later. A learned gate can, once credit from the
-later use reaches it. See [the trace below](#credit-beyond-the-block).
-
-### Can the slow layers listen to the fast one?
-
-The full predictor reads every layer. Its surprise at t therefore depends
-on the slow state at t−1. Try a second clock driven by a next-symbol
-forecast from the fast layer alone. It asks a different question. Should
-a slow layer advance when the fast layer is surprised, even if the slow
-layer already knows what comes next?
-
-Make this the first slow-layer alternative at M3. Keep the ordinary fast
-GRU. For each higher layer, let x be the completed lower trajectory and
-let a be the detached clock above. Use a candidate and a gate computed
-from x alone. All products between vectors below are elementwise.
-
-```text
-u[t] = tanh(W x[t] + b)             g[t] = sigmoid(V x[t] + c)
-d[t] = a[t] g[t]
-h[t] = (1 − d[t]) h[t−1] + d[t] u[t]
-```
-
-Within a block of fixed weights the fast forecast at t−1 and the observed
-symbol at t determine the clock. Compute the fast trajectory first, then
-each slow trajectory in turn. This is the affine case of
-[OCANNL #952](https://github.com/ahrefs/ocannl/issues/952). The existing
-GRU size estimates apply to the reference model. Count the two input
-projections and auxiliary fast predictor separately for this alternative.
-Keep the final all-layer readout in both models. Compare the two clock
-sources **on the same slow cell** before comparing cells.
-
-Start with an explicit unroll. The [OCANNL plan](docs/ocannl.md#the-first-recurrence-to-compile)
-gives the equivalent scan and its backward test. Neither a scan nor
-blockwise training is needed for one-exposure forks.
-
-### Credit beyond the block
-
-The affine cell reads its gate and candidate from the input alone, as in
-[minGRU](https://arxiv.org/abs/2410.01201). Its step Jacobian is the
-diagonal 1 − d[t], which does not depend on the state. Each parameter
-then has an exact sensitivity of its own shape, carried forward by the
-recurrence that carries h. Row i of P_W holds the derivative of h_i[t]
-with respect to row i of W.
-
-```text
-P_W[t] = (1 − d[t]) P_W[t−1] + d[t] (1 − u[t]²) x[t]ᵀ
-P_V[t] = (1 − d[t]) P_V[t−1] + a[t] g[t] (1 − g[t]) (u[t] − h[t−1]) x[t]ᵀ
-∂L[t]/∂W = diag(∂L[t]/∂h[t]) P_W[t]
-```
-
-The biases follow with x replaced by one. At fixed weights this is the
-exact gradient of a loss read directly from h[t], over the whole past,
-with x and a taken as given. The all-layer readout gives every layer
-such a loss. Paths through a higher layer and through the detached clock
-stay cut. So does the path into the fast layer beyond the block.
-
-The trace costs one tensor the shape of the weights per lane. It is the
-recurrence of the forward state and of the GQ trace below, so one scan
-serves all three. With an update at every event it mixes old and new
-weights. First match an unroll at frozen weights that has the same cuts:
-stop the gradient where each layer's state enters the layer above, or
-test the top slow layer alone. An ordinary unroll also credits a layer
-through the layers above it and will not agree. Then measure the
-staleness under online updates. [Columnar networks](https://arxiv.org/abs/2302.05326)
-and [e-prop](https://doi.org/10.1038/s41467-020-17236-y) are neighbouring
-approximations for cells without this structure.
-
-At unroll one nothing trains a state to hold information for a later
-step, and an 8-step block cannot reward a gate for a cue used later. The trace
-removes that horizon for the slow layers' own parameters. E2 tests
-whether the learned gate g, given this credit, comes to ignore noise
-that neither clock can.
-
-### Episodic memory and teaching
-
-The first store is an OCaml ring with exact symbolic keys, a categorical
-value, an episode ID, insertion step and validity bit. The generator marks a
-definition as writable. This is an oracle for the availability of a lookup.
-Keep it separate in every table from a learner that decides what to store.
-Log evictions. Reserve space for the focal episode during the causal test,
-with the same reservation in every arm. Remove that privilege for capacity
-tests.
-
-Next use a normalized detached hidden vector as key, a copy of the observed
-target as value and cosine similarity for ranking. Break ties by slot ID.
-Start with top 1, reject below a development threshold and return zero for
-an empty read. Add a bounded logit bonus to the selected class. Then compare
-top 4 with normalized weights and a mixture of values. Keep fixed keys
-as an alternative and re-encode saved raw cues on a diagnostic copy to
-measure [representational drift](https://lukstafi.github.io/notes/how-llms-could-place-explicit-memories.html#staleness-returns).
-Never let the re-encoding control see extra labels. For bytes, store selected
-prefix states with the next byte, moving to spans only if next-byte value
-is demonstrated. Compare FIFO to eviction by a decayed sum of past loss
-reductions on later reads, with a grace period for new slots. Charge both
-the bare and assisted passes.
-
-Use these objectives, with p = softmax(z), q = softmax(z+r), and y the label.
-
-| Arm | What updates the shared core |
+| Schema mechanism | Here |
 |---|---|
-| Bare | CE(y,p) |
-| Assisted | CE(y,q) with detached r |
-| Taught | CE(y,q) + κ CE(stop(q),p) |
-| Extra supervision control | CE(y,q) + κ CE(y,p) |
+| Item | A feature of the present moment, observed or computed |
+| Schema: context, action, result | A one-step question. The target policy takes the action, the question stops after one step, and the outcome is the result item. The context is what the head may read |
+| Reliability | The head's answer |
+| Marginal attribution of results | At this scale, pose the question for every pair of action and item |
+| Marginal attribution of context | The choice of features and conjunctions a head reads |
+| Synthetic item | A second answer to a question, from a head that reads history. It is exported as a feature and as an outcome for other questions |
+| Composite action | An option: a policy with a stopping rule. Its questions run for several steps |
 
-Set κ to 1 on actual hits and 0 on misses for the first correctness check.
-With detached r the gradient on z is (q − y) + (p − q) = p − y for one-hot
-y. **The taught and bare arms then agree exactly in gradient** on the
-same inputs. Use this as an oracle before trying teacher-only rehearsal
-on unlabelled cues or varying κ. See [E0](docs/experiments.md). The teacher and pupil see the
-same pre-update parameters. No gradient goes into the teacher target.
-CE(stop(q),p) and forward KL have the same pupil gradient. Match the
-additional loss weight and account for work in the control. In particular,
-a confidently wrong memory can teach an error. Test contradictory definitions
-and log the sign of the teacher's advantage. The pilot read affects logits
-alone, so computing the pupil is cheap. Feeding recall into the recurrence
-would let earlier reads contaminate a supposedly bare pupil. That extension
-requires an independent bare trajectory.
+Two rows carry the plan. An invented item needs no semantics of its
+own. It is the answer to "would this schema succeed now?" given by a
+predictor that can see more than the present observation. And a
+composite action is where the 2013 wish applies, because a question
+about an option is learned from fragments of behaviour that follow it
+only in part.
 
-### Replay from the store
-
-A slot keeps the raw cue beside its key and value. A replay encodes that
-cue from the canonical zero state on the current weights and applies
-CE(stored value, p) to the bare logits. This is the taught arm with a
-one-hot teacher and no label from the world. Run it on a side computation
-that leaves the stream's recurrent state and clocks alone.
-
-The world supplied one exposure. A replay spends compute and slot bytes.
-Count replays as updates, never as exposures, and report both. This is
-the consolidation of [complementary learning systems](https://doi.org/10.1037/0033-295X.102.3.419).
-[Memory-based parameter adaptation](https://arxiv.org/abs/1802.10542) is
-the nearest baseline for a store that tunes weights.
-
-| Schedule | What chooses the slot | What it can show |
-|---|---|---|
-| None | nothing | Reference for every other row |
-| Uniform | a seeded draw over valid slots every n-th event | Gain per replay and its cost to other slots |
-| Prioritized | write-time surprise, then the eviction utility | Whether selection beats chance at equal count |
-| Read-triggered | the slot the reader just returned, after the event is scored | Whether reading selects useful replays. Blocking the read removes the replay. |
-| Yoked uniform | a seeded draw over valid slots at the times the read-triggered run replayed | Selection by reading, with count and timing held equal |
-| Matched control | the same schedule with stored values permuted across slots | The effect of the extra updates alone |
-
-A gain under uniform replay is rehearsal and will surprise no one. The
-open quantities are the gain per replay against one further real
-exposure, the collateral loss on other slots, and whether read-triggered
-selection beats the yoked uniform draw. A wrong stored value replays
-an error. Reuse the contradictory definitions here.
-
-### What keeps changing after exposure?
-
-Use plain SGD first, momentum second, and only then a candidate selective
-rule. For each coordinate of the clipped gradient g, start m and v at zero.
-
-```text
-m = β m + (1-β) g                  v = β v + (1-β) g²
-M = m / (1-β^n)                    V = v / (1-β^n)
-a = M² / (V + ε)
-θ = θ - η a M
-```
-
-Use β=0.95, ε=1e-8 and n counting updates since the last reset. This
-dimensionless consistency score lies between zero and one in exact arithmetic.
-Alternating signs cancel. It is no confidence test.
-
-The response to a single gradient g depends on n. Just after a reset the
-score is one and the first step is ηg, as for SGD. Zero gradients then
-add a tail of 0.51 ηg. Far from a reset, a coordinate with no history
-takes a first step of 0.0025 ηg and 0.0256 ηg in total. Nine tenths of
-that movement arrives after the event. The private embedding row of a
-fresh key is such a coordinate. There the rule learns one exposure at
-about a fortieth of the SGD step, and it shows a delayed gain on any
-tape, zero gradients included. That is the shape of the effect we set
-out to explain, produced with no consolidation. The moment reset and the
-zero-gradient delay identify it.
-
-These ratios hold while (1−β)g² stays far above ε, a coordinate gradient
-well above 4.5e-4. Below that ε suppresses the step further, and just
-after a reset a gradient of 1e-4 already takes half the SGD step. Report
-the distribution of coordinate gradients in the actual clipped exposure
-step before applying the unit-gradient figures to it.
-
-Add an arm whose count is kept per coordinate. It starts at one on the
-coordinate's first nonzero gradient and advances on every update after
-that. A coordinate not yet used has zero moments and takes no step.
-
-Compare against ungated bias-corrected momentum, a gate on the
-*current* gradient instead of M, and a scalar step-size control matched on
-development update norms. Reset m, v and n together on the relevant forks.
-Track drift and the norm of each update relative to the parameter norm.
-Do not add weight decay or an adaptive schedule until these tails are understood.
-
-Short backpropagation trains the core. Begin temporal eligibility traces
-only on linear prediction heads. An optimizer moment carries an old gradient
-forward. A trace lets a **new** error act on old features. A delayed cue with
-the outcome withheld distinguishes them. Full recurrent Jacobians are outside
-the initial budget. The affine slow cell needs none. Its
-[exact trace](#credit-beyond-the-block) is the first recurrent one to build.
-[Streaming deep RL](https://arxiv.org/abs/2410.14606) is the reference
-point for learning at batch size one with traces and no replay.
-
-### Action-conditional predictions
+### The bank
 
 Each question specifies an observed cumulant c, continuation γ, target
-policy π and features φ(s,a). A head predicts the sum of future cumulants
-after taking a specified first action and following π thereafter. Begin
-with tabular features and fixed policies, then frozen recurrent features
-crossed with the action. Fit separate linear GQ(λ) heads on the same
-behaviour stream. Follow the [GQ quick reference, equations 1–6](https://sites.ualberta.ca/~amw8/GQ.pdf)
+policy π and features φ(s,a). A head predicts the sum of future
+cumulants after a given first action, following π from then on. Begin
+with tabular features, then the state sources below crossed with the
+action. Fit separate linear GQ(λ) heads on the same behaviour stream.
+Follow the [GQ quick reference, equations 1–6](https://sites.ualberta.ca/~amw8/GQ.pdf)
 with unit interest. For each logged transition, compute all right-hand
 sides from the old weights θ and auxiliary weights w.
 
@@ -397,72 +167,242 @@ x = φ(s,a)                         x' = sum_b π(b|s') φ(s',b)
 w_next = w + α_w [δ e - dot(w,x) x]
 ```
 
-Zero e at episode start and set γ(s') to zero at termination. Log the
-probability μ assigned to the actual action when it was sampled. At λ=0
-the trace is x. A zero ratio cuts the inherited trace, leaving the observed
-first action available to train its own value. Refuse unsupported policy
-comparisons. Monitor ratio tails, feature norms and both weight norms.
-Keep the first implementation in plain OCaml using float64 arrays.
+Zero e at the start of an episode and set γ(s') to zero at termination.
+A one-step question terminates at once, so δ is the outcome minus the
+answer and the trace is x. Log the probability μ gave the action when it
+was sampled. A zero ratio cuts the inherited trace and leaves the
+observed first action free to train its own value. Refuse a question
+about behaviour the log does not support. Monitor ratio tails, feature
+norms and both weight norms. Keep the first implementation in plain
+OCaml on float64 arrays.
 
-A separate on-policy baseline credits an action by the change in predicted
-goal probability, with the actual outcome replacing the final forecast.
-This reproduces the *form* of CLA-1's stated credit on an undiscounted task.
-Only after prediction works, try a softmax actor with detached advantage and
-an exploration floor. Keep that stream separate from fixed-log comparisons.
-Unfreeze the encoder in a later arm and measure how fast a head goes stale.
-The fixed-feature analysis of [Maei and Sutton](https://doi.org/10.2991/agi.2010.22)
-does not carry over automatically to a moving representation.
+The exact filter of each test world gives the true answer to every
+question at every step, whichever action was taken. Score all heads at
+all steps against it. No importance weights enter the evaluation.
 
-When the goal is a weighted sum of the predicted cumulants, re-ranking a
-policy library from its forecasts is [successor features with generalized
-policy improvement](https://arxiv.org/abs/1606.05312). A critic trained
-at the old weights can at best tie, and it loses wherever the best
-policy changes. With exact forecasts this checks the implementation.
-H4 is at risk in three other places: a goal that needs an outcome no
-head predicts or can derive, a critic retrained after the change, and a
-one-step model
-fitted to the same log and solved by backward induction.
-[E3](docs/experiments.md) specifies each.
+### Three tests for a new item
 
-### Inventing a question
+A host is a question whose answer stays away from zero and one. Three
+tests decide whether to invent an item for it.
 
-Every question above is specified by hand. Drescher's mechanism invents
-them. A schema that is unreliable overall but locally consistent,
-succeeding again soon after it succeeds, receives a *synthetic item*, a
-new state element standing for the unseen condition under which it holds.
-In the drawer game "red mark, pull left, opens" is such a schema. Its
-hidden condition is the workshop convention.
+- **Local consistency**, Drescher's test. An activation soon after a
+  success succeeds far more often than the host does overall.
+- **Exhausted context**, the test of Holmes and Isbell. Enough
+  activations have passed and no single feature raises reliability by a
+  set ratio.
+- **Predictable residual.** A second linear predictor reads history
+  features ψ that the head cannot see and tries to predict the head's
+  error. Create an item when it explains a set share of that error on
+  activations it has not yet trained on.
 
-As a late arm at M4, detect local consistency from the logged outcomes of
-a head. Create a question whose cumulant is the outcome of that schema's
-next activation, and let its error train the encoder. Test whether the
-state then encodes the convention and whether sibling forecasts improve.
-Compare an encoder of equal size trained on the task value alone. This
-is the one place where the plan tests a mechanism specific to schemas.
+```text
+δ[t]   = z[t] − dot(θ, x[t])                 at each activation of the host
+r[t]   = dot(u, ψ[t])                        computed before the update below
+u      = u + α_u (δ[t] − r[t]) ψ[t]
+share  = 1 − sum (δ − r)² / sum δ²           over the last n activations
+```
+
+The auxiliary weights w of GQ(λ) are this estimator applied to the
+head's own features. At λ=0 they hold the least-squares prediction of δ
+from x. The test points the same estimator at features the head lacks.
+Start ψ with the host's last outcome and the steps since, the previous
+action, and decayed traces of each action and each action paired with
+its observation, at rates 0.5 and 0.9.
+
+| Host | Reliability | Soon after a success | History predicts the outcome | Local consistency | Exhausted context | Predictable residual |
+|---|---|---|---|---|---|---|
+| A drawer under a lasting convention | 0.5 | succeeds again | yes | fires | fires | fires |
+| float/reset, "reset, see 1" | 0.73 | succeeds if repeated at once, as it does after a failure | yes, by floats since the last reset | fires | fires | fires |
+| flip, "move left, see 1" | 0.5 | fails if repeated at once | yes, by the last move | silent | fires | fires |
+| A drawer that sticks after opening | 0.52 | less likely than usual | yes, by time since the last pull | silent | fires | fires |
+| A drawer that opens on a coin | 0.5 | unchanged | no | silent | fires | silent |
+
+The verdicts are for a fixed reference setting, so that the table can
+be an acceptance test. Heads read the current observation and nothing
+else. A host has reliability between 0.1 and 0.9. Local consistency
+compares success within a window after a success with overall
+reliability, and fires on a margin of 0.2. The window is one step on
+the two benchmarks and 2N steps in the workshop. Exhausted context
+fires when no value of the current observation raises reliability by a
+ratio of 1.2. On float/reset an observation of 1 does, from 0.73 to 1.
+For that test alone the host there is the question refined by "the
+last observation was 0", with reliability 0.58. The residual test
+fires on a share of 0.1.
+For the reference verdict replace the linear predictor's r by the
+exact filter's answer minus the head's answer, both for the same step.
+Then δ − r is the outcome minus the filter's answer, and the share is
+the head's D divided by the sum of D and the filter's own squared
+error. It is 0.86 for the convention drawer, 0.21 for float/reset, 1
+for flip, 0.31 for the sticking drawer and zero for the coin. Tune
+thresholds for online use separately and leave these fixed.
+
+Local consistency misses any condition that the action itself uses up.
+Exhausted context cannot tell a hidden condition from chance. On these
+five cases the residual test agrees with the truth. That is by
+construction and proves nothing about it. The open question is what
+each test costs online ([Q2](#what-cannot-be-derived)).
+
+### Keeping an item's state
+
+An item is only as good as its current value. Compare four ways to
+maintain it.
+
+| Rule | State after an activation of the host | State between activations |
+|---|---|---|
+| Duration, as in Drescher | The outcome | Held for the mean duration seen so far, then off |
+| Predicted, as in Holmes and Isbell | The outcome | Set when a reliable schema with the item as result fires. Binary |
+| Graded recursion | For each pair of previous action and new observation, an offset plus a linear function of the previous values of all items, regressed on the observed outcomes of the item's question | The same function |
+| Recurrent cell | Whatever the cell learned | Whatever the cell learned |
+
+The graded recursion is the update of a predictive state representation
+with the questions chosen by the tests above. Its coefficients belong
+to the pair of action and observation. One set of coefficients for
+all pairs is not enough. On float/reset a reset sets the item to 1
+whatever it held, and a float gives 0.333 + 0.180 y. The first needs a
+coefficient of zero on the old value and the second 0.180. On the two
+benchmarks keep a full matrix per pair. In the workshop keep, per
+pair, an offset and a coefficient on the item's own previous value.
+That is enough there: a pull on the item's host sets it from the
+observation, and any other action moves it toward its resting value.
+
+A chain needs longer
+questions. When a host has an item, pose for each action the question
+"take this action, then would the host succeed?". Its outcome is the
+host's observed outcome two steps on, available whenever the behaviour
+takes that action and then activates the host. Its head reads the
+current items. If history predicts that head's residual, the question
+receives an item of its own, and the step repeats from there. The
+test must use observed outcomes. Where an action's observation is
+fixed, as after a float, an item's own next value is a linear function
+of what the heads already read. A question about that value leaves no
+residual however poor the item is.
+
+On float/reset the exact filter needs a chain of four. The share that
+history explains after the first item is about 1%, so the reference
+threshold stops at one. Whether a longer chain is ever worth its items
+is part of Q2.
+
+### State: constructed or trained
+
+The same heads can read state from several sources. Hold the heads, the
+stream and the update count fixed and vary the source.
+
+| Source | What it holds | Learned by |
+|---|---|---|
+| None | The current observation | nothing |
+| Previous action | One step of history | nothing |
+| Fixed traces | Decayed sums of past actions and observations at set rates | nothing |
+| Items | One graded value per invented item | The recursion above, without gradients through time |
+| Trace cell | A gated cell whose gate and candidate read the input alone | Its exact sensitivity, below |
+| GRU | An ordinary gated recurrent state | Backpropagation through 8 steps |
+| Oracle | The exact filter's belief | nothing |
+
+The trace cell is the [minGRU](https://arxiv.org/abs/2410.01201) form.
+Its input x holds the previous action and the new observation. All
+products between vectors below are elementwise.
+
+```text
+u[t] = tanh(W x[t] + b)             g[t] = sigmoid(V x[t] + c)
+h[t] = (1 − g[t]) h[t−1] + g[t] u[t]
+```
+
+Its step Jacobian is the diagonal 1 − g[t] and does not depend on the
+state. Each parameter then has an exact sensitivity of its own shape,
+carried forward by the recurrence that carries h. Row i of P_W holds the
+derivative of h_i[t] with respect to row i of W.
+
+```text
+P_W[t] = (1 − g[t]) P_W[t−1] + g[t] (1 − u[t]²) x[t]ᵀ
+P_V[t] = (1 − g[t]) P_V[t−1] + g[t] (1 − g[t]) (u[t] − h[t−1]) x[t]ᵀ
+∂L[t]/∂W = diag(∂L[t]/∂h[t]) P_W[t]
+```
+
+At fixed weights this is the exact gradient of a loss read from h[t],
+over the whole past, with x taken as given. It needs no unroll, which
+suits a learner that updates at every step. With an update at every
+step it mixes old and new weights. First match an unroll at frozen
+weights, then measure the staleness. This cell can hold flip to any
+precision. It cannot hold float/reset exactly. The filter there is a
+sum of five geometric sequences in the number of floats since the last
+reset. Two have a negative ratio, and the cell's decay 1 − g lies
+between zero and one.
+
+The linear analysis of [Maei and Sutton](https://doi.org/10.2991/agi.2010.22)
+assumes fixed features. Heads on a trained state read features that
+move. Measure how fast a head goes stale when its source keeps
+training, and whether a slower source or a faster head repairs it.
+Deep networks trained on one long stream also
+[lose plasticity](https://doi.org/10.1038/s41586-024-07711-7). The
+workshop's midpoint change is where that would show.
+
+### Questions that run for several steps
+
+A schema whose action is itself a routine asks about an
+[option](https://doi.org/10.1016/S0004-3702(99)00052-1). "If I inspect
+the mark and then pull the handle it indicates, will the drawer open,
+and how many inspections will that cost?" The behaviour stream follows
+such a routine only in fragments. This is the case GQ(λ) was built for.
+
+The first such questions come from the two-step drawer game, where
+every answer can be enumerated. The checks there are of the build: one
+update by hand, the trace under a zero ratio, convergence where the log
+has support, and refusal where it has none. Longer routines over the
+workshop follow only if the one-step study leaves a reason to build
+them.
+
+### Deciding with the bank
+
+When a goal is a weighted sum of predicted outcomes, re-ranking a
+library of policies from their forecasts is
+[successor features with generalized policy improvement](https://arxiv.org/abs/1606.05312).
+The bank answers a new weighting with a dot product. Its answer is as
+good as its predictions and as wide as the behaviour that produced the
+log. Where the behaviour never did what a question asks, nothing was
+learned, and a feature shared with other actions can supply a confident
+guess. The [protocols](docs/experiments.md#e3--the-drawer-game) report
+regret by state source and by how concentrated the behaviour was, and
+flag each unsupported answer.
 
 ## Build order and decisions
 
+Write code before revising this plan again. The next change to these
+documents should cite a number from a run.
+
 | Milestone | Deliverable and exit test | If it fails |
 |---|---|---|
-| M0 · Oracles | Pure OCaml stream generator, scalar lookup test, exact drawer solver and split-run replay. Negative controls in [the protocols](docs/experiments.md) fail as designed. The [predicted outcomes](#what-the-design-already-predicts) are recorded with numbers. | Fix the measurement before fitting a network. |
-| M1 · One event | Width-64 float64 reference learner with a hand-written backward pass, checked by central differences. SGD, momentum and the selective rule, exact-key ring, forks by copy. In parallel the OCANNL learner matches it on one event and reproduces an uninterrupted CPU continuation. | Reduce to one materialized update and compare every state field. |
-| M2 · Delayed recall | On the reference: signed one-exposure curves, a top-1 cosine reader, replay schedules, per-update attribution, blocked-read and reset interventions, plus a positive retrieval control. Report nulls against a stated smallest effect. | If no spontaneous reads occur, report the replay schedules that need none and say that H2 is untested. |
-| M3 · Clocks and access | Cross slow cell and clock source in E2, with the exact trace against a truncated unroll. Check the affine unroll against #952 when available. Compare top-4 reads, eviction and drift, then lookup and replay under composition and revision. OCANNL carries the width-256 hierarchy from here. | Retain the simplest adequate design. Document the cost of each addition. |
-| M4 · Predictions | Exact and learned forecasts, missing-support refusal, goal-switch regret inside and outside the span, then the invented question. The tabular arm can start after M0. | Fix coverage or features before adding an actor. |
-| M5 · Bytes | Streamed held-out prediction and retention at a measured compute budget. | Reduce block length or capacity and report the binding limit. |
+| M0 · Worlds and oracles | Pure OCaml generators for flip, float/reset, the workshop and the drawer game, each with its exact filter or solver. `dune runtest` reproduces every number quoted in [E0](docs/experiments.md#e0--numbers-to-reproduce-first). | Fix the world or the number before fitting anything. |
+| M1 · A bank on given questions | Tabular and linear GQ(λ) heads on float64 arrays. One-step and two-step questions against exact answers. Refusal without support. The no-history and previous-action rows of E1. | Reduce to one update and compare every field with the hand computation. |
+| M2 · Items | Three creation tests and four maintenance rules on flip and float/reset. The verdict table above, reproduced. Then the chain on float/reset, against the pilot. | Report which rule fails on which benchmark. Holmes and Isbell's tables give the comparison. |
+| M3 · Growth | The workshop at three sizes. Q1, Q2 and Q3 with the trained sources beside the constructed one. | Report the largest size at which each source reaches the filter, and stop there. |
+| M4 · A real stream and decisions | Speech frames for Q4. Goal change and coverage in the drawer game and the workshop. | Report the binding limit: items, features or support. |
+| M5 · OCANNL | The bank and the trace cell compiled, matching the float64 reference. Proceeds in parallel from M1 and gates nothing. | Keep results on the reference and file the smallest failing program. |
 
-M0–M2 form a complete first study. They run on the reference, where a
-fork is a copy and no result waits on a checkpoint format. DeepSchema is
-also OCANNL's first stateful consumer. That is a goal of its own. It
-proceeds in parallel and gates nothing before M3.
-M4 can proceed even with a null H1.
-The scaling decision depends on error analysis, memory and measured
-steps per second. Defer video, physical control, distributed training,
-and an implementation of Link until a smaller study needs one of them.
+M0 to M2 form a complete first study on the two benchmarks, with
+published numbers beside every result. M3 is where the plan can fail in
+an informative way.
+
+**Set aside.** The surprise clock is dropped. The audit found it cannot
+tell noise from news in either form tried. The byte stream is replaced
+by Q4. Two questions from the notes fit a small model that reads a
+store through attention, and wait for one: how fast
+[stored keys go stale](https://lukstafi.github.io/notes/how-llms-could-place-explicit-memories.html#staleness-returns)
+under weight updates, and why a model with both a cache and a recurrent
+state [sends content to one and settings to the other](https://lukstafi.github.io/notes/every-layer-a-store.html).
+Whether [a loop is computation or a training scaffold](https://lukstafi.github.io/notes/the-given-and-the-found.html)
+is a separate project.
 
 ## Reading alongside the experiments
 
-- [Where Experience Goes](https://lukstafi.github.io/notes/where-experience-goes.html#a-ladder-of-stores) separates the lifetimes of the stores. [Who Teaches the Weights?](https://lukstafi.github.io/notes/who-teaches-the-weights.html#the-model-with-privileged-context-as-teacher) motivates the bare pupil.
-- [Learning About What You Do Not Do](https://lukstafi.github.io/notes/learning-about-what-you-do-not-do.html#questions-and-answers) connects the original project to [Horde](http://incompleteideas.net/papers/horde-aamas-11.pdf). [How Can a Reward Train a Neural Network?](https://lukstafi.github.io/notes/how-can-a-reward-train-a-neural-network.html#learning-values-from-experience) explains why an action can receive credit before a goal is met.
-- Prior work that supplies baselines: the [history compressor](https://doi.org/10.1162/neco.1992.4.2.234) for surprise-driven layers, [complementary learning systems](https://doi.org/10.1037/0033-295X.102.3.419) for replay, [successor features](https://arxiv.org/abs/1606.05312) for goal changes, and [dynamic evaluation](https://arxiv.org/abs/1709.07432) for the byte stream.
-- [Filling the Stores](https://lukstafi.github.io/notes/filling-the-stores.html#selectors-cannot-learn-through-top-k) explains the problem of training a discrete reader. [How LLMs Could Place Explicit Memories](https://lukstafi.github.io/notes/how-llms-could-place-explicit-memories.html#consolidation) distinguishes saving a lookup from acquiring a representation.
+- [Learning About What You Do Not Do](https://lukstafi.github.io/notes/learning-about-what-you-do-not-do.html)
+  is the argument this plan tests. [How Can a Reward Train a Neural Network?](https://lukstafi.github.io/notes/how-can-a-reward-train-a-neural-network.html#learning-values-from-experience)
+  has the background on traces and off-policy learning.
+- [Notes on *Made-Up Minds*](https://lukstafi.github.io/notes/drescher-made-up-minds.html)
+  from 2013 describe the mechanism and what it left unimplemented.
+- [Horde](http://incompleteideas.net/papers/horde-aamas-11.pdf) is the
+  architecture of many off-policy predictors on one stream.
+  [Learning predictive state representations](https://www.cs.utexas.edu/~dpardoe/papers/ICML03.pdf)
+  defines flip and float/reset.
+- [The Given and the Found](https://lukstafi.github.io/notes/the-given-and-the-found.html)
+  separates learning an answer from finding the question.
+  [Where Experience Goes](https://lukstafi.github.io/notes/where-experience-goes.html#a-ladder-of-stores)
+  places a prediction bank among the other stores a learner has.
