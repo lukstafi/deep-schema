@@ -29,12 +29,14 @@ let tallies () =
         (Tally.whole t "step" = 749.5 && Tally.whole t "one" = 1.0);
       require
         (Printf.sprintf "blocks of %d: the blocks cover each step once" block)
-        (List.fold_left (fun n (_, steps, _) -> n + steps) 0 (Tally.blocks t) = 1500
-        && List.for_all
-             (fun (first, steps, means) ->
-               (* a block's steps are consecutive from its first *)
-               means.(0) = float_of_int first +. (float_of_int (steps - 1) /. 2.0))
-             (Tally.blocks t)))
+        (let total = ref 0 and consecutive = ref true and numbered = ref true in
+         Tally.iter_blocks t (fun b first steps means ->
+             total := !total + steps;
+             if first <> b * block then numbered := false;
+             (* a block's steps are consecutive from its first *)
+             if means.(0) <> float_of_int first +. (float_of_int (steps - 1) /. 2.0) then
+               consecutive := false);
+         !total = 1500 && !consecutive && !numbered))
     [ 1000; 7; 1500; 4000 ];
   let t = fill ~steps:7 ~block:2 in
   require "an odd run's last half is the larger half"
@@ -80,12 +82,15 @@ let records () =
 
 (** Run [w] and check the loop's promises against a replay of what it showed. *)
 let loop (w : World.t) ~seed ~steps =
-  let calls = ref 0 and in_order = ref true and exact_ok = ref true in
+  let calls = ref 0 and lessons = ref 0 and in_order = ref true and exact_ok = ref true in
+  (* The answer that has not had its lesson yet. *)
+  let pending = ref None in
   (* The filter, kept here from the prior and the same actions and observations. *)
   let belief = ref None in
   let answer (c : Run.context) =
-    if c.step <> !calls then in_order := false;
+    if c.step <> !calls || !pending <> None then in_order := false;
     incr calls;
+    pending := Some c.step;
     let b =
       match !belief with
       | Some b -> b
@@ -102,11 +107,13 @@ let loop (w : World.t) ~seed ~steps =
     c
   in
   let learn (c : Run.context) (answered : Run.context) (o : Run.outcome) =
-    if answered != c then in_order := false;
+    if answered != c || !pending <> Some c.step then in_order := false;
+    incr lessons;
+    pending := None;
     belief := Option.map (fun b -> Filter.update w b ~action:o.action ~obs:o.obs) !belief
   in
   let run = Run.run w ~seed ~steps ~answer ~learn in
-  (run, !calls = steps && !in_order, !exact_ok)
+  (run, !calls = steps && !lessons = steps && !pending = None && !in_order, !exact_ok)
 
 let run_loop () =
   print_endline "The run loop";

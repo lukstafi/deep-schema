@@ -84,9 +84,12 @@ let csv_line fields =
 (** A measured value for a CSV cell, to nine significant digits. *)
 let measure f = Printf.sprintf "%.9g" f
 
-(** Write [contents] to the file [name] in [dir], creating [dir] if it is missing. *)
-let write ~dir name contents =
+(** Open the file [name] in [dir] for writing, creating [dir] if it is missing, and close
+    it when [f] returns or raises. *)
+let with_file ~dir name f =
   if not (Sys.file_exists dir) then Sys.mkdir dir 0o755;
   let oc = open_out (Filename.concat dir name) in
-  output_string oc contents;
-  close_out oc
+  Fun.protect ~finally:(fun () -> close_out oc) (fun () -> f oc)
+
+(** Write [contents] to the file [name] in [dir]. *)
+let write ~dir name contents = with_file ~dir name (fun oc -> output_string oc contents)

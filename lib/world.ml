@@ -94,12 +94,7 @@ let rec uniform_below rng bound =
 let denominator (weighted : ('a * Q.t) list) =
   List.fold_left (fun d (_, p) -> Z.lcm d (Q.den p)) Z.one weighted
 
-(** The outcome that the integer [u], below [denominator weighted], selects. Each outcome
-    owns as many of those integers as its probability times the denominator, so a uniform
-    [u] draws from the distribution exactly: an outcome of probability 2^-60 is drawn that
-    often and not never. *)
-let choose (weighted : ('a * Q.t) list) u =
-  let d = denominator weighted in
+let select d (weighted : ('a * Q.t) list) u =
   let rec go acc = function
     | [] -> invalid_arg "World.choose: the probabilities do not sum to one"
     | (x, p) :: rest ->
@@ -108,9 +103,17 @@ let choose (weighted : ('a * Q.t) list) u =
   in
   go Z.zero weighted
 
+(** The outcome that the integer [u], below [denominator weighted], selects. Each outcome
+    owns as many of those integers as its probability times the denominator, so a uniform
+    [u] draws from the distribution exactly: an outcome of probability 2^-60 is drawn that
+    often and not never. *)
+let choose weighted u = select (denominator weighted) weighted u
+
 (** Draw from a distribution with rational probabilities. A certain outcome uses no random
     bits. *)
-let pick rng weighted = choose weighted (uniform_below rng (denominator weighted))
+let pick rng weighted =
+  let d = denominator weighted in
+  select d weighted (uniform_below rng d)
 
 (** Draw a state from the stationary distribution, which is the exact filter's prior. *)
 let sample_stationary rng w =

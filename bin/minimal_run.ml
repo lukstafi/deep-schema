@@ -213,27 +213,25 @@ let () =
   if !out <> "" then begin
     let dir = !out in
     Record.write ~dir "summary.txt" (Buffer.contents lines);
-    let csv = Buffer.create 4096 in
-    Buffer.add_string csv
-      (Record.csv_line
-         ([ "block"; "first_step"; "steps"; "reads"; "step_size" ] @ Array.to_list columns));
-    List.iter
-      (fun (arm, tally) ->
-        List.iteri
-          (fun i (first_step, n, means) ->
-            Buffer.add_string csv
-              (Record.csv_line
-                 ([
-                    string_of_int i;
-                    string_of_int first_step;
-                    string_of_int n;
-                    arm.reader.name;
-                    rule_name arm.rule;
-                  ]
-                 @ List.map Record.measure (Array.to_list means))))
-          (Tally.blocks tally))
-      tallies;
-    Record.write ~dir "blocks.csv" (Buffer.contents csv);
+    Record.with_file ~dir "blocks.csv" (fun oc ->
+        output_string oc
+          (Record.csv_line
+             ([ "block"; "first_step"; "steps"; "reads"; "step_size" ]
+             @ Array.to_list columns));
+        List.iter
+          (fun (arm, tally) ->
+            Tally.iter_blocks tally (fun b first_step n means ->
+                output_string oc
+                  (Record.csv_line
+                     ([
+                        string_of_int b;
+                        string_of_int first_step;
+                        string_of_int n;
+                        arm.reader.name;
+                        rule_name arm.rule;
+                      ]
+                     @ List.map Record.measure (Array.to_list means)))))
+          tallies);
     let arm_json (arm, tally) : Record.json =
       Object
         [

@@ -63,11 +63,10 @@ let last_half t column = mean t.last_half (index t column)
 (** How many steps the last half has had added. *)
 let last_half_steps t = t.last_half.n
 
-(** For each block: its first step, how many steps were added to it, and the mean of each
-    column. *)
-let blocks t =
-  Array.to_list
-    (Array.mapi
-       (fun b sums ->
-         (b * t.block, sums.n, Array.mapi (fun i _ -> mean sums i) t.columns))
-       t.blocks)
+(** Call [f] for each block in order with the block's number, its first step, how many
+    steps were added to it, and the mean of each column. *)
+let iter_blocks t f =
+  Array.iteri
+    (fun b sums ->
+      f b (b * t.block) sums.n (Array.mapi (fun i _ -> mean sums i) t.columns))
+    t.blocks
