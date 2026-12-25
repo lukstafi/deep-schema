@@ -50,6 +50,11 @@ last reset. The OCaml tests use only the world's kernel: they solve for
 the stationary distribution and enumerate what an observer can have
 seen.
 
+The tests of the bank in [test/test_bank.ml](../test/test_bank.ml)
+compare two more routes to the same values. The weights a one-step
+head settles at give D and the share of wrong calls in floating point,
+and those must agree with the exact fractions.
+
 [expected.txt](expected.txt) holds the documented values for those
 three items, and both sides read it. A fraction or an integer there must be
 matched exactly, and a decimal to half a unit in its last printed

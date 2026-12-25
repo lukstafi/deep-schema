@@ -58,6 +58,38 @@ let least_squares ~rows ~weights ~targets =
   score rows weights targets;
   (!residual, coef)
 
+(** The [x] with [a x = b], by elimination with pivoting. [a] must be square, with as many
+    rows as [b] has entries. Raises [Invalid_argument] otherwise, and when the system does
+    not fix [x]. *)
+let solve (a : float array array) (b : float array) =
+  let n = Array.length b in
+  if Array.length a <> n || Array.exists (fun row -> Array.length row <> n) a then
+    invalid_arg "Linear.solve: the matrix must be square and match the right-hand side";
+  let m = Array.mapi (fun i row -> Array.append row [| b.(i) |]) a in
+  let scale =
+    Array.fold_left
+      (fun s row -> Array.fold_left (fun s v -> Float.max s (abs_float v)) s row)
+      0.0 a
+  in
+  for c = 0 to n - 1 do
+    let pivot = ref c in
+    for i = c + 1 to n - 1 do
+      if abs_float m.(i).(c) > abs_float m.(!pivot).(c) then pivot := i
+    done;
+    let row = m.(!pivot) in
+    if abs_float row.(c) <= 1e-12 *. scale then
+      invalid_arg "Linear.solve: the equations do not fix the unknowns";
+    m.(!pivot) <- m.(c);
+    m.(c) <- row;
+    for i = 0 to n - 1 do
+      if i <> c then begin
+        let f = m.(i).(c) /. row.(c) in
+        if f <> 0.0 then m.(i) <- Array.mapi (fun j v -> v -. (f *. row.(j))) m.(i)
+      end
+    done
+  done;
+  Array.init n (fun i -> m.(i).(n) /. m.(i).(i))
+
 (** The minimiser of a function with one minimum on [lo, hi], by golden-section search. *)
 let minimise f ~lo ~hi =
   let g = (sqrt 5.0 -. 1.0) /. 2.0 in

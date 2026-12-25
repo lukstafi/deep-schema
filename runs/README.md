@@ -10,6 +10,7 @@ continuous integration.
 | Folder | Experiment | Regenerate |
 |---|---|---|
 | [minimal-float-reset](minimal-float-reset/table-100-seeds.txt) | The [minimal run](../docs/experiments.md#minimal-run-to-schedule-first): tabular one-step heads on float/reset, 100,000 steps a seed | `sh runs/minimal-float-reset/regenerate.sh` |
+| [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
 
 ## What a seed's folder holds
 
@@ -34,6 +35,16 @@ is its steps from the midpoint on, whatever the block size.
 The minimal run keeps seeds 1 to 10 in full. `table-100-seeds.txt` is
 the same table over seeds 1 to 100. The records of seeds 11 to 100 are
 not kept: `regenerate.sh` runs them again to rebuild that table.
+
+E1 with the questions given keeps seed 1 of each world in full. For
+seeds 1 to 30 it keeps `seeds.csv`, one line for each seed and head
+with the stream's digest and the figures over the last half of the
+run, and `table.txt`, which summarises them. Its manifest gives each
+head's weights beside the weights it should settle at. Its
+`blocks.csv` has D as the mean over first actions and for each first
+action, the share of answers outside the unit interval, and their mean
+distance outside it. The share of wrong calls and the log loss are
+filled for one-step heads only.
 
 The code that writes these records is shared by every experiment:
 [lib/run.ml](../lib/run.ml) for the loop, [lib/tally.ml](../lib/tally.ml)
