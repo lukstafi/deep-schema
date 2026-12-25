@@ -138,7 +138,80 @@ let run_loop () =
     | _ -> false
     | exception Invalid_argument _ -> true)
 
+let sampler () =
+  print_endline "The sampler";
+  (* Every integer below the denominator, counted by the outcome it selects. *)
+  let exact weighted =
+    let d = World.denominator weighted in
+    let counts = Hashtbl.create 8 in
+    let u = ref Z.zero in
+    while Z.lt !u d do
+      let x = World.choose weighted !u in
+      Hashtbl.replace counts x (1 + Option.value (Hashtbl.find_opt counts x) ~default:0);
+      u := Z.succ !u
+    done;
+    List.for_all
+      (fun (x, p) ->
+        Q.equal p
+          (Q.make (Z.of_int (Option.value (Hashtbl.find_opt counts x) ~default:0)) d))
+      weighted
+  in
+  let w = Float_reset.world in
+  let stationary = Array.to_list (Array.mapi (fun s p -> (s, p)) (World.stationary w)) in
+  require "the first state of a run has the filter's prior as its distribution, exactly"
+    (exact stationary);
+  require "so do an action and a step of the kernel"
+    (exact (Array.to_list (Array.mapi (fun a p -> (a, p)) w.policy))
+    && exact (List.map (fun (s, o, p) -> ((s, o), p)) (w.kernel 0 Float_reset.float))
+    && exact [ ("a", Q.of_ints 1 6); ("b", Q.zero); ("c", Q.of_ints 5 6) ]);
+  let rare = Q.make Z.one (Z.shift_left Z.one 60) in
+  let lopsided = [ ("common", Q.sub Q.one rare); ("rare", rare) ] in
+  require "an outcome of probability 2^-60 owns one integer in 2^60"
+    (World.choose lopsided Z.zero = "common"
+    && World.choose lopsided (Z.sub (Z.shift_left Z.one 60) (Z.of_int 2)) = "common"
+    && World.choose lopsided (Z.pred (Z.shift_left Z.one 60)) = "rare");
+  (* What a draw costs. [next] is the generator's next 30 bits, read from a copy. *)
+  let next rng = Random.State.bits (Random.State.copy rng) in
+  let rng = Random.State.make [| 5 |] in
+  let before = next rng in
+  let drawn = World.uniform_below rng Z.one in
+  require "a bound of 1 gives 0 and draws nothing"
+    (Z.equal drawn Z.zero && next rng = before);
+  ignore (World.sample rng w ~state:2 ~action:Float_reset.reset);
+  require "so a certain step of the kernel draws nothing" (next rng = before);
+  let costs_one bound =
+    List.for_all
+      (fun seed ->
+        let rng = Random.State.make [| seed |] in
+        let twin = Random.State.copy rng in
+        let drawn = World.uniform_below rng (Z.of_int bound) in
+        let bits = Random.State.bits twin in
+        Z.equal drawn (Z.of_int (bits land (bound - 1))) && next rng = next twin)
+      (List.init 50 Fun.id)
+  in
+  require "a fair coin costs one draw and throws none away" (costs_one 2);
+  require "so does any power of two" (costs_one 4 && costs_one 1024);
+  let rng = Random.State.make [| 7 |] in
+  require "every draw is below its bound"
+    (List.for_all
+       (fun bound ->
+         let bound = Z.of_int bound in
+         List.for_all
+           (fun _ -> Z.lt (World.uniform_below rng bound) bound)
+           (List.init 200 Fun.id))
+       [ 1; 2; 3; 5; 6; 209; 1000 ]
+    &&
+    let wide = Z.succ (Z.shift_left Z.one 70) in
+    List.for_all
+      (fun _ -> Z.lt (World.uniform_below rng wide) wide)
+      (List.init 200 Fun.id));
+  require "a bound of zero is refused"
+    (match World.uniform_below rng Z.zero with
+    | _ -> false
+    | exception Invalid_argument _ -> true)
+
 let () =
+  sampler ();
   tallies ();
   records ();
   run_loop ();

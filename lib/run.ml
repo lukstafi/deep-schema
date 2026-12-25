@@ -24,7 +24,8 @@ type t = {
   world : World.t;
   seed : int;
   steps : int;
-  stream_digest : string;  (** MD5 of the actions and observations, in order *)
+  stream_digest : string;
+      (** MD5 of the stream, one line "action observation" for each step taken *)
   processor_seconds : float;
   peak_heap_bytes : int;
 }
@@ -33,14 +34,13 @@ let run (world : World.t) ~seed ~steps ~(answer : context -> 'a)
     ~(learn : context -> 'a -> outcome -> unit) =
   if steps <= 0 then invalid_arg "Run.run: steps must be positive";
   let rng = Random.State.make [| seed |] in
-  let stream = Buffer.create (2 * (steps + 1)) in
+  let stream = Buffer.create (4 * (steps + 1)) in
   let state = ref (World.sample_stationary rng world) in
   let belief = ref (Filter.prior world) in
   let take () =
     let action = World.sample_action rng world in
     let state', obs = World.sample rng world ~state:!state ~action in
-    Buffer.add_char stream (Char.chr (48 + action));
-    Buffer.add_char stream (Char.chr (48 + obs));
+    Buffer.add_string stream (Printf.sprintf "%d %d\n" action obs);
     belief := Filter.update world !belief ~action ~obs;
     state := state';
     { action; obs }
