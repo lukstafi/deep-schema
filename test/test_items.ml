@@ -198,6 +198,8 @@ let support () =
     Bank.learn h ~context ~action ~behaviour:0.5 ~obs ~next_context
   in
   step (cell 0 0.1) f 0 (cell 0 0.2);
+  (* Start an independent log so its reset cannot complete the earlier float.
+     The learner keeps its counts, weights and traces. *)
   Bank.break_pair h;
   step (cell 0 0.2) r 0 (cell 0 0.1);
   require "independent logs cannot complete a pair even in the same cell"

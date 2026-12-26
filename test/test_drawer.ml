@@ -62,12 +62,12 @@ let oracle () =
         (evaluate fair informed (utility cost))
         ("drawer.inspect." ^ level);
       List.iter
-        (fun p ->
+        (fun (handle, label) ->
           check_with_pin
-            ("skip at " ^ level ^ " cost")
-            (evaluate fair p (utility cost))
+            ("skip and pull " ^ label ^ " at " ^ level ^ " cost")
+            (evaluate fair (always handle) (utility cost))
             "drawer.skip.success")
-        [ always Left; always Right ])
+        [ (Left, "left"); (Right, "right") ])
     [ (low, "low"); (high, "high") ];
   List.iter
     (fun (game, w, cost) ->

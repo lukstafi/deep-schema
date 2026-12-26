@@ -197,7 +197,8 @@ first actions; for the reset question alone it is 0.0324 and 0.0021.
 The two-step question is "take this action, then move left: does that
 show 1?" on flip, and the same with a reset on float/reset. The table
 gives D for one first action, measured with a decaying step, beside
-where it settles.
+where it settles. The settling figures are under
+`# E1: two-step settling D` in [expected.txt](../reference/expected.txt).
 
 | Question | Head reads | λ = 0 | λ = 0.5 | λ = 1 |
 |---|---|---|---|---|
@@ -479,9 +480,9 @@ These counts include start-up effects. The run cannot isolate the
 cost of letting hosts compete.
 
 On [float/reset](../runs/e1-chain/float-reset-events.csv) at 0.001,
-the 54 longer questions pass after 1,891 to 10,586 matches. Their
-windows exclude the first 512 matches. In the negative control,
-188 of the 300 longer questions pass within 543 matches. That
+the 54 questions about two or more actions pass after 1,891 to 10,586
+matches. Their windows exclude the first 512 matches. In the negative
+control, 188 of the 300 such questions pass within 543 matches. That
 count shares the start-up problem on flip.
 
 #### How many steps?
