@@ -14,7 +14,7 @@ continuous integration.
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
-| [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with five arms | `sh runs/e4/regenerate.sh` |
+| [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with six arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 
 ## Drawer decisions
@@ -75,8 +75,11 @@ bins. The original coefficients stay out of the repository.
 [blocks.csv](e4/blocks.csv) counts transitions from zero on each
 split, in blocks of 100 with a shorter final block. The
 [manifest](e4/manifest.json) counts one update per training transition
-for each learned arm. Its speed counts a transition through all five
-arms as one step. The float64 OCaml run was on macbook-pro. Different
+for each learned arm. The current heads start at zero in `current`
+and at exact repeat in `current-copy`. For each arm, `stay` and
+`change` count calls and mistakes per sensor and average binary log
+loss over the five indicators per call. Speed counts a transition
+through all six arms as one step. The float64 OCaml run was on macbook-pro. Different
 math libraries can change the cell results slightly.
 
 ## What a seed's folder holds for the small worlds
