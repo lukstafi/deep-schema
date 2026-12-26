@@ -2,7 +2,9 @@
     only. An action labels the frame it produces, with the middle frame of an odd
     utterance in the first half. Each utterance starts fresh state, retaining the learned
     weights. Freeze by omitting updates, still stepping the cell. No speaker identity or
-    continuous value reaches a head. *)
+    continuous value reaches a head. The two current-sensor arms differ only in their
+    initial weights. Group calls by whether that sensor changes bin, counting all five
+    binary answers in its log loss. *)
 
 let sensors = 12
 let bins = 5
@@ -102,13 +104,21 @@ let repeat =
         { values = indicators frame; learn = ignore });
   }
 
+type initial = Zero | Copy
+
 (* One-step GQ has no bootstrap or correction. Take its prediction update
    directly, normalising by feature energy so adding 66 active pairs does
    not multiply the size of a step. Differentiate half the summed squared
    error through the old readout before changing any of its weights. *)
-let linear name ~extra ~cell_parameters source =
+let linear ?(initial = Zero) name ~extra ~cell_parameters source =
   let n = 1 + outputs + extra in
-  let heads = Array.init 2 (fun _ -> Array.make_matrix outputs n 0.) in
+  let heads =
+    Array.init 2 (fun _ ->
+        let weights = Array.make_matrix outputs n 0. in
+        (* Column zero is the bias. Each indicator follows it in output order. *)
+        if initial = Copy then Array.iteri (fun i row -> row.(1 + i) <- 1.) weights;
+        weights)
+  in
   let start () =
     let step = source () in
     fun ~previous ~action frame ->
@@ -139,23 +149,35 @@ let recurrent name cell_parameters init =
         let a = Array.init 2 (fun i -> if i = previous then 1. else 0.) in
         step (Array.append current a))
 
+let current initial =
+  let name = match initial with Zero -> "current" | Copy -> "current-copy" in
+  linear ~initial name ~extra:0 ~cell_parameters:0 (fun () ~previous:_ _ _ ->
+      ([||], ignore))
+
 let arms seed =
   [
     repeat;
-    linear "current" ~extra:0 ~cell_parameters:0 (fun () ~previous:_ _ _ ->
-        ([||], ignore));
+    current Zero;
     linear "pairs" ~extra:pair_count ~cell_parameters:0 (fun () ~previous:_ frame _ ->
         (pairs frame, ignore));
     recurrent "trace" (2 * width * (inputs + 1)) (trace ~seed);
     recurrent "gru" (3 * width * (inputs + 1 + width)) (gru ~seed);
+    current Copy;
   ]
 
 let columns = [| "wrong"; "log_loss"; "outside" |]
 
-let score values next =
+type group = { mutable calls : int; mutable mistakes : int; mutable loss : float }
+type scores = { tally : Tally.t; stay : group; change : group }
+
+let log_loss group = group.loss /. float (bins * group.calls)
+
+let score scores frame values next =
   let wrong = ref 0 and loss = ref 0. and outside = ref 0 in
   Array.iteri
     (fun i actual ->
+      let group = if frame.(i) = actual then scores.stay else scores.change in
+      group.calls <- group.calls + 1;
       let best = ref 0 in
       for b = 0 to bins - 1 do
         let p = values.((i * bins) + b) in
@@ -163,9 +185,14 @@ let score values next =
         if p > values.((i * bins) + !best) then best := b;
         if p < 0. || p > 1. then incr outside;
         let clipped = Float.min 0.999 (Float.max 0.001 p) in
-        loss := !loss -. log (if b = actual then clipped else 1. -. clipped)
+        let term = log (if b = actual then clipped else 1. -. clipped) in
+        loss := !loss -. term;
+        group.loss <- group.loss -. term
       done;
-      if !best <> actual then incr wrong)
+      if !best <> actual then begin
+        incr wrong;
+        group.mistakes <- group.mistakes + 1
+      end)
     next;
   [|
     float !wrong /. float sensors; !loss /. float outputs; float !outside /. float outputs;
@@ -174,6 +201,8 @@ let score values next =
 let run arm ~learn utterances =
   let steps = Array.fold_left (fun n u -> n + Array.length u - 1) 0 utterances in
   let tally = Tally.create ~columns ~steps ~block:100 in
+  let empty () = { calls = 0; mistakes = 0; loss = 0. } in
+  let scores = { tally; stay = empty (); change = empty () } in
   let step = ref 0 in
   Array.iter
     (fun frames ->
@@ -181,9 +210,9 @@ let run arm ~learn utterances =
       for t = 0 to Array.length frames - 2 do
         let p = predict ~previous:(half t) ~action:(half (t + 1)) frames.(t) in
         let next = frames.(t + 1) in
-        Tally.add tally ~step:!step (score p.values next);
+        Tally.add tally ~step:!step (score scores frames.(t) p.values next);
         if learn then p.learn (indicators next);
         incr step
       done)
     utterances;
-  tally
+  scores

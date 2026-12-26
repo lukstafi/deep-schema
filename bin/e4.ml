@@ -61,7 +61,15 @@ let () =
   Buffer.add_string blocks "arm,split,from_step,steps,wrong,log_loss,outside\n";
   Buffer.add_string table "Wrong next bin (%)     train     test\n";
   let open Record in
-  let phase name split tally =
+  let group g =
+    Object
+      [
+        ("calls", Int g.calls);
+        ("mistakes", Int g.mistakes);
+        ("log_loss", Float (log_loss g));
+      ]
+  in
+  let phase name split { tally; stay; change } =
     Tally.iter_blocks tally (fun _ start steps values ->
         Buffer.add_string blocks
           (csv_line
@@ -69,9 +77,10 @@ let () =
              @ List.map measure (Array.to_list values))));
     Object
       (("steps", Int tally.steps)
-      :: List.map
-           (fun col -> (col, Float (Tally.whole tally col)))
-           (Array.to_list columns))
+       :: List.map
+            (fun col -> (col, Float (Tally.whole tally col)))
+            (Array.to_list columns)
+      @ [ ("stay", group stay); ("change", group change) ])
   in
   let started = Sys.time () in
   let steps = ref 0 in
@@ -80,8 +89,8 @@ let () =
       (fun arm ->
         let online = run arm ~learn:true train in
         let frozen = run arm ~learn:false test in
-        steps := online.steps + frozen.steps;
-        let percent t = 100. *. Tally.whole t "wrong" in
+        steps := online.tally.steps + frozen.tally.steps;
+        let percent t = 100. *. Tally.whole t.tally "wrong" in
         Printf.bprintf table "%-19s %8.2f %8.2f\n" arm.name (percent online)
           (percent frozen);
         let training = phase arm.name "train" online in
@@ -90,7 +99,7 @@ let () =
           [
             ("arm", String arm.name);
             ("parameters", Int arm.parameters);
-            ("updates", Int (if arm.parameters = 0 then 0 else online.steps));
+            ("updates", Int (if arm.parameters = 0 then 0 else online.tally.steps));
             ("train", training);
             ("test", testing);
           ])
