@@ -157,7 +157,7 @@ stdout to a fresh records file. On the same commit and host, rerunning
 with that cache reuses each seed whose three lengths finished. The
 combined records have one JSON line per world and seed. Each line names
 the host and holds three manifests, including stream digests, the
-last-half block scores, and the endpoint weights and reachable indices.
+scoring blocks in `blocks_csv`, and the endpoint weights and reachable indices.
 Use `python3 runs/e1-given/settling.py table RECORDS` to rebuild the table.
 
 E1 with one item keeps the same seeds. Its [development runs](e1-items/development.json)

@@ -31,6 +31,7 @@ SETTINGS = json.loads(Path(__file__).with_name("settling").joinpath("settings.js
 LENGTHS = SETTINGS["steps"]
 FIRST, LAST = SETTINGS["confirmation_seeds"]
 CASES = [(world, seed) for world in SETTINGS["worlds"] for seed in range(FIRST, LAST + 1)]
+HEADS = [(reads, correction) for reads in SETTINGS["reads"] for correction in (True, False)]
 
 
 def run_seed(cache, revision, host, case):
@@ -59,7 +60,9 @@ def run_seed(cache, revision, host, case):
                  "--block", str(steps // 2), "--commit", revision, "--out", str(out)],
                 check=True, stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
             )
-            runs.append(json.loads((out / "manifest.json").read_text()))
+            manifest = json.loads((out / "manifest.json").read_text())
+            manifest["blocks_csv"] = (out / "blocks.csv").read_text()
+            runs.append(manifest)
         record = {"host": host, "runs": runs}
         ready = Path(scratch) / "seed.json"
         ready.write_text(json.dumps(record, separators=(",", ":")) + "\n")
@@ -78,8 +81,10 @@ def run_series(cache):
                     "bin/e1_given.exe"], check=True, stdin=subprocess.DEVNULL)
     host = platform.node()
     with ThreadPoolExecutor(max_workers=2) as pool:
-        for record in pool.map(lambda case: run_seed(cache, revision, host, case), CASES):
-            print(json.dumps(record, separators=(",", ":")), flush=True)
+        for start in range(0, len(CASES), 2):
+            batch = CASES[start:start + 2]
+            for record in pool.map(lambda case: run_seed(cache, revision, host, case), batch):
+                print(json.dumps(record, separators=(",", ":")), flush=True)
 
 
 def distance(arm):
@@ -91,23 +96,40 @@ def distance(arm):
     return value
 
 
+def checkpoint_arms(run):
+    arms = {}
+    for arm in run["arms"]:
+        key = arm["reads"], arm.get("correction", True)
+        if key in arms or arm["lambda"] != 0 or arm["step_size"] != "1/n":
+            raise ValueError(f"unexpected arm for seed {run['seed']} at {run['steps']} steps")
+        arms[key] = arm
+    if arms.keys() != set(HEADS):
+        raise ValueError(f"incomplete or unexpected arms for seed {run['seed']} at {run['steps']} steps")
+    return arms
+
+
+def rates(samples, first, last):
+    span = math.log(LENGTHS[last] / LENGTHS[first])
+    return [math.log(seed[first] / seed[last]) / span for seed in samples]
+
+
 def summarize(records):
     keys = [[(r["world"], r["seed"], r["steps"]) for r in row["runs"]] for row in records]
     if keys != [[(world, seed, n) for n in LENGTHS] for world, seed in CASES]:
         raise ValueError("expected one complete series for each world and confirmation seed")
 
-    distances = defaultdict(list)
+    distances = defaultdict(list)  # (world, reads, correction) -> one vector per seed
     gaps = defaultdict(lambda: defaultdict(list))
     for row in records:
-        for run in row["runs"]:
-            world, steps = run["world"], run["steps"]
-            pairs = defaultdict(dict)
-            for arm in run["arms"]:
-                reads, correction = arm["reads"], arm.get("correction", True)
-                distances[world, reads, correction, steps].append(distance(arm))
-                pairs[reads][correction] = arm
-            for reads, pair in pairs.items():
-                gq, td = pair[True], pair[False]
+        checkpoints = [checkpoint_arms(run) for run in row["runs"]]
+        world = row["runs"][0]["world"]
+        for reads, correction in HEADS:
+            key = reads, correction
+            distances[world, reads, correction].append([distance(arms[key]) for arms in checkpoints])
+        for run, arms in zip(row["runs"], checkpoints):
+            steps = run["steps"]
+            for reads in SETTINGS["reads"]:
+                gq, td = arms[reads, True], arms[reads, False]
                 for action, target in gq["d_settles_by_first_action"].items():
                     values = [arm["d_last_half_by_first_action"][action] for arm in (gq, td)]
                     gaps[world, steps][reads, action].append((*values, target))
@@ -116,23 +138,20 @@ def summarize(records):
     print("Mean ± sample SD over seeds. Rates are seed medians [inclusive quartiles].")
     for world in SETTINGS["worlds"]:
         print(f"\n{world}")
-        for w, reads, correction, steps in distances:
-            if w != world or steps != LENGTHS[0]:
-                continue
+        for reads, correction in HEADS:
             label = "GQ" if correction else "TD"
-            samples = [distances[w, reads, correction, n] for n in LENGTHS]
-            short, long = ([math.log10(a / b) for a, b in zip(left, right)]
-                           for left, right in zip(samples, samples[1:]))
-            whole = [(a + b) / 2 for a, b in zip(short, long)]
-            stable = abs(median(short) - median(long)) <= SETTINGS["max_slope_change"]
+            samples = distances[world, reads, correction]
+            short, long, whole = (rates(samples, i, j) for i, j in ((0, 1), (1, 2), (0, 2)))
+            tolerance = SETTINGS["max_slope_change"]
+            stable = abs(median(short) - median(long)) <= tolerance
             print(f"  {reads} ({label})")
-            for n, values in zip(LENGTHS, samples):
+            for n, values in zip(LENGTHS, zip(*samples)):
                 print(f"    {n:>7d}: {mean(values):.5f} ± {stdev(values):.5f}")
-            for period, values in zip(("10k–100k", "100k–1M", "10k–1M"), (short, long, whole)):
+            for i, j, values in ((0, 1, short), (1, 2, long), (0, 2, whole)):
                 lo, _, hi = quantiles(values, method="inclusive")
-                print(f"    {period:>9s}: {median(values):.3f} [{lo:.3f}, {hi:.3f}]")
-            print("    Adjacent rates agree within 0.10." if stable
-                  else "    Adjacent rates differ by more than 0.10.")
+                print(f"    {LENGTHS[i]:,}–{LENGTHS[j]:,}: {median(values):.3f} [{lo:.3f}, {hi:.3f}]")
+            print(f"    Adjacent rates agree within {tolerance:.2f}." if stable
+                  else f"    Adjacent rates differ by more than {tolerance:.2f}.")
         for steps in LENGTHS:
             print(f"\n{world}, {steps} steps")
             print_pairs(gaps[world, steps])
