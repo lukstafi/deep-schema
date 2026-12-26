@@ -86,3 +86,71 @@ let bank ~heads ~features =
     score;
     update;
   }
+
+type cell = {
+  candidate : Tensor.t;
+  gate : Tensor.t;
+  event : Tensor.t;
+  h : Tensor.t;
+  pc : Tensor.t;
+  pg : Tensor.t;
+  step : A.comp;
+}
+
+let cell ~width ~columns =
+  let matrix = input [ width; columns ] in
+  let candidate = matrix "candidate" and gate = matrix "gate" in
+  let pc = matrix "pc" and pg = matrix "pg" in
+  let event = input [ columns ] "event" and h = input [ width ] "h" in
+  let open NTDSL.O in
+  (* On cc the built-in approximate tanh calls tanhf even for doubles.
+     Use a nonpositive exponent to avoid overflow. *)
+  let z = einsum "ij;j=>i" candidate event in
+  let below = z < !.0. in
+  let q = exp (!.2. *. where below z (neg z)) in
+  let magnitude = (!.1. - q) /. (!.1. + q) in
+  let u = where below (neg magnitude) magnitude in
+  let a = einsum "ij;j=>i" gate event in
+  (* Even when the larger value rounds to one the smaller one survives. *)
+  let negative = a < !.0. in
+  let tail = exp (where negative a (neg a)) in
+  let denominator = !.1. + tail in
+  let small = tail /. denominator and large = !.1. /. denominator in
+  let g = where negative small large and keep = where negative large small in
+  let next = (keep *. h) + (g *. u) in
+  let forward = Train.forward next in
+  let carry p local = einsum "i;ij=>ij" keep p + einsum "i;j=>ij" local event in
+  let dc = carry pc (g *. (!.1. - (u *. u))) in
+  let candidate_code = Train.forward dc in
+  let dg = carry pg (g *. keep *. (u - h)) in
+  let gate_code = Train.forward dg in
+  let step =
+    A.sequence
+      [ forward; candidate_code; gate_code; store h next; store pc dc; store pg dg ]
+  in
+  { candidate; gate; event; h; pc; pg; step }
+
+(* Independent reverse-mode oracle for moderate logits. All prefixes share
+   the same two differentiable leaves. Each launch selects one readout.
+   Use recip because scalar / vector on this revision broadcasts the
+   first denominator derivative across channels. *)
+let unroll ~width ~columns ~length =
+  let weights = input ~grad_spec:Tensor.Require_grad [ width; columns ] in
+  let candidate = weights "candidate" and gate = weights "gate" in
+  let initial = input [ width ] "initial" and dh = input [ width ] "dh" in
+  let events = Array.init length (fun i -> input [ columns ] (Printf.sprintf "x%d" i)) in
+  let picks = Array.init length (fun i -> input [] (Printf.sprintf "pick%d" i)) in
+  let open TDSL.O in
+  let h = ref initial in
+  let losses =
+    Array.mapi
+      (fun i x ->
+        let z = einsum "ij;j=>i" candidate x in
+        let u = (!.2. *. recip (!.1. + exp (neg (z + z)))) - !.1. in
+        let g = recip (!.1. + exp (neg (einsum "ij;j=>i" gate x))) in
+        h := !h + (g *. (u - !h));
+        picks.(i) *. einsum "i;i=>" dh !h)
+      events
+  in
+  let loss = Array.fold_left (fun sum v -> sum + v) !.0. losses in
+  (candidate, gate, initial, dh, events, picks, loss, Train.grad_update loss)

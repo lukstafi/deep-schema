@@ -231,6 +231,114 @@ let stream ctx world context follow =
   ignore (Run.run world ~seed:17 ~steps:64 ~answer ~learn);
   result (world.name ^ " bank, 64 steps")
 
+module Trace = Cell.Trace
+
+let matrix ~saturated label expected actual =
+  Array.iteri
+    (fun i row ->
+      let bound =
+        if saturated then
+          Some (1e-9 *. Array.fold_left (fun a x -> max a (abs_float x)) 0. row)
+        else None
+      in
+      vector ?bound (Printf.sprintf "%s[%d]" label i) row actual.(i))
+    expected
+
+let sensitivities ?(saturated = false) label (a : Trace.weights) (b : Trace.weights) =
+  matrix ~saturated (label ^ " candidate") a.candidate b.candidate;
+  matrix ~saturated (label ^ " gate") a.gate b.gate
+
+let state ?saturated label (a : Trace.state) (b : Trace.state) =
+  vector (label ^ " h") a.h b.h;
+  sensitivities ?saturated label a.sensitivity b.sensitivity
+
+let trace ctx =
+  let w = Trace.init ~seed:17 ~inputs:3 ~width:2 in
+  let h = [| 0.4; -0.6 |] and dh = [| -0.7; 1.2 |] in
+  let xs =
+    Array.init 16 (fun t -> [| float (t mod 3) -. 1.; 0.2; 0.5 -. (0.1 *. float t) |])
+  in
+  let weights, load, read, run = Step.cell ctx w in
+  let unroll = Step.unroll ctx w ~h ~dh xs in
+  let s = ref (Trace.start ~h w) in
+  load !s;
+  Array.iteri
+    (fun i x ->
+      let label = Printf.sprintf "prefix %d" (i + 1) in
+      s := Trace.step w !s x;
+      let got = run x in
+      state label !s got;
+      let gradient = Trace.gradient got ~dh in
+      sensitivities (label ^ " gradient") (Trace.gradient !s ~dh) gradient;
+      let loss, reverse = unroll i in
+      compare_value (label ^ " loss") (Gq.dot dh got.h) loss;
+      sensitivities (label ^ " unroll") reverse gradient)
+    xs;
+  result "trace and unroll, 16 prefixes";
+  let incoming = Trace.start ~h:(read ()).h w in
+  let expected = Trace.start ~h:!s.h w in
+  load incoming;
+  let a = run xs.(0) in
+  state "after load" (Trace.step w expected xs.(0)) a;
+  let b = read () in
+  if
+    not
+      (same_bits a.h b.h
+      && Array.for_all2 same_bits a.sensitivity.gate b.sensitivity.gate
+      && Array.for_all2 same_bits a.sensitivity.candidate b.sensitivity.candidate)
+  then failwith "skip";
+  let changed = { w with gate = (Trace.init ~seed:2 ~inputs:3 ~width:2).gate } in
+  weights changed;
+  state "changing gates"
+    (Trace.step changed (Trace.step w expected xs.(0)) xs.(1))
+    (run xs.(1));
+  result "load, skip and change gates"
+
+let saturated_gates ctx =
+  let w : Trace.weights =
+    { candidate = Array.make_matrix 2 2 0.; gate = [| [| 0.; -40. |]; [| 0.; 40. |] |] }
+  in
+  let _, load, _, run = Step.cell ctx w in
+  load (Trace.start ~h:[| 0.; 1. |] w);
+  let s = run [| 0. |] and scale = exp 40. in
+  let grad = Trace.gradient s ~dh:[| scale; scale |] in
+  let check = compare_value ~bound:1e-12 in
+  check "small gate" 1. grad.candidate.(0).(1);
+  check "small complement" 1. (scale *. s.h.(1));
+  check "gate slope" (-1.) grad.gate.(1).(1);
+  (* Zero local term, so only the old sensitivity can survive. *)
+  let incoming = Trace.start w in
+  incoming.sensitivity.gate.(1).(1) <- 1.;
+  load incoming;
+  let s = run [| 0. |] in
+  check "small sensitivity carry" 1. (scale *. s.sensitivity.gate.(1).(1));
+  result "saturated gates, scaled by exp 40"
+
+let trajectory ctx ~saturated =
+  (* The first column drives only the gates, so the candidate's derivative
+     remains well conditioned even when a gate rounds to one. *)
+  let w : Trace.weights =
+    if saturated then
+      {
+        candidate = [| [| 0.; 0.25; 0.1; 0. |]; [| 0.; -0.3; 0.4; 0.2 |] |];
+        gate = [| [| 1.; 0.; 0.; 0. |]; [| -1.; 0.; 0.; 0. |] |];
+      }
+    else Trace.init ~seed:17 ~inputs:3 ~width:2
+  in
+  let _, load, _, run = Step.cell ctx w in
+  let s = ref (Trace.start ~h:[| 0.4; -0.6 |] w) in
+  load !s;
+  let answer (c : Run.context) =
+    let direction = if c.previous_action = Float_reset.float then 1. else -1. in
+    let x =
+      [| (direction *. if saturated then 40. else 1.); float c.observation; direction |]
+    in
+    s := Trace.step w !s x;
+    state ~saturated (Printf.sprintf "trace step %d" c.step) !s (run x)
+  in
+  ignore (Run.run Float_reset.world ~seed:17 ~steps:64 ~answer ~learn:(fun _ () _ -> ()));
+  result (if saturated then "trace, 64 scaled steps" else "trace, 64 steps")
+
 let () =
   let ctx = ref (Cpu.cpu ()) in
   Printf.printf "Backend %s, FP64\n%!" (Cpu.backend_name !ctx);
@@ -240,5 +348,9 @@ let () =
   by_hand ctx;
   stream ctx Flip.world (Context.observation_plus_action Flip.world) Flip.move_left;
   stream ctx Float_reset.world Context.observation Float_reset.reset;
+  saturated_gates ctx;
+  trace ctx;
+  trajectory ctx ~saturated:false;
+  trajectory ctx ~saturated:true;
   Cpu.release !ctx;
   finish ()
