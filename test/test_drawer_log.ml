@@ -11,6 +11,20 @@ let episode history first handle success noise =
   { history; outcome = { first; handle; success; noise }; p_first = half; p_pull = half }
 
 let () =
+  require "calibration_and_memory"
+    (List.for_all
+       (fun (c, _) ->
+         List.for_all
+           (fun (h, _) ->
+             let fixed = if correct c h.mark = Left then 0 else 1 in
+             target h informed Inspect = fixed
+             && target h informed Skip = 2
+             && target h remember Skip = fixed)
+           (histories fair c))
+       workshops);
+  require "shared_pull"
+    (pull_cell Visible red Skip = pull_cell Visible blue Skip
+    && pull_cell History red Skip <> pull_cell History blue Skip);
   let heads1 = heads ~coin:true ~rule:(Constant 0.1) 1. Success in
   train History (episode blue Inspect Right true false) [ heads1 ];
   require "informed_ratio"
@@ -20,6 +34,11 @@ let () =
     );
   train History (episode red Skip Right false false) [ heads1 ];
   require "terminal_reset" (close (answer heads1 blue informed Inspect) 0.2);
+  let charged = reprice heads1 (Utility (high, Q.one)) in
+  require "new_price"
+    (charged.(1).updates = 4
+    && Q.equal (charged.(1).question.cumulant ~action:0 ~obs:0) (Q.neg high)
+    && Q.equal (charged.(1).question.cumulant ~action:2 ~obs:2) Q.minus_one);
   let hs = heads ~coin:true 0. Success in
   let m = model () in
   let pair h first handle success =

@@ -15,18 +15,7 @@ let threshold = 30
 let schedule = Bank.Decay { initial = 0.1; half_life = 1000. }
 let first_id = function Inspect -> 0 | Skip -> 1
 let pull_id = function Left -> 2 | Right -> 3
-
-(* Bank.create needs the action alphabet. No stationary kernel represents
-   this episodic log or supplies any of its evidence. *)
-let alphabet : World.t =
-  {
-    name = "drawer";
-    actions = [| "inspect"; "skip"; "left"; "right" |];
-    n_states = 1;
-    policy = World.uniform 4;
-    kernel = (fun _ _ -> invalid_arg "drawer log has no kernel");
-  }
-
+let actions = [| "inspect"; "skip"; "left"; "right" |]
 let cell h = (if h.calibration = Opened then 0 else 2) + if h.mark = Red then 0 else 1
 let dim = 12
 let cells = Array.init dim (fun i -> Array.init dim (fun j -> if i = j then 1. else 0.))
@@ -67,7 +56,9 @@ let question goal index : Question.t =
 let heads ?(coin = false) ?(rule = schedule) lambda goal =
   Array.init
     (if coin then 3 else 2)
-    (fun i -> Bank.create alphabet (question goal i) ~dim ~lambda ~rule ())
+    (fun i ->
+      Bank.create_for_actions ~n_actions:(Array.length actions) (question goal i) ~dim
+        ~lambda ~rule ())
 
 (** Change rewards between episodes, carrying both weight vectors and the step clock. The
     old critic is scored before continuing it. *)

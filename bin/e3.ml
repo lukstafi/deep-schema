@@ -117,13 +117,13 @@ let support_study log p source lambda =
                   match support heads h policy a with
                   | Ok () -> "ok"
                   | Error missing ->
-                      String.concat "+" (List.map (Array.get alphabet.actions) missing)
+                      String.concat "+" (List.map (Array.get actions) missing)
                 in
                 row "support"
                   (prefix
                   @ [
                       (if h.mark = Red then "red" else "blue");
-                      alphabet.actions.(action);
+                      actions.(action);
                       (if policy = informed then "informed" else label policy);
                       name;
                       int (l + r);
