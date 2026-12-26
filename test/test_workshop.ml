@@ -211,7 +211,9 @@ let verdicts base =
       require
         (name k ^ " observation effect")
         (if k = Sticking then Q.lt total constant else Q.equal total constant);
-      check (name k ^ ".share") (explained ~total ~unexplained);
+      let share = explained ~total ~unexplained in
+      if k = Sticking then pin "sticking.share.observation" share
+      else check (name k ^ ".share") share;
       let local = local_consistency reference all ~recent:after
       and exhausted = exhausted_context reference all ~cells:observed
       and residual = predictable_residual reference all ~total ~unexplained in

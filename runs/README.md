@@ -10,7 +10,7 @@ continuous integration.
 | Folder | Experiment | Regenerate |
 |---|---|---|
 | [minimal-float-reset](minimal-float-reset/table-100-seeds.txt) | The [minimal run](../docs/experiments.md#minimal-run-to-schedule-first): tabular one-step heads on float/reset, 100,000 steps a seed | `sh runs/minimal-float-reset/regenerate.sh` |
-| [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
+| [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, with paired two-step arms that omit the GQ correction, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with five arms | `sh runs/e4/regenerate.sh` |

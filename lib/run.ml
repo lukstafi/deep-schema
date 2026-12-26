@@ -1,4 +1,5 @@
-(** The loop every experiment shares: a world's generator run beside its exact filter.
+(** The loop for the minimal and E1 experiments: a world's generator run beside its exact
+    filter.
 
     The first hidden state is drawn from the stationary distribution, which is the prior
     the filter starts from, so the filter's answers are exact from the first step. One

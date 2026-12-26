@@ -76,9 +76,9 @@ let stationary w =
   let b = Array.init (n + 1) (fun row -> if row = n then Q.one else Q.zero) in
   Rational.solve a b
 
-(** A uniform integer in [0, bound), from whole random bits. It draws the fewest bits
-    that can reach [bound - 1] and tries again when the draw is too large, so fewer than
-    half of all draws are thrown away. A bound of 1 draws nothing. *)
+(** A uniform integer from zero up to but excluding [bound], from whole random bits. It
+    draws the fewest bits that can reach [bound - 1] and tries again when the draw is too
+    large, so fewer than half of all draws are thrown away. A bound of 1 draws nothing. *)
 let rec uniform_below rng bound =
   if Z.leq bound Z.zero then invalid_arg "World.uniform_below: the bound must be positive";
   let draw = ref Z.zero and remaining = ref (Z.numbits (Z.pred bound)) in

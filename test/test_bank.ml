@@ -258,6 +258,28 @@ let successor_support () =
   require "both actions now covered in both cells"
     (match ask () with Answer _ -> true | _ -> false)
 
+let reused_buffers () =
+  let f = Float_reset.float and r = Float_reset.reset in
+  let h = Bank.create fr then_reset ~dim:1 ~lambda:0. ~rule:Per_feature () in
+  let context = [| 0. |] and next_context = [| 0. |] in
+  let step before action obs after =
+    context.(0) <- before;
+    next_context.(0) <- after;
+    Bank.learn h ~context ~action ~behaviour:0.5 ~obs ~next_context
+  in
+  for _ = 1 to 2 do
+    step 1. f 0 2.;
+    step 2. r 1 3.
+  done;
+  context.(0) <- 4.;
+  next_context.(0) <- 4.;
+  require "buffer reuse preserves the two earlier reset visits"
+    (Bank.support h [| 2. |] ~action:r ~at_least:2 = Ok ()
+    && Bank.support h [| 2. |] ~action:r ~at_least:3 = Error [ r ]);
+  require "buffer reuse preserves the two earlier float/reset pairs"
+    (Bank.support h [| 1. |] ~action:f ~at_least:2 = Ok ()
+    && Bank.support h [| 1. |] ~action:f ~at_least:3 = Error [ f ])
+
 let drawer_support () =
   print_endline "Drawer support from logged pairs";
   let open Drawer in
@@ -589,7 +611,8 @@ let agrees () =
      its share of wrong calls must be the ones the rational code gives, which are the
      documented numbers. *)
   let steps = 40 in
-  let check_world (w : World.t) label (Context.Context c) ~d_key ~wrong_key =
+  let check_world (w : World.t) label (Context.Context c) ~mean_key ~check_mean ~d_key
+      ~wrong_key =
     let q = Question.one_step w in
     let theta =
       Exact.settles w c.observer ~features:c.features ~dim:c.dim q ~lambda:0.0 ~steps ()
@@ -608,6 +631,8 @@ let agrees () =
         if not (near ~within:1e-9 d_action exact) then ok := false)
       d;
     require (label ^ ": D for each first action is the rational code's") !ok;
+    let mean = Array.fold_left ( +. ) 0.0 d /. float_of_int (Array.length d) in
+    check_mean mean_key mean mean_key;
     let wrong =
       Exact.wrong_share_of_weights w c.observer ~features:c.features ~dim:c.dim theta
         ~steps
@@ -621,16 +646,20 @@ let agrees () =
     Option.iter (fun key -> check_float (label ^ ": wrong, " ^ key) wrong key) wrong_key
   in
   check_world fr "float/reset, current observation" Context.observation
+    ~mean_key:"float_reset.one_step.observation.mean" ~check_mean:check_float_with_pin
     ~d_key:(Some ("float_reset.d.observation", Float_reset.reset))
     ~wrong_key:(Some "float_reset.wrong.no_history");
   check_world fr "float/reset, observation and previous action"
     (Context.observation_and_action fr)
+    ~mean_key:"float_reset.one_step.previous_action.mean" ~check_mean:check_float_with_pin
     ~d_key:None ~wrong_key:(Some "float_reset.wrong.previous_action");
   check_world Flip.world "flip, current observation" Context.observation ~d_key:None
+    ~mean_key:"flip.one_step.observation.mean" ~check_mean:check_float
     ~wrong_key:(Some "flip.wrong.no_history");
   check_world Flip.world "flip, observation and previous action"
     (Context.observation_and_action Flip.world)
-    ~d_key:None ~wrong_key:(Some "flip.wrong.previous_actions.1")
+    ~mean_key:"flip.one_step.previous_action.mean" ~check_mean:check_float ~d_key:None
+    ~wrong_key:(Some "flip.wrong.previous_actions.1")
 
 let () =
   questions ();
@@ -638,6 +667,7 @@ let () =
   mixed_by_hand ();
   refusal ();
   successor_support ();
+  reused_buffers ();
   drawer_support ();
   running_mean ();
   settling ();

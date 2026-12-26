@@ -36,13 +36,16 @@ box: if anything is listed, or `opam exec -- ocamlformat --version` is not the v
 - `dune runtest` and CI hold exact checks only. No run with a learner goes there. A test of learner
   code is a hand computation, or an identity that holds for any seed, as in
   [test/test_bank.ml](https://github.com/lukstafi/deep-schema/blob/master/test/test_bank.ml).
+- For negative controls, pass `--red MISMATCH` to `run-against-base.sh --mutants` so the report
+  quotes the failing check's own line. Otherwise it can show a sibling test's
+  "all checks passed" beside a failed run.
 
 ### Documented values
 
 `reference/README.md` says where a value is written and how its notation sets the tolerance.
-Nothing reads the documents themselves: when you change a value, search `README.md`, `RESEARCH.md`
-and `docs/` for the old figure and change each place in the same PR. Never move a documented value
-or a tolerance to fit a learner's result.
+The E4 table is checked against its manifest. When you change a value, search `README.md`,
+`RESEARCH.md` and `docs/` for the old figure and change each place in the same PR. Never move a
+documented value or a tolerance to fit a learner's result.
 
 ### Run records
 

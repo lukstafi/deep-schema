@@ -103,6 +103,14 @@ drawer.noise.inspect.pinned = 3/10
 drawer.noise.loud = -0.4
 drawer.noise.loud.pinned = -2/5
 
+# E1: one-step settling D, averaged over first actions
+flip.one_step.observation.mean = 1/6
+flip.one_step.previous_action.mean = 1/18
+float_reset.one_step.observation.mean = 0.0162
+float_reset.one_step.observation.mean.pinned = 68791696/4244097165
+float_reset.one_step.previous_action.mean = 0.0010
+float_reset.one_step.previous_action.mean.pinned = 3472400/3347231349
+
 # E1: two-step settling D, by first action and lambda
 flip.settling.observation.right.0 = 1/4
 flip.settling.observation.right.0.5 = 1/16
@@ -152,7 +160,8 @@ float_reset.ideal_share.4 = 0.000009
 float_reset.ideal_share.4.pinned = 0.000008984301
 
 # E0 items 5 and 7, workshop at 16 unless a size follows.
-# Shares are printed for observation heads. Pins are for constant answers.
+# share.pinned is for a constant answer. share.observation is for a
+# head that reads the current observation.
 workshop.convention.reliability = 0.50
 workshop.convention.reliability.pinned = 1/2
 workshop.sticking.reliability = 0.52
@@ -179,6 +188,8 @@ workshop.convention.share = 0.86
 workshop.convention.share.pinned = 2401/2797
 workshop.sticking.share = 0.31
 workshop.sticking.share.pinned = 225/721
+workshop.sticking.share.observation = 0.31
+workshop.sticking.share.observation.pinned = 0.312054148191
 workshop.coin.share = 0
 workshop.coin.share.pinned = 0
 

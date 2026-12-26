@@ -12,10 +12,10 @@ standard library.
 python3 reference/check_all.py
 ```
 
-That runs the exact checks: arithmetic, enumeration and closed forms,
-with no seed and no tolerance of their own. Continuous integration runs
-the same command. The workshop simulation is a seeded run compared
-within a tolerance, so it is asked for:
+That runs arithmetic, enumeration, closed forms and the E4 table
+comparison. Continuous integration runs the same command. The workshop
+simulation is a seeded run compared within a tolerance, so it is asked
+for:
 
 ```bash
 python3 reference/check_all.py --simulate
@@ -24,13 +24,14 @@ python3 reference/check_all.py --simulate
 | Script | Covers | How |
 |---|---|---|
 | `gq_door.py` | E0 items 1 and 2: one GQ(λ) update, the door | arithmetic |
-| `flip.py` | E0 item 3, the flip row of item 7, and E1 two-step settling distances | exact enumeration and conditional means |
-| `float_reset.py` | E0 item 4, the float/reset row of item 7, and E1 two-step settling distances | exact fractions, sums cut below 2^-300 |
-| `workshop.py` | E0 item 5 and the counts in E2; with `--simulate`, the three drawer rows of item 7 | closed forms; a simulation at 16 drawers when asked |
+| `flip.py` | E0 item 3, the flip row of item 7, and E1 settling distances | exact enumeration and conditional means |
+| `float_reset.py` | E0 item 4, the float/reset row of item 7, and E1 settling distances | exact fractions, sums cut below 2^-300 |
+| `workshop.py` | E0 item 5, the constant and sticking observation shares in item 7, and the counts in E2; with `--simulate`, the drawer verdicts | closed forms; a simulation at 16 drawers when asked |
 | `drawer_game.py` | E0 item 6 and the oracle values of E3 | exact enumeration |
+| `e4.py` | The E4 score table | comparison with the saved run manifest |
 | `pilot_chain.py` | the pilot figure of 0.0018 in the research plan | one seeded run, not checked |
 
-`check_all.py` runs the first five. `pilot_chain.py` is kept apart: it
+`check_all.py` runs the first six. `pilot_chain.py` is kept apart: it
 reproduces a single exploratory run and asserts nothing.
 
 ## The same numbers from the OCaml worlds
@@ -63,7 +64,8 @@ values and the limits of the forecasts.
 The tests of the bank in [test/test_bank.ml](../test/test_bank.ml)
 compare two more routes to the same values. The weights a one-step
 head settles at give D and the share of wrong calls in floating point,
-and those must agree with the exact fractions.
+and those must agree with the exact fractions. The scripts and bank
+tests also check E1's mean one-step D over first actions.
 
 The bank tests also check the settling distances of the two-step heads
 quoted in E1. The scripts compute them from the conditional mean of the
@@ -94,21 +96,24 @@ They are a second derivation, independent of the OCaml worlds. Where a
 world exists in both, both must reproduce the same documented values.
 For the door they are still the only executable form of E0.
 
-Three kinds of figure in the documents are outside their reach.
+Three kinds of figure in the documents are outside the scripts' exact checks.
 
 - **Published results.** The error rates quoted from Holmes and Isbell
   and from the predictive state representation papers are copied from
-  those papers.
+  those papers. Makino and Takagi's errors are read from their plots.
 - **Facts about data.** The description of the speech set in E4 comes
   from its archive page.
 - **Workshop statistics estimated by the simulation.** Python checks
-  local consistency, exhausted context and the share for heads that
-  read the current observation by simulation. OCaml computes them
-  exactly. Both compute the constant-answer share separately. For
-  sticking drawers the two shares differ but both round to 0.31.
+  local consistency and exhausted context by simulation. The
+  simulation also checks the share for observation heads on
+  convention and coin drawers. OCaml computes these values exactly.
+
+For sticking drawers Python obtains the share explained by history
+for heads that read the current observation from the joint stationary
+probabilities of two drawers. It agrees with OCaml at 0.312054148191.
+The constant-answer share is 225/721. Both round to 0.31.
 
 A documented value is written twice, once in the documents and once in
-`expected.txt` or a script. Change both together. A check that fails
-after an edit to the documents has found a disagreement between a
-number and the sentence that defines it, which is the case these checks
-exist for.
+`expected.txt`, a script, or the saved E4 manifest. Change both together.
+A check that fails after an edit to the documents has found a
+disagreement between a number and the sentence that defines it.

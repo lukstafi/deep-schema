@@ -1,9 +1,8 @@
-"""Run every reference script and report which ones failed.
+"""Run the reference figures and compare the E4 table with its manifest.
 
-By default only the exact checks run: arithmetic, enumeration and
-closed forms, with no seed and no tolerance of their own. That is what
-continuous integration runs. `--simulate` adds the workshop simulation
-and the statistics that exist only as its output.
+Continuous integration runs the arithmetic, enumeration, closed forms
+and saved-record comparisons. `--simulate` also runs the seeded workshop
+simulation.
 
 Run: python3 reference/check_all.py
      python3 reference/check_all.py --simulate
@@ -14,7 +13,7 @@ import subprocess
 import sys
 
 SCRIPTS = ["gq_door.py", "flip.py", "float_reset.py", "workshop.py",
-           "drawer_game.py"]
+           "drawer_game.py", "e4.py"]
 
 here = os.path.dirname(os.path.abspath(__file__))
 failed = []
