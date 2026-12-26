@@ -1,0 +1,136 @@
+Distance to settled weights on reachable cells, after the final update
+Mean ± sample SD over seeds. Rates are seed medians [inclusive quartiles].
+
+flip
+  current observation (GQ)
+      10000: 0.05006 ± 0.02582
+     100000: 0.02708 ± 0.01685
+    1000000: 0.01522 ± 0.01026
+     10k–100k: 0.251 [0.194, 0.389]
+      100k–1M: 0.251 [0.214, 0.321]
+       10k–1M: 0.256 [0.228, 0.303]
+    Adjacent rates agree within 0.10.
+  current observation (TD)
+      10000: 0.02839 ± 0.01048
+     100000: 0.00884 ± 0.00367
+    1000000: 0.00300 ± 0.00151
+     10k–100k: 0.499 [0.410, 0.663]
+      100k–1M: 0.442 [0.369, 0.544]
+       10k–1M: 0.506 [0.421, 0.562]
+    Adjacent rates agree within 0.10.
+  observation and previous action, cells (GQ)
+      10000: 0.31215 ± 0.03215
+     100000: 0.20498 ± 0.02113
+    1000000: 0.13475 ± 0.01394
+     10k–100k: 0.183 [0.181, 0.184]
+      100k–1M: 0.182 [0.181, 0.183]
+       10k–1M: 0.182 [0.182, 0.183]
+    Adjacent rates agree within 0.10.
+  observation and previous action, cells (TD)
+      10000: 0.03277 ± 0.02127
+     100000: 0.01171 ± 0.00980
+    1000000: 0.00402 ± 0.00288
+     10k–100k: 0.365 [0.221, 0.704]
+      100k–1M: 0.486 [0.108, 0.645]
+       10k–1M: 0.448 [0.316, 0.587]
+    Adjacent rates differ by more than 0.10.
+
+flip, 10000 steps
+Last-half D by first action on paired streams
+Gap is |D − kernel D|. Δ gap is GQ gap minus TD gap within seed.
+GQ/TD/tie count which gap is smaller. SD is over paired differences.
+head reads                               action   GQ/TD/tie  mean Δ gap          SD
+current observation                           l     12/18/0  +0.0003509   0.0008025
+current observation                           r      7/23/0   +0.008798     0.01135
+current observation                           u     10/20/0  +0.0006343     0.00141
+observation and previous action, cells        l      3/27/0   +0.002651     0.00203
+observation and previous action, cells        r      0/30/0    +0.01685    0.003443
+observation and previous action, cells        u     17/13/0  -1.115e-05   0.0009801
+
+flip, 100000 steps
+Last-half D by first action on paired streams
+Gap is |D − kernel D|. Δ gap is GQ gap minus TD gap within seed.
+GQ/TD/tie count which gap is smaller. SD is over paired differences.
+head reads                               action   GQ/TD/tie  mean Δ gap          SD
+current observation                           l      4/26/0  +0.0001264   0.0001572
+current observation                           r      2/28/0   +0.007779    0.006835
+current observation                           u      6/24/0  +0.0002645   0.0003935
+observation and previous action, cells        l      5/25/0   +0.001078    0.001019
+observation and previous action, cells        r      0/30/0   +0.007256    0.001476
+observation and previous action, cells        u     15/15/0  +0.0001771   0.0003605
+
+flip, 1000000 steps
+Last-half D by first action on paired streams
+Gap is |D − kernel D|. Δ gap is GQ gap minus TD gap within seed.
+GQ/TD/tie count which gap is smaller. SD is over paired differences.
+head reads                               action   GQ/TD/tie  mean Δ gap          SD
+current observation                           l      5/25/0  +3.907e-05    6.26e-05
+current observation                           r      2/28/0   +0.005083    0.004051
+current observation                           u      2/28/0  +9.087e-05   0.0001476
+observation and previous action, cells        l      0/30/0  +0.0005944   0.0002104
+observation and previous action, cells        r      0/30/0   +0.003132   0.0006363
+observation and previous action, cells        u      8/22/0  +0.0001063   0.0001603
+
+float/reset
+  current observation (GQ)
+      10000: 0.02485 ± 0.01543
+     100000: 0.01423 ± 0.00951
+    1000000: 0.00773 ± 0.00494
+     10k–100k: 0.253 [0.177, 0.345]
+      100k–1M: 0.263 [0.199, 0.292]
+       10k–1M: 0.260 [0.232, 0.276]
+    Adjacent rates agree within 0.10.
+  current observation (TD)
+      10000: 0.01216 ± 0.00641
+     100000: 0.00433 ± 0.00277
+    1000000: 0.00150 ± 0.00080
+     10k–100k: 0.451 [0.305, 0.651]
+      100k–1M: 0.506 [0.284, 0.620]
+       10k–1M: 0.401 [0.378, 0.547]
+    Adjacent rates agree within 0.10.
+  observation and previous action, cells (GQ)
+      10000: 0.04180 ± 0.02606
+     100000: 0.02506 ± 0.01535
+    1000000: 0.01476 ± 0.00923
+     10k–100k: 0.217 [0.166, 0.277]
+      100k–1M: 0.228 [0.200, 0.250]
+       10k–1M: 0.227 [0.204, 0.242]
+    Adjacent rates agree within 0.10.
+  observation and previous action, cells (TD)
+      10000: 0.02190 ± 0.01128
+     100000: 0.00688 ± 0.00454
+    1000000: 0.00253 ± 0.00142
+     10k–100k: 0.490 [0.309, 0.804]
+      100k–1M: 0.444 [0.282, 0.630]
+       10k–1M: 0.450 [0.371, 0.649]
+    Adjacent rates agree within 0.10.
+
+float/reset, 10000 steps
+Last-half D by first action on paired streams
+Gap is |D − kernel D|. Δ gap is GQ gap minus TD gap within seed.
+GQ/TD/tie count which gap is smaller. SD is over paired differences.
+head reads                               action   GQ/TD/tie  mean Δ gap          SD
+current observation                           f      6/24/0   +0.001993    0.002013
+current observation                           r     18/12/0  -4.114e-05   0.0002238
+observation and previous action, cells        f      7/23/0  +0.0005111   0.0006412
+observation and previous action, cells        r      9/21/0  +0.0001055   0.0002014
+
+float/reset, 100000 steps
+Last-half D by first action on paired streams
+Gap is |D − kernel D|. Δ gap is GQ gap minus TD gap within seed.
+GQ/TD/tie count which gap is smaller. SD is over paired differences.
+head reads                               action   GQ/TD/tie  mean Δ gap          SD
+current observation                           f      5/25/0   +0.001542    0.001371
+current observation                           r     11/19/0  +2.226e-05   7.898e-05
+observation and previous action, cells        f      4/26/0  +0.0002345   0.0002508
+observation and previous action, cells        r      7/23/0  +5.962e-05   8.376e-05
+
+float/reset, 1000000 steps
+Last-half D by first action on paired streams
+Gap is |D − kernel D|. Δ gap is GQ gap minus TD gap within seed.
+GQ/TD/tie count which gap is smaller. SD is over paired differences.
+head reads                               action   GQ/TD/tie  mean Δ gap          SD
+current observation                           f      4/26/0  +0.0009152   0.0007606
+current observation                           r     13/17/0  -1.402e-06   1.866e-05
+observation and previous action, cells        f      5/25/0  +8.569e-05   8.512e-05
+observation and previous action, cells        r      7/23/0  +2.157e-05   2.518e-05
