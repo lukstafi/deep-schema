@@ -1,0 +1,113 @@
+Support by mark, first action, continuation and outcome. Means include raw guesses.
+p source lambda rows refused D_last outside_last
+0.5 history 0 720 0 6.27098e-07 0
+0.5 history 0.5 720 0 1.15939e-10 0
+0.5 history 1 720 0 3.22459e-17 0.135635
+0.5 visible 0 720 0 0.0417369 0
+0.5 visible 0.5 720 0 0.0105076 0
+0.5 visible 1 720 0 0.000206248 0.17644
+0.9 history 0 720 4 0.0272694 0
+0.9 history 0.5 720 4 0.00763208 0
+0.9 history 1 720 4 0.000615386 0.0735578
+0.9 visible 0 720 4 0.053348 0
+0.9 visible 0.5 720 4 0.0136922 0
+0.9 visible 1 720 4 0.00116973 0.140264
+0.99 history 0 720 240 0.148872 0
+0.99 history 0.5 720 240 0.0754183 0.0157513
+0.99 history 1 720 240 0.0775906 0.0620336
+0.99 visible 0 720 240 0.149755 0
+0.99 visible 0.5 720 240 0.0757792 0.0292884
+0.99 visible 1 720 240 0.0776129 0.115062
+1 history 0 720 540 0.21875 0
+1 history 0.5 720 540 0.201389 0
+1 history 1 720 540 0.1875 0
+1 visible 0 720 540 0.21875 0
+1 visible 0.5 720 540 0.201389 0
+1 visible 1 720 540 0.1875 0
+
+Full library decisions. Mean regret among supported decisions only.
+p source lambda cost supported regret
+0.5 history 0 0.2 30 0
+0.5 history 0 0.8 30 0
+0.5 history 0.5 0.2 30 0
+0.5 history 0.5 0.8 30 0
+0.5 history 1 0.2 30 0
+0.5 history 1 0.8 30 0
+0.5 visible 0 0.2 30 0
+0.5 visible 0 0.8 30 0
+0.5 visible 0.5 0.2 30 0
+0.5 visible 0.5 0.8 30 0
+0.5 visible 1 0.2 30 0
+0.5 visible 1 0.8 30 0
+0.9 history 0 0.2 29 0
+0.9 history 0 0.8 29 0
+0.9 history 0.5 0.2 29 0
+0.9 history 0.5 0.8 29 0
+0.9 history 1 0.2 29 0
+0.9 history 1 0.8 29 0
+0.9 visible 0 0.2 29 0
+0.9 visible 0 0.8 29 0
+0.9 visible 0.5 0.2 29 0
+0.9 visible 0.5 0.8 29 0
+0.9 visible 1 0.2 29 0
+0.9 visible 1 0.8 29 0
+0.99 history 0 0.2 0 -
+0.99 history 0 0.8 0 -
+0.99 history 0.5 0.2 0 -
+0.99 history 0.5 0.8 0 -
+0.99 history 1 0.2 0 -
+0.99 history 1 0.8 0 -
+0.99 visible 0 0.2 0 -
+0.99 visible 0 0.8 0 -
+0.99 visible 0.5 0.2 0 -
+0.99 visible 0.5 0.8 0 -
+0.99 visible 1 0.2 0 -
+0.99 visible 1 0.8 0 -
+1 history 0 0.2 0 -
+1 history 0 0.8 0 -
+1 history 0.5 0.2 0 -
+1 history 0.5 0.8 0 -
+1 history 1 0.2 0 -
+1 history 1 0.8 0 -
+1 visible 0 0.2 0 -
+1 visible 0 0.8 0 -
+1 visible 0.5 0.2 0 -
+1 visible 0.5 0.8 0 -
+1 visible 1 0.2 0 -
+1 visible 1 0.8 0 -
+
+Median times among hits. Cost and control in episodes. Noise in replayed steps.
+study lambda arm first_hits first sustained_hits sustained head_updates mean_regret
+control 0 bank 30 0 30 0 - 0
+control 0 continuing 30 0 30 0 - 0
+control 0 frozen 30 0 30 0 - 0
+control 0 model 30 0 30 0 - 0
+control 0.5 bank 30 0 30 0 - 0
+control 0.5 continuing 30 0 30 0 - 0
+control 0.5 frozen 30 0 30 0 - 0
+control 0.5 model 30 0 30 0 - 0
+control 1 bank 30 0 30 0 - 0
+control 1 continuing 30 0 30 0 - 0
+control 1 frozen 30 0 30 0 - 0
+control 1 model 30 0 30 0 - 0
+cost 0 bank 30 0 30 0 - 0
+cost 0 continuing 30 671.5 30 671.5 - 0.020025
+cost 0 frozen 0 - 0 - - 0.3
+cost 0 model 30 0 30 0 - 0
+cost 0.5 bank 30 0 30 0 - 0
+cost 0.5 continuing 30 613 30 613 - 0.018351
+cost 0.5 frozen 0 - 0 - - 0.3
+cost 0.5 model 30 0 30 0 - 0
+cost 1 bank 30 0 30 0 - 0
+cost 1 continuing 30 599.5 30 599.5 - 0.017941
+cost 1 frozen 0 - 0 - - 0.3
+cost 1 model 30 0 30 0 - 0
+noise 0 bank 30 737 30 752 1504 0.003806
+noise 0 fresh 30 75 30 92 184 0.000559
+noise 0 warm 30 737 30 752 1504 0.00381367
+noise 0.5 bank 30 183 30 518 1036 0.00181767
+noise 0.5 fresh 30 12 30 193 386 0.000535667
+noise 0.5 warm 30 183 30 518 1036 0.00181767
+noise 1 bank 30 71 30 3465 6930 0.001778
+noise 1 fresh 30 12 30 3465 6930 0.00161767
+noise 1 warm 30 71 30 3465 6930 0.001778

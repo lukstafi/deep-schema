@@ -1,0 +1,246 @@
+{
+  "commit": "2458cbfa295795527457bd5d6f6ea41715bfdcd9",
+  "command": "opam exec -- sh runs/e3/regenerate.sh confirmation",
+  "workshops": "one fair convention per seed, fair marks, no delay",
+  "episodes_per_tape": 10000,
+  "tapes": "old and new uniform, then p(inspect)=p(left)=0.9, 0.99, 1",
+  "stream_digest": "MD5 of packed episodes in logs.csv",
+  "support": 30,
+  "lambda": [
+    0,
+    0.5,
+    1
+  ],
+  "step": "0.1/(1+n/1000) from n=1, same for both vectors, initially zero",
+  "cost": [
+    0.2,
+    0.8
+  ],
+  "noise": "cost 0.2, charge 1, q_left 0.1 on even seeds and 0.9 on odd, q_right complementary",
+  "replay": "one pass in order, new clock for each arm, warm keeps both vectors",
+  "parameters": "96 per head (12 cells x 4 actions x two weight vectors), 20000 updates per pass",
+  "heads_per_lambda": {
+    "support_per_source_and_p": 6,
+    "decision_bank_reused_from_support": 4,
+    "old_critic": 2,
+    "continuing_critic_additional_pass": 2,
+    "noise_additional": 2,
+    "warm": 2,
+    "fresh": 2
+  },
+  "model": "8 successor/count entries and 16 pull success means, 20000 updates once",
+  "speed": "100000 generated transitions per seed divided by processor seconds for all arms",
+  "rejected": [],
+  "runs": [
+    {
+      "seed": "1",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.723219",
+      "steps_per_second": "17472.6845",
+      "peak_heap_bytes": "9558136"
+    },
+    {
+      "seed": "2",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.735224",
+      "steps_per_second": "17436.1106",
+      "peak_heap_bytes": "9525360"
+    },
+    {
+      "seed": "3",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.71444",
+      "steps_per_second": "17499.5275",
+      "peak_heap_bytes": "9558128"
+    },
+    {
+      "seed": "4",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.696165",
+      "steps_per_second": "17555.6712",
+      "peak_heap_bytes": "9558136"
+    },
+    {
+      "seed": "5",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.69186",
+      "steps_per_second": "17568.9493",
+      "peak_heap_bytes": "9525360"
+    },
+    {
+      "seed": "6",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.672339",
+      "steps_per_second": "17629.4118",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "7",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.702573",
+      "steps_per_second": "17535.9439",
+      "peak_heap_bytes": "9590896"
+    },
+    {
+      "seed": "8",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.695109",
+      "steps_per_second": "17558.9264",
+      "peak_heap_bytes": "9492600"
+    },
+    {
+      "seed": "9",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.69501",
+      "steps_per_second": "17559.2317",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "10",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.718825",
+      "steps_per_second": "17486.1095",
+      "peak_heap_bytes": "9590904"
+    },
+    {
+      "seed": "11",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.711231",
+      "steps_per_second": "17509.3601",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "12",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.715758",
+      "steps_per_second": "17495.4923",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "13",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.7097",
+      "steps_per_second": "17514.055",
+      "peak_heap_bytes": "9623672"
+    },
+    {
+      "seed": "14",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.707953",
+      "steps_per_second": "17519.4155",
+      "peak_heap_bytes": "9590904"
+    },
+    {
+      "seed": "15",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.721222",
+      "steps_per_second": "17478.7834",
+      "peak_heap_bytes": "9590904"
+    },
+    {
+      "seed": "16",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.725654",
+      "steps_per_second": "17465.2538",
+      "peak_heap_bytes": "9590904"
+    },
+    {
+      "seed": "17",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.714177",
+      "steps_per_second": "17500.3329",
+      "peak_heap_bytes": "9492600"
+    },
+    {
+      "seed": "18",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.714711",
+      "steps_per_second": "17498.6977",
+      "peak_heap_bytes": "9623672"
+    },
+    {
+      "seed": "19",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.734357",
+      "steps_per_second": "17438.7468",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "20",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.721244",
+      "steps_per_second": "17478.7162",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "21",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.72517",
+      "steps_per_second": "17466.7302",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "22",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.727029",
+      "steps_per_second": "17461.0605",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "23",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.715077",
+      "steps_per_second": "17497.577",
+      "peak_heap_bytes": "9590904"
+    },
+    {
+      "seed": "24",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.736711",
+      "steps_per_second": "17431.591",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "25",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.721414",
+      "steps_per_second": "17478.1968",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "26",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.568726",
+      "steps_per_second": "17957.4287",
+      "peak_heap_bytes": "9623672"
+    },
+    {
+      "seed": "27",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.672154",
+      "steps_per_second": "17629.9868",
+      "peak_heap_bytes": "9558136"
+    },
+    {
+      "seed": "28",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.696271",
+      "steps_per_second": "17555.3445",
+      "peak_heap_bytes": "9590904"
+    },
+    {
+      "seed": "29",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.714488",
+      "steps_per_second": "17499.3805",
+      "peak_heap_bytes": "9558136"
+    },
+    {
+      "seed": "30",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.697417",
+      "steps_per_second": "17551.8134",
+      "peak_heap_bytes": "9525368"
+    }
+  ]
+}
