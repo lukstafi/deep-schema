@@ -76,8 +76,6 @@ type candidate = {
   mutable outcome : int;
   mutable updates : int;
   mutable successes : int;
-  mutable total : float;
-  mutable left : float;
   ring : (int * float * float) array;
 }
 
@@ -91,8 +89,6 @@ let candidate ~actions ~dim path =
     outcome = 0;
     updates = 0;
     successes = 0;
-    total = 0.;
-    left = 0.;
     ring = Array.make window (0, 0., 0.);
   }
 
@@ -111,9 +107,7 @@ let label c s ~step ~obs =
   let d = float obs -. s.y in
   let e = d -. s.r in
   let i = c.updates mod window in
-  let z, a, b = c.ring.(i) in
-  c.total <- c.total -. a +. (d *. d);
-  c.left <- c.left -. b +. (e *. e);
+  let z, _, _ = c.ring.(i) in
   c.successes <- c.successes - z + obs;
   c.ring.(i) <- (obs, d *. d, e *. e);
   c.updates <- c.updates + 1;
@@ -138,12 +132,21 @@ let update c ~step ~x ~history ~previous ~action ~obs =
     (fun (tail, s) -> if List.hd tail = action then follow (List.tl tail) s)
     pending
 
-let share c = if c.total > 0. then 1. -. (c.left /. c.total) else 0.
+(* Sum the window at decision time. Subtracting expired errors from a
+   running sum can erase the much smaller errors of a nearly exact head. *)
+let errors c =
+  Array.fold_left (fun (total, left) (_, a, b) -> (total +. a, left +. b)) (0., 0.) c.ring
+
+let share c =
+  let total, left = errors c in
+  if total > 0. then 1. -. (left /. total) else 0.
 
 let qualifies setting c =
   c.updates >= window
-  && Items.predictable_residual setting (evidence window c.successes)
-       ~total:(Q.of_float c.total) ~unexplained:(Q.of_float c.left)
+  &&
+  let total, left = errors c in
+  Items.predictable_residual setting (evidence window c.successes)
+    ~total:(Q.of_float total) ~unexplained:(Q.of_float left)
 
 type event = { at : int; winner : candidate; requests : int }
 

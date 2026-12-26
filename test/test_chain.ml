@@ -178,8 +178,7 @@ let online () =
   c.u.(1) <- 0.;
   c.head.(0) <- 0.25;
   take 1 1 1;
-  require "label uses saved guess"
-    (near c.total 0.0625 && near c.left 0.015625 && c.updates = 1);
+  require "label uses saved guess" (near (D.share c) 0.75 && c.updates = 1);
   take 2 0 0;
   take 3 0 0;
   take 4 1 0;
@@ -193,13 +192,25 @@ let online () =
   for step = 1 to D.window do
     example step 0
   done;
-  require "evict the oldest match"
-    (v.successes = 0 && near v.total 32. && near v.left 128.);
+  require "evict the oldest match" (v.successes = 0 && near (D.share v) (-3.));
+  (* A small predictable error arrives before the large initial error
+     expires. It must survive eviction even when the newest error is zero. *)
+  let tiny = D.candidate ~actions:2 ~dim:2 [ 1 ] in
+  for step = 0 to D.window do
+    let guess = D.snapshot tiny ~step ~x ~history ~previous:0 in
+    let y, r =
+      match step with 0 -> (0.5, 0.) | 1 -> (0x1p-32, -0x1p-32) | _ -> (0., 0.)
+    in
+    D.label tiny { guess with y; r } ~step ~obs:0
+  done;
+  require "small error survives eviction" (D.share tiny = 1.);
   let g = D.create ~policy:[| 0.5; 0.5 |] ~cap:1 ~threshold:0.1 in
   let prepare (v : D.candidate) =
-    v.updates <- D.window;
-    v.total <- 1.;
-    v.successes <- D.window / 2
+    let guess = D.snapshot v ~step:0 ~x:(Array.copy v.head) ~history ~previous:0 in
+    for step = 0 to D.window - 1 do
+      let obs = step mod 2 in
+      D.label v { guess with y = 0.5; r = float obs -. 0.5 } ~step ~obs
+    done
   in
   List.iter prepare g.candidates;
   D.decide g 1000;

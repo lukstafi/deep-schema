@@ -438,6 +438,9 @@ For growth, start with every action. Give the highest passing share
 one item, breaking ties by action sequence in world order. Retire
 its question and propose each action followed by it, up to length
 five. Restart candidate fits and evidence with the new features.
+Count matches from the first prediction. The first window therefore
+includes the time the new head takes to learn. A residual predictor
+can improve on a head still learning even for a constant outcome.
 Keep at most 12 items. Reserve zero slots and use 0.005 for the head
 and graded items at λ = 0 so late additions still learn. A control
 stops at one item.
@@ -467,8 +470,20 @@ completes the chain, at 97,000 steps. Reset head D **rises** by
 0.000061 from the reference setting. Only the negative control
 completes it reliably. It accepts predictors that lose to predicting
 zero error, and spends seven items per seed for no extra information.
-On flip the designated test finds the one needed item, but competition
-admits many copies even at 0.1.
+
+The timing matters. On [flip](../runs/e1-chain/flip-events.csv) at
+0.1, 80 of the 170 redundant items ask about three or more actions.
+All 80 pass after 512 to 543 matches. Their windows start within
+the first 32 matches after a restart. The other 90 pass within
+887 matches, while the items they read may still be learning.
+These counts include start-up effects. The run cannot isolate the
+cost of letting hosts compete.
+
+On [float/reset](../runs/e1-chain/float-reset-events.csv) at 0.001,
+the 54 longer questions pass after 1,891 to 10,586 matches. Their
+windows exclude the first 512 matches. In the negative control,
+188 of the 300 longer questions pass within 543 matches. That
+count shares the start-up problem on flip.
 
 #### How many steps?
 
