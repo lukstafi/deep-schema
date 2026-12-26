@@ -1,6 +1,6 @@
 {
   "command": "sh runs/e4/regenerate.sh",
-  "commit": "4666b12ca44942c01653ebddd9d21abd2f5b84b4",
+  "commit": "afd4b7d5f43233ab0f354432aac7958a899205e4",
   "ocaml": "5.5.1",
   "dataset": "https://doi.org/10.24432/C5NS47",
   "sha256": {"ae.train": "a5976f6ae14ffed6ae996b528ad5c0c1e1a7984585feb43ebcbd1b8a09d38ab2", "ae.test": "c4c61d2fcd3fa6054978bb4e7a3ff38e96d7af41912101b75fde875a5b2432a6"},
@@ -9,44 +9,135 @@
   "width": 16,
   "head_rate": 0.2,
   "cell_rate": 0.01,
-  "processor_seconds": 5.052885999999999,
-  "steps_per_second": 1844.6883622547593,
-  "peak_heap_bytes": 9709584,
+  "processor_seconds": 5.0879769999999995,
+  "steps_per_second": 1831.965828461882,
+  "peak_heap_bytes": 9790392,
   "arms": [
     {
       "arm": "repeat",
       "parameters": 0,
       "updates": 0,
-      "train": {"steps": 4004, "wrong": 0.26746170496170485, "log_loss": 0.7399174638734692, "outside": 0},
-      "test": {"steps": 5317, "wrong": 0.26778885336342567, "log_loss": 0.74082127738823, "outside": 0}
+      "train": {
+        "steps": 4004,
+        "wrong": 0.26746170496170485,
+        "log_loss": 0.7399174638734692,
+        "outside": 0,
+        "stay": {"calls": 35197, "mistakes": 0, "log_loss": 0.001000500333586687},
+        "change": {"calls": 12851, "mistakes": 12851, "log_loss": 2.7637024117933646}
+      },
+      "test": {
+        "steps": 5317,
+        "wrong": 0.26778885336342567,
+        "log_loss": 0.74082127738823,
+        "outside": 0,
+        "stay": {"calls": 46718, "mistakes": 0, "log_loss": 0.0010005003335872861},
+        "change": {"calls": 17086, "mistakes": 17086, "log_loss": 2.7637024117945868}
+      }
     },
     {
       "arm": "current",
       "parameters": 7320,
       "updates": 4004,
-      "train": {"steps": 4004, "wrong": 0.2959124209124203, "log_loss": 0.29407649476575115, "outside": 0.2584956709956714},
-      "test": {"steps": 5317, "wrong": 0.30372703905711285, "log_loss": 0.31056211536610523, "outside": 0.23062190458278858}
+      "train": {
+        "steps": 4004,
+        "wrong": 0.2959124209124203,
+        "log_loss": 0.29407649476575115,
+        "outside": 0.2584956709956714,
+        "stay": {"calls": 35197, "mistakes": 2747, "log_loss": 0.16392553563959186},
+        "change": {"calls": 12851, "mistakes": 11471, "log_loss": 0.6505408406043762}
+      },
+      "test": {
+        "steps": 5317,
+        "wrong": 0.30372703905711285,
+        "log_loss": 0.31056211536610523,
+        "outside": 0.23062190458278858,
+        "stay": {"calls": 46718, "mistakes": 4842, "log_loss": 0.21031297016001285},
+        "change": {"calls": 17086, "mistakes": 14537, "log_loss": 0.5846718874456586}
+      }
     },
     {
       "arm": "pairs",
       "parameters": 205320,
       "updates": 4004,
-      "train": {"steps": 4004, "wrong": 0.2950799200799199, "log_loss": 0.2894718512532117, "outside": 0.2176864801864798},
-      "test": {"steps": 5317, "wrong": 0.2786815873612942, "log_loss": 0.28381301198610104, "outside": 0.2482634317597665}
+      "train": {
+        "steps": 4004,
+        "wrong": 0.2950799200799199,
+        "log_loss": 0.2894718512532117,
+        "outside": 0.2176864801864798,
+        "stay": {"calls": 35197, "mistakes": 2755, "log_loss": 0.17657734486728427},
+        "change": {"calls": 12851, "mistakes": 11423, "log_loss": 0.5986733096046165}
+      },
+      "test": {
+        "steps": 5317,
+        "wrong": 0.2786815873612942,
+        "log_loss": 0.28381301198610104,
+        "outside": 0.2482634317597665,
+        "stay": {"calls": 46718, "mistakes": 3123, "log_loss": 0.1787270167612057},
+        "change": {"calls": 17086, "mistakes": 14658, "log_loss": 0.5711481123565261}
+      }
     },
     {
       "arm": "trace",
       "parameters": 11256,
       "updates": 4004,
-      "train": {"steps": 4004, "wrong": 0.29618298368298307, "log_loss": 0.2937430271936847, "outside": 0.2584249084249093},
-      "test": {"steps": 5317, "wrong": 0.30429126700520365, "log_loss": 0.31035420659096097, "outside": 0.22666290514701684}
+      "train": {
+        "steps": 4004,
+        "wrong": 0.29618298368298307,
+        "log_loss": 0.2937430271936847,
+        "outside": 0.2584249084249093,
+        "stay": {"calls": 35197, "mistakes": 2773, "log_loss": 0.16419819277938066},
+        "change": {"calls": 12851, "mistakes": 11458, "log_loss": 0.6485472865422834}
+      },
+      "test": {
+        "steps": 5317,
+        "wrong": 0.30429126700520365,
+        "log_loss": 0.31035420659096097,
+        "outside": 0.22666290514701684,
+        "stay": {"calls": 46718, "mistakes": 4986, "log_loss": 0.21120724255453677},
+        "change": {"calls": 17086, "mistakes": 14429, "log_loss": 0.5814503008123649}
+      }
     },
     {
       "arm": "gru",
       "parameters": 13032,
       "updates": 4004,
-      "train": {"steps": 4004, "wrong": 0.29622460872460815, "log_loss": 0.2937550886201441, "outside": 0.2584873459873469},
-      "test": {"steps": 5317, "wrong": 0.3038524230455773, "log_loss": 0.31028534035963784, "outside": 0.22938373769669956}
+      "train": {
+        "steps": 4004,
+        "wrong": 0.29622460872460815,
+        "log_loss": 0.2937550886201441,
+        "outside": 0.2584873459873469,
+        "stay": {"calls": 35197, "mistakes": 2781, "log_loss": 0.1641336878553226},
+        "change": {"calls": 12851, "mistakes": 11452, "log_loss": 0.648769051948138}
+      },
+      "test": {
+        "steps": 5317,
+        "wrong": 0.3038524230455773,
+        "log_loss": 0.31028534035963784,
+        "outside": 0.22938373769669956,
+        "stay": {"calls": 46718, "mistakes": 4917, "log_loss": 0.2107956461558904},
+        "change": {"calls": 17086, "mistakes": 14470, "log_loss": 0.5823185566667769}
+      }
+    },
+    {
+      "arm": "current-copy",
+      "parameters": 7320,
+      "updates": 4004,
+      "train": {
+        "steps": 4004,
+        "wrong": 0.27195720945720936,
+        "log_loss": 0.30372199535170585,
+        "outside": 0.3236430236430205,
+        "stay": {"calls": 35197, "mistakes": 749, "log_loss": 0.1046069936705994},
+        "change": {"calls": 12851, "mistakes": 12318, "log_loss": 0.8490687165541573}
+      },
+      "test": {
+        "steps": 5317,
+        "wrong": 0.29852360353582896,
+        "log_loss": 0.29505229912721326,
+        "outside": 0.22916745031659816,
+        "stay": {"calls": 46718, "mistakes": 4192, "log_loss": 0.19341692671173236},
+        "change": {"calls": 17086, "mistakes": 14855, "log_loss": 0.5729524119985037}
+      }
     }
   ]
 }
