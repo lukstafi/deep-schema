@@ -46,6 +46,7 @@ type arm = {
 }
 
 let () =
+  let startup = ref false in
   let seed = ref 0 and flip = ref false and long = ref false and gru_step = ref 0. in
   Arg.parse
     [
@@ -57,15 +58,19 @@ let () =
         "print the executable path for parallel runs" );
       ("--seed", Arg.Set_int seed, "stream seed");
       ("--flip", Arg.Set flip, "flip");
+      ("--startup", Arg.Set startup, "paired creation protocols");
       ("--long", Arg.Set long, "supplied only");
       ("--gru", Arg.Set_float gru_step, "chosen GRU step");
     ]
     (fun s -> raise (Arg.Bad s))
     "e1_chain";
   let seed = !seed and flip = !flip and long = !long in
+  let startup = !startup in
   let develop = seed >= 31 && seed <= 33 in
-  if ((not develop) && (seed < 1 || seed > 30 || !gru_step <= 0.)) || (flip && long) then
-    invalid_arg "seed or mode";
+  if
+    if startup then long || not (develop || (seed >= 101 && seed <= 130))
+    else ((not develop) && (seed < 1 || seed > 30 || !gru_step <= 0.)) || (flip && long)
+  then invalid_arg "seed or mode";
   let world, host, threshold =
     if flip then (Flip.world, Flip.move_left, 0.01)
     else (Float_reset.world, Float_reset.reset, 0.004)
@@ -199,45 +204,78 @@ let () =
     if c.step = 0 then Chain.advance t ~action:c.previous_action ~obs:c.observation;
     append c t.values
   in
-  let grow cap threshold =
-    let g = D.create ~policy ~cap ~threshold in
+  let grow ?(protocol = D.Frozen) cap threshold =
+    let g = D.create_with protocol ~policy ~cap ~threshold in
+    let prefix =
+      match protocol with
+      | Frozen -> "share"
+      | Carry w -> "carry" ^ string_of_int w
+      | Discard w -> "discard" ^ string_of_int w
+      | Delayed w -> "delayed" ^ string_of_int w
+    in
     let extra () =
       let have = ref [] in
       let evidence (v : D.candidate) =
         [
           ("path", String (path v.path));
-          ("support", Int (min D.window v.updates));
+          ("support", Int (min D.window v.filled));
           ("matches", Int v.updates);
           ("share", Float (D.share v));
           ("successes", Int v.successes);
         ]
+        @
+        if not startup then []
+        else
+          [
+            ("since_change", Int v.matches);
+            ("fits", Int v.fits);
+            ("evidence", Int v.filled);
+            ( "head_error",
+              if v.filled = 0 then Null
+              else Float (fst (D.errors v) /. float (min D.window v.filled)) );
+          ]
+      in
+      let classify p =
+        match Chain.contribution world !have p with
+        | Constant -> "constant"
+        | Dependent -> "dependent"
+        | Independent -> "independent"
       in
       let event (e : D.event) =
         let p = e.winner.path in
-        let kind =
-          match Chain.contribution world !have p with
-          | Constant -> "constant"
-          | Dependent -> "dependent"
-          | Independent -> "independent"
-        in
+        let kind = classify p in
         have := p :: !have;
         Object
           ([ ("at", Int e.at); ("requests", Int e.requests); ("kind", String kind) ]
           @ evidence e.winner)
       in
+      (* Terminal candidates are scored against the entire admitted prefix. *)
+      let events = List.map event (List.rev g.events) in
+      let remaining (c : D.candidate) =
+        Object
+          (evidence c
+          @
+          if startup then
+            [
+              ("kind", String (classify c.path));
+              ("passes", Bool (D.qualifies g.setting c));
+            ]
+          else [])
+      in
       let n = Array.length g.chain.rows in
       chain_info g.chain
       @ [
-          ("events", List (List.map event (List.rev g.events)));
+          ("events", List events);
           ("refused", Int g.refused);
-          ("candidates", List (List.map (fun c -> Object (evidence c)) g.candidates));
+          ("candidates", List (List.map remaining g.candidates));
           ("test_updates", Int (D.updates g));
           ("test_parameters", Int (List.length g.candidates * (2 + n + (7 * actions) + 2)));
           ("live_head_parameters", Int (2 * actions * (2 + n)));
         ]
+      @ if startup then [ ("test_fits", Int (D.fits g)) ] else []
     in
     arm ~rule:fixed ~extra
-      (if cap = 1 then "cap1" else "share/" ^ exactly threshold)
+      (if cap = 1 then "cap1" else prefix ^ "/" ^ exactly threshold)
       (2 + cap) (chain_read g.chain)
       (fun c x o ->
         D.advance g ~step:c.step ~x ~history ~previous:c.previous_action ~action:o.action
@@ -268,7 +306,20 @@ let () =
         [ false; true ]
   in
   let arms =
-    if long then supplied
+    if startup then
+      List.concat_map
+        (fun protocol -> List.map (grow ~protocol D.capacity) [ 0.1; 0.01; 0.001; -0.1 ])
+        D.
+          [
+            Frozen;
+            Discard 128;
+            Delayed 128;
+            Carry 128;
+            Discard 512;
+            Delayed 512;
+            Carry 512;
+          ]
+    else if long then supplied
     else
       let grus =
         List.map
@@ -308,7 +359,7 @@ let () =
   in
   let learn (c : Run.context) answers (o : Run.outcome) =
     let step = c.step and action = o.action in
-    if not long then judge c o;
+    if not (long || startup) then judge c o;
     List.iter2
       (fun a (x, ys, item) ->
         if a.failed = None then (
@@ -367,7 +418,7 @@ let () =
           @ [
               ("block", Int block);
               ( "designated_tests",
-                if long then Null
+                if long || startup then Null
                 else
                   Object
                     [
@@ -379,6 +430,7 @@ let () =
                     ] );
               ( "verdicts",
                 Object
-                  (if long then [] else List.map (fun (k, v) -> (k, option !v)) checks) );
+                  (if long || startup then []
+                   else List.map (fun (k, v) -> (k, option !v)) checks) );
               ("arms", List (List.map describe arms));
             ])))
