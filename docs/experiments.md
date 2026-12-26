@@ -123,37 +123,26 @@ The OCaml tests check items 1 and 3 through 7 under `dune runtest`.
    eqs. 1–3). A small error can carry information.
 
    Here is one example with fixed weights. R and F give the predicted
-   probabilities of 1 on reset and float. Either reset observation
-   sets them to the same starting pair. The two observation weights
-   can be equal in eq. 3, since the bit and its complement sum to 1.
+   probabilities of 1 on reset and float. Write σ(x) = 1/(1 + exp(−x)).
+   Either reset observation sets (R, F) to (σ(10), σ(−8.885)).
+   The two observation weights can be equal in eq. 3, since the bit
+   and its complement sum to 1. A float updates both predictions
+   from the old pair.
+
+   - R′ = σ(0.221 − 0.082 R − 1000 F)
+   - F′ = σ(−5.94 − 2.69 R + 26.56 F)
+
    After one and two floats F is about 0.00018 and 0.00069.
-   The weight −1000 makes that difference count on the
-   next float. The following calculation bounds the mean squared
-   error under uniform independent actions below 10⁻⁶. In the long
-   run the chance of k floats since reset is 2^−(k+1). Each next action
-   gets half that weight. The omitted tail costs at most its mass
-   since each squared error is at most one.
+   The weight −1000 makes that difference count on the next float.
+   The [calculation](../reference/float_reset.py) bounds the mean
+   squared error under uniform independent actions below 10⁻⁶.
+   In the long run the chance of k floats since reset is 2^−(k+1).
+   Each next action gets half that weight. The omitted tail costs at
+   most its mass since each squared error is at most one.
 
-   ```python
-   from math import exp
-
-   def sigmoid(x):
-       return 1 / (1 + exp(-x))
-
-   R, F = sigmoid(10), sigmoid(-8.885)
-   p = [1, 1/2, 1/2, 3/8]
-   error = 0
-   for k in range(24):
-       error += ((R - p[k])**2 + F**2) / 2**(k+2)
-       p.append((1 - p[k])/16 + (3/4)*p[k+2])
-       R, F = (sigmoid(0.221 - 0.082*R - 1000*F),
-               sigmoid(-5.94 - 2.69*R + 26.56*F))
-   assert error + 2**-24 < 1e-6
-   ```
-
-   This example is outside the M0 and M1 tests. It shows what the
-   network can represent. How the online rule reached the plotted
-   error remains open. The paper gives no fitted weights for Fig. 3c.
+   This shows what the network can represent. How the online rule
+   reached the plotted error remains open. The paper gives no fitted
+   weights for Fig. 3c.
 5. **The workshop.** With the [default settings](#e2--the-workshop) at
    16 drawers, the three kinds of drawer have reliability 0.50, 0.52
    and 0.50. The exact filter's squared error on the outcome is 0.035
