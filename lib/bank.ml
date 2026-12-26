@@ -62,9 +62,8 @@ type t = {
     absent. The correction to the primary weights is on by default. For sources that
     append learned values, [situation] can select the discrete features on which to claim
     support. It must be a fixed function of the context alone. *)
-let create (w : World.t) (question : Question.t) ~dim ~lambda ~rule ?initial
+let create_for_actions ~n_actions (question : Question.t) ~dim ~lambda ~rule ?initial
     ?(correction = true) ?(situation = Fun.id) () =
-  let n_actions = World.n_actions w in
   let gq = Gq.create ~theta:0.0 (dim * n_actions) in
   Option.iter
     (fun block ->
@@ -90,6 +89,14 @@ let create (w : World.t) (question : Question.t) ~dim ~lambda ~rule ?initial
     seen = Hashtbl.create 8;
     pending = None;
   }
+
+let create w = create_for_actions ~n_actions:(World.n_actions w)
+
+(** The one-step bank for a factored world needs only its action policy. *)
+let one_step ~policy =
+  create_for_actions ~n_actions:(Array.length policy)
+    (Question.one_step_for_policy policy)
+    ~lambda:0.
 
 (** The context's features placed in the block of [action]. *)
 let features h context ~action =
