@@ -8,10 +8,10 @@
   "ocaml": "5.5.1",
   "os_type": "Unix",
   "word_size": 64,
-  "processor_seconds": 1.188,
-  "steps_per_second": 84144,
+  "processor_seconds": 1.133,
+  "steps_per_second": 88295,
   "peak_heap_bytes": 2053808,
-  "commit": "dc12b40108e4764d2148fc4423d8fadab8e6bbc5",
+  "commit": "8417516689cbda897d5ddd18c6c7852ad78dcdf4",
   "command": "dune exec bin/e1_items.exe -- --world float/reset --seed 1 --cell-step 0.3",
   "host": "r",
   "actions": [
@@ -705,7 +705,7 @@
         }
       ],
       "initial": 0.5,
-      "parameters": 8,
+      "parameters": 16,
       "values": [
         0.35611828049515887,
         0.1677983868071995,
@@ -714,7 +714,15 @@
         0.931663255316759,
         0.146883149362406,
         0.9990598478632261,
-        0.0010918355543118865
+        0.0010918355543118865,
+        0.00579240993435571,
+        0.003075083534367363,
+        0,
+        0,
+        0.019111237809936774,
+        -0.04225910053568219,
+        0.005064127970256144,
+        -0.005870048459677832
       ],
       "updates": 49805,
       "item_d": 0.002264958564610123,
@@ -873,5 +881,5 @@
   "support_asked": 30,
   "duration": "elapsed steps, completed periods, default one step",
   "predicted": "trials then successes per action, support 30, cutoffs 0.1 and 0.9",
-  "graded": "offset 0.5 and slope 0 per pair, initial step 0.1"
+  "graded": "offset 0.5 and slope 0 per pair, then auxiliary weights, initial step 0.1"
 }
