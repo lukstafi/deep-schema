@@ -1,4 +1,31 @@
-Support by mark, first action, continuation and outcome. Means include raw guesses.
+Trained heads (left, right, coin). Means include raw guesses.
+p source lambda rows refused D_last outside_last
+0.5 history 0 720 0 4.12887e-07 0
+0.5 history 0.5 720 0 7.56005e-11 0
+0.5 history 1 720 0 2.49557e-17 0.0897064
+0.5 visible 0 720 0 0.0417367 0
+0.5 visible 0.5 720 0 0.0105076 0
+0.5 visible 1 720 0 0.000206248 0.130511
+0.9 history 0 720 4 0.0271293 0
+0.9 history 0.5 720 4 0.00763057 0
+0.9 history 1 720 4 0.000615379 0.0447698
+0.9 visible 0 720 4 0.0532079 0
+0.9 visible 0.5 720 4 0.0136907 0
+0.9 visible 1 720 4 0.00116972 0.111476
+0.99 history 0 720 240 0.127281 0
+0.99 history 0.5 720 240 0.0693793 0.0160051
+0.99 history 1 720 240 0.075156 0.0418401
+0.99 visible 0 720 240 0.128164 0
+0.99 visible 0.5 720 240 0.0697403 0.0295421
+0.99 visible 1 720 240 0.0751783 0.0948689
+1 history 0 720 600 0.180833 0
+1 history 0.5 720 600 0.166667 0
+1 history 1 720 600 0.15625 0
+1 visible 0 720 600 0.180833 0
+1 visible 0.5 720 600 0.166667 0
+1 visible 1 720 600 0.15625 0
+
+Policy questions (left, right, informed). Means include raw guesses.
 p source lambda rows refused D_last outside_last
 0.5 history 0 720 0 6.27098e-07 0
 0.5 history 0.5 720 0 1.15939e-10 0
