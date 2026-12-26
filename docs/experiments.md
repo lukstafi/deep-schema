@@ -26,7 +26,8 @@ results are for comparison only. A mismatch on a test points to a bug
 in the world, the filter or this page. The scripts in
 [reference/](../reference/README.md) compute the test values from
 their definitions and compare them with the numbers printed here.
-For items 1, 3, 4 and 6 the OCaml code does the same under `dune runtest`.
+The OCaml tests check items 1, 3, 4 and 6 and the two benchmark rows
+of item 7 under `dune runtest`.
 
 1. **One update.** For a scalar terminal step let x=1, θ=0.2, w=0.1,
    old trace zero, c=1, α=0.1 and α_w=0.2. Then δ=0.8, the new θ is
@@ -251,6 +252,88 @@ behaviour that never resets. The decision studies will test the bank
 on the [drawer game](#e3--the-drawer-game). Blocks are
 10,000 steps, so these records do not give the curves in blocks of 100
 or the steps each source needs.
+
+### E1 with one item
+
+Use one item for “left, see 1” on flip and “reset, see 1” on
+float/reset. Where a creation test stays silent, read the observation
+alone. Where it fires, add the item. The observation-zero refinement
+on float/reset applies only to the exhausted-context test. Give each
+rule the same unrefined question to maintain.
+
+- Duration starts off. A success turns it on and restarts the timer.
+  A failure turns it off. Measure each completed period from the first
+  success in a run to the next failure. Switch off when the steps
+  since the latest success reach the mean period, one step at first.
+- Predicted starts off. A host activation sets the bit to its outcome.
+  Count these outcomes by the action immediately before the activation.
+  After 30 examples an action with at least 90% successes sets the bit
+  on and one with at most 10% sets it off. Otherwise hold it.
+- Graded starts at 0.5. Each action and observation pair has an
+  offset starting at 0.5 and a slope starting at zero.
+- The trace cell starts at zero. It has one channel and one input
+  indicator per action and observation pair.
+
+At a host activation, fit the graded prediction or the cell output
+to the observed bit. Then advance with the updated weights. The bank
+reads the same item for both questions and both λ values. Use
+0.1/(1 + n/1000) for the bank and graded item, counting updates
+from one. For the cell use 0.3/(1 + n/1000). On development seeds
+31 to 33 the mean last-half D of the item across both worlds was
+0.02821, 0.00593 and 0.00209 for initial steps 0.03, 0.1 and 0.3
+([development runs](../runs/e1-items/development.json)).
+D fell at each increase on all six streams. The chosen step was
+the largest tried, so the gap between the cell and the other
+sources may depend on that choice.
+
+Keep the E1 stream length and seeds 1 to 30. Score all actions at each
+step. Save means in blocks of 10,000 and the share of wrong calls in
+blocks of 100. The one-step trace inherits nothing and the correction
+is zero, so one run of that head gives both λ rows.
+
+**Results.** The tables for [flip](../runs/e1-items/flip/table.txt)
+and [float/reset](../runs/e1-items/float-reset/table.txt) give the
+last half of each run, averaged over 30 seeds. Here D is for one
+first action. The host column is the one-step head on left or reset.
+The longer question is “stay, then left” or “float, then reset”.
+Wrong calls cover all actions taken. Every head reads the observation.
+
+| World | Also reads | Wrong calls | Host D, both λ | Longer D, λ = 0 | Longer D, λ = 1 |
+|---|---|---|---|---|---|
+| flip | nothing | 0.3332 | 0.250157 | 0.250062 | 0.250522 |
+| flip | previous action | 0.1115 | 0.083457 | 0.250061 | 0.083841 |
+| flip | duration | 0.3133 | 0.248681 | 0.249066 | 0.249204 |
+| flip | predicted | 0.1694 | 0.150185 | 0.179372 | 0.150718 |
+| flip | graded | 0 | < 0.000001 | 0.000005 | < 0.000001 |
+| flip | trace cell | 0 | 0.000788 | 0.001979 | 0.000792 |
+| float/reset | nothing | 0.1341 | 0.032575 | 0.016943 | 0.003786 |
+| float/reset | previous action | 0.1161 | 0.002162 | 0.004190 | 0.003226 |
+| float/reset | duration | 0.1221 | 0.021997 | 0.023155 | 0.003900 |
+| float/reset | predicted | 0.1213 | 0.021483 | 0.023269 | 0.003858 |
+| float/reset | graded | 0.1161 | 0.001893 | 0.003138 | 0.003102 |
+| float/reset | trace cell | 0.1170 | 0.002848 | 0.003327 | 0.003086 |
+
+Both binary rules miss the previous-action head on both hosts.
+On flip graded recursion and the trace cell make no wrong calls in the last half,
+against the published 0.020 with invented items over a different
+run length. They still differ on “stay, then left” at λ = 0.
+The graded head often crosses the unit interval by very little.
+For the one-step head on flip the share outside is 0.8333 and the
+mean distance outside is below 0.000001.
+
+On float/reset every item head makes fewer wrong calls than the
+published 0.134 and 0.136 for the schema learner. Only the graded
+head improves on the previous action in reset D. Its item alone
+reaches 0.001551, and the head that reads it reaches 0.001893.
+They miss the 0.0012 target by 0.000351 and 0.000693 respectively.
+On [seed 1](../runs/e1-items/float-reset/seed-1/blocks.csv), from
+the block starting at step 50,000 to the one starting at 90,000,
+item D fell from 0.00258 to 0.00131 and reset head D from 0.00263
+to 0.00156. These runs leave open whether the rule has reached its
+limit or needs more steps.
+
+A small gap between the two λ columns need not mean an accurate
+answer. On flip, duration gives nearly equal errors near 0.25.
 
 ## E2 · The workshop
 

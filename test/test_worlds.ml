@@ -291,6 +291,15 @@ let float_reset () =
   check_float_with_pin "one linear item: coefficient b" best_b
     "float_reset.item.coefficient";
   check_float_with_pin "one linear item: D" best_d "float_reset.item.d";
+  (* The same optimum through the live item's pair-specific features. *)
+  let coefficients = [| best_a; best_b; 0.; 0.; 1.; 0.; 1.; 0. |] in
+  let transition y ~action ~obs =
+    Gq.dot coefficients (Items.graded_features ~actions:2 ~action ~obs y)
+  in
+  let frozen = { Exact.init = 0.5; next = transition } in
+  check_with_pin "frozen graded item on float/reset"
+    (Exact.distance (rows frozen) Q.of_float)
+    "float_reset.item.d";
   (* With the value after a reset learned too, a linear head over the
      item answers A + B b^k. *)
   let free_item b =

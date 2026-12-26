@@ -1,0 +1,25 @@
+float/reset seed 1, last half, D over first actions
+current observation                      see 1           λ=0 0.016739596826274437
+current observation                      see 1           λ=1 0.016739596826274437
+current observation                      then r, see 1   λ=0 0.02408958721270826
+current observation                      then r, see 1   λ=1 0.01883356056187036
+observation and previous action, cells   see 1           λ=0 0.0012168890249296827
+observation and previous action, cells   see 1           λ=1 0.0012168890249296827
+observation and previous action, cells   then r, see 1   λ=0 0.003485747053511269
+observation and previous action, cells   then r, see 1   λ=1 0.0030280936522094487
+duration                                 see 1           λ=0 0.011421421804533722
+duration                                 see 1           λ=1 0.011421421804533722
+duration                                 then r, see 1   λ=0 0.022868939305212097
+duration                                 then r, see 1   λ=1 0.013516971499301237
+predicted                                see 1           λ=0 0.011138884483188572
+predicted                                see 1           λ=1 0.011138884483188572
+predicted                                then r, see 1   λ=0 0.02277687070281504
+predicted                                then r, see 1   λ=1 0.013211408781916404
+graded                                   see 1           λ=0 0.0009454464748614456
+graded                                   see 1           λ=1 0.0009454464748614456
+graded                                   then r, see 1   λ=0 0.002437176714423903
+graded                                   then r, see 1   λ=1 0.002638557996274644
+trace cell                               see 1           λ=0 0.0013674993431350563
+trace cell                               see 1           λ=1 0.0013674993431350563
+trace cell                               then r, see 1   λ=0 0.0028860362052521202
+trace cell                               then r, see 1   λ=1 0.0030554458955569697

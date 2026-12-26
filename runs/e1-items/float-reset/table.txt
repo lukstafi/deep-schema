@@ -1,0 +1,34 @@
+float/reset, last 50,000 steps, 30 seeds, mean D over first actions
+SE is across seeds. A one-step head is identical at both lambdas.
+Wrong calls and log loss are on actions taken, for one-step heads only.
+A dash denotes an unavailable measure.
+
+source                                   question         λ   n        SE          d        d_f        d_r      wrong   log_loss    outside     excess     item_d
+current observation                      see 1            0  30   2.6e-05  0.0162876  0.0000000  0.0325751  0.1341467  0.2169673  0.0000000  0.0000000          -
+current observation                      see 1            1  30   2.6e-05  0.0162876  0.0000000  0.0325751  0.1341467  0.2169673  0.0000000  0.0000000          -
+current observation                      then r, see 1    0  30   4.4e-05  0.0247518  0.0169425  0.0325610          -          -  0.0000000  0.0000000          -
+current observation                      then r, see 1    1  30   3.2e-05  0.0181803  0.0037855  0.0325751          -          -  0.0000000  0.0000000          -
+observation and previous action, cells   see 1            0  30     6e-06  0.0010809  0.0000000  0.0021618  0.1160567  0.1735628  0.0000000  0.0000000          -
+observation and previous action, cells   see 1            1  30     6e-06  0.0010809  0.0000000  0.0021618  0.1160567  0.1735628  0.0000000  0.0000000          -
+observation and previous action, cells   then r, see 1    0  30   1.3e-05  0.0031632  0.0041902  0.0021362          -          -  0.0000000  0.0000000          -
+observation and previous action, cells   then r, see 1    1  30   1.5e-05  0.0026939  0.0032259  0.0021618          -          -  0.0000000  0.0000000          -
+duration                                 see 1            0  30     3e-05  0.0109987  0.0000000  0.0219974  0.1221133  0.2063320  0.2751650  0.0005282  0.2686490
+duration                                 see 1            1  30     3e-05  0.0109987  0.0000000  0.0219974  0.1221133  0.2063320  0.2751650  0.0005282  0.2686490
+duration                                 then r, see 1    0  30   5.2e-05  0.0225567  0.0231549  0.0219584          -          -  0.0917530  0.0004676  0.2686490
+duration                                 then r, see 1    1  30   3.5e-05  0.0129485  0.0038996  0.0219974          -          -  0.0937323  0.0005281  0.2686490
+predicted                                see 1            0  30     3e-05  0.0107416  0.0000000  0.0214832  0.1213373  0.2057668  0.2770917  0.0005261  0.2700276
+predicted                                see 1            1  30     3e-05  0.0107416  0.0000000  0.0214832  0.1213373  0.2057668  0.2770917  0.0005261  0.2700276
+predicted                                then r, see 1    0  30   5.3e-05  0.0223566  0.0232688  0.0214443          -          -  0.0918383  0.0004655  0.2700276
+predicted                                then r, see 1    1  30   3.4e-05  0.0126705  0.0038577  0.0214832          -          -  0.0942323  0.0005260  0.2700276
+graded                                   see 1            0  30   8.9e-06  0.0009505  0.0000077  0.0018934  0.1161160  0.1756427  0.2249290  0.0009594  0.0015506
+graded                                   see 1            1  30   8.9e-06  0.0009505  0.0000077  0.0018934  0.1161160  0.1756427  0.2249290  0.0009594  0.0015506
+graded                                   then r, see 1    0  30   2.4e-05  0.0025376  0.0031381  0.0019372          -          -  0.1510763  0.0005950  0.0015506
+graded                                   then r, see 1    1  30   1.9e-05  0.0024979  0.0031024  0.0018934          -          -  0.1578297  0.0005393  0.0015506
+trace cell                               see 1            0  30   1.5e-05  0.0014333  0.0000189  0.0028476  0.1169600  0.1798108  0.1931977  0.0026037  0.0023717
+trace cell                               see 1            1  30   1.5e-05  0.0014333  0.0000189  0.0028476  0.1169600  0.1798108  0.1931977  0.0026037  0.0023717
+trace cell                               then r, see 1    0  30   3.4e-05  0.0031887  0.0033270  0.0030504          -          -  0.1251073  0.0019677  0.0023717
+trace cell                               then r, see 1    1  30   2.6e-05  0.0029668  0.0030860  0.0028476          -          -  0.1250843  0.0019556  0.0023717
+
+One-step D from the kernel, by first action f r
+current observation                      0.0000000 0.0324176
+observation and previous action, cells   0.0000000 0.0020748

@@ -45,7 +45,9 @@ dune runtest
 ```
 
 So far that covers the single update, flip, float/reset and the drawer
-game (E0 items 1, 3, 4 and 6). The two derivations share no code. The
+game (E0 items 1, 3, 4 and 6). [The item tests](../test/test_items.ml)
+also check the two benchmark rows of item 7.
+The two derivations share no code. The
 scripts here use what is known about each world, such as the count of
 floats since the last reset. For flip and float/reset the OCaml tests
 use only the world's kernel. They solve for the stationary distribution

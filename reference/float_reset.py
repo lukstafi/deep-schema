@@ -220,8 +220,8 @@ require("local consistency fires (margin 0.2)",
         after_success - occupied >= F(1, 5))
 # Exhausted context: an observation of 1 raises reliability to 1.
 ratio = 1 / occupied
-check("ratio by which an observation of 1 raises reliability", ratio,
-      "float_reset.ratio.observation")
+check_with_pin("ratio by which an observation of 1 raises reliability", ratio,
+               "float_reset.ratio.observation")
 require("so the host is refined by \"the last observation was 0\"",
         ratio >= F(6, 5))
 check("reliability of the refined host", answer_after_zero,
@@ -232,13 +232,13 @@ require("exhausted context fires on the refined host",
 # error on the outcome), over all steps.
 filter_error = mean(lambda k: p[k] * (1 - p[k]))
 share_observation = d_observation / (d_observation + filter_error)
-check("share that history explains, head reading the observation",
-      share_observation, "float_reset.share.observation")
+check_with_pin("share that history explains, head reading the observation",
+               share_observation, "float_reset.share.observation")
 require("predictable residual fires (share 0.1)",
         share_observation >= F(1, 10))
 share_previous = d_previous / (d_previous + filter_error)
-check("share, head reading the previous action", share_previous,
-      "float_reset.share.previous_action")
+check_with_pin("share, head reading the previous action", share_previous,
+               "float_reset.share.previous_action")
 require("the residual test is then silent", share_previous < F(1, 10))
 
 # After the first item, the next item would belong to the longer

@@ -26,7 +26,7 @@ box: if anything is listed, or `opam exec -- ocamlformat --version` is not the v
 | `python3 reference/check_all.py` | under a second | yes |
 | `python3 reference/check_all.py --simulate` | about a second | no: run it when you touch `reference/workshop.py` or `reference/_check.py` |
 | `opam exec -- dune fmt` | under a second | no: yours to run before every commit |
-| `opam exec -- sh runs/<experiment>/regenerate.sh` | `minimal-float-reset` half a minute, `e1-given` three minutes | no: see *Run records* |
+| `opam exec -- sh runs/<experiment>/regenerate.sh` | `minimal-float-reset` half a minute, `e1-given` three minutes, `e1-items` about a minute and a half | no: see *Run records* |
 
 - Your standing reservation covers these commands as local correctness runs, the whole of
   `dune runtest` and `check_all.py` included. They take `--cpu`, and `--short` fits.
