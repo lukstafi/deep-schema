@@ -1221,9 +1221,14 @@ mistakes when holding **all** inputs from items at once.
 | Stress 64 | 151 | 87 | 64 | 64 | 17 | -942 |
 | Stress 120 | 100 | 0 | 100 | 100 | 4 | -1042 |
 
-**The run finished with 100 live items and no refusals.** Compared
-with the matched heads, it saved 29 mistakes online but made 118
-more on test. Only the limit of 16 reduced frozen mistakes, by 50.
+**The run finished with 100 live items and no refusals.** Two of
+the four useful items joined at step 4,000. Each had just four
+updates before training ended. Holding them individually cost
+four and two extra mistakes on test.
+
+Compared with the matched heads, the 100-item arm saved 29 mistakes
+online but made 118 more on test. Only the limit of 16 reduced
+frozen mistakes, by 50.
 Every stress run raised frozen log loss. There is no clear size at
 which harm begins. Keep the reference threshold on this evidence.
 
