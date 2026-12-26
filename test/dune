@@ -10,6 +10,7 @@
   test_drawer_log
   test_items
   test_chain
+  test_growth
   test_workshop)
  (libraries deep_schema zarith)
  (deps
