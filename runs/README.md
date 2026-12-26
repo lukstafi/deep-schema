@@ -13,6 +13,7 @@ continuous integration.
 | [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, with paired two-step arms that omit the GQ correction, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
+| [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with six arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 
@@ -157,6 +158,22 @@ Its [30-seed runs](e1-chain/pilot.csv) score the first item from
 the first reset on. They use the original Python generator. The
 [manifest](e1-chain/pilot-manifest.json) gives its digest convention.
 The E1 chain records were made on minix-amd-linux.
+
+E1 with bracketed steps uses [these settings](e1-cells/settings.json).
+Run under `opam exec --` from a clean checkout. Add `--develop` to
+stop after the [development table](e1-cells/development.txt).
+After interruption, add `--resume` on the same commit with unchanged
+inputs to reuse completed seeds. Otherwise regenerate in full.
+The float64 runs used one process on macbook-pro.
+
+Each world and seed has one JSON manifest with all arms. Blocks
+run from the first through the hundredth, each with 1,000 steps.
+The item predicts the host outcome. Host and mean D score the
+head on the host action and over all actions. Wrong calls and log
+loss score the action taken. Outside counts the fraction of answers
+outside the unit interval. A nonfinite score records the first failed
+step from zero. A missing T means failure or no arrival. The table
+uses inclusive quartiles and counts joint arrivals in the pairs column.
 
 The OCaml experiments use [lib/tally.ml](../lib/tally.ml) for the
 windows and [lib/record.ml](../lib/record.ml) for the files.
