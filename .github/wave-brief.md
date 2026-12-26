@@ -28,9 +28,8 @@ box: if anything is listed, or `opam exec -- ocamlformat --version` is not the v
 | `opam exec -- dune fmt` | under a second | no: yours to run before every commit |
 | `opam exec -- sh runs/<experiment>/regenerate.sh` | `minimal-float-reset` half a minute, `e1-given` three minutes | no: see *Run records* |
 
-- Your standing reservation covers every command in the table, the whole of `dune runtest` and
-  `check_all.py` included. All of them take `--cpu`, and `--short` fits. A new experiment's run needs
-  a request only past the common brief's 20 minutes.
+- Your standing reservation covers these commands as local correctness runs, the whole of
+  `dune runtest` and `check_all.py` included. They take `--cpu`, and `--short` fits.
 - Run one dune at a time in a worktree.
 - `dune fmt` rewrites the files and exits 1 when it changed something. Run it again: exit 0 is the
   gate.
