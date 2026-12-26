@@ -4,3 +4,4 @@ current                29.59    30.37
 pairs                  29.51    27.87
 trace                  29.62    30.43
 gru                    29.62    30.39
+current-copy           27.20    29.85
