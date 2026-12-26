@@ -65,26 +65,28 @@ def develop(args):
     grid = settings["grid"]
     runs = [run(args, world, seed, dict.fromkeys(cells, grid))
             for world in ("flip", "float-reset") for seed in settings["development"]]
-    chosen = {}
+    chosen = {"pooled": {}, "reset": {}}
     with output(root / "development.txt") as table:
         print("Mean last-half item D. A failed arm excludes the step.", file=table)
         print("source  step       flip float/reset    pooled", file=table)
         for cell in cells:
-            scores = {}
+            scores, reset = {}, {}
             for step in grid:
                 arms = [a for r in runs for a in r["arms"]
                         if a["source"] == cell and a["initial"] == step]
                 if any(a["failed"] is not None for a in arms):
-                    scores[step] = None
+                    scores[step] = reset[step] = None
                     print(cell, step, "failed", file=table)
                     continue
                 errors = [a["half"]["item"] for a in arms]
                 mid = len(errors) // 2
                 scores[step] = mean(errors)
+                reset[step] = mean(errors[mid:])
                 print(f"{cell:6} {step:5g} {mean(errors[:mid]):10.7f} "
-                      f"{mean(errors[mid:]):10.7f} {scores[step]:10.7f}", file=table)
-            chosen[cell] = select(cell, scores)
-            print(cell, "selected", chosen[cell], file=table)
+                      f"{reset[step]:10.7f} {scores[step]:10.7f}", file=table)
+            for target, values in (("pooled", scores), ("reset", reset)):
+                chosen[target][cell] = select(cell, values)
+                print(cell, target, "selected", chosen[target][cell], file=table)
     print("Selected", chosen, flush=True)
     return chosen
 
@@ -96,7 +98,7 @@ def spread(values):
 
 
 def confirm(args, chosen):
-    steps = {cell: sorted({0.3, chosen[cell]}) for cell in cells}
+    steps = {cell: sorted({0.3, chosen["pooled"][cell], chosen["reset"][cell]}) for cell in cells}
     first, last = settings["confirmation"]
     runs = [run(args, "float-reset", seed, steps) for seed in range(first, last + 1)]
     graded = [r["arms"][0]["T"] for r in runs]
@@ -112,7 +114,8 @@ def confirm(args, chosen):
             ratio = f"{median(times)/median(baseline):.4f}" if times and baseline else "—"
             completed = [a["half"] for a in group if a["failed"] is None]
             metrics = ("item", "host", "wrong", "loss", "outside")
-            scores = "".join(f"{mean(a[k] for a in completed):10.6f}" for k in metrics) if completed else "—"
+            scores = "".join(f"{mean(a[k] for a in completed):10.6f}" for k in metrics
+                             ) if completed else "—"
             print(f"{group[0]['source']:6} {group[0]['initial']:5g} {len(completed):4}{scores}"
                   f" {len(times):3} {spread(times):24} {ratio:>7} {len(paired):5}  {spread(paired)}",
                   file=table)
