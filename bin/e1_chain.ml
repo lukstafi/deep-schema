@@ -49,6 +49,12 @@ let () =
   let seed = ref 0 and flip = ref false and long = ref false and gru_step = ref 0. in
   Arg.parse
     [
+      ( "--print-path",
+        Arg.Unit
+          (fun () ->
+            print_endline Sys.executable_name;
+            exit 0),
+        "print the executable path for parallel runs" );
       ("--seed", Arg.Set_int seed, "stream seed");
       ("--flip", Arg.Set flip, "flip");
       ("--long", Arg.Set long, "supplied only");

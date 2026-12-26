@@ -11,10 +11,12 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import csv
 import json
 from math import sqrt
+import os
 from pathlib import Path
 import platform
 import resource
 import runpy
+import shlex
 from statistics import mean, median, quantiles, stdev
 import subprocess
 import time
@@ -45,13 +47,13 @@ def csv_file(name, rows):
 
 def run(job):
     mode, seed, step = job
-    cmd = ["dune", "exec", "--no-build", "bin/e1_chain.exe", "--", "--seed", str(seed)]
+    cmd = [os.path.relpath(executable), "--seed", str(seed)]
     if mode in ("flip", "long"):
         cmd.append("--" + mode)
     if step:
         cmd += ["--gru", str(step)]
     r = json.loads(subprocess.check_output(cmd))
-    r["command"] = " ".join(cmd)
+    r["command"] = shlex.join(cmd)
     return r
 
 
@@ -228,6 +230,11 @@ if __name__ == "__main__":
     parser.add_argument("--confirm", action="store_true")
     args = parser.parse_args()
     settings = json.loads((root/"settings.json").read_text())
+    # Even --no-build takes the build directory lock. Ask Dune once before
+    # launching the seeds in parallel.
+    executable = subprocess.check_output(
+        ["dune", "exec", "--no-build", "bin/e1_chain.exe", "--", "--print-path"],
+        text=True).rstrip("\n")
     with ThreadPoolExecutor(workers) as pool:
         step = develop(pool, args.commit)
         if args.confirm:
