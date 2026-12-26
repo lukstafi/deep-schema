@@ -44,5 +44,6 @@ two-step questions. Each head lands where the kernel says it should.
 dune exec bin/e1_given.exe -- --world flip
 ```
 
-There are no items and no recurrent state yet. The rest of the
-documents describe proposed work.
+The [trace cell and GRU](lib/cell.ml) can supply recurrent state. Their
+[tests](test/test_cell.ml) check gradients. Neither recorded experiment
+uses them yet. Items are still planned.
