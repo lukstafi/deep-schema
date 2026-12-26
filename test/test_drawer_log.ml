@@ -11,6 +11,32 @@ let episode history first handle success noise =
   { history; outcome = { first; handle; success; noise }; p_first = half; p_pull = half }
 
 let () =
+  (* An intervening left pull gives another backup but no direct visit
+     to right. The third backup corrects right using the second one's
+     auxiliary weight, before the second right outcome is learned. *)
+  let lag clock correction =
+    let open Drawer_lag in
+    let head = create ~correction in
+    let step head handle =
+      train clock head (episode blue Skip handle (handle = Right) false)
+    in
+    let head = step head Right in
+    let head = step head Left in
+    let middle = read head blue Skip in
+    (middle, read (step head Right) blue Skip)
+  in
+  let a n = 0.1 /. (1. +. (n /. 1000.)) in
+  let (first, pull), (later, corrected) = lag Visits true in
+  let _, (_, plain) = lag Visits false in
+  let (_, global), _ = lag Global true in
+  require "pull_clock"
+    (close pull (a 1.)
+    && close global (a 2.)
+    && close plain (pull +. (a 2. *. (1. -. pull))));
+  require "first_delay"
+    (close first (a 3. *. pull) && close later (first +. (a 5. *. (pull -. first))));
+  let adjusted = pull -. (a 5. *. first) in
+  require "pull_feedback" (close corrected (adjusted +. (a 2. *. (1. -. adjusted))));
   require "calibration_and_memory"
     (List.for_all
        (fun (c, _) ->
