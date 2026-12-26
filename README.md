@@ -18,10 +18,11 @@ predictions, on worlds small enough that every answer can be computed.
 - [Run records](runs/README.md) — what each run saved and how to regenerate it
 - [One exposure and a delay](docs/one-exposure.md) — what the plan of 22 to 24 December established
 
-The first deliverable is a set of small worlds with exact filters and
-the numbers they must reproduce. Two of the four worlds exist: flip and
-float/reset, in [lib/](lib/), with tests that reproduce their reference
-numbers from the world's kernel alone.
+The first deliverable is a set of small worlds with exact answers and
+the numbers they must reproduce. Flip and float/reset have exact
+filters in [lib/](lib/). The [drawer game](lib/drawer.ml) has a solver
+that checks which goals the forecasts cover and when the best policy
+changes. The tests reproduce the reference numbers for all three.
 
 ```bash
 dune runtest

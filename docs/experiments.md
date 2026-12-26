@@ -26,7 +26,7 @@ results are for comparison only. A mismatch on a test points to a bug
 in the world, the filter or this page. The scripts in
 [reference/](../reference/README.md) compute the test values from
 their definitions and compare them with the numbers printed here.
-The OCaml tests check items 1, 3 and 4 and the two benchmark rows
+The OCaml tests check items 1, 3, 4 and 6 and the two benchmark rows
 of item 7 under `dune runtest`.
 
 1. **One update.** For a scalar terminal step let x=1, θ=0.2, w=0.1,
@@ -248,8 +248,8 @@ outside in any head and seed is 0.57 and the largest mean distance
 outside is 0.0097, both for heads with added features. No answer was
 refused, since uniform behaviour
 supports every question here. Refusal is covered by a test with a
-behaviour that never resets. The questions of the
-[drawer game](#e3--the-drawer-game) wait for that world. Blocks are
+behaviour that never resets. The decision studies will test the bank
+on the [drawer game](#e3--the-drawer-game). Blocks are
 10,000 steps, so these records do not give the curves in blocks of 100
 or the steps each source needs.
 

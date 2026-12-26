@@ -15,7 +15,7 @@ Run: python3 reference/drawer_game.py
 from fractions import Fraction as F
 from itertools import product
 
-from _check import finish, require, show
+from _check import check, check_with_pin, finish, require
 
 HALF = F(1, 2)
 
@@ -64,20 +64,19 @@ def utility(policy, cost, w=F(0), q=(F(0), F(0))):
 
 print("E0 item 6: the drawer game")
 s, i, _ = evaluate(informed)
-show("inspect and choose correctly: success", s, 1, places=6)
-show("inspect and choose correctly: inspections", i, 1, places=6)
-s, i, _ = evaluate(informed_after_skip)
-show("skip, then a fair coin: success", s, 0.5, places=6)
-show("skip, then a fair coin: inspections", i, 0, places=6)
-for handle, name in ((0, "always-left"), (1, "always-right")):
-    s, i, _ = evaluate(always(handle))
-    show(f"{name}: success", s, 0.5, places=6)
-    show(f"{name}: inspections", i, 0, places=6)
+check("inspect and choose correctly: success", s, "drawer.inspect.success")
+check("inspect and choose correctly: inspections", i, "drawer.inspect.count")
+for policy, name in ((informed_after_skip, "skip, then a fair coin"),
+                     (always(0), "always-left"), (always(1), "always-right")):
+    s, i, _ = evaluate(policy)
+    check_with_pin(f"{name}: success", s, "drawer.skip.success")
+    check(f"{name}: inspections", i, "drawer.skip.count")
 s, i, _ = evaluate(remember)
-show("remember the mark: success", s, 1, places=6)
-show("remember the mark: inspections", i, 0, places=6)
-# The preference between inspecting and skipping switches where
-# 1 - cost = 0.5.
+check("remember the mark: success", s, "drawer.remember.success")
+check("remember the mark: inspections", i, "drawer.remember.count")
+gain = evaluate(informed)[0] - evaluate(always(0))[0]
+extra = evaluate(informed)[1] - evaluate(always(0))[1]
+check_with_pin("cost at the tie", gain / extra, "drawer.tie")
 require("inspecting and skipping tie at a cost of 0.5",
         utility(informed, HALF) == utility(always(0), HALF))
 
@@ -92,10 +91,11 @@ def best(lib, cost):
     return top, sorted(n for n, v in values.items() if v == top)
 
 
-show("inspecting at cost 0.2", utility(informed, F(1, 5)), 0.8, places=6)
-show("skipping at cost 0.2", utility(always(0), F(1, 5)), 0.5, places=6)
-show("inspecting at cost 0.8", utility(informed, F(4, 5)), 0.2, places=6)
-show("skipping at cost 0.8", utility(always(0), F(4, 5)), 0.5, places=6)
+for cost, level in ((F(1, 5), "low"), (F(4, 5), "high")):
+    check_with_pin(f"inspecting at cost {cost}", utility(informed, cost),
+                   f"drawer.inspect.{level}")
+    check_with_pin(f"skipping at cost {cost}", utility(always(0), cost),
+                   "drawer.skip.success")
 low, high = best(library, F(1, 5)), best(library, F(4, 5))
 require("strict reversal: inspect is best at 0.2, a fixed handle at 0.8",
         low[1] == ["inspect"] and "inspect" not in high[1])
@@ -115,8 +115,8 @@ require("selecting after the mark would remove the reversal",
 # ten, the handle that is correct for red succeeds nine times in ten.
 fixed_for_red = lambda b, m: ("skip", {0 ^ b: F(1)})
 biased = evaluate(fixed_for_red, red=F(9, 10))[0]
-show("a fixed handle under a mark red nine times in ten", biased, 0.9,
-     places=6)
+check_with_pin("a fixed handle under a mark red nine times in ten", biased,
+               "drawer.biased")
 require("it then beats inspecting at any cost above 0.1",
         biased == 1 - F(1, 10))
 
