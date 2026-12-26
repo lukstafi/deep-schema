@@ -144,14 +144,19 @@ let mixed_by_hand () =
       target = [| Q.of_ints 1 4; Q.of_ints 3 4 |];
     }
   in
-  let h = Bank.create fr question ~dim:1 ~lambda:0.5 ~rule:(Constant 0.1) () in
-  h.gq.theta.(f) <- 0.2;
+  let create ?correction () =
+    Bank.create fr question ~dim:1 ~lambda:0.5 ~rule:(Constant 0.1) ~initial:[| 0.2 |]
+      ?correction ()
+  in
+  let h = create () and td = create ~correction:false () in
   h.gq.theta.(r) <- 0.6;
+  td.gq.theta.(r) <- 0.6;
   let c = [| 1.0 |] in
   let step action obs =
-    Bank.learn h ~context:c ~action ~behaviour:0.5 ~obs ~next_context:c
+    Bank.learn h ~context:c ~action ~behaviour:0.5 ~obs ~next_context:c;
+    Bank.learn td ~context:c ~action ~behaviour:0.5 ~obs ~next_context:c
   in
-  let holds theta w e =
+  let holds (h : Bank.t) theta w e =
     let all a b = near a.(f) (fst b) && near a.(r) (snd b) in
     all h.gq.theta theta && all h.gq.w w && all h.gq.e e
   in
@@ -159,13 +164,16 @@ let mixed_by_hand () =
     (Bank.expected_features h [| 1.0 |] = [| 0.25; 0.75 |]);
   step f 0;
   require "step 1: the answer builds on the policy's mix of the next answers"
-    (holds (0.23, 0.6) (0.03, 0.0) (1.0, 0.0));
+    (holds h (0.23, 0.6) (0.03, 0.0) (1.0, 0.0));
   step r 1;
   require "step 2: the trace carries the float's credit, scaled by the ratio 1.5"
-    (holds (0.26, 0.64) (0.06, 0.04) (0.75, 1.0));
+    (holds h (0.26, 0.64) (0.06, 0.04) (0.75, 1.0));
   step f 0;
-  require "step 3: the trace is cut where the question ended, and the correction applies"
-    (holds (0.28775, 0.63775) (0.0825, 0.04) (1.0, 0.0))
+  require "step 3: the default retains the correction"
+    (holds h (0.28775, 0.63775) (0.0825, 0.04) (1.0, 0.0));
+  (* Without the correction, only the trace contributes to θ: 0.26 + 0.1 x 0.285. *)
+  require "step 3: removing the correction preserves the trace and auxiliary update"
+    (holds td (0.2885, 0.64) (0.0825, 0.04) (1.0, 0.0))
 
 (** Run [w] and train [heads], each reading [context]. *)
 let train (w : World.t) context heads ~seed ~steps =
