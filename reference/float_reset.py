@@ -100,6 +100,13 @@ d_previous = sum(P[k] * (p[k] - after_float) ** 2 for k in range(1, K))
 check_with_pin("D, head reading the previous action", d_previous,
                "float_reset.d.previous_action")
 
+print("E1: float/reset one-step mean D")
+# A float always shows 0, so only the reset contributes to the mean.
+check_with_pin("float_reset.one_step.observation.mean", d_observation / 2,
+               "float_reset.one_step.observation.mean")
+check_with_pin("float_reset.one_step.previous_action.mean", d_previous / 2,
+               "float_reset.one_step.previous_action.mean")
+
 
 def one_item(b):
     """Best offset a and distance for an item set to 1 after a reset

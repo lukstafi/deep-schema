@@ -17,6 +17,7 @@ Run: python3 reference/workshop.py
 
 import argparse
 import random
+from fractions import Fraction
 
 from _check import check, check_with_pin, expected, finish, require, show
 
@@ -61,6 +62,32 @@ def closed_forms(N, G=4):
     out["overall"] = {key: sum(weights[k] * out[k][key] for k in weights)
                       for key in ("err", "const_err", "d_const")}
     return out
+
+
+def sticking_observation_share(N):
+    """Share explained by history after a sticking head reads the last outcome."""
+    u = Fraction(1, N)  # both the pull and rearming probabilities
+    v = 1 - u
+    # At stationarity, p = u + v (1-u) p. For the joint probability j,
+    # each drawer can rearm from zero, stay armed if left alone, or
+    # both stay armed only if neither is pulled.
+    p = u / (1 - v * v)
+    j = (u * u + 2 * u * v * v * p) / (1 - v * v * (1 - 2 * u))
+    other_sticking = (N // 4 - 1) * u
+    # A convention or coin opens on half its pulls, independently of
+    # whether the target is armed. On those steps the target is left alone.
+    other_open = (1 - u - other_sticking) / 2
+    saw_one = (u + other_sticking) * p + other_open
+    # Joint mass of the previous pull opening and the target armed now.
+    # Separate a pull of the target, another sticking drawer, or either
+    # of the other kinds.
+    armed_after_one = (u * p * u + other_sticking * (u * p + v * j)
+                       + other_open * (u + v * p))
+    armed_after_zero = p - armed_after_one
+    error = (armed_after_one * (1 - armed_after_one / saw_one)
+             + armed_after_zero * (1 - armed_after_zero / (1 - saw_one)))
+    filter_error = geometric_mean_of_power(u, v) - geometric_mean_of_power(u, v**2)
+    return 1 - filter_error / error
 
 
 def simulate(N, steps, seed):
@@ -193,15 +220,17 @@ for kind, doc_share in SHARES:
     check_with_pin(f"closed form, {kind}", c[kind]["share"],
                    f"workshop.{kind}.share")
 
+stick_obs_share = sticking_observation_share(16)
+check("sticking share given the observation", stick_obs_share, "workshop.sticking.share")
+check("sticking share given the observation", stick_obs_share,
+      "workshop.sticking.share.observation.pinned", pinned=True)
+
 if args.simulate:
     print("E0 item 7: the verdict statistics, by kind of drawer")
     # Predictable residual. At the reference setting a head reads the
     # current observation, the outcome of the previous step's pull. It
     # answers with the host's reliability given that observation, and
-    # share = D / (D + the filter's squared error). The closed form above
-    # is for a constant answer. The observation moves the answer only for
-    # a sticking drawer, and little. Pulling that drawer disarms it.
-    # Other sticking drawers also share its history of which one was pulled.
+    # share = D / (D + the filter's squared error).
     for kind, doc_share in SHARES:
         s = sim[kind]
         d_obs = 0.0

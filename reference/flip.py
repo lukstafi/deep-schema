@@ -125,6 +125,14 @@ check("share of the error that history explains", share,
       "flip.share.observation")
 require("predictable residual fires (share 0.1)", share >= F(1, 10))
 
+print("E1: flip one-step mean D")
+# Left and right have the same D by symmetry. Stay always shows 0.
+check("flip.one_step.observation.mean", F(2, 3) * head_d,
+      "flip.one_step.observation.mean")
+# The last action either fixes the state, or was stay and showed 0.
+check("flip.one_step.previous_action.mean",
+      F(2, 3) * distance_left_question(1), "flip.one_step.previous_action.mean")
+
 
 def two_step_distance(first_action, lam, *, previous_action):
     """Squared distance for a two-step question that continues to left."""
