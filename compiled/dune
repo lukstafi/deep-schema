@@ -1,0 +1,17 @@
+(copy_files# ../test/check.ml)
+
+(copy_files# ../test/expected.ml)
+
+(executable
+ (name parity)
+ (enabled_if
+  (= %{profile} parity))
+ (libraries deep_schema zarith neural_nets_lib arrayjit.ir arrayjit.context)
+ (preprocess
+  (pps neural_nets_lib.ppx_ocannl)))
+
+(rule
+ (alias parity)
+ (deps ../reference/expected.txt)
+ (action
+  (run %{exe:parity.exe})))
