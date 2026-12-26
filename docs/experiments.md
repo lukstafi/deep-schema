@@ -246,9 +246,14 @@ Four things follow.
 Answers are linear and can leave the unit interval. The largest share
 outside in any head and seed is 0.57 and the largest mean distance
 outside is 0.0097, both for heads with added features. No answer was
-refused, since uniform behaviour
-supports every question here. Refusal is covered by a test with a
-behaviour that never resets. The decision studies will test the bank
+refused. At the end of the log, count a first action as refused if
+any situation scored for it lacks 30 visits with that action. Where
+the question went on, each distinct next situation also needs 30
+pairs of consecutive steps for each action the target policy would
+take there, starting from that same situation and first action.
+The log cannot reveal branches it never showed.
+
+The decision studies will test the bank
 on the [drawer game](#e3--the-drawer-game). Blocks are
 10,000 steps, so these records do not give the curves in blocks of 100
 or the steps each source needs.
@@ -273,6 +278,11 @@ rule the same unrefined question to maintain.
   offset starting at 0.5 and a slope starting at zero.
 - The trace cell starts at zero. It has one channel and one input
   indicator per action and observation pair.
+
+For support, match the full feature vector on the baselines. For all
+four item sources match the observation alone, since a learned value
+can change at every visit. This tests coverage of the observations,
+leaving coverage of particular item values open.
 
 At a host activation, fit the graded prediction or the cell output
 to the observed bit. Then advance with the updated weights. The bank

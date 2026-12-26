@@ -184,6 +184,29 @@ let readers () =
   require "one shared advance" (!parity && item.updates () = 2);
   require "one-step lambda identity" (a.gq = b.gq)
 
+let support () =
+  let w = Float_reset.world and r = Float_reset.reset and f = Float_reset.float in
+  let h =
+    Bank.create w
+      (Question.then_take w ~follow:r)
+      ~dim:3 ~lambda:0. ~rule:Per_feature
+      ~situation:(fun x -> Array.sub x 0 2)
+      ()
+  in
+  let cell obs y = Array.append (Context.one_hot 2 obs) [| y |] in
+  let step context action obs next_context =
+    Bank.learn h ~context ~action ~behaviour:0.5 ~obs ~next_context
+  in
+  step (cell 0 0.1) f 0 (cell 0 0.2);
+  step (cell 0 0.2) r 1 (cell 1 0.3);
+  require "support pools item values in the same observation cell"
+    (Bank.refused_actions h ~at_least:1 = 0
+    && Bank.support h (cell 0 0.4) ~action:f ~at_least:1 = Ok ());
+  step (cell 1 0.3) r 1 (cell 1 0.4);
+  require "only float lacks support in the second scored cell"
+    (Bank.refused_actions h ~at_least:1 = 1
+    && Bank.support h (cell 1 0.4) ~action:f ~at_least:1 = Error [ f ])
+
 let () =
   verdicts Flip.world Flip.move_left ~flip:true;
   verdicts Float_reset.world Float_reset.reset ~flip:false;
@@ -192,4 +215,5 @@ let () =
   graded_steps ();
   recurrent_step ();
   readers ();
+  support ();
   finish ()

@@ -205,15 +205,7 @@ let () =
   let lines = Buffer.create 4096 in
   let say fmt = Printf.ksprintf (fun s -> Buffer.add_string lines (s ^ "\n")) fmt in
   let half = Tally.last_half_from (List.hd arms).tally in
-  let refused arm =
-    List.length
-      (List.filter
-         (fun action ->
-           match Bank.support arm.head ~action ~at_least:30 with
-           | Ok () -> false
-           | Error _ -> true)
-         (List.init n_actions Fun.id))
-  in
+  let refused arm = Bank.refused_actions arm.head ~at_least:30 in
   say "%s, %d steps, seed %d, constant step size %s" world.name steps seed
     (Record.exactly alpha);
   say "";

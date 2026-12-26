@@ -104,8 +104,12 @@ let by_hand () =
     && near h.gq.w.(r) 0.05
     && h.gq.e.(f) = 1.0
     && h.gq.e.(r) = 0.0);
-  require "the head counted what the log showed, and knows where the question goes on"
-    (h.seen.(f) = 2 && h.seen.(r) = 1 && h.may_continue.(f) && not h.may_continue.(r));
+  let ask action at_least = Bank.ask h [| 1.0 |] ~action ~at_least in
+  require "two floats, one reset and only one float followed by a reset"
+    (ask f 3 = Refused [ f ]
+    && ask f 2 = Refused [ r ]
+    && ask r 2 = Refused [ r ]
+    && match (ask f 1, ask r 1) with Answer _, Answer _ -> true | _ -> false);
   (* λ = 0: nothing is inherited, so the reset trains its own answer alone. The float's
      answer then moves toward the reset's by bootstrapping: δ = 0.55 - 0.5 = 0.05. The
      correction term is zero while w is zero along the trace. *)
@@ -223,11 +227,120 @@ let refusal () =
   (* The uniform behaviour supports all of them. *)
   let one, two = heads fr in
   train fr context [ one; two ] ~seed:1 ~steps:500;
-  require "a log with both actions answers every question"
+  require "the uniform log covers both actions and the pair here"
     (List.for_all answered [ ask one f; ask one r; ask two f; ask two r ]);
   require "until more support is asked for than the log holds"
     (Bank.ask two [| 1.0; 0.0 |] ~action:f ~at_least:1000 <> Answer 0.0
     && not (answered (Bank.ask two [| 1.0; 0.0 |] ~action:f ~at_least:1000)))
+
+let successor_support () =
+  let f = Float_reset.float and r = Float_reset.reset in
+  let q = { (Question.then_take fr ~follow:f) with target = World.uniform 2 } in
+  let h = Bank.create fr q ~dim:2 ~lambda:0.0 ~rule:Per_feature () in
+  let cell = Context.one_hot 2 in
+  let step before action obs =
+    Bank.learn h ~context:(cell before) ~action ~behaviour:0.5 ~obs
+      ~next_context:(cell obs)
+  in
+  let ask () = Bank.ask h (cell 0) ~action:r ~at_least:1 in
+  step 0 r 1;
+  step 1 r 1;
+  step 1 f 0;
+  step 0 r 0;
+  step 0 f 0;
+  require "both target actions followed reset, but each in only one successor cell"
+    (ask () = Refused [ f; r ]);
+  step 0 r 1;
+  step 1 f 0;
+  require "only reset after a 0 is still missing" (ask () = Refused [ r ]);
+  step 0 r 0;
+  step 0 r 1;
+  require "both actions now covered in both cells"
+    (match ask () with Answer _ -> true | _ -> false)
+
+let drawer_support () =
+  print_endline "Drawer support from logged pairs";
+  let open Drawer in
+  let inspect = 0 and skip = 1 and left = 2 and right = 3 in
+  let kernel_read = ref false in
+  let w : World.t =
+    {
+      name = "drawer log";
+      actions = [| "inspect"; "skip"; "left"; "right" |];
+      n_states = 1;
+      policy = World.uniform 4;
+      kernel =
+        (fun _ _ ->
+          kernel_read := true;
+          [ (0, 0, Q.one) ]);
+    }
+  in
+  let head handle =
+    let question : Question.t =
+      {
+        name = "success";
+        cumulant = (fun ~action:_ ~obs -> Question.shows_one obs);
+        continues = (fun ~action ~obs:_ -> indicator (action = inspect || action = skip));
+        target = Array.init 4 (fun a -> indicator (a = handle));
+      }
+    in
+    Bank.create w question ~dim:2 ~lambda:0.0 ~rule:Per_feature ()
+  in
+  let l = head left and r = head right in
+  let rng = Random.State.make [| 1 |] in
+  (* Share a bias across marks and pool both first actions at the pull. A count
+     of either active features or visits at the pull alone would be misleading. *)
+  let mark_context = function Red -> [| 1.0; 1.0 |] | Blue -> [| 1.0; 0.0 |] in
+  let pull = [| 0.0; 1.0 |] in
+  let episode red inspect_probability =
+    let policy =
+      { inspect = inspect_probability; on_inspect = Fixed Left; on_skip = Fixed Right }
+    in
+    let e = sample rng { fair with red } Normal policy in
+    let step context action probability obs next_context =
+      List.iter
+        (fun h ->
+          Bank.learn h ~context ~action ~behaviour:(Q.to_float probability) ~obs
+            ~next_context)
+        [ l; r ]
+    in
+    step (mark_context e.history.mark)
+      (if e.outcome.first = Inspect then inspect else skip)
+      e.p_first 0 pull;
+    step pull
+      (if e.outcome.handle = Left then left else right)
+      e.p_pull
+      (Bool.to_int e.outcome.success)
+      [| 0.0; 0.0 |]
+  in
+  for _ = 1 to 30 do
+    episode Q.one Q.one;
+    episode Q.one Q.zero;
+    episode Q.zero Q.one
+  done;
+  let ask h mark action = Bank.ask h (mark_context mark) ~action ~at_least:30 in
+  require "skip was common on red but never taken on blue"
+    (ask r Blue skip = Refused [ skip ]);
+  require
+    "both handles occurred but only left followed inspect and only right followed skip"
+    (ask r Red inspect = Refused [ right ] && ask l Red skip = Refused [ left ]);
+  require "the logged pairs pass at the threshold"
+    (match (ask l Red inspect, ask r Red skip) with
+    | Answer _, Answer _ -> true
+    | _ -> false);
+  require "the oracle still answers both first actions without log support"
+    (List.for_all
+       (fun handle ->
+         match
+           forecasts
+             (branches fair Normal { calibration = Opened; mark = Red } (always handle))
+         with
+         | [ (a, _); (b, _) ] ->
+             Q.equal a.p_success (indicator (handle = Left))
+             && Q.equal b.p_success a.p_success
+         | _ -> false)
+       [ Left; Right ]);
+  require "the bank never consulted a kernel" (not !kernel_read)
 
 let running_mean () =
   print_endline "A tabular one-step head is a running mean";
@@ -419,9 +532,8 @@ let guards () =
   in
   require "and the bank gives each action's block those weights"
     (Bank.answer h [| 1.0; 1.0; 1.0; 0.0 |] ~action:Flip.stay = 0.5);
-  (* Support is read from what the question can do. This one goes on after a reset that
-     shows 1, and then floats. A log of thirty resets that all showed 0 has never seen it
-     go on, and still cannot answer it without a float. *)
+  (* Only a reset showing 1 needs a float. The bank cannot see that branch
+     before it occurs in the log. *)
   let f = Float_reset.float and r = Float_reset.reset in
   let question : Question.t =
     {
@@ -437,8 +549,12 @@ let guards () =
     Bank.learn h ~context:[| 1.0 |] ~action:r ~behaviour:1.0 ~obs:0
       ~next_context:[| 1.0 |]
   done;
-  require "a continuation the log never showed still needs its support"
-    (Bank.ask h [| 1.0 |] ~action:r ~at_least:30 = Refused [ f ]);
+  let ask () = Bank.ask h [| 1.0 |] ~action:r ~at_least:30 in
+  require "the log shows only terminal resets"
+    (match ask () with Answer _ -> true | _ -> false);
+  Bank.learn h ~context:[| 1.0 |] ~action:r ~behaviour:1.0 ~obs:1 ~next_context:[| 1.0 |];
+  require "the first continuing reset needs its follow-up even at the end of the log"
+    (ask () = Refused [ f ]);
   require "\"see 1\" counts an observation of 1 and nothing else"
     (let q = Question.one_step fr and t = Question.then_take fr ~follow:r in
      Q.equal (q.cumulant ~action:r ~obs:2) Q.zero
@@ -511,6 +627,8 @@ let () =
   by_hand ();
   mixed_by_hand ();
   refusal ();
+  successor_support ();
+  drawer_support ();
   running_mean ();
   settling ();
   documented_settling ();
