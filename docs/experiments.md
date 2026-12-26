@@ -74,27 +74,75 @@ The OCaml tests check items 1 and 3 through 7 under `dune runtest`.
    wrong predictions stays at 0.1340. Reading the previous action
    gives D of 0.0021. One item set to 1 after a reset and updated as
    0.334 + 0.178 y after a float reaches 0.0012. Learning the value
-   after a reset as well lowers that by less than 0.000001. Four
-   chained predictions are exact and three are not.
+   after a reset as well lowers that by less than 0.000001. With an
+   offset and a linear update on each float, four chained predictions
+   are exact and three are not. The [test](../reference/float_reset.py)
+   asks whether the next p is an offset plus a linear combination of
+   the preceding three or four.
 
-   **A published result outside the M0 and M1 tests.**
+   **Is the published Float-Reset the same world?** Yes, in the
+   description that [Makino and Takagi, §4](https://www.snowelm.com/~t/research/pub/Makino2008ICML.pdf#page=5)
+   cite for the tasks without rewards.
+   [McCracken (2005), pp. 6–7 and Appendix B.1, pp. 84–85](https://doi.org/10.7939/r3-fnva-ry67)
+   gives the same five states. A float chooses left or right equally
+   and stays put if it would cross an end (Fig. B.1). It always
+   gives 0. Reset returns to the right end and gives 1 exactly when
+   it started there.
+   Makino and Takagi refer generally to Cassandra's repository.
+   McCracken names Float-Reset as the one task he took from elsewhere
+   (p. 84). His four nonempty tests ask for 0 on reset after zero to
+   three floats (§B.1). Their probabilities are the complements of
+   our four chained predictions.
+
+   McCracken scores the next observation given the history and the
+   chosen action (§§4.2.1 and 4.2.4, pp. 36–37 and 44). After a reset,
+   the position is known. Each float then gives no information about
+   which way it moved. So after k floats the oracle's probabilities
+   of 1 are exactly 0 for float and p[k] for reset, as in
+   [our filter](../lib/float_reset.ml). His online score averages squared
+   errors over both observations. For complementary predictions
+   this gives the same error as scoring just the probability of 1.
+
    [Makino and Takagi](https://www.snowelm.com/~t/research/pub/Makino2008ICML.pdf#page=6)
-   (§4, Fig. 3c) plot mean squared error against the exact observation
-   probability for the action taken, in blocks of 10,000 steps under
-   uniform random actions. This differs from both the share of wrong
-   predictions above and D for reset alone. At 1.4 million steps the
+   (§4, Fig. 3c) score the selected action against an observation
+   probability computed from the world. They plot mean squared error
+   in blocks of 10,000 steps under uniform random actions. With the
+   oracle above this estimates D averaged over both actions. They
+   give no separate transition table or oracle update to check
+   their implementation against. At 1.4 million steps the
    plot reads about 10⁻⁶ with or without online expansion. The
    network stays at two nodes. A larger network expanded before
    training reaches the plot's lower edge (10⁻⁷) around 600,000 steps.
 
-   The authors say this case tells little about their discovery rule
-   because the sigmoid network learns as well without expansion.
-   They adapted Float-Reset from a repository for use without rewards
-   and refer to McCracken (2005) for details (§4). The paper leaves
-   open whether the world matches ours. Here the two exact one-step
-   answers alone lose information. After one or two floats they are
-   identical (0 for float, 1/2 for reset), yet one more float leaves
-   the reset answer at 1/2 in the first case and 3/8 in the second.
+   **How can two nodes suffice?** Their starting network has one
+   prediction per action (§3). Two exact answers lose information.
+   After one or two floats they are identical (0 for float, 1/2 for
+   reset), yet one more float leaves the reset answer at 1/2 in the
+   first case and 3/8 in the second. But their update feeds both
+   predictions through a sigmoid, separately for each action (§2,
+   eqs. 1–3). A small error can carry information.
+
+   Here is one example with fixed weights. R and F give the predicted
+   probabilities of 1 on reset and float. Write σ(x) = 1/(1 + exp(−x)).
+   Either reset observation sets (R, F) to (σ(10), σ(−8.885)).
+   The two observation weights can be equal in eq. 3, since the bit
+   and its complement sum to 1. A float updates both predictions
+   from the old pair.
+
+   - R′ = σ(0.221 − 0.082 R − 1000 F)
+   - F′ = σ(−5.94 − 2.69 R + 26.56 F)
+
+   After one and two floats F is about 0.00018 and 0.00069.
+   The weight −1000 makes that difference count on the next float.
+   The [calculation](../reference/float_reset.py) bounds the mean
+   squared error under uniform independent actions below 10⁻⁶.
+   In the long run the chance of k floats since reset is 2^−(k+1).
+   Each next action gets half that weight. The omitted tail costs at
+   most its mass since each squared error is at most one.
+
+   This shows what the network can represent. How the online rule
+   reached the plotted error remains open. The paper gives no fitted
+   weights for Fig. 3c.
 5. **The workshop.** With the [default settings](#e2--the-workshop) at
    16 drawers, the three kinds of drawer have reliability 0.50, 0.52
    and 0.50. The exact filter's squared error on the outcome is 0.035
