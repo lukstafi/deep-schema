@@ -97,6 +97,8 @@ let study log p clock correction =
   List.iter (fun (_, save) -> save ()) (red @ blue)
 
 let () =
+  if int_of_string Sys.argv.(2) <> threshold then
+    failwith "support cutoff MISMATCH between E3 and the pull study";
   let start = Sys.time () in
   List.iter
     (fun prob ->

@@ -74,14 +74,33 @@ def check_replay(rows, seed, group):
         raise ValueError(f"missing E3 scores {baseline.keys()}")
 
 
-def run(seed, group, commit, resume):
+def seed_groups(settings):
+    groups = {}
+    for group in ("development", "replay", "confirmation"):
+        first, last = settings[group]
+        if first > last:
+            raise ValueError(f"empty seed range for {group}")
+        groups[group] = range(first, last + 1)
+    used = set()
+    for group, original in (("development", "development"), ("replay", "confirmation")):
+        with (Path("runs/e3") / original / "logs.csv").open() as f:
+            seeds = {int(r["seed"]) for r in csv.DictReader(f)}
+        if not seeds.issuperset(groups[group]) or used.intersection(groups[group]):
+            raise ValueError(f"E3 seed MISMATCH for {group}")
+        used.update(seeds)
+    if used.intersection(groups["confirmation"]):
+        raise ValueError("fresh seed MISMATCH with E3")
+    return groups
+
+
+def run(seed, group, commit, resume, support):
     path = output(f"seed-{seed}.csv")
     if resume and path.exists():
         with path.open() as f:
             rows = list(csv.reader(f))
         if rows and rows[-1] == ["commit", commit]:
             return rows
-    result = subprocess.run(["dune", "exec", "--no-build", "bin/e3_lag.exe", "--", str(seed)],
+    result = subprocess.run(["dune", "exec", "--no-build", "bin/e3_lag.exe", "--", str(seed), str(support)],
                             check=True, text=True, stdout=subprocess.PIPE)
     rows = list(csv.reader(io.StringIO(result.stdout)))
     if group != "confirmation":
@@ -122,11 +141,10 @@ def main():
     check(ROOT, stat.S_ISDIR)
     settings = json.loads((ROOT / "settings.json").read_text())
     lines, runs = [], []
-    for group in ("development", "replay", "confirmation"):
-        first, last = settings[group]
+    for group, seeds in seed_groups(settings).items():
         scores = []
-        for seed in range(first, last + 1):
-            for tag, *fields in run(seed, group, args.commit, args.resume):
+        for seed in seeds:
+            for tag, *fields in run(seed, group, args.commit, args.resume, settings["support"]):
                 record = dict(zip(COLUMNS[tag].split(), fields, strict=True))
                 if tag == "score":
                     scores.append((seed, record))
