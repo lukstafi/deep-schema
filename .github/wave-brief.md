@@ -28,7 +28,10 @@ box: if anything is listed, or `opam exec -- ocamlformat --version` is not the v
 | `opam exec -- dune fmt` | under a second | no: yours to run before every commit |
 | `opam exec -- sh runs/<experiment>/regenerate.sh` | `minimal-float-reset` half a minute, `e1-given` three minutes | no: see *Run records* |
 
-- All of them take `--cpu`, and `--short` fits. Run one dune at a time in a worktree.
+- Your standing reservation covers every command in the table, the whole of `dune runtest` and
+  `check_all.py` included. All of them take `--cpu`, and `--short` fits. A new experiment's run needs
+  a request only past the common brief's 20 minutes.
+- Run one dune at a time in a worktree.
 - `dune fmt` rewrites the files and exits 1 when it changed something. Run it again: exit 0 is the
   gate.
 - `dune runtest` and CI hold exact checks only. No run with a learner goes there. A test of learner
@@ -83,7 +86,8 @@ to you. When the exit test is not met, that report is the result: do not loosen 
 - **What a later experiment must follow** (a protocol, a step size, a threshold):
   `docs/experiments.md`, with the figure from the run that settled it.
 - **What a module promises:** the comment at the head of that module.
-- **`RESEARCH.md`** changes only when a result changes the direction, and cites the number.
+- **`RESEARCH.md`:** a new conclusion or a change of direction cites a number from a run. A
+  correction to a figure it already quotes follows *Documented values*.
 
 ### Before the merge
 
