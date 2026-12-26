@@ -15,7 +15,7 @@ continuous integration.
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
-| [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with six arms | `sh runs/e4/regenerate.sh` |
+| [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 | [e3-lag](e3-lag/table.txt) | [Rare right pulls](../docs/experiments.md#which-step-is-slow), four matched logs per seed | `nice -n 15 sh runs/e3-lag/regenerate.sh` |
 
@@ -103,8 +103,25 @@ for each learned arm. The current heads start at zero in `current`
 and at exact repeat in `current-copy`. For each arm, `stay` and
 `change` count calls and mistakes per sensor and average binary log
 loss over the five indicators per call. Speed counts a transition
-through all six arms as one step. The float64 OCaml run was on macbook-pro. Different
+through all twelve arms as one step, including the time for frozen
+comparisons. The float64 OCaml run was on macbook-pro. Different
 math libraries can change the cell results slightly.
+
+The six extra arms start at repeat. In `growth`, each check
+counts full windows among questions still competing, then those
+with eligible reliability and their highest share. Local consistency
+and exhausted context count all hosts with 512 or more activations.
+Recency lasts one transition. The context is the current bit.
+Requests count passes at every check, including repeats at capacity.
+
+The parameter total includes reserved readout columns, all initial
+residual fits and the graded weights including auxiliaries. Updates
+for residuals and items count individual fits. Each live item lists
+its admission step, action and bin from zero, sensor from one, and
+mean over training predictions since admission. Extra mistakes and
+extra loss subtract the ordinary frozen score from the score with
+that input held at its mean. Positive extra mistakes count toward
+useful. The all-held fields apply the same comparison jointly.
 
 ## What a seed's folder holds for the small worlds
 

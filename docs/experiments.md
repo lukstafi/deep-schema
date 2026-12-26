@@ -1120,6 +1120,9 @@ our arms on training. Their bin edges are unknown. We treat the
 tables as **not comparable**. We reproduced neither the baseline nor
 the lower figures, and the step to 1.2% remains unexplained.
 
+The item arms start at repeat. Stress lowers the threshold for
+creating an item. Its number limits how many items can be kept.
+
 Each wrong call counts once per sensor. Binary log loss scores each
 of the five possible values separately. It penalises a confident
 mistake more heavily. Both measures are better when lower.
@@ -1132,6 +1135,12 @@ mistake more heavily. Both measures are better when lower.
 | Add a trace cell | 29.62% | 30.43% | 0.29374 | 0.31035 |
 | Add a GRU | 29.62% | 30.39% | 0.29376 | 0.31029 |
 | Current sensors from repeat | 27.20% | 29.85% | 0.30372 | 0.29505 |
+| Items from repeat | 27.20% | 29.85% | 0.30372 | 0.29505 |
+| Stress 1 | 27.21% | 29.88% | 0.30372 | 0.29508 |
+| Stress 4 | 27.20% | 29.92% | 0.30376 | 0.29520 |
+| Stress 16 | 27.17% | 29.77% | 0.30417 | 0.29519 |
+| Stress 64 | 27.16% | 29.97% | 0.30548 | 0.29673 |
+| Stress 120 | 27.14% | 30.04% | 0.30573 | 0.29691 |
 
 Repeating made the fewest wrong calls on both splits. It also had
 the highest log loss. It gives only zeros and ones, so the penalty
@@ -1185,9 +1194,66 @@ Starting with confident zeros and ones raises log loss in the first
 arms with the same start. Even over the whole pass, the repeat start
 costs 0.30372 against 0.29408 from zero for the current heads.
 
-This one pass with untuned steps leaves the value of memory open.
-We still have to test whether items created by the residual test
-can stay switched on at this size.
+### Can items stay switched on?
+
+**Creation can stay on, but the reference test made no items.**
+Of 120 questions, 91 had enough data and the right frequency of
+success at step 2,000. History explained at most 8.90% of their
+squared error, short of the required 10%. The best shares at 3,000
+and 4,000 were lower still. The scores matched the current heads
+started at repeat throughout.
+
+How much could the heads carry? In the stress runs only, lower the
+required share to −0.1 as in E1. This can admit a predictor that
+does worse than guessing zero error. Give each passing question
+one permanent item, up to the limit. A refused question can ask
+again. To test an item's use, hold its input at its training mean
+and score the frozen heads again. Count it as useful if this costs
+at least one extra mistake. The last column gives the change in
+mistakes when holding **all** inputs from items at once.
+
+| Arm | Requests | Refused | Made | Kept | Useful | All held |
+|---|---:|---:|---:|---:|---:|---:|
+| Items from repeat | 0 | 0 | 0 | 0 | 0 | 0 |
+| Stress 1 | 222 | 221 | 1 | 1 | 0 | -24 |
+| Stress 4 | 220 | 216 | 4 | 4 | 0 | -116 |
+| Stress 16 | 207 | 191 | 16 | 16 | 4 | -338 |
+| Stress 64 | 151 | 87 | 64 | 64 | 17 | -942 |
+| Stress 120 | 100 | 0 | 100 | 100 | 4 | -1042 |
+
+**The run finished with 100 live items and no refusals.** Compared
+with the matched heads, it saved 29 mistakes online but made 118
+more on test. Only the limit of 16 reduced frozen mistakes, by 50.
+Every stress run raised frozen log loss. There is no clear size at
+which harm begins. Keep the reference threshold on this evidence.
+
+Holding all 100 inputs at their means **saved 1,042 mistakes**
+on test. The values changing from frame to frame hurt these
+trained heads. Adding inputs also changes the size of a learning
+step. Holding them after training cannot say what would happen if
+the heads learned with constant inputs from the start. These
+[comparisons](../runs/e4/manifest.json) describe one ordered split.
+
+#### How a question gets an item
+
+Each action, sensor and bin gives one yes or no question. Test
+the error of the answer just scored. History follows the E1 rule
+using that bin's indicator as the observation. Start each utterance
+with empty history. Use [Carry 128](#how-much-of-creation-is-start-up)
+and check every 1,000 transitions. Require 512 errors after warm-up
+and a success rate from 0.1 through 0.9 in that window. Admit in
+order of decreasing share, breaking ties by action, sensor and bin.
+Choose the whole group before clearing the other questions' windows.
+Keep their fits. Local consistency and exhausted context are
+recorded separately and do not admit items.
+
+Use the [one-item graded rule](#e1-with-one-item) for each winner.
+Start each utterance at 0.5. The current bit and the action that
+produced it select an offset and a slope on the previous value.
+Start them at 0.5 and zero. Fit the resulting prediction when
+the target action matches, using the one-item step starting at
+0.1. Give the new input zero weight on every head. During test
+the items still advance, with all fits and admissions frozen.
 
 ### Stream and updates
 

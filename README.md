@@ -50,7 +50,9 @@ dune exec bin/e1_given.exe -- --world flip
 The [trace cell and GRU](lib/cell.ml) can supply recurrent state. Their
 [tests](test/test_cell.ml) check gradients. Both ran on [speech frames](docs/experiments.md#e4--speech-frames).
 [Repeating each sensor’s current value](runs/e4/table.txt) made the
-fewest mistakes on both training and test.
+fewest mistakes on both training and test. The
+[item test](docs/experiments.md#can-items-stay-switched-on) made
+no items at the reference threshold. A stress run kept 100.
 
 The [one-item comparison](docs/experiments.md#e1-with-one-item)
 uses the trace cell and three other ways to maintain state. The
