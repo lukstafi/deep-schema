@@ -5,6 +5,10 @@
     therefore remains a product. The unconditional stationary distribution need not be
     one, since only one drawer is pulled per step.
 
+    Behaviour is fixed at uniform over all handles. [sample_action] draws a uniform index
+    directly. The global policy and each local policy describe that same draw for the bank
+    and stationary calculations.
+
     [answers] gives every one-step target before the next pull. Pass only the action and
     observation to [update], never the sampled state. *)
 

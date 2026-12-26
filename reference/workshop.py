@@ -186,7 +186,7 @@ for k in range(1, 201):
     ok = ok and abs(same - 0.5 * (1 + (1 - 2 * h) ** k)) < 1e-12
 require("persistence formula matches the two-state chain for k up to 200", ok)
 
-SHARES = [(kind, expected(f"workshop.{kind}.share")[1])
+SHARES = [(kind, float(expected(f"workshop.{kind}.share")[1]))
           for kind in ("convention", "sticking", "coin")]
 print("E0 item 7: the share that history explains, for a constant answer")
 for kind, doc_share in SHARES:

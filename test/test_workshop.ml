@@ -150,19 +150,19 @@ let project w indices =
     kernel;
   }
 
+let empty = Items.{ trials = Q.zero; successes = Q.zero }
+
+let add (a : Items.evidence) (b : Items.evidence) =
+  Items.{ trials = Q.add a.trials b.trials; successes = Q.add a.successes b.successes }
+
 let evidence world ~host situations keep =
-  let open Items in
   List.fold_left
     (fun e (seen, weights) ->
       if not (keep seen) then e
       else
-        let success = Filter.predict world weights ~action:host ~obs:1 in
-        {
-          trials = Q.add e.trials (Rational.sum weights);
-          successes = Q.add e.successes success;
-        })
-    { trials = Q.zero; successes = Q.zero }
-    situations
+        let successes = Filter.predict world weights ~action:host ~obs:1 in
+        add e { trials = Rational.sum weights; successes })
+    empty situations
 
 (* Conditioning on the action history makes the parts independent. Marginalising
    it does not: a pull cannot disarm two different sticking drawers at once. *)
@@ -180,18 +180,8 @@ let cells w ~host =
             | None, _ -> false))
       w.parts
   in
-  let open Items in
   List.map
-    (fun o ->
-      Array.fold_left
-        (fun e previous ->
-          let cell = previous o in
-          {
-            trials = Q.add e.trials cell.trials;
-            successes = Q.add e.successes cell.successes;
-          })
-        { trials = Q.zero; successes = Q.zero }
-        by_part)
+    (fun o -> Array.fold_left (fun e previous -> add e (previous o)) empty by_part)
     [ 0; 1 ]
 
 let verdicts base =
