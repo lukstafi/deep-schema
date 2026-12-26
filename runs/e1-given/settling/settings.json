@@ -1,0 +1,11 @@
+{
+  "worlds": ["flip", "float/reset"],
+  "steps": [10000, 100000, 1000000],
+  "pilot_seed": 31,
+  "confirmation_seeds": [101, 130],
+  "reads": ["current observation", "observation and previous action, cells"],
+  "arms": "Two-step cell heads at lambda = 0, with and without the correction, using 1/n per cell.",
+  "checkpoint_distance": "Euclidean distance from the kernel weights on all reachable action-cell coordinates, after the last update.",
+  "rate": "For each seed, log10 of the earlier distance divided by the later one per decade of steps. Summarize the two adjacent slopes and the full-interval slope with medians and inclusive quartiles.",
+  "max_slope_change": 0.1
+}

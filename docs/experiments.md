@@ -290,8 +290,9 @@ Four things follow.
   0.00311 with the previous action.
   [Flip table](../runs/e1-given/flip/table.txt) ·
   [Float/reset table](../runs/e1-given/float-reset/table.txt).
-  These runs leave the proposed n^-0.4 rate unchecked. For GQ on the
-  two-step questions here, use the step 0.1/(1 + n/1000).
+  The [settling series](#settling-with-a-visit-count-step) measures the
+  rate of this delay.
+  For GQ on the two-step questions here, use the step 0.1/(1 + n/1000).
 - **λ = 1 costs variance.** With a constant step of 0.01 the head for
   "stay, then left" sits 0.0030 above its figure at λ = 1 and 0.0002
   above at λ = 0.
@@ -311,6 +312,50 @@ a refusal until that branch has enough pairs.
 [E3](#e3--the-drawer-game) tests decisions. Here blocks are
 10,000 steps, so these records do not give the curves in blocks of 100
 or the steps each source needs.
+
+### Settling with a visit-count step
+
+Use the two-step cell heads at λ = 0 on flip and float/reset.
+For each of 30 fresh seeds, run the corrected and uncorrected heads
+together at 10,000, 100,000 and 1,000,000 steps. The three lengths
+restart from the same seed, so each shorter stream is a prefix of the
+longer one. Each update uses one over the visit count for its cell.
+After the final update, take the Euclidean distance from the kernel's
+settled weights over the action-cell coordinates the world can reach.
+
+For each seed and each tenfold increase in steps, a drop in distance
+by a factor of 10^β gives a rate β. Report the medians and quartiles
+of those rates and of the rate across both decades. Use a single
+rate across the measured range when the two adjacent medians differ
+by at most 0.10. The per-action table also compares the two heads'
+absolute gaps from the kernel's last-half D within each seed.
+
+In the [recorded series](../runs/e1-given/settling/table.txt), the
+corrected heads settle more slowly on both worlds. The rates below
+are seed medians, with the middle half of seeds in brackets.
+
+| World | What the head reads | GQ rate | TD rate |
+|---|---|---:|---:|
+| Flip | Current observation | 0.256 [0.228, 0.303] | 0.506 [0.421, 0.562] |
+| Flip | Observation and previous action | 0.182 [0.182, 0.183] | Outside the adjacent-decade agreement rule |
+| Float/reset | Current observation | 0.260 [0.232, 0.276] | 0.401 [0.378, 0.547] |
+| Float/reset | Observation and previous action | 0.227 [0.204, 0.242] | 0.450 [0.371, 0.649] |
+
+Both flip heads that read the observation alone start at their kernel
+weights of 0.5 in every cell. Their rates measure how fast the
+departures caused by early updates fade.
+
+For the flip TD head that reads the previous action, the decade rates
+are 0.365 [0.221, 0.704] and 0.486 [0.108, 0.645]. The full-interval
+rate is 0.448 [0.316, 0.587]. The wide spread leaves open whether the
+rate changes between decades. The TD rows that meet the agreement
+rule also have wide spreads.
+
+The corrected flip head that reads the previous action has the
+slowest measured rate and is still 0.135 from the settled weights
+on average after a million steps. The TD head averages 0.004 at
+that point. The four measured GQ rates are below the exponent 0.4
+that a short calculation on two cells had suggested.
 
 ### E1 with one item
 
