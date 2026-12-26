@@ -54,3 +54,8 @@ The [one-item comparison](docs/experiments.md#e1-with-one-item)
 uses the trace cell and three other ways to maintain state. The
 [tests](test/test_items.ml) reproduce the creation decisions from the
 kernel. The [runs](runs/README.md) show what each source gives the bank.
+
+The [chain comparison](docs/experiments.md#e1-with-chains) asks
+whether four supplied predictions learn the float/reset filter,
+how often the online tests discover them and how long each source
+takes to reach the accuracy threshold.
