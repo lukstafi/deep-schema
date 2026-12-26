@@ -1,9 +1,9 @@
 (** One exploratory E4 pass. The regeneration script supplies byte-checked ae.train and
     ae.test only. Each nonblank row holds twelve space-separated coefficients. Blank rows
     separate utterances. No metadata files or labels. Write only fixed record names under
-    the trusted runs/e4 directory, creating absent files or overwriting regular files.
-    Reject every other kind including links, pipes and devices. No user destinations or
-    concurrent replacement. *)
+    the trusted runs/e4 directory, creating absent files or overwriting single-link
+    regular files. Reject every other kind including links, pipes and devices. No user
+    destinations or concurrent replacement. *)
 
 open Deep_schema
 open Speech
@@ -36,9 +36,9 @@ let save name contents =
   let dir = "runs/e4" in
   let path = Filename.concat dir name in
   (match Unix.lstat path with
-  | { st_kind = S_REG; _ } -> ()
+  | { st_kind = S_REG; st_nlink = 1; _ } -> ()
   | exception Unix.Unix_error (ENOENT, _, _) -> ()
-  | _ -> failwith ("Expected regular file or absent: " ^ path));
+  | _ -> failwith ("Expected single-link regular file or absent: " ^ path));
   Record.write ~dir name contents
 
 let seed = 1

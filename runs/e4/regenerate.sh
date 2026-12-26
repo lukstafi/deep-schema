@@ -1,11 +1,10 @@
 #!/bin/sh
 # From a trusted checkout root. Only the two pinned UCI members are read.
-# In the existing runs/e4 directory create absent records or replace regular
+# In the existing runs/e4 directory create absent records or replace single-link regular
 # files. Refuse links, FIFOs, devices and all other kinds. No caller paths,
 # descriptor destinations, concurrent writers or atomic group replacement.
 # After interruption rerun the whole script before using any record.
 set -eu
-dune build bin/e4.exe
 python3 - <<'PY'
 import hashlib
 import pathlib
@@ -32,5 +31,5 @@ with tempfile.TemporaryDirectory() as tmp:
                 raise SystemExit(f"Unexpected SHA-256 for {name}")
             (root / name).write_bytes(raw)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    subprocess.run(["_build/default/bin/e4.exe", commit, root, *expected.values()], check=True)
+    subprocess.run(["dune", "exec", "bin/e4.exe", "--", commit, root, *expected.values()], check=True)
 PY
