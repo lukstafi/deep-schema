@@ -212,10 +212,8 @@ let verdicts base =
         (name k ^ " observation effect")
         (if k = Sticking then Q.lt total constant else Q.equal total constant);
       let share = explained ~total ~unexplained in
-      check (name k ^ ".share") share;
-      if k = Sticking then
-        Check.check ~pinned:true "sticking share given the observation" share
-          (key "sticking.share.observation.pinned");
+      if k = Sticking then pin "sticking.share.observation" share
+      else check (name k ^ ".share") share;
       let local = local_consistency reference all ~recent:after
       and exhausted = exhausted_context reference all ~cells:observed
       and residual = predictable_residual reference all ~total ~unexplained in

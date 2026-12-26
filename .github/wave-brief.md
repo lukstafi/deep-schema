@@ -43,9 +43,9 @@ box: if anything is listed, or `opam exec -- ocamlformat --version` is not the v
 ### Documented values
 
 `reference/README.md` says where a value is written and how its notation sets the tolerance.
-The E4 table is checked against its manifest. For other figures, search `README.md`, `RESEARCH.md`
-and `docs/` for the old figure and change each place in the same PR. Never move a documented value
-or a tolerance to fit a learner's result.
+The E4 table is checked against its manifest. When you change a value, search `README.md`,
+`RESEARCH.md` and `docs/` for the old figure and change each place in the same PR. Never move a
+documented value or a tolerance to fit a learner's result.
 
 ### Run records
 

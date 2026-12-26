@@ -220,10 +220,8 @@ for kind, doc_share in SHARES:
     check_with_pin(f"closed form, {kind}", c[kind]["share"],
                    f"workshop.{kind}.share")
 
-stick_obs_share = sticking_observation_share(16)
-check("sticking share given the observation", stick_obs_share, "workshop.sticking.share")
-check("sticking share given the observation", stick_obs_share,
-      "workshop.sticking.share.observation.pinned", pinned=True)
+check_with_pin("sticking share given the observation", sticking_observation_share(16),
+               "workshop.sticking.share.observation")
 
 if args.simulate:
     print("E0 item 7: the verdict statistics, by kind of drawer")
