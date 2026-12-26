@@ -172,14 +172,29 @@ let online () =
   let c = D.candidate ~actions:2 ~dim:2 [ 0; 1 ] in
   let x = [| 1.; 0. |] and history = D.traces 2 in
   let take step action obs = D.update c ~step ~x ~history ~previous:0 ~action ~obs in
+  c.head.(0) <- 0.75;
+  c.u.(1) <- 0.125;
   take 0 0 0;
+  c.u.(1) <- 0.;
   c.head.(0) <- 0.25;
   take 1 1 1;
-  require "label uses saved guess" (near c.total 0.25 && near c.left 0.25 && c.updates = 1);
+  require "label uses saved guess"
+    (near c.total 0.0625 && near c.left 0.015625 && c.updates = 1);
   take 2 0 0;
   take 3 0 0;
   take 4 1 0;
   require "overlap and mismatch" (c.updates = 2 && c.successes = 1);
+  let v = D.candidate ~actions:2 ~dim:2 [ 1 ] in
+  let example step obs =
+    let guess = D.snapshot v ~step ~x ~history ~previous:0 in
+    D.label v { guess with y = 0.25; r = 0.25 } ~step ~obs
+  in
+  example 0 1;
+  for step = 1 to D.window do
+    example step 0
+  done;
+  require "evict the oldest match"
+    (v.successes = 0 && near v.total 32. && near v.left 128.);
   let g = D.create ~policy:[| 0.5; 0.5 |] ~cap:1 ~threshold:0.1 in
   let prepare (v : D.candidate) =
     v.updates <- D.window;
