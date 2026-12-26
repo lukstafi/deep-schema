@@ -14,10 +14,13 @@ let verdicts world host ~flip =
   let recent = rows (Exact.last_activation ~host ~window:1) in
   let after z = evidence recent ~when_seen:(( = ) (Some (z, 1))) in
   let prefix = if flip then "flip." else "float_reset." in
-  let stat name x = check (prefix ^ name) x (prefix ^ name) in
+  let stat ?(pin = false) name x =
+    let key = prefix ^ name in
+    if pin then check_with_pin key x key else check key x key
+  in
   stat "reliability" (reliability all);
   stat "repeat_after_success" (reliability (after 1));
-  stat "d.observation" (Exact.tabular_distance observed);
+  stat ~pin:(not flip) "d.observation" (Exact.tabular_distance observed);
   let local = local_consistency reference all ~recent:(after 1) in
   let pooled = exhausted_context reference all ~cells:[ zero; one ] in
   let exhausted =
@@ -27,14 +30,14 @@ let verdicts world host ~flip =
       pooled)
     else (
       require "repeating a failed reset succeeds" (Q.equal (reliability (after 0)) Q.one);
-      stat "ratio.observation" (Q.div (reliability one) (reliability all));
+      stat ~pin:true "ratio.observation" (Q.div (reliability one) (reliability all));
       require "observation one prevents exhaustion" (not pooled);
       stat "refined.reliability" (reliability zero);
       exhausted_context reference zero ~cells:[ zero ])
   in
   let residual key rows =
     let total, unexplained = reference_errors rows in
-    stat key (explained ~total ~unexplained);
+    stat ~pin:(not flip) key (explained ~total ~unexplained);
     predictable_residual reference all ~total ~unexplained
   in
   let predictable = residual "share.observation" observed in

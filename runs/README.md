@@ -77,7 +77,9 @@ gives the share of wrong calls over all seeds in blocks of 100 steps.
 The remaining blocks cover 10,000 steps. The row marked `item` scores
 the scalar itself on the host. The heads share that scalar. Their
 one-step rows at λ = 0 and 1 refer to one set of weights and updates.
-The two baselines give the one-step D from the kernel by first action.
+Here `summary.txt` gives only the measured D of each head.
+For the two baselines, `table.txt` and the manifest also give
+the one-step D from the kernel by first action.
 
 All experiments use [lib/tally.ml](../lib/tally.ml) for the
 windows and [lib/record.ml](../lib/record.ml) for the files. Only

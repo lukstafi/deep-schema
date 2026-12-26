@@ -282,6 +282,9 @@ from one. For the cell use 0.3/(1 + n/1000). On development seeds
 31 to 33 the mean last-half D of the item across both worlds was
 0.02821, 0.00593 and 0.00209 for initial steps 0.03, 0.1 and 0.3
 ([development runs](../runs/e1-items/development.json)).
+D fell at each increase on all six streams. The chosen step was
+the largest tried, so the gap between the cell and the other
+sources may depend on that choice.
 
 Keep the E1 stream length and seeds 1 to 30. Score all actions at each
 step. Save means in blocks of 10,000 and the share of wrong calls in
@@ -323,6 +326,12 @@ published 0.134 and 0.136 for the schema learner. Only the graded
 head improves on the previous action in reset D. Its item alone
 reaches 0.001551, and the head that reads it reaches 0.001893.
 They miss the 0.0012 target by 0.000351 and 0.000693 respectively.
+On [seed 1](../runs/e1-items/float-reset/seed-1/blocks.csv), from
+the block starting at step 50,000 to the one starting at 90,000,
+item D fell from 0.00258 to 0.00131 and reset head D from 0.00263
+to 0.00156. These runs leave open whether the rule has reached its
+limit or needs more steps.
+
 A small gap between the two λ columns need not mean an accurate
 answer. On flip, duration gives nearly equal errors near 0.25.
 

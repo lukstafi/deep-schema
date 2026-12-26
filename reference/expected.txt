@@ -72,9 +72,12 @@ float_reset.item.free.d.pinned = 0.001205722278
 float_reset.reliability = 0.73
 float_reset.repeat_after_success = 1
 float_reset.ratio.observation = 1.366
+float_reset.ratio.observation.pinned = 209/153
 float_reset.refined.reliability = 0.58
 float_reset.share.observation = 0.21
+float_reset.share.observation.pinned = 17197924/82069659
 float_reset.share.previous_action = 0.017
+float_reset.share.previous_action.pinned = 868100/52031091
 float_reset.share.longer_question = 0.01
 
 # E1: two-step settling D, by first action and lambda
