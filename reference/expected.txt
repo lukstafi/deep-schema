@@ -76,3 +76,38 @@ float_reset.refined.reliability = 0.58
 float_reset.share.observation = 0.21
 float_reset.share.previous_action = 0.017
 float_reset.share.longer_question = 0.01
+
+# E1: two-step settling D, by first action and lambda
+flip.settling.observation.right.0 = 1/4
+flip.settling.observation.right.0.5 = 1/16
+flip.settling.observation.right.1 = 0
+flip.settling.observation.stay.0 = 1/4
+flip.settling.observation.stay.0.5 = 1/4
+flip.settling.observation.stay.1 = 1/4
+flip.settling.previous_action.right.0 = 0
+flip.settling.previous_action.right.0.5 = 0
+flip.settling.previous_action.right.1 = 0
+flip.settling.previous_action.stay.0 = 1/4
+flip.settling.previous_action.stay.0.5 = 1/8
+flip.settling.previous_action.stay.1 = 1/12
+
+float_reset.settling.observation.float.0 = 0.0170
+float_reset.settling.observation.float.0.pinned = 0.016973705
+float_reset.settling.observation.float.0.5 = 0.0068
+float_reset.settling.observation.float.0.5.pinned = 0.006797992
+float_reset.settling.observation.float.1 = 0.0034
+float_reset.settling.observation.float.1.pinned = 0.003406088
+float_reset.settling.previous_action.float.0 = 0.0041
+float_reset.settling.previous_action.float.0.pinned = 0.004149579
+float_reset.settling.previous_action.float.0.5 = 0.0032
+float_reset.settling.previous_action.float.0.5.pinned = 0.003183770
+float_reset.settling.previous_action.float.1 = 0.0029
+float_reset.settling.previous_action.float.1.pinned = 0.002861833
+
+# E1: mean settling D over first actions at lambda = 0
+flip.settling.previous_action.mean.0 = 0.11111
+flip.settling.previous_action.mean.0.pinned = 1/9
+float_reset.settling.observation.mean.0 = 0.02470
+float_reset.settling.observation.mean.0.pinned = 0.024695646
+float_reset.settling.previous_action.mean.0 = 0.00311
+float_reset.settling.previous_action.mean.0.pinned = 0.003112184

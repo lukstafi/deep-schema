@@ -24,8 +24,8 @@ python3 reference/check_all.py --simulate
 | Script | Covers | How |
 |---|---|---|
 | `gq_door.py` | E0 items 1 and 2: one GQ(λ) update, the door | arithmetic |
-| `flip.py` | E0 item 3, and the flip row of item 7 | exact enumeration |
-| `float_reset.py` | E0 item 4, and the float/reset row of item 7 | exact fractions, sums cut below 2^-300 |
+| `flip.py` | E0 item 3, the flip row of item 7, and E1 two-step settling distances | exact enumeration and conditional means |
+| `float_reset.py` | E0 item 4, the float/reset row of item 7, and E1 two-step settling distances | exact fractions, sums cut below 2^-300 |
 | `workshop.py` | E0 item 5 and the counts in E2; with `--simulate`, the three drawer rows of item 7 | closed forms; a simulation at 16 drawers when asked |
 | `drawer_game.py` | E0 item 6 and the oracle values of E3 | exact enumeration |
 | `pilot_chain.py` | the pilot figure of 0.0018 in the research plan | one seeded run, not checked |
@@ -55,8 +55,14 @@ compare two more routes to the same values. The weights a one-step
 head settles at give D and the share of wrong calls in floating point,
 and those must agree with the exact fractions.
 
-[expected.txt](expected.txt) holds the documented values for those
-three items, and both sides read it. A fraction or an integer there must be
+The bank tests also check the settling distances of the two-step heads
+quoted in E1. The scripts compute them from the conditional mean of the
+final outcome and the one-step answer at the middle step. Flip gives
+fractions directly. Float/reset uses the probabilities indexed by the
+number of floats since the last reset and pins nine decimal places.
+
+[expected.txt](expected.txt) holds the documented values, and both
+sides read it. A fraction or an integer there must be
 matched within 1e-12, and a decimal to half a unit in its last printed
 place plus 1e-12. The scripts for what has no OCaml counterpart yet
 still carry their documented values in their own text.

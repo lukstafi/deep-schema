@@ -1,4 +1,4 @@
-"""E0 items 3 and 7 for the flip benchmark, by exact enumeration.
+"""E0 items 3 and 7 and E1 settling distances for flip.
 
 Two hidden states, left (0) and right (1). Action l moves left, r moves
 right, u stays. The observation is 1 when the state changed. Actions are
@@ -10,7 +10,7 @@ Run: python3 reference/flip.py
 from fractions import Fraction as F
 from itertools import product
 
-from _check import check, finish, require
+from _check import check, check_with_pin, finish, require
 
 ACTIONS = "lru"
 
@@ -124,5 +124,33 @@ share = head_d / (head_d + filter_error)     # share = D / (D + filter error)
 check("share of the error that history explains", share,
       "flip.share.observation")
 require("predictable residual fires (share 0.1)", share >= F(1, 10))
+
+print("E1: flip two-step settling distances")
+# For two steps the lambda return blends the conditional mean of the
+# final outcome with the head's one-step answer at the middle step.
+# After right the outcome is 1. At the middle step only a head that
+# reads the previous action knows it, since the observation alone
+# leaves the state uniform. The observation-only head therefore has
+# squared bias ((1 - lambda) / 2)^2, and the other has zero error.
+# After stay both heads see 0 and bootstrap from 1/2. With the previous
+# action, the starting state is known on 2/3 of steps and uniform on
+# the other 1/3. Those two groups contribute squared bias and 1/4,
+# respectively. With observation alone the state is always uniform.
+for suffix, lam in (("0", F(0)), ("0.5", F(1, 2)), ("1", F(1))):
+    squared_bias = ((1 - lam) / 2) ** 2
+    right_previous = F(0)
+    stay_previous = F(2, 3) * squared_bias + F(1, 12)
+    for context, right, stay in (
+        ("observation", squared_bias, F(1, 4)),
+        ("previous_action", right_previous, stay_previous),
+    ):
+        prefix = f"flip.settling.{context}"
+        check(f"{context}, right, λ = {suffix}", right, f"{prefix}.right.{suffix}")
+        check(f"{context}, stay, λ = {suffix}", stay, f"{prefix}.stay.{suffix}")
+    if lam == 0:
+        # First action left ends the question at once, as in E0.
+        mean_d = (distance_left_question(1) + right_previous + stay_previous) / 3
+        check_with_pin("previous action, mean D, λ = 0", mean_d,
+                       "flip.settling.previous_action.mean.0")
 
 finish()

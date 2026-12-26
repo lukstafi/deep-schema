@@ -1,4 +1,4 @@
-"""E0 items 4 and 7 for the float/reset benchmark, in exact arithmetic.
+"""E0 items 4 and 7 and E1 settling distances for float/reset.
 
 Five states in a row, 0 to 4, with the reset state at 4. Action f moves
 one state left or right with equal chance and stays put when it would
@@ -279,5 +279,37 @@ require("five geometric sequences reproduce p[5..40]",
 require("two of the five ratios are negative, with nonzero weight",
         sum(1 for w, r in zip(weights, ratios)
             if r < 0 and abs(w) > 1e-6) == 2)
+
+print("E1: float/reset two-step settling distances")
+# The final reset shows 1 with probability p[k+1]. At the middle
+# step of the question the observation is always 0 and the previous
+# action is always float. The head's answer for each starting cell
+# blends that middle step's reset prediction with the cell mean of
+# p[k+1]. Score the result against each history's exact p[k+1].
+after_next_float = p[1:] + [dist[4]]
+float_histories = list(zip(P[1:], after_next_float[1:]))
+after_reset = after_next_float[0]
+for context, cells, bootstrap, reset_d in (
+    ("observation",
+     [[(saw_one, after_reset)],
+      [(P[0] - saw_one, after_reset)] + float_histories],
+     answer_after_zero, d_observation),
+    ("previous_action", [[(P[0], after_reset)], float_histories],
+     after_float, d_previous),
+):
+    # Both reset cells have the same exact answer after a float, so
+    # the previous-action calculation can combine them.
+    for suffix, lam in (("0", F(0)), ("0.5", F(1, 2)), ("1", F(1))):
+        d = F(0)
+        for cell in cells:
+            mean_outcome = sum(w * target for w, target in cell) / sum(w for w, _ in cell)
+            answer = lam * mean_outcome + (1 - lam) * bootstrap
+            d += sum(w * (answer - target) ** 2 for w, target in cell)
+        prefix = f"float_reset.settling.{context}"
+        check_with_pin(f"{context}, float, λ = {suffix}", d, f"{prefix}.float.{suffix}")
+        if lam == 0:
+            # First action reset ends the question at once, as in E0.
+            check_with_pin(f"{context}, mean D, λ = 0", (d + reset_d) / 2,
+                           f"{prefix}.mean.0")
 
 finish()
