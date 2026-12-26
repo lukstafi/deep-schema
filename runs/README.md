@@ -11,8 +11,27 @@ continuous integration.
 |---|---|---|
 | [minimal-float-reset](minimal-float-reset/table-100-seeds.txt) | The [minimal run](../docs/experiments.md#minimal-run-to-schedule-first): tabular one-step heads on float/reset, 100,000 steps a seed | `sh runs/minimal-float-reset/regenerate.sh` |
 | [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
+| [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with five arms | `sh runs/e4/regenerate.sh` |
 
-## What a seed's folder holds
+## Speech frames
+
+The script downloads [Japanese Vowels](https://doi.org/10.24432/C5NS47)
+by Mineichi Kudo, Jun Toyama and Masaru Shimbo (1999), UCI Machine
+Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+It needs curl and Python 3. It checks the SHA-256 of each uncompressed
+file before use. Only this command downloads the data. The records
+keep the cuts fitted to training frames and scores on the resulting
+bins. The original coefficients stay out of the repository.
+
+[edges.csv](e4/edges.csv) numbers sensors from one.
+[blocks.csv](e4/blocks.csv) counts transitions from zero on each
+split, in blocks of 100 with a shorter final block. The
+[manifest](e4/manifest.json) counts one update per training transition
+for each learned arm. Its speed counts a transition through all five
+arms as one step. The float64 OCaml run was on macbook-pro. Different
+math libraries can change the cell results slightly.
+
+## What a seed's folder holds for the small worlds
 
 - `manifest.json`: the world, the seed, the settings, the command, the
   commit of the code, the OCaml version, processor time, steps per
@@ -51,7 +70,7 @@ paired head that uses the same visit-count step and stream as GQ, with
 the correction to the prediction weights disabled. The manifest marks
 that arm with `"correction": false`.
 
-The code that writes these records is shared by every experiment:
+The code that writes these records is shared by the small worlds:
 [lib/run.ml](../lib/run.ml) for the loop, [lib/tally.ml](../lib/tally.ml)
 for the windows and [lib/record.ml](../lib/record.ml) for the files.
 
