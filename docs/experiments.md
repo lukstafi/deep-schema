@@ -328,6 +328,23 @@ rate across the measured range when the two adjacent medians differ
 by at most 0.10. The per-action table also compares the two heads'
 absolute gaps from the kernel's last-half D within each seed.
 
+In the [recorded series](../runs/e1-given/settling/table.txt), the
+corrected heads settle more slowly on both worlds. The rates below
+are seed medians, with the middle half of seeds in brackets.
+
+| World | What the head reads | GQ rate | TD rate |
+|---|---|---:|---:|
+| Flip | Current observation | 0.256 [0.228, 0.303] | 0.506 [0.421, 0.562] |
+| Flip | Observation and previous action | 0.182 [0.182, 0.183] | No single rate by the adjacent-decade rule |
+| Float/reset | Current observation | 0.260 [0.232, 0.276] | 0.401 [0.378, 0.547] |
+| Float/reset | Observation and previous action | 0.227 [0.204, 0.242] | 0.450 [0.371, 0.649] |
+
+For the flip TD head that reads the previous action, the two decade
+medians are 0.365 and 0.486. Its corrected pair has the slowest
+measured rate and is still 0.135 from the settled weights on average
+after a million steps. The TD head averages 0.004 at that point.
+The four measured GQ rates are all below the proposed 0.4.
+
 ### E1 with one item
 
 Use one item for “left, see 1” on flip and “reset, see 1” on
