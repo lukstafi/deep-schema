@@ -85,7 +85,8 @@ let () =
     && kept.u.(0) = 0.3
     && kept.updates = 640);
   let i = example h and other = Items.graded ~host:1 ~actions:2 in
-  let pairs = [ (0, 1); (1, 0); (1, 1); (0, 0); (1, 1) ] in
+  (* Revisit the first pair after its weights have moved. *)
+  let pairs = [ (0, 1); (1, 0); (1, 1); (0, 0); (1, 1); (0, 1) ] in
   List.iteri
     (fun n (action, obs) ->
       if n > 0 then fit i ~action ~target:(float obs);
@@ -130,4 +131,14 @@ let () =
   require "held input is training mean" (mean i = 0.5 && loss > 0.);
   require "freeze keeps fits and scores"
     (trained = snapshot () && run model ~learn:false test = frozen);
+  let probe =
+    {
+      repeat with
+      start =
+        (fun () ~previous:_ ~action:_ _ ->
+          { values = indicators (frame (if t.hold i then 1 else 2)); learn = ignore });
+    }
+  in
+  let wrong, _ = ablate t probe pair (run probe ~learn:false pair) (fun _ -> true) in
+  require "useful input costs mistakes when held" (wrong = sensors);
   finish ()
