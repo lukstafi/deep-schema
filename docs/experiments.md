@@ -901,6 +901,12 @@ at repeat cut the excess over fixed repeat from 1,367 mistakes to
 that stayed put. Starting at zero caught more changes and gave lower
 online log loss, at the cost of many more false alarms.
 
+Most of the cost of learning to copy came early. In the
+[first 1,000 training transitions](../runs/e4/blocks.csv), the heads
+started at zero made 837 more mistakes than fixed repeat. Those
+started at repeat made just 3 more. By transitions 3,000 to 3,999
+(counting from zero), the gaps were much closer at 178 and 137.
+
 **On frozen test the tradeoff accounts for most of the gap.** Even
 from repeat, the heads lost 4,192 stays to gain 2,231 changes. That
 leaves 1,961 extra mistakes, close to the 2,293 from zero. Both
@@ -910,7 +916,14 @@ For the item comparison start both the current heads and the heads
 with items at repeat. Give the item inputs zero weight. This gives
 both arms the same first prediction and removes the large online
 cost of learning to copy. Keep fixed repeat as a separate baseline.
+Starting with confident zeros and ones raises log loss in the first
+100 transitions to 0.648 from 0.436. Compare online log loss between
+arms with the same start. Even over the whole pass, the repeat start
+costs 0.30372 against 0.29408 from zero for the current heads.
+
 This one pass with untuned steps leaves the value of memory open.
+We still have to test whether items created by the residual test
+can stay switched on at this size.
 
 ### Stream and updates
 
