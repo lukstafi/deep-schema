@@ -8,7 +8,7 @@ before inspecting the confirmation seeds. Keep generated streams,
 including those on which a method fails. A change made after seeing a
 confirmation result starts a new exploratory series.
 
-Every world below has an exact filter or solver. It gives the true
+Each small world has an exact filter or solver. It gives the true
 answer to every question at every step, whichever action was taken.
 The primary measure is **D**, the squared distance between a head's
 answer and the exact one, averaged over steps and over the questions
@@ -450,22 +450,70 @@ five values, treated the first and second half of an utterance as two
 actions, and predicted every sensor's next value. They report 30.3%
 wrong for a predictor that repeats the current value, 4.6% for their
 learner with two context conditions and 1.2% with three, while
-learning. After learning stopped the figures were 9.0% and 1.6%.
-Invented items were switched off.
+learning. On test the figures were 9.0% and 1.6%. Invented items
+were switched off. According to [Figure 2](https://proceedings.neurips.cc/paper/2004/file/18bb68e2b38e4a8ce7cf4f6b2625768c-Paper.pdf),
+they stopped adding schemas but kept updating their reliabilities.
 
-Their binning is not given. Fit equal-frequency bins on the 270
-training utterances. Report the repeat-the-value error first. If it is
-far from 30.3%, say the tables are not comparable and compare only
-among our own arms. Learn over the training utterances in file order,
-scoring each prediction before its update. Then freeze and score the
-370 test utterances. Record the data hash and the bin edges.
+**Repeating the current value gave 26.75% wrong while learning** and
+26.78% on test in [our run](../runs/e4/table.txt). The training gap
+from 30.3% is 3.55 percentage points, larger than the spread across
+our five arms on training. Their bin edges are unknown. We treat the
+tables as **not comparable**. We reproduced neither the baseline nor
+the lower figures, and the step to 1.2% remains unexplained.
 
-Arms: repeating the value, linear heads on the current sensors, heads
-with pairwise conjunctions, the item source under the residual test,
-the trace cell and the GRU. The step from 30.3% to 1.2% is large for
-noisy frames and we do not know what in the method produces it.
-Reproducing it, or failing to, is the first result. Whether items can
-stay switched on at this size is the second.
+Each wrong call counts once per sensor. Binary log loss scores each
+of the five possible values separately. It penalises a confident
+mistake more heavily. Both measures are better when lower.
+
+| Arm | Wrong (online) | Wrong (frozen) | Log loss (online) | Log loss (frozen) |
+|---|---:|---:|---:|---:|
+| Repeat | 26.75% | 26.78% | 0.73992 | 0.74082 |
+| Current sensors | 29.59% | 30.37% | 0.29408 | 0.31056 |
+| Add sensor pairs | 29.51% | 27.87% | 0.28947 | 0.28381 |
+| Add a trace cell | 29.62% | 30.43% | 0.29374 | 0.31035 |
+| Add a GRU | 29.62% | 30.39% | 0.29376 | 0.31029 |
+
+Repeating made the fewest wrong calls on both splits. It also had
+the highest log loss. It gives only zeros and ones, so the penalty
+for each mistake depends on the clip at 0.001 and 0.999. Pairs led
+the learned arms on both measures. The cells barely changed either
+score. Both lowered log loss slightly compared with current sensors
+alone. In 48,048 training calls the trace cell made 13 more mistakes
+and the GRU made 15 more.
+
+The current sensors suffice to repeat exactly. Each head can copy
+its own indicator with weight one and set all other weights to zero.
+The gap shows what the heads learned in one pass with untuned step
+sizes. This exploratory run leaves the value of memory on speech
+open. We still have to test whether items created by the residual
+test can stay switched on at this size.
+
+Fit five bins per sensor on all frames of the 270 training utterances.
+The four [upper edges](../runs/e4/edges.csv) are the sorted values at
+ranks 20%, 40%, 60% and 80%, rounding ranks up and counting from one.
+Ties go in the lower bin. Use these edges unchanged on test.
+
+Predict each frame after the first from its predecessor. The action
+says which half the target frame belongs to, with an odd middle
+frame in the first half. Score all twelve sensors before updating
+once per transition in file order. After 4,004 transitions freeze all
+weights and score the 5,317 transitions in the 370 test utterances.
+Start each utterance with empty memory, even on test.
+
+Each action has a separate linear head for each sensor and possible
+value. Pick the largest answer, breaking ties toward the lowest bin.
+Heads start at zero and read a constant and the 60 indicators of
+current values. Pairs add the 66 combinations of two sensors, each
+with 25 possible values. Each cell instead adds 16 numbers from the
+current indicators and the action that produced the current frame,
+with seed 1 for the initial weights. Take a gradient step on half
+the sum of squared errors against the 60 next indicators. Use 0.2
+divided by the sum of squared inputs for the heads, so the many
+active pairs do not inflate the step. Use 0.01 for the cell.
+
+Speech has no exact filter here, so there is no D. The
+[manifest](../runs/e4/manifest.json) gives the share of answers
+outside the unit interval alongside the scores above.
 
 ## Minimal run to schedule first
 

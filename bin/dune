@@ -1,3 +1,9 @@
 (executables
  (names minimal_run e1_given)
+ (modules minimal_run e1_given)
  (libraries deep_schema zarith))
+
+(executable
+ (name e4)
+ (modules e4)
+ (libraries deep_schema unix))
