@@ -133,6 +133,7 @@ let () =
   let counts = D.counts host in
   let residual = D.candidate ~actions ~dim:2 [ host ]
   and control = D.candidate ~actions ~dim:(2 * actions) [ host ] in
+  Array.fill control.head 0 (2 * actions) 0.5;
   let checks =
     List.map
       (fun name -> (name, ref None))
@@ -339,6 +340,8 @@ let () =
                    item;
                  ]);
             a.learn c x o;
+            (* These heads terminate on every transition. No term reads a
+               successor feature, even for the belief control. *)
             Bank.learn a.head ~context:x ~action ~behaviour:policy.(action) ~obs:o.obs
               ~next_context:x))
       arms answers;
@@ -379,6 +382,17 @@ let () =
           (Run.manifest run
           @ [
               ("block", Int block);
+              ( "designated_tests",
+                if long then Null
+                else
+                  Object
+                    [
+                      ("activations", Int counts.all.n);
+                      ("residual_parameters", Int (Array.length residual.u + 2));
+                      ("previous_parameters", Int (Array.length control.u + (2 * actions)));
+                      ("last_share", Float (D.share residual));
+                      ("previous_last_share", Float (D.share control));
+                    ] );
               ( "verdicts",
                 Object
                   (if long then [] else List.map (fun (k, v) -> (k, option !v)) checks) );

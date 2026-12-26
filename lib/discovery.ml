@@ -162,7 +162,7 @@ let create ~policy ~cap ~threshold =
     Chain.create ~policy ~capacity:cap ~lambda:0. ~step:(fun _ -> growth_step)
   in
   {
-    setting = { Items.reference with share = Q.of_float threshold };
+    setting = { Items.reference with share = Q.of_string (Record.exactly threshold) };
     chain;
     candidates = List.init actions (fun a -> candidate ~actions ~dim:2 [ a ]);
     events = [];
