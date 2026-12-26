@@ -251,7 +251,9 @@ any situation scored for it lacks 30 visits with that action. Where
 the question went on, each distinct next situation also needs 30
 pairs of consecutive steps for each action the target policy would
 take there, starting from that same situation and first action.
-The log cannot reveal branches it never showed.
+The bank cannot see a branch until it appears in the log. The first
+visit to a new continuing branch can therefore turn an answer into
+a refusal until that branch has enough pairs.
 
 The decision studies will test the bank
 on the [drawer game](#e3--the-drawer-game). Blocks are
