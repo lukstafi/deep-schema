@@ -44,9 +44,12 @@ documented values:
 dune runtest
 ```
 
-So far that covers the single update, flip, float/reset and the drawer
-game (E0 items 1, 3, 4 and 6). [The item tests](../test/test_items.ml)
-also check the two benchmark rows of item 7.
+That covers E0 items 1 and 3 through 7. The [item tests](../test/test_items.ml)
+check the two benchmark rows of item 7. The
+[workshop tests](../test/test_workshop.ml) check the three drawer rows
+and the counts in E2. To square the filter's answer, they ask how often
+two independent draws from the same belief would both open the drawer.
+The two draws together have at most four states per cause.
 The two derivations share no code. The
 scripts here use what is known about each world, such as the count of
 floats since the last reset. For flip and float/reset the OCaml tests
@@ -89,8 +92,7 @@ fraction check that already covers the same quantity, as for
 
 They are a second derivation, independent of the OCaml worlds. Where a
 world exists in both, both must reproduce the same documented values.
-For the door and the workshop they are still the only executable form
-of E0.
+For the door they are still the only executable form of E0.
 
 Three kinds of figure in the documents are outside their reach.
 
@@ -99,12 +101,11 @@ Three kinds of figure in the documents are outside their reach.
   those papers.
 - **Facts about data.** The description of the speech set in E4 comes
   from its archive page.
-- **Statistics that have no closed form here.** In the workshop, the
-  local-consistency and exhausted-context statistics come from the
-  simulation alone. The scripts check the verdict they lead to and
-  print the statistic without a documented value to compare. The
-  shares for heads that read the current observation also come from
-  the simulation, beside a closed form for a constant answer.
+- **Workshop statistics estimated by the simulation.** Python checks
+  local consistency, exhausted context and the share for heads that
+  read the current observation by simulation. OCaml computes them
+  exactly. Both compute the constant-answer share separately. For
+  sticking drawers the two shares differ but both round to 0.31.
 
 A documented value is written twice, once in the documents and once in
 `expected.txt` or a script. Change both together. A check that fails

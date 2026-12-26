@@ -21,13 +21,15 @@ let shows_one obs = if obs = 1 then Q.one else Q.zero
 
 (** "Take this action, see 1." It stops after one step, so the target policy never acts.
 *)
-let one_step (w : World.t) =
+let one_step_for_policy policy =
   {
     name = "see 1";
     cumulant = (fun ~action:_ ~obs -> shows_one obs);
     continues = (fun ~action:_ ~obs:_ -> Q.zero);
-    target = w.policy;
+    target = policy;
   }
+
+let one_step (w : World.t) = one_step_for_policy w.policy
 
 (** "Take this action, then take [follow]: does [follow] show 1?" For the first action
     [follow] itself this is the one-step question. For any other it runs for two steps. *)
