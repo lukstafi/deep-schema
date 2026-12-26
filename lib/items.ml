@@ -142,26 +142,18 @@ let graded_features ~actions ~action ~obs y =
   x
 
 let graded ~host ~actions =
-  let model = Gq.create ~theta:0. (4 * actions) in
-  Array.iteri (fun i _ -> if i mod 2 = 0 then model.theta.(i) <- 0.5) model.theta;
-  let previous = ref None and y = ref 0.5 and updates = ref 0 in
-  let advance ~action ~obs =
-    if action = host then
-      Option.iter
-        (fun x ->
-          incr updates;
-          let alpha = rate 0.1 !updates in
-          ignore (Gq.one_step model ~x ~c:(float obs) ~alpha ~alpha_w:alpha))
-        !previous;
-    let x = graded_features ~actions ~action ~obs !y in
-    y := Gq.answer model x;
-    previous := Some x
+  let learner =
+    Chain.create
+      ~policy:(Array.make actions (1. /. float actions))
+      ~capacity:1 ~lambda:0. ~step:(rate 0.1)
   in
+  Chain.add learner [ host ];
+  let row = learner.rows.(0) in
   {
-    value = (fun () -> !y);
-    advance;
-    parameters = (fun () -> Array.append model.theta model.w);
-    updates = (fun () -> !updates);
+    value = (fun () -> learner.values.(0));
+    advance = Chain.advance learner;
+    parameters = (fun () -> Chain.parameters row);
+    updates = (fun () -> row.updates);
   }
 
 let recurrent ~host ~actions ~seed ~initial =

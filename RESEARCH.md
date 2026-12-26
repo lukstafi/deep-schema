@@ -139,10 +139,14 @@ Here are the ones that shaped the plan.
 
 A pilot belongs to the same rule. A short script gave the chain of four
 predictions to a one-step temporal-difference learner on float/reset.
-It stalled near 0.0018, short of the one-item optimum and far from
-exact. That is one seed, kept as
-[reference/pilot_chain.py](reference/pilot_chain.py). It is recorded
-here so that M2 has something to reproduce or refute.
+Its [replication](runs/e1-chain/pilot-summary.txt) puts the final
+block at 0.001865 over 30 seeds, close to the pilot's 0.0018.
+That is a limit of the comparison at a fixed step. With λ = 1
+and a decaying step the [supplied chain](runs/e1-chain/long.txt)
+beats 0.0012 on 29 seeds, averaging 0.000938. One run diverges.
+[Discovering the chain](runs/e1-chain/float-reset.txt) is harder.
+At a share of 0.001 it forms only once in 30 runs. At the reference
+share the test stops at one item on every seed.
 
 ### What cannot be derived
 

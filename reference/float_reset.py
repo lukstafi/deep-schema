@@ -160,6 +160,30 @@ step_k = [0, 0] + list(range(1, KF))
 step_obs = [1.0, 0.0] + [0.0] * (KF - 1)
 
 
+# At rest the one-step update regresses on the previous value, holding
+# it fixed. This differs from minimizing D through the whole recurrence.
+a, b = best_a, best_b
+for _ in range(30):
+    y = [1.]
+    for _ in range(1, KF):
+        y.append(a + b * y[-1])
+    resting, (a, b) = least_squares([[1., v] for v in y[:-1]], step_weights[2:],
+                                    [float(v) for v in p[1:KF]])
+for name, value in (("offset", a), ("slope", b), ("d", resting)):
+    check_with_pin("resting " + name, value, "float_reset.rest." + name)
+
+# Ideal preceding items give exact probabilities, unlike the fitted
+# single item used in the E0 verdict below.
+for length in (2, 3, 4):
+    targets = [float(p[k + length - 1]) for k in step_k]
+    rows = [[1., o] + list(map(float, p[k:k + length - 1]))
+            for k, o in zip(step_k, step_obs)]
+    d, _ = least_squares(rows, step_weights, targets)
+    noise = sum(w * v * (1 - v) for w, v in zip(step_weights, targets))
+    check_with_pin(f"ideal share at length {length}", d / (d + noise),
+                   f"float_reset.ideal_share.{length}")
+
+
 def free_item(b):
     """The same item with its value after a reset learned too. Any
     such item, read by a linear head, answers A + B b^k."""

@@ -344,11 +344,174 @@ They miss the 0.0012 target by 0.000351 and 0.000693 respectively.
 On [seed 1](../runs/e1-items/float-reset/seed-1/blocks.csv), from
 the block starting at step 50,000 to the one starting at 90,000,
 item D fell from 0.00258 to 0.00131 and reset head D from 0.00263
-to 0.00156. These runs leave open whether the rule has reached its
-limit or needs more steps.
+to 0.00156. The [longer run](#e1-with-chains) measures how much further it falls.
 
 A small gap between the two λ columns need not mean an accurate
 answer. On flip, duration gives nearly equal errors near 0.25.
+
+### E1 with chains
+
+The [settings](../runs/e1-chain/settings.json) use seeds 1 to 30.
+Each source sees the same 100,000 steps per seed as in E1 with one
+item. For supplied items on float/reset, extend each stream to
+1,500,000 steps. D below is on reset, or left on flip. Score the
+item itself separately from the head that reads it.
+
+#### Can a supplied chain beat one item?
+
+Let r ask whether a reset shows 1. The next three items ask the same
+after one, two or three floats. Call these fr, ffr and fffr. Each
+action and observation pair has a matrix and an offset. Start the
+entries at zero and the offsets and items at 0.5. Compute all targets
+from the old weights, fit, then advance with the new ones.
+
+A reset trains r on its outcome. A float trains each longer prediction
+on the next value of its shorter neighbour. At λ above zero an error
+also trains earlier predictions whose actions matched. Multiply the
+weight by 2λ for each such step back. The 2 accounts for seeing the
+required continuation only half the time. A deviation cuts the trace.
+Use either 0.005 or 0.1/(1 + n/1000), counting first-action matches
+from one per row. The bank still uses the decaying step per transition.
+
+A **resting point** has zero mean update at fixed weights. After a
+reset set the item to 1. After a float fit the reset probability to
+an offset plus the previous item times a slope. At rest the same
+coefficients must generate those previous values. Solving this
+regression gives offset 0.352, slope 0.153 and D of 0.001224.
+The update treats the old value as fixed, so this differs from the
+minimum of 0.001205864676. Both round to 0.0012. At λ = 0 the longer
+items can simply repeat this affine map one more time each. Their
+targets then match exactly and their values add no independent
+regressor to r. The [kernel checks](../test/test_chain.ml) also
+verify that the exact chain is at rest for all three λ values.
+Neither calculation tells us which solution learning will find.
+
+The [original pilot](../runs/e1-chain/pilot.txt) uses a shared reset
+constant, zero initial weights, a different random stream and the
+old weights to advance. On seed 0 the four-item run at 0.005 ends
+at 0.00187. Its [replication](../runs/e1-chain/pilot-summary.txt)
+averages 0.00186472 over the last 300,000 steps, down 0.000017
+from the previous block with a standard error of 0.000011 on the
+change. This confirms the scale of the pilot. Both round to 0.0019 at four decimal places. The same step gives 0.00177427 for one item.
+At 0.02 the chain ends at 0.00291041 and is still improving.
+
+Here are last-half means for the [E1 run](../runs/e1-chain/float-reset.txt)
+and its [extension](../runs/e1-chain/long.txt). The fixed-step column
+uses 0.005. The other three use decay.
+
+| Items | λ | Item, 100k | Item, 1.5M | Head, 1.5M | Fixed item, 1.5M |
+|---|---|---|---|---|---|
+| 1 | 0 | 0.001551 | 0.00125043 | 0.001270 | 0.001775 |
+| 4 | 0 | 0.001599 | 0.001253 | 0.001265 | 0.001853 |
+| 4 | 0.5 | 0.001944 | 0.001518 | 0.001586 | 0.001648 |
+| 4 | 1 | 0.001892 | 0.000938 | 0.001025 | 0.001644 |
+
+One item narrowly misses 0.0012 at four decimal places over the last
+half. It reaches that precision in the final 50,000 steps at 0.001237.
+Only λ = 1 with decay beats 0.0012 with four items. Seed 12 diverged
+at step 331 in this arm. All 29 others beat it, with mean item D
+0.00093750 and standard error 0.000020. The decay entries in that
+row are for those 29. No rule reaches zero.
+
+#### What gets created?
+
+Check every 1,000 steps. Use at least 512 activations for the count
+tests. Use the last 512 completed matches for both host reliability
+and the residual share. At the start of a question save the head and
+residual predictions. Score both before training on the observed
+final bit. Discard partial matches on a deviation. The head sees
+the observation and live items. History includes the last result,
+elapsed steps divided by 16 and capped at one (one before the first
+result), previous action, and moving averages of action and pair
+indicators with retention 0.5 and 0.9. Both fits use the decaying
+step per match divided by the larger of one and the squared length
+of their input.
+
+On the designated hosts the tests match every reference verdict on
+all 30 seeds. On [flip](../runs/e1-chain/flip-verdicts.csv) only local
+consistency stays silent. On [float/reset](../runs/e1-chain/float-reset-verdicts.csv)
+all three fire. Exhausted context needs the observation-zero
+refinement. The residual test stays silent with previous-action cells.
+
+For growth, start with every action. Give the highest passing share
+one item, breaking ties by action sequence in world order. Retire
+its question and propose each action followed by it, up to length
+five. Restart candidate fits and evidence with the new features.
+Count matches from the first prediction. The first window therefore
+includes the time the new head takes to learn. A residual predictor
+can improve on a head still learning even for a constant outcome.
+Keep at most 12 items. Reserve zero slots and use 0.005 for the head
+and graded items at λ = 0 so late additions still learn. A control
+stops at one item.
+
+With exact answers to the shorter questions as features alongside
+the observation, the filter explains shares 0.00958, 0.000322 and
+0.000009 for fr, ffr and fffr. These [regressions](../reference/float_reset.py)
+give a scale for the sweep. The last question matches only one
+sequence in 16 on average. A 512-example window can easily give a
+misleading share.
+
+Count a creation as redundant if a constant plus a linear combination
+of earlier questions already gives its exact answer. Check this by
+the rank of the answers over hidden states. Reachable beliefs span
+those states in both worlds. The learner never sees this check.
+
+| Share required | Float/reset items | Redundant | Seeds with fr | Seeds with fffr | Flip items | Redundant |
+|---|---|---|---|---|---|---|
+| 0.1 | 30 | 0 | 0 | 0 | 200 | 170 |
+| 0.01 | 60 | 0 | 30 | 0 | 206 | 176 |
+| 0.001 | 84 | 1 | 30 | 1 | 206 | 176 |
+| 0 | 86 | 2 | 30 | 1 | 206 | 176 |
+| −0.1 control | 330 | 210 | 30 | 30 | 210 | 180 |
+
+Totals cover 30 seeds. At 0.001 only [seed 9](../runs/e1-chain/float-reset-events.csv)
+completes the chain, at 97,000 steps. Reset head D **rises** by
+0.000061 from the reference setting. Only the negative control
+completes it reliably. It accepts predictors that lose to predicting
+zero error, and spends seven items per seed for no extra information.
+
+The timing matters. On [flip](../runs/e1-chain/flip-events.csv) at
+0.1, 80 of the 170 redundant items ask about three or more actions.
+All 80 pass after 512 to 543 matches. Their windows start within
+the first 32 matches after a restart. The other 90 pass within
+887 matches, while the items they read may still be learning.
+These counts include start-up effects. The run cannot isolate the
+cost of letting hosts compete.
+
+On [float/reset](../runs/e1-chain/float-reset-events.csv) at 0.001,
+the 54 longer questions pass after 1,891 to 10,586 matches. Their
+windows exclude the first 512 matches. In the negative control,
+188 of the 300 longer questions pass within 543 matches. That
+count shares the start-up problem on flip.
+
+#### How many steps?
+
+T is the end of the first 1,000-step block from which every block
+stays strictly below 0.01 on left or 0.004 on reset. Give the median
+among arrivals and the number arriving out of 30. The full tables
+for [flip](../runs/e1-chain/flip.txt) and [float/reset](../runs/e1-chain/float-reset.txt)
+also give quartiles, every test and maintenance pairing, and T for
+D averaged over actions. The fixed traces use the same moving
+averages as history. The oracle adds the filter belief. The GRU has
+one channel and learns from the host like the trace cell, looking
+back eight steps. On [development seeds](../runs/e1-chain/development.json)
+31 to 33, initial steps 0.03, 0.1 and 0.3 gave mean last-half GRU
+item D of 0.02279, 0.00507 and 0.00199. Use 0.3.
+
+| Source | Flip T (arrivals) | Float/reset T (arrivals) |
+|---|---|---|
+| Observation, fixed traces, duration or predicted | — (0) | — (0) |
+| Previous action | — (0) | 5,000 (30) |
+| Graded, supplied | 2,000 (30) | 34,500 (30) |
+| Graded, designated residual test | 5,000 (30) | 49,500 (30) |
+| Graded, all hosts at 0.1 | 12,000 (30) | 82,000 (29) |
+| Trace cell | 4,000 (30) | 75,000 (29) |
+| GRU | 4,000 (30) | 76,000 (30) |
+| Oracle | 1,000 (30) | 3,000 (30) |
+
+The previous action beats the learned sources to the reset threshold
+but misses the flip threshold every time. The all-host comparison
+changes the step schedule as well as the questions.
 
 ## E2 · The workshop
 
