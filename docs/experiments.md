@@ -288,6 +288,44 @@ step. Save means in blocks of 10,000 and the share of wrong calls in
 blocks of 100. The one-step trace inherits nothing and the correction
 is zero, so one run of that head gives both λ rows.
 
+**Results.** The tables for [flip](../runs/e1-items/flip/table.txt)
+and [float/reset](../runs/e1-items/float-reset/table.txt) give the
+last half of each run, averaged over 30 seeds. Here D is for one
+first action. The host column is the one-step head on left or reset.
+The longer question is “stay, then left” or “float, then reset”.
+Wrong calls cover all actions taken. Every head reads the observation.
+
+| World | Also reads | Wrong calls | Host D, both λ | Longer D, λ = 0 | Longer D, λ = 1 |
+|---|---|---|---|---|---|
+| flip | nothing | 0.3332 | 0.250157 | 0.250062 | 0.250522 |
+| flip | previous action | 0.1115 | 0.083457 | 0.250061 | 0.083841 |
+| flip | duration | 0.3133 | 0.248681 | 0.249066 | 0.249204 |
+| flip | predicted | 0.1694 | 0.150185 | 0.179372 | 0.150718 |
+| flip | graded | 0 | < 0.000001 | 0.000005 | < 0.000001 |
+| flip | trace cell | 0 | 0.000788 | 0.001979 | 0.000792 |
+| float/reset | nothing | 0.1341 | 0.032575 | 0.016943 | 0.003786 |
+| float/reset | previous action | 0.1161 | 0.002162 | 0.004190 | 0.003226 |
+| float/reset | duration | 0.1221 | 0.021997 | 0.023155 | 0.003900 |
+| float/reset | predicted | 0.1213 | 0.021483 | 0.023269 | 0.003858 |
+| float/reset | graded | 0.1161 | 0.001893 | 0.003138 | 0.003102 |
+| float/reset | trace cell | 0.1170 | 0.002848 | 0.003327 | 0.003086 |
+
+Both binary rules miss the previous-action head on both hosts.
+On flip graded recursion and the trace cell make no wrong calls in the last half,
+against the published 0.020 with invented items over a different
+run length. They still differ on “stay, then left” at λ = 0.
+The graded head often crosses the unit interval by very little.
+For the one-step head on flip the share outside is 0.8333 and the
+mean distance outside is below 0.000001.
+
+On float/reset every item head makes fewer wrong calls than the
+published 0.134 and 0.136 for the schema learner. Only the graded
+head improves on the previous action in reset D. Its item alone
+reaches 0.001551, and the head that reads it reaches 0.001893.
+They miss the 0.0012 target by 0.000351 and 0.000693 respectively.
+A small gap between the two λ columns need not mean an accurate
+answer. On flip, duration gives nearly equal errors near 0.25.
+
 ## E2 · The workshop
 
 ### The world
