@@ -7,8 +7,7 @@ The development checkout is **`~/ocannl-staging`**. Its `origin` is
 The interface survey below is pinned to
 [7d33157e7a7636bf67bd274af4b34841b890f13e](https://github.com/lukstafi/ocannl-staging/tree/7d33157e7a7636bf67bd274af4b34841b890f13e)
 on 22 December 2026. Record the actual revision used in each run.
-An interface and a neighbouring test are evidence to build on. We have not
-yet compiled a DeepSchema model on any backend.
+The [CPU parity check](#cpu-parity-check) below uses a later revision.
 
 **No OCANNL change is a prerequisite for the study.** Milestones M0 to
 M4 run on a float64 reference in plain OCaml. The learner there is a
@@ -43,9 +42,9 @@ the pure OCaml reference and one CPU backend. Add Metal once parity and
 gradients pass. Add other backends only to answer a portability or
 performance question.
 
-Build DeepSchema as a separate Dune project. Pin the packages from the same
-staging revision in a project switch. Check the local pins and build logs
-before claiming a backend result. The public library is `neural_nets_lib`
+Build DeepSchema as a separate Dune project. Install both OCANNL packages
+from one staging revision under a private prefix. The public library is
+`neural_nets_lib`
 (module `Ocannl`), with `neural_nets_lib.ppx_ocannl` for the syntax
 extensions. Link `arrayjit.ir` and `arrayjit.context` when using their modules
 directly. Keep backend registration and PPX dependencies explicit. Check
@@ -53,6 +52,58 @@ directly. Keep backend registration and PPX dependencies explicit. Check
 [test/training/dune](https://github.com/lukstafi/ocannl-staging/blob/7d33157e7a7636bf67bd274af4b34841b890f13e/test/training/dune) for the distinction between
 internal and installed names. Do not copy OCANNL's in-tree test framework
 into the application.
+
+## CPU parity check
+
+The [compiled routines](../compiled/) run on OCANNL's C CPU backend
+(`cc`) with double precision for values and gradients. They use
+[83915771719168535c6c7f5ecae8c227fe1457b1](https://github.com/lukstafi/ocannl-staging/tree/83915771719168535c6c7f5ecae8c227fe1457b1).
+The ordinary build and tests need no OCANNL. With a C compiler and
+the staging build dependencies available in your switch, run these
+commands from the DeepSchema root. The install goes into a fresh
+directory outside both projects.
+
+```bash
+work=$(mktemp -d)
+git clone --no-checkout https://github.com/lukstafi/ocannl-staging.git "$work/ocannl" &&
+(
+  cd "$work/ocannl" &&
+  git checkout 83915771719168535c6c7f5ecae8c227fe1457b1 &&
+  opam exec -- dune build -j 8 -p arrayjit,neural_nets_lib @install &&
+  opam exec -- dune install -p arrayjit,neural_nets_lib --prefix "$work/prefix"
+) &&
+OCAMLPATH="$work/prefix/lib" opam exec -- dune build --profile parity @parity
+```
+
+The [checks](../compiled/parity.ml) compare each step with the float64
+reference. The host supplies features, step sizes and the coefficients
+of the update. The compiled bank keeps the weights and traces. It
+checks E0 item 1, the door log and 64 steps each on flip and float/reset.
+A separate one-step row for an untaken action keeps its entire state.
+A [bank head](../lib/bank.ml) covering all first actions takes every
+transition. Its ratio determines how much of the old trace survives.
+
+The trace cell keeps its state and both matrices of sensitivities.
+At fixed weights the check differentiates an unroll of 16 steps,
+selecting the loss at each step in turn. Two further streams check
+64 steps each. One multiplies a gate input by 40. The candidate stays
+moderate, so this check makes no claim about its sensitivity when
+tanh saturates. On that stream each sensitivity row must agree within
+10⁻⁹ times its largest absolute reference entry. A separate check
+multiplies the small terms by exp(40) before comparing them to one
+in magnitude. This catches a gate or a carry
+that has rounded to zero. The usual bound is 10⁻¹² absolute plus
+10⁻¹² relative. The hand checks retain their own bounds.
+
+Two details matter on this revision. The CPU's approximate tanh calls
+the single-precision `tanhf` even for double inputs. The compiled cell
+expresses tanh with a double-precision exponential. In the unroll,
+use `recip` for the reciprocal of a vector. Differentiating a scalar
+divided by a vector can reuse the first entry's derivative for the
+other entries.
+
+These checks cover the bank and trace cell only. The recorded
+experiments still use the host reference.
 
 ## First compiled path
 
@@ -70,10 +121,13 @@ into the application.
 ### Routine construction
 
 1. Build a fixed graph per shape and unroll length with `%op`. Use dense
-   affine operations, tanh and elementwise gates. A sigmoid can be expressed
-   as 0.5 × (1 + tanh(x/2)). For the GRU baseline specify the reset gate
+   affine operations, tanh and elementwise gates. For a sigmoid at x let
+   r = exp(−|x|). Its two tails are r/(1+r) and 1/(1+r). Choose the
+   smaller one for the gate when x is negative and for its complement
+   otherwise. Subtracting a rounded gate from one loses the small tail.
+   For the GRU baseline specify the reset gate
    placement once. Use candidate tanh(Wx + U(reset × h) + b), and new state
-   (1 − update) × h + update × candidate in both implementations.
+   complement × h + update × candidate in both implementations.
 2. Start with host-owned detached carry and the action mask. Supply them
    as writable inputs. Materialize the outgoing state before applying
    the parameter update. At a boundary the outgoing state is a numeric
@@ -256,19 +310,21 @@ rule, not a performance claim. A cross-device check starts with FP32,
 absolute tolerance 1e-5 and relative tolerance 1e-4 for one-step tensors.
 Compare longer trajectories statistically after one-step agreement.
 
-## Proposed first files and tests
+## First files and tests
 
-| Path to create | Responsibility | First executable check |
+| Path | Responsibility | First executable check |
 |---|---|---|
 | `lib/flip.ml`, `lib/float_reset.ml`, `lib/workshop.ml`, `lib/drawer.ml` | Pure typed generators, each with its exact filter or solver | Same seed gives identical tape. Every number in [E0](experiments.md#e0--numbers-to-reproduce-first). |
 | `lib/gq.ml`, `lib/bank.ml` | Float64 GQ(λ) heads and scoring against the filter | Items 1 and 2 of E0, terminal and zero-ratio cases, refusal without support |
 | `lib/items.ml` | Creation tests, maintenance rules, pruning | The verdict table from exact statistics. An item is created and removed without changing any other head's answer at that step. |
 | `lib/cell.ml` | Trace cell with sensitivities, GRU with a backward pass | Central differences with step 1e-5. Sensitivity against an unroll at frozen weights. |
-| `lib/model.ml`, `lib/step.ml` | OCANNL graph and compiled execution | Item 1 of E0, two-step gradients, parity with the reference over 64 steps |
+| [compiled/model.ml](../compiled/model.ml), [compiled/step.ml](../compiled/step.ml) | OCANNL graph and compiled execution | Item 1 of E0, two-step gradients, parity with the reference over 64 steps |
 | `bin/run.ml`, `bin/analyze.ml` | Manifest-driven execution and analysis | A tiny run emits raw records and an independently recomputable summary. |
 
-Keep pure tests independent of accelerator availability. The intended entry
-point is `dune runtest` once these files exist. Save a result under
+Run the pure tests with `dune runtest`. The [CPU parity check](#cpu-parity-check)
+uses `dune build --profile parity @parity` with the OCANNL prefix.
+
+Save a result under
 `runs/<manifest-digest>/` with the manifest, input hashes, revision and
 working-tree status for both projects, device and software versions,
 precision, RNG states, compile options, checkpoints, event log and metrics.
