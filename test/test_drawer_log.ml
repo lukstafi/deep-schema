@@ -1,0 +1,111 @@
+open Deep_schema
+open Drawer
+open Drawer_log
+open Check
+
+let close a b = abs_float (a -. b) < 1e-10
+let red = { calibration = Opened; mark = Red }
+let blue = { red with mark = Blue }
+
+let episode history first handle success noise =
+  { history; outcome = { first; handle; success; noise }; p_first = half; p_pull = half }
+
+let () =
+  let heads1 = heads ~coin:true ~rule:(Constant 0.1) 1. Success in
+  train History (episode blue Inspect Right true false) [ heads1 ];
+  require "informed_ratio"
+    (close (answer heads1 blue informed Inspect) 0.2
+    && close (answer heads1 blue (always Left) Inspect) 0.
+    && close (Bank.answer heads1.(1) cells.(pull_cell History blue Inspect) ~action:3) 0.1
+    );
+  train History (episode red Skip Right false false) [ heads1 ];
+  require "terminal_reset" (close (answer heads1 blue informed Inspect) 0.2);
+  let hs = heads ~coin:true 0. Success in
+  let m = model () in
+  let pair h first handle success =
+    let e = episode h first handle success false in
+    train Visible e [ hs ];
+    fit m e
+  in
+  for _ = 1 to 30 do
+    pair red Inspect Left true;
+    pair blue Inspect Left false;
+    pair red Skip Left true;
+    pair blue Skip Left false
+  done;
+  require "target_support"
+    (support hs red informed Inspect = Ok ()
+    && support hs blue informed Inspect = Error [ 3 ]
+    && support hs red informed Skip = Error [ 3 ]
+    && support hs red remember Skip = Ok ());
+  require "model_refusal"
+    (try
+       ignore (solve m 0.2 blue informed Inspect);
+       false
+     with Invalid_argument _ -> true);
+  for _ = 1 to 30 do
+    pair blue Inspect Right true
+  done;
+  let fitted = before Opened [ informed; always Left ] (solve m 0.2) in
+  require "model_backup"
+    (close (List.assoc informed fitted) 0.8 && close (List.assoc (always Left) fitted) 0.5);
+  let estimate h p _ =
+    if p = informed then 0.8 else if p = always Left = (h.mark = Red) then 1. else 0.
+  in
+  require "before_mark" (winner (before Opened library estimate) = informed);
+  let oracle = [ (1, 0.4); (2, 0.3); (3, -0.4) ] in
+  require "strict_order"
+    (ranked oracle oracle
+    && (not (ranked oracle [ (1, 0.4); (2, 0.); (3, 0.) ]))
+    && not (ranked oracle [ (1, 0.4); (2, -0.4); (3, 0.3) ]));
+  let r = recovery () in
+  List.iteri (observe r) [ true; false; true; true ];
+  require "sustained" (r.first = Some 0 && r.since = Some 2);
+  let linear lambda =
+    let s = heads lambda Success
+    and i = heads lambda Count
+    and n = heads lambda Noise
+    and c = heads lambda (Utility (low, Q.one)) in
+    let same field j =
+      Array.for_all2 close
+        (field c.(j))
+        (Array.mapi
+           (fun k v -> v -. (0.2 *. (field i.(j)).(k)) -. (field n.(j)).(k))
+           (field s.(j)))
+    in
+    List.for_all
+      (fun e ->
+        train History e [ s; i; n; c ];
+        List.for_all
+          (fun j -> same (fun h -> h.Bank.gq.theta) j && same (fun h -> h.Bank.gq.w) j)
+          [ 0; 1 ])
+      [
+        episode red Inspect Left true true;
+        episode blue Skip Left false true;
+        episode red Inspect Right false false;
+        episode red Inspect Left true false;
+      ]
+  in
+  require "critic_linearity" (List.for_all linear [ 0.; 0.5; 1. ]);
+  List.iter
+    (fun quiet ->
+      let q = Q.of_ints 1 10 and loud = Q.of_ints 9 10 in
+      let game =
+        {
+          fair with
+          q_left = (if quiet = Left then q else loud);
+          q_right = (if quiet = Right then q else loud);
+        }
+      in
+      List.iter
+        (fun (name, p) ->
+          check_with_pin name
+            (evaluate game p (utility ~w:Q.one low))
+            ("drawer.noise." ^ name))
+        [
+          ("quiet", always quiet);
+          ("inspect", informed);
+          ("loud", always (if quiet = Left then Right else Left));
+        ])
+    [ Left; Right ];
+  finish ()

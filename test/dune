@@ -6,6 +6,7 @@
   test_cell
   test_speech
   test_drawer
+  test_drawer_log
   test_items
   test_workshop)
  (libraries deep_schema zarith)
