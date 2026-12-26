@@ -14,7 +14,7 @@ Run: python3 reference/float_reset.py
 import math
 from fractions import Fraction as F
 
-from _check import check, check_with_pin, finish, require
+from _check import check, check_with_pin, finish, require, show
 
 K = 300
 
@@ -238,6 +238,27 @@ def chain_exact(n):
 
 require("three chained predictions are not exact", not chain_exact(3))
 require("four chained predictions are exact", chain_exact(4))
+
+
+def sigmoid(x):
+    return 1 / (1 + math.exp(-x))
+
+
+# Either reset observation starts the same pair. The float prediction
+# has target zero but carries information for the next reset prediction.
+r, f = sigmoid(10), sigmoid(-8.885)
+two_node_error = 0.0
+for k in range(K):
+    if k == 1:
+        show("F after one float", f, 0.00018, places=5)
+    if k == 2:
+        show("F after two floats", f, 0.00069, places=5)
+    two_node_error += P[k] * ((r - p[k])**2 + f**2) / 2
+    r, f = (sigmoid(0.221 - 0.082*r - 1000*f),
+            sigmoid(-5.94 - 2.69*r + 26.56*f))
+# Each squared error is at most one, so charge the whole tail.
+require("two sigmoid predictions give mean D below 1e-6",
+        two_node_error + 2**-K < 1e-6)
 
 print("E0 item 7: the verdict statistics for \"reset, see 1\"")
 check("reliability", occupied, "float_reset.reliability")
