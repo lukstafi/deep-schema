@@ -151,31 +151,23 @@ let () =
       (fun r (context, answers) ->
         Option.iter
           (fun (i : Items.item) ->
-            Tally.add r.item_d ~step [| (i.value () -. c.exact.(host)) ** 2. |])
+            Tally.add r.item_d ~step [| Score.squared (i.value ()) c.exact.(host) |])
           r.item;
         r.source.advance ~action ~obs;
         let next_context = r.source.read () in
         List.iter2
           (fun (single, (h : Bank.t), t) ys ->
             let truth = if single then c.exact else later in
-            let squared = Array.map2 (fun y p -> (y -. p) ** 2.) ys truth in
-            let mean xs = Array.fold_left ( +. ) 0. xs /. float actions in
-            let excess =
-              Array.map (fun y -> Float.max 0. (Float.max (-.y) (y -. 1.))) ys
-            in
-            let outside = mean (Array.map (fun y -> if y > 0. then 1. else 0.) excess) in
+            let d = Score.actions ys ~truth in
             let calls =
               if single then (
-                let y = ys.(action) in
-                let p = Float.min 0.999 (Float.max 0.001 y) in
-                let wrong = if y > 0.5 = (obs = 1) then 0. else 1. in
+                let wrong, loss = Score.call ys.(action) ~obs in
                 Tally.add r.wrong ~step [| wrong |];
-                [| wrong; -.log (if obs = 1 then p else 1. -. p) |])
+                [| wrong; loss |])
               else [||]
             in
             Tally.add t ~step
-              (Array.concat
-                 [ [| mean squared |]; squared; [| outside; mean excess |]; calls ]);
+              (Array.concat [ [| d.mean |]; d.squared; [| d.outside; d.excess |]; calls ]);
             Bank.learn h ~context ~action
               ~behaviour:(Q.to_float world.policy.(action))
               ~obs ~next_context)

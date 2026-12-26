@@ -306,7 +306,7 @@ let () =
       (fun a ->
         let x = a.read c in
         let ys = Array.init actions (fun action -> Bank.answer a.head x ~action) in
-        let item = Array.mapi (fun i v -> (v -. truth.(i)) ** 2.) (a.item ()) in
+        let item = Array.mapi (fun i v -> Score.squared v truth.(i)) (a.item ()) in
         (x, ys, item))
       arms
   in
@@ -316,30 +316,16 @@ let () =
     List.iter2
       (fun a (x, ys, item) ->
         if a.failed = None then (
-          let d = Array.map2 (fun y p -> (y -. p) ** 2.) ys c.exact in
-          let mean = Array.fold_left ( +. ) 0. d /. float actions in
-          if not (Float.is_finite mean && Array.for_all Float.is_finite item) then
+          let d = Score.actions ys ~truth:c.exact in
+          if not (Float.is_finite d.mean && Array.for_all Float.is_finite item) then
             a.failed <- Some step
           else
-            let y = ys.(action) in
-            let p = max 0.001 (min 0.999 y) in
-            let wrong = if y > 0.5 = (o.obs = 1) then 0. else 1. in
-            let outside =
-              Array.fold_left (fun n v -> if v < 0. || v > 1. then n + 1 else n) 0 ys
-            in
+            let wrong, loss = Score.call ys.(action) ~obs:o.obs in
             Tally.add a.wrong ~step [| wrong |];
             Tally.add a.tally ~step
               (Array.concat
                  [
-                   [|
-                     d.(host);
-                     mean;
-                     wrong;
-                     -.log (if o.obs = 1 then p else 1. -. p);
-                     float outside /. float actions;
-                   |];
-                   d;
-                   item;
+                   [| d.squared.(host); d.mean; wrong; loss; d.outside |]; d.squared; item;
                  ]);
             a.learn c x o;
             (* These heads terminate on every transition. No term reads a

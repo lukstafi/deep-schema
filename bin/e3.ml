@@ -98,8 +98,7 @@ let support_study log p source lambda =
               let predict () = Bank.answer head context ~action in
               let score step =
                 let y = predict () in
-                Tally.add t ~step
-                  [| (y -. truth) ** 2.; (if y < 0. || y > 1. then 1. else 0.) |]
+                Tally.add t ~step [| Score.squared y truth; Score.outside y |]
               in
               let save () =
                 let pairs =
