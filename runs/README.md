@@ -39,6 +39,12 @@ learning and replay included in the processor time.
   standard deviation of target probability divided by behaviour
   probability at the pull, divided by its mean. Include zero weights
   and leave it blank without visits or a positive mean.
+- `table.txt` splits last-half D by support at the end of the log.
+  The pair counts refer to the required pull after the given first
+  action at the given mark. For a coin use the smaller count.
+  Each group pools the four behaviour settings. The row count
+  includes both outcomes. The spread column averages the rows
+  where it is defined. A dash means the group has no such value.
 - `coverage.csv` gives the choice at each cost. Regret is the best
   oracle value less the chosen policy’s value. A refusal has no regret
   entry.
@@ -121,8 +127,9 @@ For the two baselines, `table.txt` and the manifest also give
 the one-step D from the kernel by first action.
 
 All experiments use [lib/tally.ml](../lib/tally.ml) for the
-windows and [lib/record.ml](../lib/record.ml) for the files. The drawer game runs in pairs of steps. The other
-small worlds use [lib/run.ml](../lib/run.ml) for the loop.
+windows and [lib/record.ml](../lib/record.ml) for the files.
+The drawer game runs in pairs of steps. The other small worlds
+use [lib/run.ml](../lib/run.ml) for the loop.
 
 A rerun reproduces every figure except the three that measure the
 machine: processor time, steps per second and peak heap. The manifest

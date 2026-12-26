@@ -579,15 +579,46 @@ why first visits alone mislead. At p = 0.9 seed 25 skipped on red 457
 times but pulled right afterwards only 27 times. At p = 1 even 10,000
 inspections give no evidence for pulling right. Regret was zero on
 every [supported comparison](../runs/e3/confirmation/coverage.csv)
-at both costs, for both sources and all three λ values.
+at both costs, for both sources and all three λ values. This choice
+can hide large errors. Before the mark, the fixed handles tie and
+inspection is 0.3 away from them at either cost.
 
 Under uniform behaviour the limit at λ = 0 is what the predictor
 can see. After a skip the visible cells pool the two marks. The
 one-step answer they supply for a fixed handle is near a half even
 though the earlier mark determines success. At λ = 1 the outcome
 reaches the earlier cell through the trace. D for the visible cells
-falls to 0.00021. As behaviour concentrates, missing pairs limit
-both sources.
+falls to 0.00021.
+
+Passing the support test still leaves room for large errors. With
+full history at λ = 0, supported answers account for over 99.9% of
+the mean D at p = 0.9 and 60% at p = 0.99. At p = 1
+almost all the error is on refused answers. The means below split
+the same policy questions by their support at the end of the log.
+
+| p | λ | D on supported answers | D on refused answers |
+|---|---:|---:|---:|
+| 0.9 | 0 | 0.02741 | 0.00236 |
+| 0.9 | 1 | 0.00062 | 0.00000010 |
+| 0.99 | 0 | 0.13408 | 0.17846 |
+| 0.99 | 1 | 0.02652 | 0.17974 |
+
+Consider the full-history head for success after pulling right.
+Group its answers across all four settings by the number of times
+right followed that first action at that mark. The weight at a pull
+is its target probability divided by its behaviour probability. Its
+relative spread is the standard deviation divided by the mean.
+
+| Right pairs | Mean first visits | Mean relative spread | D at λ = 0 | D at λ = 1 |
+|---|---:|---:|---:|---:|
+| 30–99 | 2,745 | 6.59 | 0.26067 | 0.02262 |
+| 100–999 | 4,499 | 3.01 | 0.00134 | 0.00000010 |
+
+At p = 0.9, seed 2 skipped on red 476 times and pulled right on
+38 of them. Success was certain. The final answer at λ = 0 was
+only 0.208. The first step here learns from a pull prediction
+based on very few observed outcomes. At λ = 1 the answer reached 0.868
+on the same log.
 
 **Cost.** Use full history and the uniform log. The model fits the
 successor and inspection count for each first step and success for
@@ -624,6 +655,21 @@ be brief. At λ = 1 the bank first got the order right after a median
 show no advantage in sustained ranking for the bank here. Reusing
 forecasts saved learning when only the price changed. It gave no
 such saving for this new outcome.
+
+The three fits share more than the log. The [linearity test](../test/test_drawer_log.ml)
+checks that fitting a weighted sum of outcomes gives the same weights
+as combining separate fits with the same steps. During replay the bank
+and the critic from old weights therefore learn the same noise term.
+They differ by how much further training changes the old utility.
+Equal median times here need not hold on another log. The critic
+from zero reproduces the bank’s scores at the end of the pass, up to
+rounding.
+
+The critic from zero can get the order right while its scores are
+still small. The bank starts with inspection ahead by about 0.3.
+After 1,000 episodes on [seed 2](../runs/e3/confirmation/blocks.csv)
+at λ = 0 both ranked the policies correctly. The critic from zero
+valued inspection at 0.237 and the bank at 0.321, against 0.3.
 
 ## E4 · Speech frames
 
