@@ -1,5 +1,5 @@
 {
-  "commit": "91e1bca5bbaf92e1c7ee898870e3e53206094f6a",
+  "commit": "781de37d8e557cc589a95e3e91bae8a8ed9eefe6",
   "python": "3.14.4",
   "command": "python3 runs/e1-chain/table.py <commit> --confirm",
   "digest": "MD5 of one byte per step, 2*reset + observation",

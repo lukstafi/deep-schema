@@ -1,5 +1,5 @@
 {
-  "commit": "91e1bca5bbaf92e1c7ee898870e3e53206094f6a",
+  "commit": "781de37d8e557cc589a95e3e91bae8a8ed9eefe6",
   "means": {
     "gru/0.03": 0.02279158519139577,
     "gru/0.1": 0.005068015985411842,
@@ -17,8 +17,8 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 7.273,
-      "steps_per_second": 13750,
+      "processor_seconds": 7.673,
+      "steps_per_second": 13033,
       "peak_heap_bytes": 20873880,
       "block": 1000,
       "designated_tests": {
@@ -2924,8 +2924,8 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 7.366,
-      "steps_per_second": 13576,
+      "processor_seconds": 7.312,
+      "steps_per_second": 13677,
       "peak_heap_bytes": 20316824,
       "block": 1000,
       "designated_tests": {
@@ -5831,8 +5831,8 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 7.152,
-      "steps_per_second": 13982,
+      "processor_seconds": 7.205,
+      "steps_per_second": 13879,
       "peak_heap_bytes": 20296608,
       "block": 1000,
       "designated_tests": {
@@ -8666,8 +8666,8 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 5.884,
-      "steps_per_second": 16995,
+      "processor_seconds": 5.609,
+      "steps_per_second": 17829,
       "peak_heap_bytes": 11163520,
       "block": 1000,
       "designated_tests": {
@@ -10652,8 +10652,8 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 5.866,
-      "steps_per_second": 17047,
+      "processor_seconds": 6.116,
+      "steps_per_second": 16351,
       "peak_heap_bytes": 11655040,
       "block": 1000,
       "designated_tests": {
@@ -12638,8 +12638,8 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 5.491,
-      "steps_per_second": 18213,
+      "processor_seconds": 5.546,
+      "steps_per_second": 18030,
       "peak_heap_bytes": 11839480,
       "block": 1000,
       "designated_tests": {
