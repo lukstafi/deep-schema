@@ -77,6 +77,23 @@ float_reset.share.observation = 0.21
 float_reset.share.previous_action = 0.017
 float_reset.share.longer_question = 0.01
 
+# E0 item 6 and E3: drawer game
+drawer.inspect.success = 1
+drawer.inspect.count = 1
+drawer.skip.success = 0.5
+drawer.skip.success.pinned = 1/2
+drawer.skip.count = 0
+drawer.remember.success = 1
+drawer.remember.count = 0
+drawer.tie = 0.5
+drawer.tie.pinned = 1/2
+drawer.inspect.low = 0.8
+drawer.inspect.low.pinned = 4/5
+drawer.inspect.high = 0.2
+drawer.inspect.high.pinned = 1/5
+drawer.biased = 0.9
+drawer.biased.pinned = 9/10
+
 # E1: two-step settling D, by first action and lambda
 flip.settling.observation.right.0 = 1/4
 flip.settling.observation.right.0.5 = 1/16

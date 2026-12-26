@@ -35,20 +35,25 @@ reproduces a single exploratory run and asserts nothing.
 
 ## The same numbers from the OCaml worlds
 
-Milestone M0 builds each world in OCaml with its exact filter. The
-tests in [test/](../test/test_worlds.ml) compute the numbers again from
-that code and compare them with the same documented values:
+Milestone M0 builds each world in OCaml with its exact filter
+or solver. The tests in [test/](../test/test_worlds.ml) compute the
+numbers again from that code and compare them with the same
+documented values:
 
 ```bash
 dune runtest
 ```
 
-So far that covers the single update, flip and float/reset: E0 items
-1, 3 and 4. The two derivations share no code. The scripts here use
-what is known about each world, such as the count of floats since the
-last reset. The OCaml tests use only the world's kernel: they solve for
-the stationary distribution and enumerate what an observer can have
-seen.
+So far that covers the single update, flip, float/reset and the drawer
+game (E0 items 1, 3, 4 and 6). The two derivations share no code. The
+scripts here use what is known about each world, such as the count of
+floats since the last reset. For flip and float/reset the OCaml tests
+use only the world's kernel. They solve for the stationary distribution
+and enumerate what an observer can have seen.
+
+The [drawer tests](../test/test_drawer.ml) work back from each possible
+pull to the choice before the mark. They also check the E3 oracle
+values and the limits of the forecasts.
 
 The tests of the bank in [test/test_bank.ml](../test/test_bank.ml)
 compare two more routes to the same values. The weights a one-step
@@ -82,8 +87,8 @@ fraction check that already covers the same quantity, as for
 
 They are a second derivation, independent of the OCaml worlds. Where a
 world exists in both, both must reproduce the same documented values.
-For the door, the workshop and the drawer game they are still the only
-executable form of E0.
+For the door and the workshop they are still the only executable form
+of E0.
 
 Three kinds of figure in the documents are outside their reach.
 
