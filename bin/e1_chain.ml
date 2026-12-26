@@ -16,32 +16,22 @@ let gru ~actions ~host ~seed initial =
   let module G = Cell.Gru in
   let inputs = 2 * actions in
   let weights = ref (G.init ~seed ~inputs ~width:1) in
-  let state = ref (G.start !weights) and started = ref false and updates = ref 0 in
-  let value () = !state.h.(0) in
-  let advance ~action ~obs =
-    if !started && action = host then (
-      incr updates;
-      let a = Items.rate initial !updates in
-      let grad = G.gradient !state ~dh:[| value () -. float obs |] in
-      let step = Array.map2 (Array.map2 (fun p d -> p -. (a *. d))) in
-      weights :=
-        {
-          candidate = step !weights.candidate grad.candidate;
-          update = step !weights.update grad.update;
-          reset = step !weights.reset grad.reset;
-        });
-    state :=
-      G.step !weights !state (Context.one_hot inputs (Items.pair_index ~action ~obs));
-    started := true
+  let state = ref (G.start !weights) in
+  let fit ~alpha ~dh =
+    let grad = G.gradient !state ~dh in
+    let step = Items.descend alpha in
+    weights :=
+      {
+        candidate = step !weights.candidate grad.candidate;
+        update = step !weights.update grad.update;
+        reset = step !weights.reset grad.reset;
+      }
   in
-  {
-    Items.value;
-    advance;
-    updates = (fun () -> !updates);
-    parameters =
-      (fun () ->
-        Array.concat [ !weights.candidate.(0); !weights.update.(0); !weights.reset.(0) ]);
-  }
+  Items.learned ~host ~inputs ~initial ~fit
+    ~value:(fun () -> !state.h.(0))
+    ~step:(fun x -> state := G.step !weights !state x)
+    ~parameters:(fun () ->
+      Array.concat [ !weights.candidate.(0); !weights.update.(0); !weights.reset.(0) ])
 
 type arm = {
   name : string;
