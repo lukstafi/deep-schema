@@ -156,29 +156,36 @@ let graded ~host ~actions =
     updates = (fun () -> row.updates);
   }
 
+(** The first pair supplies input only. Thereafter a host observation labels the previous
+    output, so fit before consuming the new pair. *)
+let learned ~host ~inputs ~initial ~value ~fit ~step ~parameters =
+  let updates = ref 0 and started = ref false in
+  let advance ~action ~obs =
+    if action = host && !started then (
+      incr updates;
+      fit ~alpha:(rate initial !updates) ~dh:[| value () -. float obs |]);
+    step (Context.one_hot inputs (pair_index ~action ~obs));
+    started := true
+  in
+  { value; advance; parameters; updates = (fun () -> !updates) }
+
+let descend alpha = Array.map2 (Array.map2 (fun p d -> p -. (alpha *. d)))
+
 let recurrent ~host ~actions ~seed ~initial =
   let module T = Cell.Trace in
   let inputs = 2 * actions in
   let weights = ref (T.init ~seed ~inputs ~width:1) in
-  let state = ref (T.start !weights) and updates = ref 0 and started = ref false in
-  let value () = !state.h.(0) in
-  let advance ~action ~obs =
-    if action = host && !started then (
-      incr updates;
-      let alpha = rate initial !updates in
-      let grad = T.gradient !state ~dh:[| value () -. float obs |] in
-      let step = Array.map2 (Array.map2 (fun p d -> p -. (alpha *. d))) in
-      weights :=
-        {
-          candidate = step !weights.candidate grad.candidate;
-          gate = step !weights.gate grad.gate;
-        });
-    state := T.step !weights !state (Context.one_hot inputs (pair_index ~action ~obs));
-    started := true
+  let state = ref (T.start !weights) in
+  let fit ~alpha ~dh =
+    let grad = T.gradient !state ~dh in
+    let step = descend alpha in
+    weights :=
+      {
+        candidate = step !weights.candidate grad.candidate;
+        gate = step !weights.gate grad.gate;
+      }
   in
-  {
-    value;
-    advance;
-    parameters = (fun () -> Array.append !weights.candidate.(0) !weights.gate.(0));
-    updates = (fun () -> !updates);
-  }
+  learned ~host ~inputs ~initial ~fit
+    ~value:(fun () -> !state.h.(0))
+    ~step:(fun x -> state := T.step !weights !state x)
+    ~parameters:(fun () -> Array.append !weights.candidate.(0) !weights.gate.(0))

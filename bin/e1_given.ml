@@ -23,8 +23,6 @@ type arm = {
   settled_wrong : float option;  (** and their share of wrong calls, one-step heads *)
 }
 
-let mean a = Array.fold_left ( +. ) 0.0 a /. float_of_int (Array.length a)
-
 let step_label arm =
   Bank.rule_name arm.head.rule ^ if arm.head.correction then "" else " (TD)"
 
@@ -171,27 +169,11 @@ let () =
     List.iter2
       (fun arm (features, answers) ->
         let truth = List.assoc arm.question.name exact in
-        let squared = Array.mapi (fun a answer -> (answer -. truth.(a)) ** 2.0) answers in
-        let outside =
-          Array.fold_left (fun n a -> if a < 0.0 || a > 1.0 then n + 1 else n) 0 answers
-        in
-        let p = answers.(action) in
-        let clipped = Float.min 0.999 (Float.max 0.001 p) in
+        let d = Score.actions answers ~truth in
+        let wrong, loss = Score.call answers.(action) ~obs in
         Tally.add arm.tally ~step:c.step
           (Array.concat
-             [
-               [| mean squared |];
-               squared;
-               [|
-                 float_of_int outside /. float_of_int n_actions;
-                 mean
-                   (Array.map
-                      (fun a -> Float.max 0.0 (Float.max (a -. 1.0) (-.a)))
-                      answers);
-                 (if (if p > 0.5 then 1 else 0) <> obs then 1.0 else 0.0);
-                 -.log (if obs = 1 then clipped else 1.0 -. clipped);
-               |];
-             ]);
+             [ [| d.mean |]; d.squared; [| d.outside; d.excess; wrong; loss |] ]);
         let l = reader arm c in
         Context.advance l ~action ~obs;
         Bank.learn arm.head ~context:features ~action
@@ -220,7 +202,7 @@ let () =
         (Record.exactly arm.head.lambda)
         (step_label arm)
         (Tally.last_half arm.tally "d")
-        (mean arm.settled_d))
+        (Score.mean arm.settled_d))
     arms;
   say "";
   say "One-step heads: the share of wrong calls beside what the settled weights give,";
@@ -306,7 +288,7 @@ let () =
            ("refused", Int (refused arm));
            ("d", Float (Tally.whole arm.tally "d"));
            ("d_last_half", Float (Tally.last_half arm.tally "d"));
-           ("d_settles", Float (mean arm.settled_d));
+           ("d_settles", Float (Score.mean arm.settled_d));
            ( "d_last_half_by_first_action",
              per_action "d"
                (Array.map (fun a -> Tally.last_half arm.tally ("d_" ^ a)) world.actions)

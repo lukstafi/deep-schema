@@ -36,7 +36,8 @@ def save_json(path, data):
 
 
 def run(world, seed, *options):
-    cmd = ["_build/default/bin/e1_items.exe", "--commit", args.commit,
+    cmd = ["dune", "exec", "--no-build", "bin/e1_items.exe", "--",
+           "--commit", args.commit,
            "--world", world, "--seed", str(seed), *options]
     return json.loads(subprocess.check_output(cmd))
 

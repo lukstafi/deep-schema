@@ -16,32 +16,22 @@ let gru ~actions ~host ~seed initial =
   let module G = Cell.Gru in
   let inputs = 2 * actions in
   let weights = ref (G.init ~seed ~inputs ~width:1) in
-  let state = ref (G.start !weights) and started = ref false and updates = ref 0 in
-  let value () = !state.h.(0) in
-  let advance ~action ~obs =
-    if !started && action = host then (
-      incr updates;
-      let a = Items.rate initial !updates in
-      let grad = G.gradient !state ~dh:[| value () -. float obs |] in
-      let step = Array.map2 (Array.map2 (fun p d -> p -. (a *. d))) in
-      weights :=
-        {
-          candidate = step !weights.candidate grad.candidate;
-          update = step !weights.update grad.update;
-          reset = step !weights.reset grad.reset;
-        });
-    state :=
-      G.step !weights !state (Context.one_hot inputs (Items.pair_index ~action ~obs));
-    started := true
+  let state = ref (G.start !weights) in
+  let fit ~alpha ~dh =
+    let grad = G.gradient !state ~dh in
+    let step = Items.descend alpha in
+    weights :=
+      {
+        candidate = step !weights.candidate grad.candidate;
+        update = step !weights.update grad.update;
+        reset = step !weights.reset grad.reset;
+      }
   in
-  {
-    Items.value;
-    advance;
-    updates = (fun () -> !updates);
-    parameters =
-      (fun () ->
-        Array.concat [ !weights.candidate.(0); !weights.update.(0); !weights.reset.(0) ]);
-  }
+  Items.learned ~host ~inputs ~initial ~fit
+    ~value:(fun () -> !state.h.(0))
+    ~step:(fun x -> state := G.step !weights !state x)
+    ~parameters:(fun () ->
+      Array.concat [ !weights.candidate.(0); !weights.update.(0); !weights.reset.(0) ])
 
 type arm = {
   name : string;
@@ -59,6 +49,12 @@ let () =
   let seed = ref 0 and flip = ref false and long = ref false and gru_step = ref 0. in
   Arg.parse
     [
+      ( "--print-path",
+        Arg.Unit
+          (fun () ->
+            print_endline Sys.executable_name;
+            exit 0),
+        "print the executable path for parallel runs" );
       ("--seed", Arg.Set_int seed, "stream seed");
       ("--flip", Arg.Set flip, "flip");
       ("--long", Arg.Set long, "supplied only");
@@ -306,7 +302,7 @@ let () =
       (fun a ->
         let x = a.read c in
         let ys = Array.init actions (fun action -> Bank.answer a.head x ~action) in
-        let item = Array.mapi (fun i v -> (v -. truth.(i)) ** 2.) (a.item ()) in
+        let item = Array.mapi (fun i v -> Score.squared v truth.(i)) (a.item ()) in
         (x, ys, item))
       arms
   in
@@ -316,30 +312,16 @@ let () =
     List.iter2
       (fun a (x, ys, item) ->
         if a.failed = None then (
-          let d = Array.map2 (fun y p -> (y -. p) ** 2.) ys c.exact in
-          let mean = Array.fold_left ( +. ) 0. d /. float actions in
-          if not (Float.is_finite mean && Array.for_all Float.is_finite item) then
+          let d = Score.actions ys ~truth:c.exact in
+          if not (Float.is_finite d.mean && Array.for_all Float.is_finite item) then
             a.failed <- Some step
           else
-            let y = ys.(action) in
-            let p = max 0.001 (min 0.999 y) in
-            let wrong = if y > 0.5 = (o.obs = 1) then 0. else 1. in
-            let outside =
-              Array.fold_left (fun n v -> if v < 0. || v > 1. then n + 1 else n) 0 ys
-            in
+            let wrong, loss = Score.call ys.(action) ~obs:o.obs in
             Tally.add a.wrong ~step [| wrong |];
             Tally.add a.tally ~step
               (Array.concat
                  [
-                   [|
-                     d.(host);
-                     mean;
-                     wrong;
-                     -.log (if o.obs = 1 then p else 1. -. p);
-                     float outside /. float actions;
-                   |];
-                   d;
-                   item;
+                   [| d.squared.(host); d.mean; wrong; loss; d.outside |]; d.squared; item;
                  ]);
             a.learn c x o;
             (* These heads terminate on every transition. No term reads a

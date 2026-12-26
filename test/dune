@@ -2,6 +2,7 @@
  (names
   test_worlds
   test_run
+  test_score
   test_bank
   test_cell
   test_speech

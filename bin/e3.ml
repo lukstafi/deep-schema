@@ -71,7 +71,7 @@ let regret truth scores =
    importance weight in the trace. Include the zero ratios. *)
 let spread (head : Bank.t) p left right =
   let ratio n a prob = if n = 0 then 0. else head.target.(a) /. prob in
-  let l = ratio left 2 p and r = ratio right 3 (1. -. p) in
+  let l = ratio left (pull_id Left) p and r = ratio right (pull_id Right) (1. -. p) in
   let avg a b = ((float left *. a) +. (float right *. b)) /. float (left + right) in
   let mu = avg l r in
   if left + right = 0 || mu = 0. then ""
@@ -88,8 +88,9 @@ let support_study log p source lambda =
         List.concat_map
           (fun (a, (exact, _)) ->
             let action = first_id a and context = mark h in
+            let index = target h policy a in
             let one (name, heads, goal) =
-              let head = heads.(target h policy a) in
+              let head = heads.(index) in
               let truth = Q.to_float (exact goal) in
               let t =
                 Tally.create ~columns:[| "D"; "outside" |] ~steps:episodes
@@ -98,8 +99,7 @@ let support_study log p source lambda =
               let predict () = Bank.answer head context ~action in
               let score step =
                 let y = predict () in
-                Tally.add t ~step
-                  [| (y -. truth) ** 2.; (if y < 0. || y > 1. then 1. else 0.) |]
+                Tally.add t ~step [| Score.squared y truth; Score.outside y |]
               in
               let save () =
                 let pairs =
@@ -113,7 +113,7 @@ let support_study log p source lambda =
                       | [ counts ] -> counts
                       | _ -> assert false)
                 in
-                let l = pairs.(2) and r = pairs.(3) in
+                let l = pairs.(pull_id Left) and r = pairs.(pull_id Right) in
                 let flag =
                   match support heads h policy a with
                   | Ok () -> "ok"
@@ -125,8 +125,8 @@ let support_study log p source lambda =
                   @ [
                       (if h.mark = Red then "red" else "blue");
                       actions.(action);
-                      (if policy = coin then "coin" else label policy);
-                      string_of_bool (target h policy a = target h informed a);
+                      (if index = coin_target then "coin" else label policy);
+                      string_of_bool (index = target h informed a);
                       name;
                       int (l + r);
                       int l;
