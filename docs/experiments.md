@@ -588,6 +588,8 @@ Carry 128 gives 78 and five and raises median T from 86,000 to
 88,000, still with 29 arrivals. At −0.1 the drop from 210 redundant
 items to 120 with Discard 512 is already present in the delayed
 control. Training during that wait gives no further net reduction.
+Carry 128 still gives 210 redundant items at −0.1, against 179 for
+Discard 128. Carry 512 gives 180 against 120 for Discard 512.
 
 **Use Carry 128 for the workshop residual test**, serial and
 parallel. At the reference share it removes all long redundant
@@ -598,6 +600,12 @@ handles gets 32,768 matches in expectation. At that rate there is
 room for about 64 frozen windows, 63 after one warm-up of 128,
 51 with repeated warm-ups of 128 or 32 with repeated warm-ups of
 512. Actual counts depend on sampling and check times.
+
+A warmed survivor starts counting evidence while it learns the
+new weight from zero at its decayed step. Discard excludes the
+first training matches of that adjustment. The comparison does
+not isolate the effect of the step count or test how slowly a
+long-lived workshop head will take up a new item.
 
 Only serial growth was measured here. In parallel, choose all
 winners before changing features, extend the surviving heads by one
@@ -736,12 +744,14 @@ pair of action and observation, 4N pairs in all. At 256 drawers that
 is 262,144 weights. Full matrices over the items would take 17
 million. Record parameter counts for every source, since they differ.
 
-Check for new items every 1,000 steps. In the serial variant create at
-most one, at the host with the best score. In the parallel variant
-create one at every host that passes. The residual test holds its own
-weights, one row per host over the history features. At 256 drawers
-that is about 1.8 million weights. Report this cost with the results,
-because it grows with the square of the world.
+Use [Carry 128](#how-much-of-creation-is-start-up) for the residual
+test in both variants. Check for new items every 1,000 steps.
+In the serial variant create at most one, at the host with the best
+score. In the parallel variant create one at every host that passes.
+The residual test holds its own weights, one row per host over the
+history features. At 256 drawers that is about 1.8 million weights.
+Report this cost with the results, because it grows with the square
+of the world.
 
 ### Q1 · Steps to the filter
 
