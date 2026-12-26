@@ -6,6 +6,8 @@
    every step against the exact answer, and beside each stands the D of the weights the
    head should settle at, computed from the kernel. For the two-step question on cells
    with λ = 0 and a step of 1/n, a paired arm drops the GQ correction from the update.
+   The settling series runs just those pairs and records which weight indices the
+   kernel identifies as reachable.
 
    This is an experiment and not a test. It is not part of dune runtest or of CI. *)
 
@@ -33,6 +35,7 @@ let () =
   and block = ref 10_000
   and alpha = ref 0.01
   and out = ref ""
+  and settling = ref false
   and commit = ref "" in
   Arg.parse
     [
@@ -43,6 +46,7 @@ let () =
       ("--seed", Arg.Set_int seed, "N  seed of the generator (default 1)");
       ("--block", Arg.Set_int block, "N  steps per recorded block (default 10000)");
       ("--alpha", Arg.Set_float alpha, "A  the constant step size (default 0.01)");
+      ("--settling", Arg.Set settling, " Run only the paired two-step 1/n heads");
       ("--out", Arg.Set_string out, "DIR  write manifest.json, blocks.csv and summary.txt");
       ("--commit", Arg.Set_string commit, "SHA  the commit of the code, for the manifest");
     ]
@@ -64,29 +68,28 @@ let () =
   end;
   let n_actions = World.n_actions world in
   let depth = 2 and exact_steps = 40 in
+  let two_step = Question.then_take world ~follow in
   let questions =
-    [
-      (Question.one_step world, true, [ 0.0 ]);
-      (Question.then_take world ~follow, false, [ 0.0; 0.5; 1.0 ]);
-    ]
+    if !settling then [ (two_step, false, [ 0.0 ]) ]
+    else
+      [ (Question.one_step world, true, [ 0.0 ]); (two_step, false, [ 0.0; 0.5; 1.0 ]) ]
   in
   (* One over the visit count gives a running mean for one-step heads on cells.
      Bootstrapping heads and heads with added features also try a step that decays
      more slowly. *)
   let decay = Bank.Decay { initial = 0.1; half_life = 1000.0 } in
   let contexts =
-    [
-      (Context.observation, true);
-      (Context.observation_and_action world, true);
-      (Context.observation_plus_action world, false);
-    ]
+    [ (Context.observation, true); (Context.observation_and_action world, true) ]
+    @ if !settling then [] else [ (Context.observation_plus_action world, false) ]
   in
   let updates ~cells ~one_step ~lambda =
-    (if cells then [ (Bank.Per_feature, true) ] else [])
-    @ (if cells && (not one_step) && lambda = 0.0 then [ (Bank.Per_feature, false) ]
-       else [])
-    @ (if cells && one_step then [] else [ (decay, true) ])
-    @ [ (Bank.Constant alpha, true) ]
+    if !settling then [ (Bank.Per_feature, true); (Bank.Per_feature, false) ]
+    else
+      (if cells then [ (Bank.Per_feature, true) ] else [])
+      @ (if cells && (not one_step) && lambda = 0.0 then [ (Bank.Per_feature, false) ]
+         else [])
+      @ (if cells && one_step then [] else [ (decay, true) ])
+      @ [ (Bank.Constant alpha, true) ]
   in
   let columns =
     Array.concat
@@ -269,6 +272,20 @@ let () =
                      @ key arm @ cells))))
           arms);
     let arm_json arm : Record.json =
+      let reachable_weights () =
+        let (Context.Context c) = arm.context in
+        let reached = Array.make c.dim false in
+        Exact.joint world c.observer ~steps:exact_steps
+        |> List.iter (fun (seen, mass) ->
+            if Array.exists (fun p -> Q.sign p > 0) mass then
+              Array.iteri
+                (fun i x -> if x <> 0.0 then reached.(i) <- true)
+                (c.features seen));
+        (* The behaviour tries every first action in each reachable cell. *)
+        List.init (n_actions * c.dim) Fun.id
+        |> List.filter (fun i -> reached.(i mod c.dim))
+        |> List.map (fun i -> Record.Int i)
+      in
       let per_action name values =
         Record.Object
           ( Array.to_list
@@ -305,6 +322,8 @@ let () =
              List (Array.to_list (Array.map (fun v -> Record.Float v) arm.head.gq.w)) );
          ]
         @ (if arm.head.correction then [] else [ ("correction", Record.Bool false) ])
+        @ (if !settling then [ ("reachable_weights", Record.List (reachable_weights ())) ]
+           else [])
         @
         match arm.settled_wrong with
         | Some settled ->
@@ -330,8 +349,9 @@ let () =
              String
                (Printf.sprintf
                   "dune exec bin/e1_given.exe -- --world %s --steps %d --seed %d --block \
-                   %d --alpha %s"
-                  world.name steps seed block (Record.exactly alpha)) );
+                   %d --alpha %s%s"
+                  world.name steps seed block (Record.exactly alpha)
+                  (if !settling then " --settling" else "")) );
          ]
         @ Run.manifest run
         @ [ ("arms", List (List.map arm_json arms)) ])

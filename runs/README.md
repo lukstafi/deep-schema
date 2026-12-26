@@ -11,6 +11,7 @@ continuous integration.
 |---|---|---|
 | [minimal-float-reset](minimal-float-reset/table-100-seeds.txt) | The [minimal run](../docs/experiments.md#minimal-run-to-schedule-first): tabular one-step heads on float/reset, 100,000 steps a seed | `sh runs/minimal-float-reset/regenerate.sh` |
 | [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, with paired two-step arms that omit the GQ correction, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
+| [e1-given/settling](e1-given/settling/table.txt) | [Settling with a visit-count step](../docs/experiments.md#settling-with-a-visit-count-step) on the paired two-step heads | `python3 runs/e1-given/settling.py run CACHE` |
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
@@ -144,6 +145,20 @@ For the two-step question on cells at λ = 0, `1/n (TD)` marks the
 paired head that uses the same visit-count step and stream as GQ, with
 the correction to the prediction weights disabled. The manifest marks
 that arm with `"correction": false`.
+
+For the paired per-action summary of an earlier run, pass its
+`seeds.csv` and `seed-1/manifest.json` to
+`python3 runs/e1-given/paired.py`.
+
+The [settling series](e1-given/settling/settings.json) uses Python 3.10
+or newer and two processes at nice 15. Run from a clean checkout and
+give `run` a dedicated scratch cache outside the checkout. Redirect
+stdout to a fresh records file. On the same commit and host, rerunning
+with that cache reuses each seed whose three lengths finished. The
+combined records have one JSON line per world and seed. Each line names
+the host and holds three manifests, including stream digests, the
+last-half block scores, and the endpoint weights and reachable indices.
+Use `python3 runs/e1-given/settling.py table RECORDS` to rebuild the table.
 
 E1 with one item keeps the same seeds. Its [development runs](e1-items/development.json)
 compare three cell steps before confirmation. In each world, `wrong.csv`

@@ -290,8 +290,7 @@ Four things follow.
   0.00311 with the previous action.
   [Flip table](../runs/e1-given/flip/table.txt) ·
   [Float/reset table](../runs/e1-given/float-reset/table.txt).
-  These runs leave the proposed n^-0.4 rate unchecked. For GQ on the
-  two-step questions here, use the step 0.1/(1 + n/1000).
+  For GQ on the two-step questions here, use the step 0.1/(1 + n/1000).
 - **λ = 1 costs variance.** With a constant step of 0.01 the head for
   "stay, then left" sits 0.0030 above its figure at λ = 1 and 0.0002
   above at λ = 0.
@@ -311,6 +310,23 @@ a refusal until that branch has enough pairs.
 [E3](#e3--the-drawer-game) tests decisions. Here blocks are
 10,000 steps, so these records do not give the curves in blocks of 100
 or the steps each source needs.
+
+### Settling with a visit-count step
+
+Use the two-step cell heads at λ = 0 on flip and float/reset.
+For each of 30 fresh seeds, run the corrected and uncorrected heads
+together at 10,000, 100,000 and 1,000,000 steps. The three lengths
+restart from the same seed, so each shorter stream is a prefix of the
+longer one. Each update uses one over the visit count for its cell.
+After the final update, take the Euclidean distance from the kernel's
+settled weights over the action-cell coordinates the world can reach.
+
+For each seed and each tenfold increase in steps, a drop in distance
+by a factor of 10^β gives a rate β. Report the medians and quartiles
+of those rates and of the rate across both decades. Use a single
+rate across the measured range when the two adjacent medians differ
+by at most 0.10. The per-action table also compares the two heads'
+absolute gaps from the kernel's last-half D within each seed.
 
 ### E1 with one item
 
