@@ -514,6 +514,53 @@ The previous action beats the learned sources to the reset threshold
 but misses the flip threshold every time. The all-host comparison
 changes the step schedule as well as the questions.
 
+#### E1 with bracketed cell steps
+
+Both cells chose the largest step in the first comparison. In a
+[new series](../runs/e1-cells/settings.json), try 14 initial steps
+from 0.03 to 3.6 on the same development seeds, 31 to 33. Keep
+the decay and the head fixed. Choose the lowest mean item D over
+the last 50,000 steps. As before, give flip and float/reset equal
+weight. Also make a second choice on float/reset alone. Flip keeps
+improving as the step grows, so the two choices can differ.
+
+Each row shows the steps on either side of the minimum and the
+[development means](../runs/e1-cells/development.txt) in the same order.
+
+| Cell | Worlds | Initial steps | Item D |
+|---|---|---|---|
+| Trace | Both | 0.45, **0.6**, 0.75 | 0.0017781, **0.0017066**, 0.0017279 |
+| GRU | Both | 1.05, **1.2**, 1.8 | 0.0011365, **0.0011245**, 0.0011521 |
+| Trace | Float/reset | 0.2, **0.3**, 0.375 | 0.0025247, **0.0024032**, 0.0024204 |
+| GRU | Float/reset | 0.75, **0.9**, 1.05 | 0.0018770, **0.0018553**, 0.0018683 |
+
+On [fresh seeds 39001 to 39030](../runs/e1-cells/table.txt), run
+all choices and the original step on the same 100,000 float/reset
+steps per seed. Supply each item from the start. Use T as above,
+with reset head D strictly below 0.004. Divide each median among
+arrivals by the graded median. For the spread, divide the two times
+on each seed where both arrived and give the middle half of those
+ratios. The two summaries can have different centres.
+
+| Source | Step | Arrivals | Median T | Ratio of medians | Paired ratios, middle half |
+|---|---|---|---|---|---|
+| Graded | 0.1 | 30 | 36,500 | 1.00 | 1.00–1.00 |
+| Trace | 0.3 | 28 | 83,000 | 2.27 | 1.41–3.55 |
+| Trace | 0.6 | 28 | 92,500 | 2.53 | 1.70–4.15 |
+| GRU | 0.3 | 28 | 83,000 | 2.27 | 1.55–3.27 |
+| GRU | 0.9 | 29 | 60,000 | 1.64 | 1.02–2.12 |
+| GRU | 1.2 | 27 | 69,000 | 1.89 | 1.01–2.43 |
+
+The graded item still arrives sooner by the median. The trace cell
+still takes more than twice as long. The GRU now takes less than
+twice as long under either choice. At 1.2 it misses on three seeds.
+On [39006](../runs/e1-cells/float-reset-39006.json) and
+[39011](../runs/e1-cells/float-reset-39011.json) its last-half reset
+head D is 0.02336 and 0.03227. Including every seed, that mean is
+0.004071 at 1.2 and 0.002391 at 0.9. The factor-of-two decision
+in [Q1](../RESEARCH.md#what-cannot-be-derived) still needs the
+workshop comparison at all three sizes.
+
 ## E2 · The workshop
 
 ### The world
