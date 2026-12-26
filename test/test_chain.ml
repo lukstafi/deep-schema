@@ -166,7 +166,70 @@ let frozen () =
       done)
     [ 0.; 0.5; 1. ]
 
+let online () =
+  let module D = Discovery in
+  let c = D.candidate ~actions:2 ~dim:2 [ 0; 1 ] in
+  let x = [| 1.; 0. |] and history = D.traces 2 in
+  let take step action obs = D.update c ~step ~x ~history ~previous:0 ~action ~obs in
+  take 0 0 0;
+  c.head.(0) <- 0.25;
+  take 1 1 1;
+  require "label uses saved guess" (near c.total 0.25 && near c.left 0.25 && c.updates = 1);
+  take 2 0 0;
+  take 3 0 0;
+  take 4 1 0;
+  require "overlap and mismatch" (c.updates = 2 && c.successes = 1);
+  let g = D.create ~policy:[| 0.5; 0.5 |] ~cap:1 ~threshold:0.1 in
+  let prepare (v : D.candidate) =
+    v.updates <- D.window;
+    v.total <- 1.;
+    v.successes <- D.window / 2
+  in
+  List.iter prepare g.candidates;
+  D.decide g 1000;
+  require "one winner on a tie"
+    (Array.length g.chain.rows = 1 && g.chain.rows.(0).path = [ 0 ]);
+  require "retire winner"
+    (List.for_all (fun (v : D.candidate) -> v.path <> [ 0 ]) g.candidates);
+  require "reset window"
+    (List.for_all (fun (v : D.candidate) -> v.updates = 0) g.candidates);
+  List.iter prepare g.candidates;
+  D.decide g 2000;
+  require "cap refusal" (g.refused = 3 && List.length g.events = 1);
+  require "relapse and strictness"
+    (D.arrival [| 0.; 0.5; 0. |] 0.5 = Some 3000 && D.arrival [| 0.; 1. |] 0.5 = None);
+  let counts = D.counts 1 in
+  D.count counts ~previous:0 ~action:1 ~obs:1;
+  D.count counts ~previous:1 ~action:1 ~obs:1;
+  D.count counts ~previous:1 ~action:0 ~obs:0;
+  D.count counts ~previous:0 ~action:1 ~obs:0;
+  require "one-step recency and refinement"
+    (counts.recent.n = 1 && D.local counts
+    && D.exhausted counts ~refine:true
+    && not (D.exhausted counts ~refine:false))
+
+let inert () =
+  let head dim =
+    Bank.create world (Question.one_step world) ~dim ~lambda:0.
+      ~rule:(Bank.Constant 0.005)
+      ~initial:(Array.init dim (fun i -> if i < 2 then 0.5 else 0.))
+      ()
+  in
+  let small = head 2 and big = head 5 in
+  List.iter
+    (fun action ->
+      let train h x =
+        Bank.learn h ~context:x ~action ~behaviour:0.5 ~obs:action ~next_context:x;
+        Bank.answer h x ~action
+      in
+      require "reserved slots inert"
+        (train small [| 1.; 0. |] = train big [| 1.; 0.; 0.; 0.; 0. |]))
+    [ 1; 0; 1; 1; 0 ]
+
 let () =
+  online ();
+  inert ();
+
   ranks ();
   rest ();
   traces ();
