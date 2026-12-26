@@ -42,10 +42,36 @@ def stat_text(rows, column, statistic=mean):
 
 
 def support_table(answers):
-    yield "p source lambda rows refused D_last outside_last"
+    yield "p source lambda rows refused D_last D_supported D_refused outside_last"
     for key, rows in groups(answers, "p", "source", "lambda"):
-        yield " ".join((*key, str(len(rows)), str(sum(r["missing"] != "ok" for r in rows)),
-                        stat_text(rows, "D_last"), stat_text(rows, "outside_last")))
+        supported = [r for r in rows if r["missing"] == "ok"]
+        refused = [r for r in rows if r["missing"] != "ok"]
+        yield " ".join((*key, str(len(rows)), str(len(refused)), stat_text(rows, "D_last"),
+                        stat_text(supported, "D_last"), stat_text(refused, "D_last"),
+                        stat_text(rows, "outside_last")))
+    yield ""
+
+
+def pair_table(answers):
+    # Each target has one successor per initial cell. A coin needs both pulls.
+    def pairs(r):
+        if r["continuation"] == "coin":
+            return min(int(r["left"]), int(r["right"]))
+        return int(r[r["continuation"]])
+
+    yield "Trained heads by required pairs (coin uses the smaller count), pooled over p."
+    yield "source lambda target pairs rows visits rho_defined rho_cv D_success D_count"
+    bands = [(0, 0), (1, 29), (30, 99), (100, 999), (1000, 10000)]
+    for key, rows in groups(answers, "source", "lambda", "continuation"):
+        for lo, hi in bands:
+            part = [r for r in rows if lo <= pairs(r) <= hi]
+            if not part:
+                continue
+            errors = [stat_text([r for r in part if r["goal"] == goal], "D_last")
+                      for goal in ("success", "count")]
+            defined = sum(bool(r["rho_cv"]) for r in part)
+            yield " ".join((*key, f"{lo}-{hi}", str(len(part)), stat_text(part, "visits"),
+                            str(defined), stat_text(part, "rho_cv"), *errors))
     yield ""
 
 
@@ -57,6 +83,7 @@ def table(data):
     fixed = [r for r in rows if r["continuation"] != "coin"]
     informed = [r for r in rows if r["informed"] == "true"]
     yield from support_table(fixed + informed)
+    yield from pair_table(rows)
     yield "Full library decisions. Mean regret among supported decisions only."
     yield "p source lambda cost supported regret"
     for key, rows in groups(data["coverage"], "p", "source", "lambda", "cost"):
