@@ -45,7 +45,7 @@ def csv_file(name, rows):
 
 def run(job):
     mode, seed, step = job
-    cmd = ["_build/default/bin/e1_chain.exe", "--seed", str(seed)]
+    cmd = ["dune", "exec", "--no-build", "bin/e1_chain.exe", "--", "--seed", str(seed)]
     if mode in ("flip", "long"):
         cmd.append("--" + mode)
     if step:
