@@ -1,10 +1,12 @@
 """Compare the printed E4 score tables with their saved manifest.
 
-Read exactly two contiguous pipe tables in the literal E4 section of
+Read exactly three contiguous pipe tables in the literal E4 section of
 docs/experiments.md. Require the named rows below, percentages to two
 places in the first table, integer mistakes/calls in the second and
-log losses to five places. Ignore prose, other sections and manifest
-fields outside the arm names, step counts and scores.
+log losses to five places. The third lists item counts and the signed
+all-held difference in the order below. Ignore prose, other sections
+and manifest fields outside the arm names, step counts, scores and
+growth accounting.
 """
 
 import json
@@ -18,6 +20,10 @@ HEADING = "## E4 · Speech frames\n"
 HEADER = "| Arm | Wrong (online) | Wrong (frozen) | Log loss (online) | Log loss (frozen) |"
 GROUP_HEADER = HEADER.replace("Arm", "Start and outcome")
 DIVIDER = "|---|---:|---:|---:|---:|"
+ITEMS = {
+    "Items from repeat": "items",
+    **{f"Stress {cap}": f"stress-{cap}" for cap in (1, 4, 16, 64, 120)},
+}
 ARMS = {
     "Repeat": "repeat",
     "Current sensors": "current",
@@ -25,6 +31,7 @@ ARMS = {
     "Add a trace cell": "trace",
     "Add a GRU": "gru",
     "Current sensors from repeat": "current-copy",
+    **ITEMS,
 }
 GROUPS = {
     f"{start}, {outcome}": (arm, outcome)
@@ -43,8 +50,8 @@ def printed_tables(document):
         raise SystemExit("E4 score table: expected one E4 heading   MISMATCH")
     section = sections[1].split("\n## ", 1)[0]
     tables = re.findall(r"(?m)^(?:\|[^\n]*\n)+", section)
-    if len(tables) != 2:
-        raise SystemExit("E4 score tables: expected two pipe tables   MISMATCH")
+    if len(tables) != 3:
+        raise SystemExit("E4 score tables: expected three pipe tables   MISMATCH")
     return tables
 
 
@@ -71,7 +78,7 @@ arms = {arm["arm"]: arm for arm in manifest["arms"]}
 if len(manifest["arms"]) != len(ARMS) or arms.keys() != set(ARMS.values()):
     raise SystemExit("E4 manifest: unexpected or duplicate arms   MISMATCH")
 
-overall, grouped = printed_tables(document)
+overall, grouped, growth = printed_tables(document)
 for arm, (wrong_train, wrong_test, loss_train, loss_test) in printed_rows(
         overall, HEADER, ARMS, PERCENT).items():
     scores = arms[ARMS[arm]]
@@ -107,5 +114,28 @@ for arm, result in arms.items():
         show(f"E4 {arm} {split} pooled loss",
              sum(g["calls"] * g["log_loss"] for g in groups) / calls,
              scores["log_loss"], tol=1e-10, ref="overall")
+
+lines = growth.splitlines()
+require("E4 growth header", len(lines) == 2 + len(ITEMS) and lines[:2] == [
+    "| Arm | Requests | Refused | Made | Kept | Useful | All held |",
+    "|---|---:|---:|---:|---:|---:|---:|",
+])
+for row, (name, key) in enumerate(ITEMS.items(), start=2):
+    g = arms[key]["growth"]
+    items = g["items"]
+    fields = ("requested", "refused", "made", "kept", "useful", "all_held_extra_mistakes")
+    counts = " | ".join(str(g[k]) for k in fields)
+    require(f"E4 {name} counts",
+            row < len(lines) and lines[row] == f"| {name} | {counts} |")
+    require(f"E4 {name} admissions",
+            g["requested"] == sum(c["requested"] for c in g["checks"])
+            and g["requested"] == g["made"] + g["refused"]
+            and g["made"] == sum(c["made"] for c in g["checks"])
+            == g["kept"] == len(items) <= g["cap"])
+    require(f"E4 {name} usefulness",
+            g["useful"] == sum(i["extra_mistakes"] > 0 for i in items))
+    require(f"E4 {name} updates",
+            g["item_updates"] == sum(i["updates"] for i in items)
+            and g["item_updates"] + g["residual_updates"] == 60 * arms[key]["updates"])
 
 finish()
