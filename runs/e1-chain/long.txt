@@ -1,0 +1,12 @@
+30 seeds. Last-half D. SE across seeds. Item is the raw first prediction.
+T in steps, count and quartiles among arrivals. — means unavailable.
+source                       n    host D       SE      mean D     item D    SE(item)   T(host)                 T(mean)
+given/1/0/decay             30 0.00127006   1.8e-06 0.00063514 0.00125043   1.6e-06   final 50k item D: 0.00123686
+given/4/0/decay             30 0.00126476   1.7e-06 0.00063305 0.00125251   1.6e-06   below 0.0012: 0   final 50k item D: 0.00123715
+given/4/0.5/decay           30 0.00158625   1.6e-05 0.00079708 0.00151849   1.3e-05   below 0.0012: 0   final 50k item D: 0.00148929
+given/4/1/decay failures (seed, step) [(12, 331)]
+given/4/1/decay             29 0.00102546   2.1e-05 0.00051373 0.00093750     2e-05   below 0.0012: 29   final 50k item D: 0.00087348
+given/1/0/fixed             30 0.00178742   4.5e-06 0.00089433 0.00177502   4.7e-06   final 50k item D: 0.00177802
+given/4/0/fixed             30 0.00180008   3.5e-06 0.00094562 0.00185284   4.5e-06   below 0.0012: 0   final 50k item D: 0.00183081
+given/4/0.5/fixed           30 0.00159345   7.2e-06 0.00088394 0.00164762   8.3e-06   below 0.0012: 0   final 50k item D: 0.00156808
+given/4/1/fixed             30 0.00167196   1.2e-05 0.00089132 0.00164444   8.1e-06   below 0.0012: 0   final 50k item D: 0.00163833

@@ -1,0 +1,7 @@
+{
+  "commit": "91e1bca5bbaf92e1c7ee898870e3e53206094f6a",
+  "python": "3.14.4",
+  "command": "python3 runs/e1-chain/table.py <commit> --confirm",
+  "digest": "MD5 of one byte per step, 2*reset + observation",
+  "peak": "worker process high water RSS, KiB on Linux"
+}
