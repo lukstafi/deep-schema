@@ -19,6 +19,7 @@ Run: python3 reference/pilot_chain.py          (about fifteen seconds)
 """
 
 import argparse
+import hashlib
 import random
 
 
@@ -35,9 +36,11 @@ def exact_answers(count):
     return out
 
 
-def run(n, steps, alpha, seed=0, blocks=5):
+def run(n, steps, alpha, seed=0, blocks=5, stats=None):
     """Block means of D for a chain of n. Features after a reset are
     (1, 0, 0..0); after a float they are (0, 1, y[1..n])."""
+    stream = bytearray()
+    resets = 0
     rng = random.Random(seed)
     p = exact_answers(60)
     state, k = 4, None               # k: floats since the last reset
@@ -58,6 +61,9 @@ def run(n, steps, alpha, seed=0, blocks=5):
             state = max(state - 1, 0) if left else min(state + 1, 4)
             if k is not None:
                 k += 1
+        if stats is not None:
+            stream.append(2 * int(reset) + o)
+            resets += reset
         x_next = [1.0, 0.0] + [0.0] * n if reset else [0.0, 1.0] + y
         y_next = [sum(w * v for w, v in zip(row, x_next)) for row in W]
         if reset:
@@ -73,21 +79,25 @@ def run(n, steps, alpha, seed=0, blocks=5):
         if (t + 1) % (steps // blocks) == 0:
             out.append(acc / cnt)
             acc, cnt = 0.0, 0
+    if stats is not None:
+        stats.update(stream_digest_md5=hashlib.md5(stream).hexdigest(),
+                     parameters=n * (n + 2), updates=resets + (n - 1) * (steps - resets))
     return out
 
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--quick", action="store_true",
-                    help="a tenth of the steps")
-args = parser.parse_args()
-scale = 10 if args.quick else 1
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--quick", action="store_true",
+                        help="a tenth of the steps")
+    args = parser.parse_args()
+    scale = 10 if args.quick else 1
 
-print("D on the reset question, block means. For comparison: 0.0739 for")
-print("a constant answer, 0.0021 reading the previous action, 0.0012 for")
-print("the best single item, zero for an exact chain of four.")
-for n, alpha, steps in ((1, 0.05, 300_000), (4, 0.05, 300_000),
-                        (1, 0.005, 1_500_000), (2, 0.005, 1_500_000),
-                        (4, 0.005, 1_500_000), (4, 0.02, 1_500_000)):
-    blocks = run(n, steps // scale, alpha)
-    print(f"  chain {n}, step size {alpha}, {steps // scale} steps: "
-          + " ".join(f"{v:.5f}" for v in blocks), flush=True)
+    print("D on the reset question, block means. For comparison: 0.0739 for")
+    print("a constant answer, 0.0021 reading the previous action, 0.0012 for")
+    print("the best single item, zero for an exact chain of four.")
+    for n, alpha, steps in ((1, 0.05, 300_000), (4, 0.05, 300_000),
+                            (1, 0.005, 1_500_000), (2, 0.005, 1_500_000),
+                            (4, 0.005, 1_500_000), (4, 0.02, 1_500_000)):
+        blocks = run(n, steps // scale, alpha)
+        print(f"  chain {n}, step size {alpha}, {steps // scale} steps: "
+              + " ".join(f"{v:.5f}" for v in blocks), flush=True)

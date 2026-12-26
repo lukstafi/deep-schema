@@ -132,6 +132,19 @@ float_reset.settling.observation.mean.0.pinned = 0.024695646
 float_reset.settling.previous_action.mean.0 = 0.00311
 float_reset.settling.previous_action.mean.0.pinned = 0.003112184
 
+float_reset.rest.offset = 0.352
+float_reset.rest.offset.pinned = 0.352047675920
+float_reset.rest.slope = 0.153
+float_reset.rest.slope.pinned = 0.153085200867
+float_reset.rest.d = 0.001224
+float_reset.rest.d.pinned = 0.001223575252
+float_reset.ideal_share.2 = 0.00958
+float_reset.ideal_share.2.pinned = 0.009577250635
+float_reset.ideal_share.3 = 0.000322
+float_reset.ideal_share.3.pinned = 0.000321660423
+float_reset.ideal_share.4 = 0.000009
+float_reset.ideal_share.4.pinned = 0.000008984301
+
 # E0 items 5 and 7, workshop at 16 unless a size follows.
 # Shares are printed for observation heads. Pins are for constant answers.
 workshop.convention.reliability = 0.50

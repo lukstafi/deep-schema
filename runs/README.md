@@ -12,6 +12,7 @@ continuous integration.
 | [minimal-float-reset](minimal-float-reset/table-100-seeds.txt) | The [minimal run](../docs/experiments.md#minimal-run-to-schedule-first): tabular one-step heads on float/reset, 100,000 steps a seed | `sh runs/minimal-float-reset/regenerate.sh` |
 | [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
+| [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with five arms | `sh runs/e4/regenerate.sh` |
 
 ## Speech frames
@@ -81,7 +82,35 @@ Here `summary.txt` gives only the measured D of each head.
 For the two baselines, `table.txt` and the manifest also give
 the one-step D from the kernel by first action.
 
-All experiments use [lib/tally.ml](../lib/tally.ml) for the
+E1 with chains keeps the [settings](e1-chain/settings.json) and
+[development scores](e1-chain/development.json) beside three sets of
+records. The two short runs use E1 streams. The long run extends
+float/reset to 1,500,000 steps for the supplied questions alone.
+Each manifest lists the command per seed. Direct updates set the
+decay clock. Inherited updates count additional trace contributions.
+The parameter count includes auxiliary weights. Reserved counts give
+the capacity including inactive slots. The test counts refer to
+the current candidates and all completed matches across restarts.
+
+The seeds files give last-half scores and the step of any failure.
+An empty T means the run never arrived or failed. The blocks files
+number blocks from one, with 1,000 steps each or 50,000 in the long
+run. They keep host and mean D and the first item's D where scored,
+plus every metric on seed 1. Wrong calls are averaged across seeds
+in blocks of 100 and left blank where a score is missing. The verdict
+files give first firing steps, with blanks for silence. Each event
+records a new item. Support and successes refer to the rolling window,
+matches to all examples since the candidate started. Requests count
+passing candidates at each check including ties and repeated requests
+at the cap. The fr and fffr columns apply only to float/reset.
+
+The [Python pilot](e1-chain/pilot.txt) starts in the reset state.
+Its [30-seed runs](e1-chain/pilot.csv) score the first item from
+the first reset on. They use the original Python generator. The
+[manifest](e1-chain/pilot-manifest.json) gives its digest convention.
+The E1 chain records were made on minix-amd-linux.
+
+The OCaml experiments use [lib/tally.ml](../lib/tally.ml) for the
 windows and [lib/record.ml](../lib/record.ml) for the files. Only
 the small worlds use [lib/run.ml](../lib/run.ml) for the loop.
 

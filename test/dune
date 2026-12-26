@@ -7,6 +7,7 @@
   test_speech
   test_drawer
   test_items
+  test_chain
   test_workshop)
  (libraries deep_schema zarith)
  (deps

@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "development_seeds": [31, 32, 33],
+  "confirmation_seeds": "1 through 30",
+  "steps": 100000,
+  "supplied_and_pilot_long_steps": 1500000,
+  "pilot": [[1, 0.005], [4, 0.005], [4, 0.02]],
+  "supplied": "r or r,fr,ffr,fffr. lambda 0, 0.5, 1 (only 0 on r alone). Fixed 0.005 and 0.1/(1+n/1000) per row, n counts first-action matches starting at 1",
+  "head": "0.1/(1+n/1000) per transition, initial answer 0.5, one-step GQ",
+  "scalar_items": "E1 one-item settings. Train the width-one GRU on the same host loss as the trace cell, horizon 8",
+  "gru_step": 0.3,
+  "growth": "one winner every 1000 steps. Slots 12 or 1, depth 5, lambda 0, step 0.005 for both graded rows and head",
+  "shares": [0.1, 0.03, 0.01, 0.003, 0.001, 0.0003, 0.00001, 0, -0.1],
+  "test": "last 512 completed matches, head and residual steps 0.1/(1+n/1000)/max(1,squared feature norm), restart after creation",
+  "history": "last bit, min(age/16,1), previous action, action and pair averages with retention 0.5 and 0.9",
+  "arrival": "end of first 1000-step block in strictly passing suffix, reset <0.004, left <0.01",
+  "budget": "Development seed 31 took about 15 CPU seconds for the two short streams and 16 for the long one. Allow 1000 CPU seconds plus pilot replication, five workers."
+}
