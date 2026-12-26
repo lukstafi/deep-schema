@@ -6,7 +6,8 @@
   test_cell
   test_speech
   test_drawer
-  test_items)
+  test_items
+  test_chain)
  (libraries deep_schema zarith)
  (deps
   (file ../reference/expected.txt)))
