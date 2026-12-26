@@ -323,7 +323,9 @@ fixed, as after a float, an item's own next value is a linear function
 of what the heads already read. A question about that value leaves no
 residual however poor the item is.
 
-On float/reset the exact filter needs a chain of four. After the
+On float/reset the graded recursion needs a chain of four for the
+exact filter. [E0](docs/experiments.md#e0--numbers-to-reproduce-first)
+shows how two sigmoid predictions can come close. After the
 first item, history explains about 1% of the error on the longer
 question "float, then reset", so the reference threshold stops at
 one. Whether a longer chain is ever worth its items
