@@ -1,0 +1,1 @@
+{"command":["_build/default/bin/e2.exe","--generate","16","4","20031","262144"],"commit":"78998dfbe0f26b79f18428f477f5bcd6f1d17683","code":"5e473d61118acc88d63f79c55379a4c63578a26a38b182a2cb23e2bdd71113ac","sha256":"dd379d51d3ee07480d34d5b0c275c12c799791abee22d433af50d853ef9d3b33","processor_seconds":0.022830000000001016,"machine":"arm64","system":"Darwin","precision":"float64"}
