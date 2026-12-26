@@ -26,7 +26,8 @@ results are for comparison only. A mismatch on a test points to a bug
 in the world, the filter or this page. The scripts in
 [reference/](../reference/README.md) compute the test values from
 their definitions and compare them with the numbers printed here.
-For items 1, 3 and 4 the OCaml code does the same under `dune runtest`.
+The OCaml tests check items 1, 3 and 4 and the two benchmark rows
+of item 7 under `dune runtest`.
 
 1. **One update.** For a scalar terminal step let x=1, θ=0.2, w=0.1,
    old trace zero, c=1, α=0.1 and α_w=0.2. Then δ=0.8, the new θ is
@@ -251,6 +252,41 @@ behaviour that never resets. The questions of the
 [drawer game](#e3--the-drawer-game) wait for that world. Blocks are
 10,000 steps, so these records do not give the curves in blocks of 100
 or the steps each source needs.
+
+### E1 with one item
+
+Use one item for “left, see 1” on flip and “reset, see 1” on
+float/reset. Where a creation test stays silent, read the observation
+alone. Where it fires, add the item. The observation-zero refinement
+on float/reset applies only to the exhausted-context test. Give each
+rule the same unrefined question to maintain.
+
+- Duration starts off. A success turns it on and restarts the timer.
+  A failure turns it off. Measure each completed period from the first
+  success in a run to the next failure. Switch off when the steps
+  since the latest success reach the mean period, one step at first.
+- Predicted starts off. A host activation sets the bit to its outcome.
+  Count these outcomes by the action immediately before the activation.
+  After 30 examples an action with at least 90% successes sets the bit
+  on and one with at most 10% sets it off. Otherwise hold it.
+- Graded starts at 0.5. Each action and observation pair has an
+  offset starting at 0.5 and a slope starting at zero.
+- The trace cell starts at zero. It has one channel and one input
+  indicator per action and observation pair.
+
+At a host activation, fit the graded prediction or the cell output
+to the observed bit. Then advance with the updated weights. The bank
+reads the same item for both questions and both λ values. Use
+0.1/(1 + n/1000) for the bank and graded item, counting updates
+from one. For the cell use 0.3/(1 + n/1000). On development seeds
+31 to 33 the mean last-half D of the item across both worlds was
+0.02821, 0.00593 and 0.00209 for initial steps 0.03, 0.1 and 0.3
+([development runs](../runs/e1-items/development.json)).
+
+Keep the E1 stream length and seeds 1 to 30. Score all actions at each
+step. Save means in blocks of 10,000 and the share of wrong calls in
+blocks of 100. The one-step trace inherits nothing and the correction
+is zero, so one run of that head gives both λ rows.
 
 ## E2 · The workshop
 

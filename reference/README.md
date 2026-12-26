@@ -44,7 +44,8 @@ dune runtest
 ```
 
 So far that covers the single update, flip and float/reset: E0 items
-1, 3 and 4. The two derivations share no code. The scripts here use
+1, 3 and 4. [The item tests](../test/test_items.ml) also check the two
+benchmark rows of item 7. The two derivations share no code. The scripts here use
 what is known about each world, such as the count of floats since the
 last reset. The OCaml tests use only the world's kernel: they solve for
 the stationary distribution and enumerate what an observer can have
@@ -56,7 +57,7 @@ head settles at give D and the share of wrong calls in floating point,
 and those must agree with the exact fractions.
 
 [expected.txt](expected.txt) holds the documented values for those
-three items, and both sides read it. A fraction or an integer there must be
+items, and both sides read it. A fraction or an integer there must be
 matched within 1e-12, and a decimal to half a unit in its last printed
 place plus 1e-12. The scripts for what has no OCaml counterpart yet
 still carry their documented values in their own text.

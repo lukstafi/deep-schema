@@ -21,7 +21,7 @@ type reader = {
   item : Items.item option;
   initial : float option;
   item_d : Tally.t;
-  heads : (Bank.t * Tally.t) list;
+  heads : (bool * Bank.t * Tally.t) list;
   wrong : Tally.t;
   limit : float array option;
 }
@@ -62,17 +62,20 @@ let () =
   let columns = Array.concat [ [| "d" |]; ds; [| "outside"; "excess" |] ] in
   let tally columns = Tally.create ~steps ~block ~columns in
   let reader ?item ?limit name (source : Source.t) =
-    let head q lambda columns =
-      ( Bank.create world q ~dim:source.dim ~lambda ~rule ~initial:(source.constant 0.5) (),
+    let head ~single lambda columns =
+      let q = if single then one else follow in
+      ( single,
+        Bank.create world q ~dim:source.dim ~lambda ~rule ~initial:(source.constant 0.5)
+          (),
         tally columns )
     in
     let heads =
       if develop then []
       else
         [
-          head one 0. (Array.append columns [| "wrong"; "log_loss" |]);
-          head follow 0. columns;
-          head follow 1. columns;
+          head ~single:true 0. (Array.append columns [| "wrong"; "log_loss" |]);
+          head ~single:false 0. columns;
+          head ~single:false 1. columns;
         ]
     in
     {
@@ -123,7 +126,7 @@ let () =
         let x = r.source.read () in
         let answers =
           List.map
-            (fun (h, _) -> Array.init actions (fun action -> Bank.answer h x ~action))
+            (fun (_, h, _) -> Array.init actions (fun action -> Bank.answer h x ~action))
             r.heads
         in
         (x, answers))
@@ -146,8 +149,7 @@ let () =
         r.source.advance ~action ~obs;
         let next_context = r.source.read () in
         List.iter2
-          (fun ((h : Bank.t), t) ys ->
-            let single = h.question == one in
+          (fun (single, (h : Bank.t), t) ys ->
             let truth = if single then c.exact else later in
             let squared = Array.map2 (fun y p -> (y -. p) ** 2.) ys truth in
             let mean xs = Array.fold_left ( +. ) 0. xs /. float actions in
@@ -177,7 +179,7 @@ let () =
   let metrics (t : Tally.t) f =
     Object (Array.to_list (Array.map (fun key -> (key, Float (f t key))) t.columns))
   in
-  let arm ((h : Bank.t), t) =
+  let arm (single, (h : Bank.t), t) =
     let refused =
       Array.init actions (fun action ->
           match Bank.support h ~action ~at_least:30 with Ok () -> 0 | Error _ -> 1)
@@ -185,8 +187,7 @@ let () =
     Object
       [
         ("question", String h.question.name);
-        ( "lambda",
-          if h.question == one then floats [| 0.; 1. |] else floats [| h.lambda |] );
+        ("lambda", if single then floats [| 0.; 1. |] else floats [| h.lambda |]);
         ("step", String (Bank.rule_name h.rule));
         ("parameters", Int (2 * Array.length h.gq.theta));
         ("updates", Int h.updates);
