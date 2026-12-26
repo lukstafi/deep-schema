@@ -70,9 +70,9 @@ paired head that uses the same visit-count step and stream as GQ, with
 the correction to the prediction weights disabled. The manifest marks
 that arm with `"correction": false`.
 
-The code that writes these records is shared by the small worlds:
-[lib/run.ml](../lib/run.ml) for the loop, [lib/tally.ml](../lib/tally.ml)
-for the windows and [lib/record.ml](../lib/record.ml) for the files.
+All experiments use [lib/tally.ml](../lib/tally.ml) for the
+windows and [lib/record.ml](../lib/record.ml) for the files. Only
+the small worlds use [lib/run.ml](../lib/run.ml) for the loop.
 
 A rerun reproduces every figure except the three that measure the
 machine: processor time, steps per second and peak heap. The manifest

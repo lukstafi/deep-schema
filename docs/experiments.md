@@ -461,19 +461,32 @@ our five arms on training. Their bin edges are unknown. We treat the
 tables as **not comparable**. We reproduced neither the baseline nor
 the lower figures, and the step to 1.2% remains unexplained.
 
-| Wrong next value | Learning | Frozen |
-|---|---:|---:|
-| Repeat | 26.75% | 26.78% |
-| Current sensors | 29.59% | 30.37% |
-| Add sensor pairs | 29.51% | 27.87% |
-| Add a trace cell | 29.62% | 30.43% |
-| Add a GRU | 29.62% | 30.39% |
+Each wrong call counts once per sensor. Binary log loss scores each
+of the five possible values separately. It penalises a confident
+mistake more heavily. Both measures are better when lower.
 
-Repeating won on both splits. Pairs helped most on test among the
-learned arms. Neither cell beat the current sensors alone. This is
-one exploratory run at fixed settings. The item source under the
-residual test is still to run. Whether items can stay switched on
-at this size remains open.
+| Arm | Wrong (online) | Wrong (frozen) | Log loss (online) | Log loss (frozen) |
+|---|---:|---:|---:|---:|
+| Repeat | 26.75% | 26.78% | 0.73992 | 0.74082 |
+| Current sensors | 29.59% | 30.37% | 0.29408 | 0.31056 |
+| Add sensor pairs | 29.51% | 27.87% | 0.28947 | 0.28381 |
+| Add a trace cell | 29.62% | 30.43% | 0.29374 | 0.31035 |
+| Add a GRU | 29.62% | 30.39% | 0.29376 | 0.31029 |
+
+Repeating made the fewest wrong calls on both splits. It also had
+the highest log loss. It gives only zeros and ones, so the penalty
+for each mistake depends on the clip at 0.001 and 0.999. Pairs led
+the learned arms on both measures. The cells barely changed either
+score. Both lowered log loss slightly compared with current sensors
+alone. In 48,048 training calls the trace cell made 13 more mistakes
+and the GRU made 15 more.
+
+The current sensors suffice to repeat exactly. Each head can copy
+its own indicator with weight one and set all other weights to zero.
+The gap shows what the heads learned in one pass with untuned step
+sizes. This exploratory run leaves the value of memory on speech
+open. We still have to test whether items created by the residual
+test can stay switched on at this size.
 
 Fit five bins per sensor on all frames of the 270 training utterances.
 The four [upper edges](../runs/e4/edges.csv) are the sorted values at
@@ -500,8 +513,7 @@ active pairs do not inflate the step. Use 0.01 for the cell.
 
 Speech has no exact filter here, so there is no D. The
 [manifest](../runs/e4/manifest.json) gives the share of answers
-outside the unit interval and the clipped binary log loss per
-indicator. The error percentages above count one call per sensor.
+outside the unit interval alongside the scores above.
 
 ## Minimal run to schedule first
 
