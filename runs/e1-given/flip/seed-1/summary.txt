@@ -6,6 +6,7 @@ head reads                               question             λ   step         
 current observation                      see 1                0    1/n              0.16669   0.16667
 current observation                      see 1                0    0.01             0.16735   0.16667
 current observation                      then l, see 1        0    1/n              0.24874   0.25000
+current observation                      then l, see 1        0    1/n (TD)         0.24743   0.25000
 current observation                      then l, see 1        0    0.1/(1+n/1e+03)   0.25196   0.25000
 current observation                      then l, see 1        0    0.01             0.25285   0.25000
 current observation                      then l, see 1        0.5  1/n              0.18740   0.18750
@@ -17,6 +18,7 @@ current observation                      then l, see 1        1    0.01         
 observation and previous action, cells   see 1                0    1/n              0.05567   0.05556
 observation and previous action, cells   see 1                0    0.01             0.05591   0.05556
 observation and previous action, cells   then l, see 1        0    1/n              0.11409   0.11111
+observation and previous action, cells   then l, see 1        0    1/n (TD)         0.11127   0.11111
 observation and previous action, cells   then l, see 1        0    0.1/(1+n/1e+03)   0.11115   0.11111
 observation and previous action, cells   then l, see 1        0    0.01             0.11120   0.11111
 observation and previous action, cells   then l, see 1        0.5  1/n              0.06928   0.06944
@@ -44,5 +46,5 @@ observation and previous action, cells   0.01              0.1107    0.1111    0
 observation and previous action, added   0.1/(1+n/1e+03)    0.1104    0.1111    0.1559
 observation and previous action, added   0.01              0.1109    0.1111    0.1582
 
-0 of 90 answers refused for want of support; 35469 steps per second of processor
-time, 1702 KiB peak heap, stream digest 9178bcb60d614a80912fd2923036174a
+0 of 96 answers refused for want of support; 36126 steps per second of processor
+time, 1670 KiB peak heap, stream digest 9178bcb60d614a80912fd2923036174a
