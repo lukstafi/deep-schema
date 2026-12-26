@@ -110,6 +110,7 @@ let traces () =
       take 0 0;
       take 1 1;
       let slope () = t.rows.(1).models.(3).theta.(1) in
+      require "inherited count" (t.inherited = if lambda = 0. then 0 else 1);
       require "ratio and saved input"
         (near (slope ()) (0.1 *. 0.5 *. 0.5 *. lambda *. 2.));
       let u = given lambda 3 in

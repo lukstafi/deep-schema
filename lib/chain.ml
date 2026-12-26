@@ -48,6 +48,7 @@ type t = {
   values : float array;
   mutable previous : input option;
   mutable traces : trace list;
+  mutable inherited : int;
 }
 
 let create ~policy ~capacity ~lambda ~step =
@@ -59,6 +60,7 @@ let create ~policy ~capacity ~lambda ~step =
     values = Array.make capacity 0.;
     previous = None;
     traces = [];
+    inherited = 0;
   }
 
 let add t path =
@@ -125,6 +127,7 @@ let advance t ~action ~obs =
         (fun tr ->
           let suffix = t.rows.(tr.next) in
           if List.hd suffix.path = action then (
+            t.inherited <- t.inherited + 1;
             let weight = tr.weight *. t.lambda /. t.policy.(action) in
             let r = tr.origin in
             let theta = r.models.(tr.input.pair).theta in

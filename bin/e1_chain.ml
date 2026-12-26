@@ -194,6 +194,7 @@ let () =
     let n = Array.length t.rows and cap = Array.length t.values in
     [
       ("parameters", Int (4 * actions * n * (n + 1)));
+      ("inherited_updates", Int t.inherited);
       ("reserved_parameters", Int (4 * actions * cap * (cap + 1)));
       ("updates", Int (Array.fold_left (fun u (r : Chain.row) -> u + r.updates) 0 t.rows));
     ]
@@ -209,7 +210,8 @@ let () =
       let evidence (v : D.candidate) =
         [
           ("path", String (path v.path));
-          ("support", Int v.updates);
+          ("support", Int (min D.window v.updates));
+          ("matches", Int v.updates);
           ("share", Float (D.share v));
           ("successes", Int v.successes);
         ]
