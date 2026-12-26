@@ -86,10 +86,12 @@ transition. Its ratio determines how much of the old trace survives.
 The trace cell keeps its state and both matrices of sensitivities.
 At fixed weights the check differentiates an unroll of 16 steps,
 selecting the loss at each step in turn. Two further streams check
-64 steps each. One multiplies a gate input by 40. Each sensitivity
-row there must agree within 10⁻⁹ times its largest absolute reference
-entry. A separate check multiplies the small terms by exp(40) before
-comparing them to one in magnitude. This catches a gate or a carry
+64 steps each. One multiplies a gate input by 40. The candidate stays
+moderate, so this check makes no claim about its sensitivity when
+tanh saturates. On that stream each sensitivity row must agree within
+10⁻⁹ times its largest absolute reference entry. A separate check
+multiplies the small terms by exp(40) before comparing them to one
+in magnitude. This catches a gate or a carry
 that has rounded to zero. The usual bound is 10⁻¹² absolute plus
 10⁻¹² relative. The hand checks retain their own bounds.
 
@@ -310,7 +312,7 @@ Compare longer trajectories statistically after one-step agreement.
 
 ## First files and tests
 
-| Path to create | Responsibility | First executable check |
+| Path | Responsibility | First executable check |
 |---|---|---|
 | `lib/flip.ml`, `lib/float_reset.ml`, `lib/workshop.ml`, `lib/drawer.ml` | Pure typed generators, each with its exact filter or solver | Same seed gives identical tape. Every number in [E0](experiments.md#e0--numbers-to-reproduce-first). |
 | `lib/gq.ml`, `lib/bank.ml` | Float64 GQ(λ) heads and scoring against the filter | Items 1 and 2 of E0, terminal and zero-ratio cases, refusal without support |
@@ -319,8 +321,10 @@ Compare longer trajectories statistically after one-step agreement.
 | [compiled/model.ml](../compiled/model.ml), [compiled/step.ml](../compiled/step.ml) | OCANNL graph and compiled execution | Item 1 of E0, two-step gradients, parity with the reference over 64 steps |
 | `bin/run.ml`, `bin/analyze.ml` | Manifest-driven execution and analysis | A tiny run emits raw records and an independently recomputable summary. |
 
-Keep pure tests independent of accelerator availability. The intended entry
-point is `dune runtest` once these files exist. Save a result under
+Run the pure tests with `dune runtest`. The [CPU parity check](#cpu-parity-check)
+uses `dune build --profile parity @parity` with the OCANNL prefix.
+
+Save a result under
 `runs/<manifest-digest>/` with the manifest, input hashes, revision and
 working-tree status for both projects, device and software versions,
 precision, RNG states, compile options, checkpoints, event log and metrics.

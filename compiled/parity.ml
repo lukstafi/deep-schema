@@ -280,6 +280,8 @@ let trace ctx =
   load incoming;
   let a = run xs.(0) in
   state "after load" (Trace.step w expected xs.(0)) a;
+  (* Another routine uses this context while the online cell skips a step. *)
+  ignore (unroll 0);
   let b = read () in
   if
     not
