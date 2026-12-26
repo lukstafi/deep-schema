@@ -1,5 +1,5 @@
 {
-  "commit": "d4de5f2cd3def39058efaba983282ad9615aa5e4",
+  "commit": "08d3426682c330891ea0d8adbca2c2b1078ace96",
   "command": "opam exec -- sh runs/e3/regenerate.sh development",
   "workshops": "one fair convention per seed, fair marks, no delay",
   "episodes_per_tape": 10000,
@@ -35,22 +35,22 @@
     {
       "seed": "31",
       "ocaml": "5.5.1",
-      "processor_seconds": "5.735564",
-      "steps_per_second": "17435.077",
+      "processor_seconds": "5.537889",
+      "steps_per_second": "18057.4222",
       "peak_heap_bytes": "9525368"
     },
     {
       "seed": "32",
       "ocaml": "5.5.1",
-      "processor_seconds": "5.733514",
-      "steps_per_second": "17441.3109",
+      "processor_seconds": "5.714056",
+      "steps_per_second": "17500.7035",
       "peak_heap_bytes": "9590904"
     },
     {
       "seed": "33",
       "ocaml": "5.5.1",
-      "processor_seconds": "5.821996",
-      "steps_per_second": "17176.2399",
+      "processor_seconds": "5.704043",
+      "steps_per_second": "17531.4246",
       "peak_heap_bytes": "9590904"
     }
   ]
