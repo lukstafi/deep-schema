@@ -14,7 +14,15 @@ let conditioning () =
     let history =
       List.find (fun (h, _) -> h.mark = mark) (histories fair convention) |> fst
     in
-    correct convention mark = handle
+    let answers p = forecasts (branches fair convention history (policy p Informed)) in
+    let expected p =
+      [
+        ({ p_success = Q.one; count = Q.one }, p);
+        ({ p_success = half; count = Q.zero }, Q.sub Q.one p);
+      ]
+    in
+    List.for_all (fun p -> answers p = expected p) [ Q.zero; half; Q.one ]
+    && correct convention mark = handle
     && pulls history informed Inspect = [ (handle, Q.one) ]
     && pulls history informed Skip = [ (Left, half); (Right, half) ]
     && pulls history remember Skip = [ (handle, Q.one) ]
@@ -82,26 +90,39 @@ let selection () =
   require "a tie is not a strict reversal"
     (not (reversal fair library Before_mark half high));
   let every boundary test = List.for_all test (decisions fair boundary) in
+  let mixed = policy low Informed in
+  require "mixed forecasts agree with the direct oracle at both costs"
+    (every Before_mark (fun d ->
+         let forecasts = predictions_at fair [ mixed ] d in
+         List.for_all
+           (fun cost ->
+             Q.equal (fst (best forecasts cost)) (evaluate fair mixed (utility cost)))
+           [ low; high ]));
+
   require "inspect wins then both fixed handles tie at either calibration"
     (every Before_mark (fun d ->
-         snd (best fair library d low) = [ informed ]
-         && snd (best fair library d high) = [ always Left; always Right ]));
+         snd (best (predictions_at fair library d) low) = [ informed ]
+         && snd (best (predictions_at fair library d) high)
+            = [ always Left; always Right ]));
   List.iter
     (fun cost ->
       require "memory wins outright at one"
-        (every Before_mark (fun d -> best fair with_memory d cost = (Q.one, [ remember ])));
+        (every Before_mark (fun d ->
+             best (predictions_at fair with_memory d) cost = (Q.one, [ remember ])));
       require "a selector seeing the mark gets one"
-        (every After_mark (fun d -> Q.equal (fst (best fair library d cost)) Q.one)))
+        (every After_mark (fun d ->
+             Q.equal (fst (best (predictions_at fair library d) cost)) Q.one)))
     [ low; high ];
   let biased = { fair with red = Q.of_ints 9 10 } in
   List.iter
     (fun d ->
-      let value, winners = best biased library d low in
+      let value, winners = best (predictions_at biased library d) low in
       check_with_pin "fixed handle for red" value "drawer.biased";
       require "at a tenth inspecting ties the handle for red"
         (List.length winners = 1
         && winners <> [ informed ]
-        && snd (best biased library d (Q.of_ints 1 10)) = informed :: winners))
+        && snd (best (predictions_at biased library d) (Q.of_ints 1 10))
+           = informed :: winners))
     (decisions biased Before_mark)
 
 let span () =
@@ -112,7 +133,7 @@ let span () =
     [ mixed Left Right; mixed Right Left; policy half Informed; remember ] @ library
   in
   let witness = span_witness ~games:[ noisy; other ] ~policies in
-  let full = witness ~condition:Fun.id ~heads:forecasts in
+  let full = witness ~condition:Fun.id ~heads:forecast_key in
   let uninspected o = indicator (o.first = Skip && o.success) in
   let left o = Q.sub (utility low o) (Q.mul half (indicator (o.handle = Left))) in
   let noise = utility ~w:half low in
@@ -131,10 +152,10 @@ let span () =
     (Option.is_some
        (span_witness ~games:[ noisy ] ~policies
           ~condition:(fun h -> h.calibration)
-          ~heads:forecasts left));
+          ~heads:forecast_key left));
   require "a noise head brings the noise charge inside"
     (witness ~condition:Fun.id
-       ~heads:(fun paths -> value paths noises :: forecasts paths)
+       ~heads:(fun paths -> value paths noises :: forecast_key paths)
        noise
     = None)
 

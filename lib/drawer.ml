@@ -16,13 +16,12 @@ type game = { red : Q.t; q_left : Q.t; q_right : Q.t }
 let half = Q.of_ints 1 2
 let fair = { red = half; q_left = Q.zero; q_right = Q.zero }
 
-let binary a b p =
+let weights a b p =
   if not (Q.is_real p && Q.leq Q.zero p && Q.leq p Q.one) then
     invalid_arg "Drawer: expected a probability";
-  if Q.equal p Q.zero then [ (b, Q.one) ]
-  else if Q.equal p Q.one then [ (a, Q.one) ]
-  else [ (a, p); (b, Q.sub Q.one p) ]
+  [ (a, p); (b, Q.sub Q.one p) ]
 
+let binary a b p = List.filter (fun (_, p) -> Q.gt p Q.zero) (weights a b p)
 let workshops = binary Normal Reversed half
 
 let correct convention mark =
@@ -44,7 +43,7 @@ let informed = policy Q.one Informed
 let always handle = policy Q.zero (Fixed handle)
 let remember = policy Q.zero Remember
 let library = [ informed; always Left; always Right ]
-let firsts policy = binary Inspect Skip policy.inspect
+let firsts policy = weights Inspect Skip policy.inspect
 
 let pulls history policy first =
   let indicated mark =
@@ -109,10 +108,17 @@ let evaluate game policy goal =
       mean (histories game convention) (fun history ->
           value (branches game convention history policy) goal))
 
-(** The ordered weights give the known first-action mixture. Include the inspection count
-    even for a deterministic first action, where there is just one branch. *)
+type forecast = { p_success : Q.t; count : Q.t }
+
+(** Inspect, then skip, including actions of zero probability. Their exact answers exist
+    even when a log could not support them. Only the mixture uses the weights. *)
 let forecasts branches =
-  List.concat_map (fun (answer, p) -> [ p; answer inspections; answer success ]) branches
+  List.map
+    (fun (answer, p) -> ({ p_success = answer success; count = answer inspections }, p))
+    branches
+
+let forecast_key paths =
+  List.concat_map (fun (f, p) -> [ p; f.count; f.p_success ]) (forecasts paths)
 
 type situation = { game : game; history : history; policy : policy; goal_value : Q.t }
 
@@ -163,11 +169,24 @@ let decisions game boundary =
       | After_mark -> List.map (fun (h, _) -> (convention, [ (h, Q.one) ])) marks)
     workshops
 
-let best game policies (convention, marks) cost =
-  let score policy =
-    mean marks (fun h -> value (branches game convention h policy) (utility cost))
+(** Average the forecasts once at the selector's boundary, then reprice them. The direct
+    expectation of terminal utility in [evaluate] is an independent check. *)
+let predictions_at game policies (convention, marks) =
+  let predict policy =
+    let by_mark =
+      List.map (fun (h, p) -> (forecasts (branches game convention h policy), p)) marks
+    in
+    let average field = mean by_mark (fun heads -> mean heads field) in
+    ( policy,
+      { p_success = average (fun f -> f.p_success); count = average (fun f -> f.count) }
+    )
   in
-  let scores = List.map (fun p -> (p, score p)) policies in
+  List.map predict policies
+
+let best predictions cost =
+  let scores =
+    List.map (fun (p, f) -> (p, Q.sub f.p_success (Q.mul cost f.count))) predictions
+  in
   match scores with
   | [] -> invalid_arg "Drawer.best: empty library"
   | (_, v) :: rest ->
@@ -177,7 +196,8 @@ let best game policies (convention, marks) cost =
 let reversal game policies boundary low high =
   List.exists
     (fun decision ->
-      let _, before = best game policies decision low in
-      let _, after = best game policies decision high in
+      let predictions = predictions_at game policies decision in
+      let _, before = best predictions low in
+      let _, after = best predictions high in
       not (List.exists (fun p -> List.mem p after) before))
     (decisions game boundary)
