@@ -1,6 +1,6 @@
 (executables
- (names minimal_run e1_given e1_items e1_chain e3)
- (modules minimal_run e1_given e1_items e1_chain e3)
+ (names minimal_run e1_given e1_items e1_chain e3 e3_lag)
+ (modules minimal_run e1_given e1_items e1_chain e3 e3_lag)
  (libraries deep_schema zarith))
 
 (executable

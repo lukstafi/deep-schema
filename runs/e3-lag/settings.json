@@ -1,0 +1,17 @@
+{
+  "development": [31, 33],
+  "replay": [1, 30],
+  "confirmation": [34, 63],
+  "question": "Full history, always right, success, lambda 0",
+  "episodes_per_log": 10000,
+  "p_inspect_and_p_left": [0.5, 0.9, 0.99, 1],
+  "generator": "E3 order, discard second uniform tape. Even seeds q_left=0.1, odd 0.9, q_right=1-q_left",
+  "support": "E3 at end, 30 first visits and 30 right pairs",
+  "arms": "GQ and TD (no correction), each with global and visit pull steps",
+  "step": "0.1/(1+n/1000) for both vectors from zero, n from 1. Count all transitions except on visit-arm terminal updates, which count direct visits to this pull cell and handle.",
+  "readouts": "first and pull before updating, plus final values",
+  "primary": "Mean D over last 5000 episodes at the given mark, then supported marks per first action, then seeds. Report population SD across contributing seeds.",
+  "contrast": "Compare paired reductions from global GQ first to visit GQ first and to global GQ pull. Check both changes together and repeat with TD.",
+  "parameters_per_arm_per_log": 96,
+  "updates_per_arm_per_log": 20000
+}
