@@ -15,6 +15,7 @@ continuous integration.
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with five arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
+| [e3-lag](e3-lag/table.txt) | [Rare right pulls](../docs/experiments.md#which-step-is-slow), four matched logs per seed | `nice -n 15 sh runs/e3-lag/regenerate.sh` |
 
 ## Drawer decisions
 
@@ -59,6 +60,28 @@ learning and replay included in the processor time.
   Head updates count the two heads trained per replayed transition
   through sustained recovery. Mean regret covers the 10,000 choices
   after updates. The table reports medians of observed times.
+
+### Rare right pulls
+
+Run under `opam exec --` with Python 3.10 or newer. The
+[settings](e3-lag/settings.json) give inclusive seed ranges. Add
+`--resume` after an interruption at the same code commit to reuse
+completed seeds. Use the table only after the script succeeds.
+
+The [manifest](e3-lag/manifest.json) names the fields after each
+row tag in the seed files. A log row gives p, calibration and digest.
+For seeds 1 to 33 the packed episodes are in E3 above. The runner
+compares the streams and the global GQ first answers with those
+records. For fresh seeds the last field holds the same encoding.
+
+A score row gives one mark and first action. The right count is
+the number of matched pairs. Both readings use that same support.
+D spans the log. The last four scores cover its second half and
+include wrong calls and clipped log loss. The table separates
+supported and refused answers. It gives means and population standard
+deviations over seed means. The last two columns subtract the visit
+first answer's D and the global pull's D, respectively, from the
+global first answer's D within each seed.
 
 ## Speech frames
 

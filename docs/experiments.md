@@ -782,7 +782,7 @@ At p = 0.9, seed 2 skipped on red 476 times and pulled right on
 38 of them. Success was certain. The final answer at λ = 0 was
 only 0.208. The first step here learns from a pull prediction
 based on very few observed outcomes. At λ = 1 the answer reached 0.868
-on the same log.
+on the same log. [Which step is slow?](#which-step-is-slow)
 
 **Cost.** Use full history and the uniform log. The model fits the
 successor and inspection count for each first step and success for
@@ -834,6 +834,61 @@ still small. The bank starts with inspection ahead by about 0.3.
 After 1,000 episodes on [seed 2](../runs/e3/confirmation/blocks.csv)
 at λ = 0 both ranked the policies correctly. The critic from zero
 valued inspection at 0.237 and the bank at 0.321, against 0.3.
+
+### Which step is slow?
+
+On [seed 2](../runs/e3-lag/seed-2.csv), the answer after skipping on
+red was 0.208, but the prediction at the pull itself was only 0.235.
+Even if the earlier answer had caught up at once, it would still
+have been far from 1. Changing how fast the pull learns raised the
+two predictions to 0.742 and 0.863.
+
+Take just success for always-right, with full history and λ = 0.
+Run two learners on each log. Both use 0.1/(1 + n/1000) and count
+all transitions at the first decision. At the pull one keeps that
+count. The other counts only visits to this handle after the same
+mark and first action, starting at one. Use the same step for both
+weight vectors.
+
+Read each learner twice before each episode's updates. The first
+answer learns from the prediction at the pull. We can also read
+that prediction directly. We already know the next cell and there
+is no reward on the way there. This removes the wait for the earlier
+answer to catch up while keeping every update the same. It would
+require a model if the next cell were uncertain.
+
+The [paired runs](../runs/e3-lag/table.txt) use seeds 31 to 33 for
+development, replay 1 to 30 and confirm on 34 to 63. Here is last-half
+D on the 30 fresh seeds. Average over answers passing the original
+30 visits and 30 pairs at the end, then over seeds. The spread is
+one standard deviation across seeds. At p = 1 no right pull qualifies.
+
+| p | Supported out of 120 | Global, first | Global, pull | Visits, first | Visits, pull |
+|---|---:|---:|---:|---:|---:|
+| 0.5 | 120 | (8.1 ± 2.8) × 10⁻⁷ | (5.3 ± 1.9) × 10⁻⁷ | (1.4 ± 0.7) × 10⁻¹² | (2.5 ± 1.3) × 10⁻¹³ |
+| 0.9 | 119 | 0.131 ± 0.021 | 0.120 ± 0.020 | 0.019 ± 0.007 | 0.007 ± 0.004 |
+| 0.99 | 60 | 0.269 ± 0.039 | 0.267 ± 0.038 | 0.023 ± 0.011 | 0.020 ± 0.010 |
+| 1 | 0 | — | — | — | — |
+
+**The pull step dominates.** At p = 0.9 after a skip, changing that
+step alone lowered D by 0.228 ± 0.053. Removing the wait alone
+saved 0.024 ± 0.008. At p = 0.99 only inspections qualified. The
+savings were 0.246 and 0.003. These effects need not add. After a
+skip at 0.9 the faster learner still lost 0.026 to the wait.
+
+The two predictions also interact. GQ corrects the pull weight at
+the first decision, even on episodes that then go left. This can
+hold the pull prediction down. Disabling that correction gives the
+TD control. After a skip at 0.9 its global first answer scored
+0.163 against GQ's 0.268. The step still mattered more than the
+wait, saving 0.153 against 0.030.
+
+For decisions in this game, keep the support test and count visits
+when learning from pulls. Check errors on separate logs before
+trusting a small lead. If errors could reverse the ranking, collect
+more examples of the rare pair before acting on that lead. The
+fixed handles tie here, so this comparison establishes no gain in
+regret.
 
 ## E4 · Speech frames
 
