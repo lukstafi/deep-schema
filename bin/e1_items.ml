@@ -62,11 +62,18 @@ let () =
   let columns = Array.concat [ [| "d" |]; ds; [| "outside"; "excess" |] ] in
   let tally columns = Tally.create ~steps ~block ~columns in
   let reader ?item ?limit name (source : Source.t) =
+    (* Compare all four items on the same observable cells. A learned scalar
+       such as the trace cell can change at every visit. *)
+    let situation =
+      match item with
+      | None -> Fun.id
+      | Some _ -> fun x -> Array.sub x 0 (Context.dim Context.observation)
+    in
     let head ~single lambda columns =
       let q = if single then one else follow in
       ( single,
         Bank.create world q ~dim:source.dim ~lambda ~rule ~initial:(source.constant 0.5)
-          (),
+          ~situation (),
         tally columns )
     in
     let heads =
@@ -180,10 +187,6 @@ let () =
     Object (Array.to_list (Array.map (fun key -> (key, Float (f t key))) t.columns))
   in
   let arm (single, (h : Bank.t), t) =
-    let refused =
-      Array.init actions (fun action ->
-          match Bank.support h ~action ~at_least:30 with Ok () -> 0 | Error _ -> 1)
-    in
     Object
       [
         ("question", String h.question.name);
@@ -193,7 +196,7 @@ let () =
         ("updates", Int h.updates);
         ("weights", floats h.gq.theta);
         ("auxiliary", floats h.gq.w);
-        ("refused", Int (Array.fold_left ( + ) 0 refused));
+        ("refused", Int (Bank.refused_actions h ~at_least:30));
         ("whole", metrics t Tally.whole);
         ("last_half", metrics t Tally.last_half);
         ("blocks", blocks t);
