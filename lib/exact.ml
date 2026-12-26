@@ -9,7 +9,11 @@
     The hidden state is stationary at every step, so the only departure from the long-run
     figures is in observer states that still depend on the start. In flip and float/reset
     that takes a window with no informative action, and its probability falls
-    geometrically with the number of steps. *)
+    geometrically with the number of steps.
+
+    [last_activation] measures the gap from the most recent trial of one host.
+    [outcome_variance] accepts rows for any binary outcome, including a longer question.
+    Neither requires a learner. *)
 
 type 's observer = { init : 's; next : 's -> action:int -> obs:int -> 's }
 
@@ -20,6 +24,21 @@ let nothing = { init = (); next = (fun () ~action:_ ~obs:_ -> ()) }
 let last_observation = { init = 0; next = (fun _ ~action:_ ~obs -> obs) }
 
 let last_action = { init = None; next = (fun _ ~action ~obs:_ -> Some action) }
+
+(** At the next decision a just-taken host action is one step old. Older trials outside
+    the window cannot contribute to local consistency. *)
+let last_activation ~host ~window =
+  if window < 1 then invalid_arg "Exact.last_activation: empty window";
+  {
+    init = None;
+    next =
+      (fun last ~action ~obs ->
+        if action = host then Some (obs, 1)
+        else
+          match last with
+          | Some (z, age) when age < window -> Some (z, age + 1)
+          | _ -> None);
+  }
 
 (** The [k] previous actions, most recent first. *)
 let last_actions k =
@@ -161,6 +180,12 @@ let tabular_distance rows =
   distance rows (fun seen ->
       let _, _, answer = List.find (fun (s, _, _) -> s = seen) answers in
       answer)
+
+(** The filter's expected squared error against a binary outcome. *)
+let outcome_variance rows =
+  List.fold_left
+    (fun sum r -> Q.add sum (Q.mul r.mass (Q.mul r.exact (Q.sub Q.one r.exact))))
+    Q.zero rows
 
 (** {1 Questions that run for more than one step} *)
 

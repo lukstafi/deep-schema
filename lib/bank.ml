@@ -19,6 +19,10 @@ type rule =
       (** one over the number of updates in which the feature was active: a running mean
           when the features are cells *)
 
+(** [updates] includes the example about to be learned, for heads and sources alike. *)
+let decay ~initial ~half_life ~updates =
+  initial /. (1.0 +. (float_of_int updates /. half_life))
+
 let rule_name = function
   | Constant a -> Record.exactly a
   | Decay { initial; half_life } ->
@@ -122,7 +126,7 @@ let learn h ~context ~action ~behaviour ~obs ~next_context =
     match h.rule with
     | Constant a -> fun _ -> a
     | Decay { initial; half_life } ->
-        let a = initial /. (1.0 +. (float_of_int h.updates /. half_life)) in
+        let a = decay ~initial ~half_life ~updates:h.updates in
         fun _ -> a
     | Per_feature -> fun i -> 1.0 /. float_of_int (max 1 h.visits.(i))
   in
