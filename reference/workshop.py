@@ -18,7 +18,7 @@ Run: python3 reference/workshop.py
 import argparse
 import random
 
-from _check import finish, require, show
+from _check import check, check_with_pin, expected, finish, require, show
 
 
 def geometric_mean_of_power(q, x):
@@ -142,17 +142,17 @@ args = parser.parse_args()
 
 print("E0 item 5: the workshop at 16 drawers, closed forms")
 c = closed_forms(16)
-show("reliability, convention", c["convention"]["rel"], 0.50, places=2)
-show("reliability, sticking", c["sticking"]["rel"], 0.52, places=2)
-show("reliability, coin", c["coin"]["rel"], 0.50, places=2)
-show("filter squared error, convention", c["convention"]["err"], 0.035,
-     places=3)
-show("filter squared error, sticking", c["sticking"]["err"], 0.17, places=2)
-show("filter squared error, coin", c["coin"]["err"], 0.25, places=2)
-show("filter squared error, overall", c["overall"]["err"], 0.123, places=3)
-show("squared error with no history, overall", c["overall"]["const_err"],
-     0.25, places=2)
-show("D with no history, overall", c["overall"]["d_const"], 0.127, places=3)
+for kind in ("convention", "sticking", "coin"):
+    check_with_pin(f"reliability, {kind}", c[kind]["rel"],
+                   f"workshop.{kind}.reliability")
+    check_with_pin(f"filter squared error, {kind}", c[kind]["err"],
+                   f"workshop.{kind}.error")
+check_with_pin("filter squared error, overall", c["overall"]["err"],
+               "workshop.error")
+check_with_pin("squared error with no history, overall", c["overall"]["const_err"],
+               "workshop.constant")
+check_with_pin("D with no history, overall", c["overall"]["d_const"],
+               "workshop.distance")
 
 if args.simulate:
     print("The same from a step-by-step simulation "
@@ -175,8 +175,8 @@ for N in (64, 256):
     for kind in ("convention", "sticking", "overall"):
         show(f"N = {N}: filter squared error, {kind}", cN[kind]["err"],
              c[kind]["err"], tol=0.005, ref="within 0.005 of 16 drawers,")
-    show(f"N = {N}: reliability, sticking", cN["sticking"]["rel"], 0.50,
-         places=2)
+    check_with_pin(f"N = {N}: reliability, sticking", cN["sticking"]["rel"],
+                   f"workshop.sticking.reliability.{N}")
 # A convention revealed k steps ago still holds with probability
 # (1 + (1 - 2h)^k)/2: iterate the two-state chain and compare.
 h, same = 0.01, 1.0
@@ -186,10 +186,12 @@ for k in range(1, 201):
     ok = ok and abs(same - 0.5 * (1 + (1 - 2 * h) ** k)) < 1e-12
 require("persistence formula matches the two-state chain for k up to 200", ok)
 
-SHARES = (("convention", 0.86), ("sticking", 0.31), ("coin", 0.0))
+SHARES = [(kind, float(expected(f"workshop.{kind}.share")[1]))
+          for kind in ("convention", "sticking", "coin")]
 print("E0 item 7: the share that history explains, for a constant answer")
 for kind, doc_share in SHARES:
-    show(f"closed form, {kind}", c[kind]["share"], doc_share, places=2)
+    check_with_pin(f"closed form, {kind}", c[kind]["share"],
+                   f"workshop.{kind}.share")
 
 if args.simulate:
     print("E0 item 7: the verdict statistics, by kind of drawer")
@@ -198,8 +200,8 @@ if args.simulate:
     # answers with the host's reliability given that observation, and
     # share = D / (D + the filter's squared error). The closed form above
     # is for a constant answer. The observation moves the answer only for
-    # a sticking drawer, and little: it matters when the previous pull was
-    # of the same drawer, one step in N.
+    # a sticking drawer, and little. Pulling that drawer disarms it.
+    # Other sticking drawers also share its history of which one was pulled.
     for kind, doc_share in SHARES:
         s = sim[kind]
         d_obs = 0.0
@@ -239,34 +241,41 @@ if args.simulate:
                 0.1 <= rel <= 0.9 and ratio < 1.2)
 
 print("E2 Q1: the arrival threshold, 5% of the no-history D at each size")
-for N, doc in ((16, 0.0063), (64, 0.0064), (256, 0.0064)):
-    show(f"threshold at {N} drawers",
-         0.05 * closed_forms(N)["overall"]["d_const"], doc, places=4)
+for N in (16, 64, 256):
+    check_with_pin(f"threshold at {N} drawers",
+                   0.05 * closed_forms(N)["overall"]["d_const"],
+                   f"workshop.threshold.{N}")
 
 print("E2: hidden causes and parameter counts")
-for N, doc in ((16, 6), (64, 24), (256, 96)):
-    show(f"hidden causes at {N} drawers", N // 8 + N // 4, doc, places=6)
-for G, doc in ((2, 32), (16, 18)):
-    show(f"hidden causes at 64 drawers, groups of {G}", 32 // G + 16, doc,
-         places=6)
+for N in (16, 64, 256):
+    check(f"hidden causes at {N} drawers", N // 8 + N // 4, f"workshop.causes.{N}")
+check("hosts at 64 drawers", 2 * 64, "workshop.hosts.64")
+for G in (2, 4, 8, 16):
+    check(f"hidden causes at 64 drawers, groups of {G}", 32 // G + 16,
+          f"workshop.causes.group.{G}")
 N = 256
 actions, cap = 2 * N, N // 2
-show("heads in the bank", actions, 512, places=6)
-show("features per head, a bias and the state source", 1 + cap, 129, places=6)
+check("heads in the bank", actions, "workshop.heads")
+check("features per head, a bias and the state source", 1 + cap, "workshop.features")
 # History features of the residual test: the host's last outcome and
 # the steps since, the previous action, and traces at two rates of each
 # action and of each action paired with its observation.
 history = 2 + actions + 2 * actions + 2 * (2 * actions)
-show("residual-test weights, millions", actions * history / 1e6, 1.8,
-     places=1)
+check("residual-test weights", actions * history, "workshop.residual")
+check("residual-test weights, millions", actions * history / 1e6,
+      "workshop.residual.millions")
 cell_input = actions + 1 + 1         # previous action, observation, bias
-show("trace cell: values in W", cap * cell_input, 65792, places=6)
-show("trace cell: KiB per lane in FP32", cap * cell_input * 4 / 1024, 257,
-     places=0)
-pairs = actions * 2                  # previous action and new observation
-show("item recursion, offset and own coefficient", pairs * cap * 2, 262144,
-     places=6)
-show("item recursion, full matrices, millions", pairs * cap * (cap + 1) / 1e6,
-     17, places=0)
+check("trace cell input", cell_input, "workshop.cell.inputs")
+check("trace cell: values in W", cap * cell_input, "workshop.cell.weights")
+check("trace cell: KiB per lane in FP32", cap * cell_input * 4 / 1024,
+      "workshop.cell.kib")
+pairs = actions * 2
+check("action and observation pairs", pairs, "workshop.pairs")
+check("item recursion, offset and own coefficient", pairs * cap * 2,
+      "workshop.recursion")
+full = pairs * cap * (cap + 1)
+check("item recursion, full matrices", full, "workshop.full")
+check("item recursion, full matrices, rounded millions", round(full / 1e6),
+      "workshop.full.millions")
 
 finish()

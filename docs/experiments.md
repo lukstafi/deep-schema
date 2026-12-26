@@ -26,8 +26,7 @@ results are for comparison only. A mismatch on a test points to a bug
 in the world, the filter or this page. The scripts in
 [reference/](../reference/README.md) compute the test values from
 their definitions and compare them with the numbers printed here.
-The OCaml tests check items 1, 3, 4 and 6 and the two benchmark rows
-of item 7 under `dune runtest`.
+The OCaml tests check items 1 and 3 through 7 under `dune runtest`.
 
 1. **One update.** For a scalar terminal step let x=1, θ=0.2, w=0.1,
    old trace zero, c=1, α=0.1 and α_w=0.2. Then δ=0.8, the new θ is
@@ -132,6 +131,11 @@ What is already known:
 
 - The rows for a constant answer, the current observation and the
   previous action, from E0.
+- On flip and float/reset the actions alone fix the filter's belief.
+  A move or a reset fixes the next state. A stay or a float always
+  shows zero. The workshop tests whether a learner uses observations.
+  The same pull can reveal either convention, depending on whether
+  the drawer opened.
 - Which creation test fires on which host, at the reference setting.
 - That the residual test makes one item on float/reset when heads read
   the observation alone, none when they read the previous action, and

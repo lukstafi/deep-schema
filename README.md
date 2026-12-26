@@ -19,10 +19,12 @@ predictions, on worlds small enough that every answer can be computed.
 - [One exposure and a delay](docs/one-exposure.md) — what the plan of 22 to 24 December established
 
 The first deliverable is a set of small worlds with exact answers and
-the numbers they must reproduce. Flip and float/reset have exact
-filters in [lib/](lib/). The [drawer game](lib/drawer.ml) has a solver
+the numbers they must reproduce. Flip, float/reset and the
+[workshop](lib/workshop.ml) have exact filters. In the workshop,
+pulling one handle can reveal which handle opens each of four
+drawers. The [drawer game](lib/drawer.ml) has a solver
 that checks which goals the forecasts cover and when the best policy
-changes. The tests reproduce the reference numbers for all three.
+changes. The tests reproduce the reference numbers for all four.
 
 ```bash
 dune runtest
