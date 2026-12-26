@@ -2,7 +2,7 @@
 
 Only the fixed record paths under runs/e1-items are written. In an exclusive
 checkout, create absent directories, accept real directories, and create or
-replace absent or regular files. Reject links and other destination kinds.
+replace absent or single-link regular files. Reject links and other destination kinds.
 There is no path argument. A rerun rebuilds the records from the start.
 """
 
@@ -23,8 +23,9 @@ def directory(path):
 
 
 def output(path):
-    if path.is_symlink() or (path.exists() and not path.is_file()):
-        raise ValueError(f"expected regular file: {path}")
+    if path.is_symlink() or (path.exists() and
+                             (not path.is_file() or path.stat().st_nlink != 1)):
+        raise ValueError(f"expected single-link regular file: {path}")
     return path.open("w", encoding="utf-8", newline="")
 
 
@@ -142,15 +143,16 @@ def confirm(world, folder, step):
     print(table, flush=True)
 
 
-parser = argparse.ArgumentParser()
-parser.add_argument("commit")
-parser.add_argument("--confirm", type=float)
-args = parser.parse_args()
-root = directory(directory(Path("runs")) / "e1-items")
-worlds = ("flip", "float/reset")
-selected = development()
-if args.confirm is not None:
-    if selected != args.confirm:
-        raise SystemExit("development choice changed, check development.json")
-    for world in worlds:
-        confirm(world, directory(root / world.replace("/", "-")), selected)
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("commit")
+    parser.add_argument("--confirm", type=float)
+    args = parser.parse_args()
+    root = directory(directory(Path("runs")) / "e1-items")
+    worlds = ("flip", "float/reset")
+    selected = development()
+    if args.confirm is not None:
+        if selected != args.confirm:
+            raise SystemExit("development choice changed, check development.json")
+        for world in worlds:
+            confirm(world, directory(root / world.replace("/", "-")), selected)

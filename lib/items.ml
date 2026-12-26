@@ -160,7 +160,7 @@ let graded ~host ~actions =
   {
     value = (fun () -> !y);
     advance;
-    parameters = (fun () -> Array.copy model.theta);
+    parameters = (fun () -> Array.append model.theta model.w);
     updates = (fun () -> !updates);
   }
 

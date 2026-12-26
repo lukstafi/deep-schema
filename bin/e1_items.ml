@@ -256,7 +256,10 @@ let () =
           ("duration", String "elapsed steps, completed periods, default one step");
           ( "predicted",
             String "trials then successes per action, support 30, cutoffs 0.1 and 0.9" );
-          ("graded", String "offset 0.5 and slope 0 per pair, initial step 0.1");
+          ( "graded",
+            String
+              "offset 0.5 and slope 0 per pair, then auxiliary weights, initial step 0.1"
+          );
         ])
   in
   print_endline (Record.to_string manifest)

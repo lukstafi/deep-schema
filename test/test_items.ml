@@ -110,6 +110,8 @@ let graded_steps () =
   let yes () = g.advance ~action:0 ~obs:1 in
   yes ();
   yes ();
+  require "graded parameter count includes auxiliary weights"
+    (Array.length (g.parameters ()) = 16);
   let a = 0.1 /. 1.001 in
   let y = 0.5 +. (a *. 0.5 *. 1.25) in
   require "learn before advancing" (near (g.value ()) y && g.updates () = 1);
