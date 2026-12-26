@@ -1,0 +1,52 @@
+{
+  "command": "sh runs/e4/regenerate.sh",
+  "commit": "4666b12ca44942c01653ebddd9d21abd2f5b84b4",
+  "ocaml": "5.5.1",
+  "dataset": "https://doi.org/10.24432/C5NS47",
+  "sha256": {"ae.train": "a5976f6ae14ffed6ae996b528ad5c0c1e1a7984585feb43ebcbd1b8a09d38ab2", "ae.test": "c4c61d2fcd3fa6054978bb4e7a3ff38e96d7af41912101b75fde875a5b2432a6"},
+  "edges": "edges.csv",
+  "seed": 1,
+  "width": 16,
+  "head_rate": 0.2,
+  "cell_rate": 0.01,
+  "processor_seconds": 5.052885999999999,
+  "steps_per_second": 1844.6883622547593,
+  "peak_heap_bytes": 9709584,
+  "arms": [
+    {
+      "arm": "repeat",
+      "parameters": 0,
+      "updates": 0,
+      "train": {"steps": 4004, "wrong": 0.26746170496170485, "log_loss": 0.7399174638734692, "outside": 0},
+      "test": {"steps": 5317, "wrong": 0.26778885336342567, "log_loss": 0.74082127738823, "outside": 0}
+    },
+    {
+      "arm": "current",
+      "parameters": 7320,
+      "updates": 4004,
+      "train": {"steps": 4004, "wrong": 0.2959124209124203, "log_loss": 0.29407649476575115, "outside": 0.2584956709956714},
+      "test": {"steps": 5317, "wrong": 0.30372703905711285, "log_loss": 0.31056211536610523, "outside": 0.23062190458278858}
+    },
+    {
+      "arm": "pairs",
+      "parameters": 205320,
+      "updates": 4004,
+      "train": {"steps": 4004, "wrong": 0.2950799200799199, "log_loss": 0.2894718512532117, "outside": 0.2176864801864798},
+      "test": {"steps": 5317, "wrong": 0.2786815873612942, "log_loss": 0.28381301198610104, "outside": 0.2482634317597665}
+    },
+    {
+      "arm": "trace",
+      "parameters": 11256,
+      "updates": 4004,
+      "train": {"steps": 4004, "wrong": 0.29618298368298307, "log_loss": 0.2937430271936847, "outside": 0.2584249084249093},
+      "test": {"steps": 5317, "wrong": 0.30429126700520365, "log_loss": 0.31035420659096097, "outside": 0.22666290514701684}
+    },
+    {
+      "arm": "gru",
+      "parameters": 13032,
+      "updates": 4004,
+      "train": {"steps": 4004, "wrong": 0.29622460872460815, "log_loss": 0.2937550886201441, "outside": 0.2584873459873469},
+      "test": {"steps": 5317, "wrong": 0.3038524230455773, "log_loss": 0.31028534035963784, "outside": 0.22938373769669956}
+    }
+  ]
+}
