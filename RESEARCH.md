@@ -55,9 +55,10 @@ Others have been here. State what they settled before claiming anything.
   mean. The latter must reach a threshold yet be no larger than the
   parent's. The leaf's own mean squared error against its prediction
   target must also exceed a scaled share of the parent's by a set
-  margin. The share is γ times the relative frequency of the action
-  sequence (eqs. 12–18). They test on five- and eight-state
-  rings, float/reset, Paint, Tiger and Network (§4, Fig. 3).
+  margin. The share is γ times the number of matches of the leaf's
+  action sequence divided by the number of matches of the parent's
+  sequence (eqs. 12–18). They test on five- and eight-state rings,
+  float/reset, Paint, Tiger and Network (§4, Fig. 3).
 - [Parr and colleagues](https://doi.org/10.1145/1273496.1273589)
   (2007, §§3–3.2) add the Bellman error as a state feature. This is
   the expected sum of reward and discounted next value, less the

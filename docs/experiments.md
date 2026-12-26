@@ -72,9 +72,9 @@ and 4 the OCaml code does the same under `dune runtest`.
    probability for the action taken, in blocks of 10,000 steps under
    uniform random actions. This differs from both the share of wrong
    predictions above and D for reset alone. At 1.4 million steps the
-   plot reads about 10⁻⁶ with or without expansion. The network stays
-   at two nodes. The curve labelled “w/ max nodes” reaches the
-   plot's lower edge (10⁻⁷) around 600,000 steps.
+   plot reads about 10⁻⁶ with or without online expansion. The
+   network stays at two nodes. A larger network expanded before
+   training reaches the plot's lower edge (10⁻⁷) around 600,000 steps.
 
    D on the reset question is 0.0739 for a constant
    answer. An observation of 1 means the last action was a reset from
