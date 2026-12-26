@@ -38,7 +38,10 @@ let initial width = function
       check_length width h;
       Array.copy h
 
-let sigmoid x = 0.5 *. (1. +. tanh (0.5 *. x))
+(* The tanh form loses small gates to cancellation at negative logits. *)
+let sigmoid x =
+  let e = exp (-.abs_float x) in
+  if x < 0. then e /. (1. +. e) else 1. /. (1. +. e)
 
 let activate f weights x =
   Array.map

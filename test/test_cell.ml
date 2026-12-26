@@ -56,6 +56,16 @@ let unroll (w : Trace.weights) xs =
   in
   (last, Array.split (Array.init 2 row))
 
+(* At zero candidate and state, the candidate bias sensitivity is the gate.
+   Scale it back to order one so a rounded-away gate cannot pass. *)
+let small_gate () =
+  let w : Trace.weights =
+    { candidate = [| [| 0.; 0. |] |]; gate = [| [| 0.; -40. |] |] }
+  in
+  let state = Trace.step w (Trace.start w) [| 0. |] in
+  let grad = Trace.gradient state ~dh:[| exp 40. |] in
+  require "small gate gradient" (near grad.candidate.(0).(1) 1.)
+
 let trace () =
   let w = Trace.init ~seed:17 ~inputs:3 ~width:2 in
   require "trace seed" (w = Trace.init ~seed:17 ~inputs:3 ~width:2);
@@ -137,6 +147,7 @@ let changing_gates () =
     a.candidate grad.candidate
 
 let () =
+  small_gate ();
   changing_gates ();
   trace ();
   gru_step ();
