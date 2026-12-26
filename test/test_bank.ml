@@ -348,6 +348,49 @@ let settling () =
   require "so on the two-step answer λ = 0 settles further from the filter than λ = 1"
     ((d zero).(f) > (d one).(f) +. 1e-6 && near ~within:1e-9 (d zero).(r) (d one).(r))
 
+let documented_settling () =
+  print_endline "E1 two-step settling distances";
+  let check_context (Context.Context c) w q prefix actions ~check_action ~check_mean =
+    let steps = 40 in
+    List.iter
+      (fun (lambda, suffix) ->
+        let theta =
+          Exact.settles w c.observer ~features:c.features ~dim:c.dim q ~lambda ~steps ()
+        in
+        let d =
+          Exact.distance_of_weights w c.observer ~features:c.features ~dim:c.dim q theta
+            ~depth:2 ~steps
+        in
+        let key action = prefix ^ "." ^ action ^ "." ^ suffix in
+        List.iter
+          (fun (action, name) ->
+            let k = key name in
+            check_action k d.(action) k)
+          actions;
+        if check_mean && lambda = 0.0 then begin
+          let mean = Array.fold_left ( +. ) 0.0 d /. float_of_int (Array.length d) in
+          let k = key "mean" in
+          check_float_with_pin k mean k
+        end)
+      [ (0.0, "0"); (0.5, "0.5"); (1.0, "1") ]
+  in
+  let flip = Flip.world in
+  let flip_actions = [ (Flip.move_right, "right"); (Flip.stay, "stay") ] in
+  (* E1 quotes only the individual first actions for observation-only flip. *)
+  check_context Context.observation flip then_left "flip.settling.observation"
+    flip_actions ~check_action:check_float ~check_mean:false;
+  check_context
+    (Context.observation_and_action flip)
+    flip then_left "flip.settling.previous_action" flip_actions ~check_action:check_float
+    ~check_mean:true;
+  let float_actions = [ (Float_reset.float, "float") ] in
+  check_context Context.observation fr then_reset "float_reset.settling.observation"
+    float_actions ~check_action:check_float_with_pin ~check_mean:true;
+  check_context
+    (Context.observation_and_action fr)
+    fr then_reset "float_reset.settling.previous_action" float_actions
+    ~check_action:check_float_with_pin ~check_mean:true
+
 let guards () =
   print_endline "Starting weights and guards";
   (* A head started at 0.5 answers 0.5 wherever the world can take it, whether its
@@ -470,6 +513,7 @@ let () =
   refusal ();
   running_mean ();
   settling ();
+  documented_settling ();
   agrees ();
   guards ();
   finish ()
