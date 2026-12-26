@@ -1,8 +1,8 @@
 """Read only the tagged CSV rows of bin/e3 and write two fixed record sets.
 
 In this trusted checkout the two output folders may be absent or real
-directories. Each named output may be absent or a regular file. Reject
-symlinks and all other kinds. No caller-supplied paths, descriptor paths
+directories. Each named output may be absent or a single-link regular file.
+Reject hard links, symlinks and all other kinds. No caller-supplied paths, descriptor paths
 or concurrent changes. A failed run may leave partial records. Rerun
 that set from clean code and use only a successful complete run.
 """
@@ -19,7 +19,7 @@ from statistics import mean, median
 
 COLUMNS = {
     "logs": "tape p calibration q_left q_right digest episodes",
-    "support": ("p source lambda mark first continuation goal visits left right "
+    "support": ("p source lambda mark first continuation informed goal visits left right "
                 "missing rho_cv exact final D D_last outside_last"),
     "coverage": "p source lambda cost choice regret",
     "decisions": "lambda study arm first sustained head_updates mean_regret final_regret",
@@ -41,13 +41,22 @@ def stat_text(rows, column, statistic=mean):
     return f"{statistic(values):.6g}" if values else "-"
 
 
-def table(data):
-    yield "Support by mark, first action, continuation and outcome. Means include raw guesses."
+def support_table(answers):
     yield "p source lambda rows refused D_last outside_last"
-    for key, rows in groups(data["support"], "p", "source", "lambda"):
+    for key, rows in groups(answers, "p", "source", "lambda"):
         yield " ".join((*key, str(len(rows)), str(sum(r["missing"] != "ok" for r in rows)),
                         stat_text(rows, "D_last"), stat_text(rows, "outside_last")))
     yield ""
+
+
+def table(data):
+    rows = data["support"]
+    yield "Trained heads (left, right, coin). Means include raw guesses."
+    yield from support_table(rows)
+    yield "Policy questions (left, right, informed). Means include raw guesses."
+    fixed = [r for r in rows if r["continuation"] != "coin"]
+    informed = [r for r in rows if r["informed"] == "true"]
+    yield from support_table(fixed + informed)
     yield "Full library decisions. Mean regret among supported decisions only."
     yield "p source lambda cost supported regret"
     for key, rows in groups(data["coverage"], "p", "source", "lambda", "cost"):
@@ -66,20 +75,21 @@ def table(data):
 
 def check_path(path, kind):
     try:
-        mode = path.lstat().st_mode
+        info = path.lstat()
     except FileNotFoundError:
         return
-    if not kind(mode):
+    if not kind(info.st_mode) or (stat.S_ISREG(info.st_mode) and info.st_nlink != 1):
         raise ValueError(f"unexpected output kind at {path}")
 
 
 def generate(commit, name):
     directory = Path("runs/e3") / name
-    check_path(directory, stat.S_ISDIR)
+    for part in (Path("runs"), Path("runs/e3"), directory):
+        check_path(part, stat.S_ISDIR)
     directory.mkdir(exist_ok=True)
     data = {tag: [] for tag in COLUMNS}
     for seed in SETS[name]:
-        result = subprocess.run(["_build/default/bin/e3.exe", str(seed)],
+        result = subprocess.run(["dune", "exec", "--no-build", "bin/e3.exe", "--", str(seed)],
                                 check=True, text=True, stdout=subprocess.PIPE)
         for tag, *fields in csv.reader(io.StringIO(result.stdout)):
             keys = ["seed", *COLUMNS[tag].split()]

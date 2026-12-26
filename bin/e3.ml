@@ -80,6 +80,7 @@ let spread (head : Bank.t) p left right =
 let support_study log p source lambda =
   let s = heads ~coin:true lambda Success and i = heads ~coin:true lambda Count in
   let prefix = [ f p; (if source = Visible then "visible" else "history"); f lambda ] in
+  let coin = policy Q.one (Random_left half) in
   let by_mark h =
     List.concat_map
       (fun policy ->
@@ -124,7 +125,8 @@ let support_study log p source lambda =
                   @ [
                       (if h.mark = Red then "red" else "blue");
                       actions.(action);
-                      (if policy = informed then "informed" else label policy);
+                      (if policy = coin then "coin" else label policy);
+                      string_of_bool (target h policy a = target h informed a);
                       name;
                       int (l + r);
                       int l;
@@ -142,7 +144,7 @@ let support_study log p source lambda =
             in
             List.map one [ ("success", s, success); ("count", i, inspections) ])
           (List.combine [ Inspect; Skip ] paths))
-      library
+      [ coin; always Left; always Right ]
   in
   let red = by_mark { calibration; mark = Red }
   and blue = by_mark { calibration; mark = Blue } in
@@ -192,7 +194,7 @@ let track ~lambda ~study ~arm ~truth ~estimate ~heads =
           int episode;
           label (winner !scores);
           f loss;
-          String.concat " " (List.map (fun (_, v) -> f v) !scores);
+          String.concat " " (List.map (fun (_, v) -> Record.exactly v) !scores);
         ]
   done;
   let scale = Option.map (( * ) heads) in
