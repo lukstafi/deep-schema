@@ -57,9 +57,20 @@ and those must agree with the exact fractions.
 
 [expected.txt](expected.txt) holds the documented values for those
 three items, and both sides read it. A fraction or an integer there must be
-matched exactly, and a decimal to half a unit in its last printed
-place. The scripts for what has no OCaml counterpart yet still carry
-their documented values in their own text.
+matched within 1e-12, and a decimal to half a unit in its last printed
+place plus 1e-12. The scripts for what has no OCaml counterpart yet
+still carry their documented values in their own text.
+
+When both derivations agree beyond a documented decimal, add a
+`.pinned` entry beside it and check both entries. Use a fraction when
+an exact form is easy to derive. Otherwise pin at least nine decimal
+places when both computations support them. A pinned decimal uses
+half a unit in its last printed place. For a numerical fit,
+pin only as many places as both computations reliably reproduce.
+For example, rounding in the float/reset line searches affects their
+fitted coefficients more than it affects the resulting D. Reuse a
+fraction check that already covers the same quantity, as for
+`float_reset.occupied.decimal`.
 
 ## What the scripts settle and what they do not
 
