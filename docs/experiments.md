@@ -21,11 +21,12 @@ the latter.
 
 ## E0 · Numbers to reproduce first
 
-Each item is a test for M0 or M1. A run that departs from one of these
-has found a bug in the world, the filter or this page. The scripts in
-[reference/](../reference/README.md) compute each number from its
-definition and compare it with the value printed here. For items 1, 3
-and 4 the OCaml code does the same under `dune runtest`.
+The tests for M0 and M1 concern the numbers derived here. Published
+results are for comparison only. A mismatch on a test points to a bug
+in the world, the filter or this page. The scripts in
+[reference/](../reference/README.md) compute the test values from
+their definitions and compare them with the numbers printed here.
+For items 1, 3 and 4 the OCaml code does the same under `dune runtest`.
 
 1. **One update.** For a scalar terminal step let x=1, θ=0.2, w=0.1,
    old trace zero, c=1, α=0.1 and α_w=0.2. Then δ=0.8, the new θ is
@@ -65,18 +66,7 @@ and 4 the OCaml code does the same under `dune runtest`.
    filter. The previous action alone also reaches 0.1160, because
    p[1] and p[2] sit exactly at one half. Published: 0.134 and 0.136
    for the schema learner, 0.115 for the predictive state
-   representation.
-
-   [Makino and Takagi](https://www.snowelm.com/~t/research/pub/Makino2008ICML.pdf#page=6)
-   (§4, Fig. 3c) plot mean squared error against the exact observation
-   probability for the action taken, in blocks of 10,000 steps under
-   uniform random actions. This differs from both the share of wrong
-   predictions above and D for reset alone. At 1.4 million steps the
-   plot reads about 10⁻⁶ with or without online expansion. The
-   network stays at two nodes. A larger network expanded before
-   training reaches the plot's lower edge (10⁻⁷) around 600,000 steps.
-
-   D on the reset question is 0.0739 for a constant
+   representation. D on the reset question is 0.0739 for a constant
    answer. An observation of 1 means the last action was a reset from
    the reset state, so the next reset succeeds. A head that reads the
    current observation answers 1 after a 1 and 0.577 after a 0, and
@@ -86,6 +76,25 @@ and 4 the OCaml code does the same under `dune runtest`.
    0.334 + 0.178 y after a float reaches 0.0012. Learning the value
    after a reset as well lowers that by less than 0.000001. Four
    chained predictions are exact and three are not.
+
+   **A published result outside the M0 and M1 tests.**
+   [Makino and Takagi](https://www.snowelm.com/~t/research/pub/Makino2008ICML.pdf#page=6)
+   (§4, Fig. 3c) plot mean squared error against the exact observation
+   probability for the action taken, in blocks of 10,000 steps under
+   uniform random actions. This differs from both the share of wrong
+   predictions above and D for reset alone. At 1.4 million steps the
+   plot reads about 10⁻⁶ with or without online expansion. The
+   network stays at two nodes. A larger network expanded before
+   training reaches the plot's lower edge (10⁻⁷) around 600,000 steps.
+
+   The authors say this case tells little about their discovery rule
+   because the sigmoid network learns as well without expansion.
+   They adapted Float-Reset from a repository for use without rewards
+   and refer to McCracken (2005) for details (§4). The paper leaves
+   open whether the world matches ours. Here the two exact one-step
+   answers alone lose information. After one or two floats they are
+   identical (0 for float, 1/2 for reset), yet one more float leaves
+   the reset answer at 1/2 in the first case and 3/8 in the second.
 5. **The workshop.** With the [default settings](#e2--the-workshop) at
    16 drawers, the three kinds of drawer have reliability 0.50, 0.52
    and 0.50. The exact filter's squared error on the outcome is 0.035

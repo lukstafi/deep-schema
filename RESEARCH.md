@@ -55,11 +55,13 @@ Others have been here. State what they settled before claiming anything.
   mean. The latter must reach a threshold yet be no larger than the
   parent's. The leaf's own mean squared error against its prediction
   target must also exceed a scaled share of the parent's by a set
-  margin. The share is γ times the number of matches of the leaf's
-  action sequence divided by the number of matches of the parent's
-  sequence (eqs. 12–18). They test on five- and eight-state rings,
-  float/reset, Paint, Tiger and Network (§4, Fig. 3).
-- [Parr and colleagues](https://doi.org/10.1145/1273496.1273589)
+  margin. They divide the number of matches of the leaf's action
+  sequence by the number of matches of the parent's sequence and
+  multiply by a scale factor whose value they do not give (eqs. 12–18).
+  Only the five- and eight-state rings showed a need for expansion.
+  On float/reset, Paint, Tiger and Network the authors found that
+  the sigmoid network could learn as well without it (§4, Fig. 3).
+- [Parr and colleagues](https://users.cs.duke.edu/~parr/icml07.pdf)
   (2007, §§3–3.2) add the Bellman error as a state feature. This is
   the expected sum of reward and discounted next value, less the
   current value. They show when an approximate feature tightens a
@@ -80,9 +82,11 @@ Others have been here. State what they settled before claiming anything.
   (2023, §3, Algorithm 1) periodically replace the lowest-scoring
   tasks past a minimum age. Each task trains its own features.
   Its score sums their contributions to the main task's action
-  values. Each contribution is a running average of the feature
-  times the sum of its absolute weights to the main task's actions
-  (eqs. 1–2). In Four-Rooms, Maze and Pinball the new tasks aim
+  values. Each contribution is a running average times the sum of
+  the feature's absolute weights to the main task's actions (eq. 1).
+  The text on p. 4 averages the feature's magnitude. Equation 2
+  averages its signed value, so positive and negative values can
+  cancel. In Four-Rooms, Maze and Pinball the new tasks aim
   to reach random locations or drive high-scoring features trained
   by the main task to their maximum (§§4–5). Questions chosen
   [at random](https://arxiv.org/abs/2102.04897) are a strong baseline.
