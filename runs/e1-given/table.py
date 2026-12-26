@@ -29,7 +29,8 @@ for seed in seeds:
         manifest = json.load(f)
     world = manifest["world"]
     for arm in manifest["arms"]:
-        key = (arm["reads"], arm["question"], arm["lambda"], arm["step_size"])
+        step = arm["step_size"] + ("" if arm.get("correction", True) else " (TD)")
+        key = (arm["reads"], arm["question"], arm["lambda"], step)
         actions = list(arm["d_last_half_by_first_action"])
         arm["seed"] = manifest["seed"]
         arms.setdefault(key, []).append(arm)

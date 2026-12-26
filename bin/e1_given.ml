@@ -4,7 +4,8 @@
    The two-step question is "take this action, then reset (or move left): does that show
    1?". Heads differ in what they read, in λ and in the step size. Each is scored at
    every step against the exact answer, and beside each stands the D of the weights the
-   head should settle at, computed from the kernel.
+   head should settle at, computed from the kernel. For the two-step question on cells
+   with λ = 0 and a step of 1/n, a paired arm drops the GQ correction from the update.
 
    This is an experiment and not a test. It is not part of dune runtest or of CI. *)
 
@@ -23,6 +24,9 @@ type arm = {
 }
 
 let mean a = Array.fold_left ( +. ) 0.0 a /. float_of_int (Array.length a)
+
+let step_label arm =
+  Bank.rule_name arm.head.rule ^ if arm.head.correction then "" else " (TD)"
 
 let () =
   let world_name = ref "float/reset"
@@ -68,10 +72,9 @@ let () =
       (Question.then_take world ~follow, false, [ 0.0; 0.5; 1.0 ]);
     ]
   in
-  (* On cells a one-step head with a step of one over the visit count is a running mean.
-     A head that builds on its own answers is not: with that step it nears where it
-     settles only as a slow power of the step count, so those heads also run with a step
-     that decays more slowly. Added features have no visit count that makes a mean. *)
+  (* One over the visit count gives a running mean for one-step heads on cells.
+     Bootstrapping heads and heads with added features also try a step that decays
+     more slowly. *)
   let decay = Bank.Decay { initial = 0.1; half_life = 1000.0 } in
   let contexts =
     [
@@ -80,10 +83,12 @@ let () =
       (Context.observation_plus_action world, false);
     ]
   in
-  let rules ~cells ~one_step =
-    (if cells then [ Bank.Per_feature ] else [])
-    @ (if cells && one_step then [] else [ decay ])
-    @ [ Bank.Constant alpha ]
+  let updates ~cells ~one_step ~lambda =
+    (if cells then [ (Bank.Per_feature, true) ] else [])
+    @ (if cells && (not one_step) && lambda = 0.0 then [ (Bank.Per_feature, false) ]
+       else [])
+    @ (if cells && one_step then [] else [ (decay, true) ])
+    @ [ (Bank.Constant alpha, true) ]
   in
   let columns =
     Array.concat
@@ -116,13 +121,13 @@ let () =
                   else None
                 in
                 List.map
-                  (fun rule ->
+                  (fun (rule, correction) ->
                     {
                       context;
                       question;
                       one_step;
                       head =
-                        Bank.create world question ~dim:c.dim ~lambda ~rule
+                        Bank.create world question ~dim:c.dim ~lambda ~rule ~correction
                           ~initial:(Context.constant context 0.5)
                           ();
                       live = None;
@@ -131,7 +136,7 @@ let () =
                       settled_d;
                       settled_wrong;
                     })
-                  (rules ~cells ~one_step))
+                  (updates ~cells ~one_step ~lambda))
               lambdas)
           questions)
       contexts
@@ -221,7 +226,7 @@ let () =
       say "%-40s %-20s %-4s %-14s %9.5f %9.5f" (Context.name arm.context)
         arm.question.name
         (Record.exactly arm.head.lambda)
-        (Bank.rule_name arm.head.rule)
+        (step_label arm)
         (Tally.last_half arm.tally "d")
         (mean arm.settled_d))
     arms;
@@ -259,7 +264,7 @@ let () =
         Context.name arm.context;
         arm.question.name;
         Record.exactly arm.head.lambda;
-        Bank.rule_name arm.head.rule;
+        step_label arm;
       ]
     in
     Record.with_file ~dir "blocks.csv" (fun oc ->
@@ -325,6 +330,7 @@ let () =
            ( "auxiliary_weights",
              List (Array.to_list (Array.map (fun v -> Record.Float v) arm.head.gq.w)) );
          ]
+        @ (if arm.head.correction then [] else [ ("correction", Record.Bool false) ])
         @
         match arm.settled_wrong with
         | Some settled ->

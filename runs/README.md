@@ -46,6 +46,11 @@ action, the share of answers outside the unit interval, and their mean
 distance outside it. The share of wrong calls and the log loss are
 filled for one-step heads only.
 
+For the two-step question on cells at λ = 0, `1/n (TD)` marks the
+paired head that uses the same visit-count step and stream as GQ, with
+the correction to the prediction weights disabled. The manifest marks
+that arm with `"correction": false`.
+
 The code that writes these records is shared by every experiment:
 [lib/run.ml](../lib/run.ml) for the loop, [lib/tally.ml](../lib/tally.ml)
 for the windows and [lib/record.ml](../lib/record.ml) for the files.

@@ -31,6 +31,7 @@ type t = {
   dim : int;  (** how many features the context gives *)
   lambda : float;
   rule : rule;
+  correction : bool;
   gq : Gq.t;
   target : float array;
   mutable gamma_previous : float;
@@ -45,8 +46,9 @@ type t = {
 
 (** [initial] gives the starting weights of one action's block, the same for every action:
     {!Context.constant} for a head that should start at one answer everywhere. Zero when
-    absent. *)
-let create (w : World.t) (question : Question.t) ~dim ~lambda ~rule ?initial () =
+    absent. The correction to the primary weights is on by default. *)
+let create (w : World.t) (question : Question.t) ~dim ~lambda ~rule ?initial
+    ?(correction = true) () =
   let n_actions = World.n_actions w in
   let gq = Gq.create ~theta:0.0 (dim * n_actions) in
   Option.iter
@@ -74,6 +76,7 @@ let create (w : World.t) (question : Question.t) ~dim ~lambda ~rule ?initial () 
     dim;
     lambda;
     rule;
+    correction;
     gq;
     target = Array.map Q.to_float question.target;
     gamma_previous = 0.0;
@@ -124,8 +127,8 @@ let learn h ~context ~action ~behaviour ~obs ~next_context =
     | Per_feature -> fun i -> 1.0 /. float_of_int (max 1 h.visits.(i))
   in
   ignore
-    (Gq.update_each h.gq ~x ~x_next ~c ~gamma_next ~lambda:h.lambda ~alpha:step
-       ~alpha_w:step);
+    (Gq.update_each ~correction:h.correction h.gq ~x ~x_next ~c ~gamma_next
+       ~lambda:h.lambda ~alpha:step ~alpha_w:step);
   h.gamma_previous <- gamma_next;
   h.seen.(action) <- h.seen.(action) + 1
 

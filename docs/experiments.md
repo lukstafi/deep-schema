@@ -149,7 +149,7 @@ as a reference and do not tune them toward it.
 **Result with the questions given, 25 December 2026.** The run is
 [bin/e1_given.ml](../bin/e1_given.ml), and its records are in
 [runs/e1-given](../runs/README.md). Every head is told its question and
-learns by GQ(λ) from one stream of uniformly random actions, 100,000
+learns from one stream of uniformly random actions, 100,000
 steps on each of 30 seeds. No head has an item or a recurrent state.
 One kind of head reads the current observation alone. A second has a
 cell for each pair of observation and previous action. A third adds up
@@ -200,15 +200,24 @@ Four things follow.
   should close. The item rows of E1 report D at λ = 0 and at λ = 1: a
   source that closes the gap only at λ = 1 has not given the head a
   state.
-- **A step of one over the visit count is wrong for these heads.** It
-  makes a one-step head on cells a running mean. A head that builds on
-  its own answers is still in transit after 100,000 steps: on flip the
-  λ = 0 head on cells is at 0.1141 against 0.1111, 23 standard errors
-  away. One seed run for a million steps on float/reset was at 0.0234
-  against 0.0247. The cause is the correction term of GQ, whose
-  auxiliary weights decay slowly under this step. With the term
-  removed, one seed landed on the figure. A step of 0.1/(1 + n/1000)
-  reaches the figure for every λ and is the one to use.
+- **The GQ correction can delay settling with a step of one over the
+  visit count.** This step makes a one-step head on cells a running
+  mean. For the two-step question on cells at λ = 0, we paired GQ with
+  a head that drops the correction to the prediction weights. The two
+  heads use the same trace, step sizes and stream. Over 30 seeds, on
+  flip with the previous action, mean D moves from 0.11408 to 0.11118
+  when the correction is removed. The kernel gives 0.11111, so the
+  gap falls from 23.4 to 2.2 standard errors. With the observation
+  alone on flip, deviations on either side of the kernel value partly
+  cancel in the mean. The standard deviation of D across seeds is
+  3.4 times as large with the correction.
+  On float/reset, mean D moves from 0.02392 to 0.02467 against 0.02470
+  with the observation alone, and from 0.00329 to 0.00312 against
+  0.00311 with the previous action.
+  [Flip table](../runs/e1-given/flip/table.txt) ·
+  [Float/reset table](../runs/e1-given/float-reset/table.txt).
+  These runs leave the proposed n^-0.4 rate unchecked. For GQ on the
+  two-step questions here, use the step 0.1/(1 + n/1000).
 - **λ = 1 costs variance.** With a constant step of 0.01 the head for
   "stay, then left" sits 0.0030 above its figure at λ = 1 and 0.0002
   above at λ = 0.

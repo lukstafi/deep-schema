@@ -9,6 +9,7 @@ head reads                               question         λ    step            
 current observation                      see 1            0    1/n               30  0.16668  2.5e-06  0.16667    +6.4
 current observation                      see 1            0    0.01              30  0.16742  2.0e-05  0.16667   +38.4
 current observation                      then l, see 1    0    1/n               30  0.24984  8.3e-04  0.25000    -0.2
+current observation                      then l, see 1    0    1/n (TD)          30  0.24954  2.4e-04  0.25000    -1.9
 current observation                      then l, see 1    0    0.1/(1+n/1e+03)   30  0.25017  2.0e-04  0.25000    +0.8
 current observation                      then l, see 1    0    0.01              30  0.25039  2.1e-04  0.25000    +1.9
 current observation                      then l, see 1    0.5  1/n               30  0.18735  1.5e-04  0.18750    -1.0
@@ -20,6 +21,7 @@ current observation                      then l, see 1    1    0.01             
 observation and previous action, cells   see 1            0    1/n               30  0.05561  5.1e-05  0.05556    +1.0
 observation and previous action, cells   see 1            0    0.01              30  0.05588  5.2e-05  0.05556    +6.3
 observation and previous action, cells   then l, see 1    0    1/n               30  0.11408  1.3e-04  0.11111   +23.4
+observation and previous action, cells   then l, see 1    0    1/n (TD)          30  0.11118  3.0e-05  0.11111    +2.2
 observation and previous action, cells   then l, see 1    0    0.1/(1+n/1e+03)   30  0.11117  2.7e-05  0.11111    +2.3
 observation and previous action, cells   then l, see 1    0    0.01              30  0.11128  3.1e-05  0.11111    +5.6
 observation and previous action, cells   then l, see 1    0.5  1/n               30  0.06957  6.8e-05  0.06944    +1.8
@@ -42,6 +44,7 @@ head reads                               question         λ    step            
 current observation                      see 1            0    1/n               0.25003  0.25000  0.25002  0.25000  0.00000  0.00000
 current observation                      see 1            0    0.01              0.25108  0.25000  0.25118  0.25000  0.00000  0.00000
 current observation                      then l, see 1    0    1/n               0.25019  0.25000  0.24893  0.25000  0.25042  0.25000
+current observation                      then l, see 1    0    1/n (TD)          0.25003  0.25000  0.24852  0.25000  0.25007  0.25000
 current observation                      then l, see 1    0    0.1/(1+n/1e+03)   0.25012  0.25000  0.25032  0.25000  0.25006  0.25000
 current observation                      then l, see 1    0    0.01              0.25076  0.25000  0.25000  0.25000  0.25043  0.25000
 current observation                      then l, see 1    0.5  1/n               0.25006  0.25000  0.06190  0.06250  0.25008  0.25000
@@ -53,6 +56,7 @@ current observation                      then l, see 1    1    0.01             
 observation and previous action, cells   see 1            0    1/n               0.08342  0.08333  0.08341  0.08333  0.00000  0.00000
 observation and previous action, cells   see 1            0    0.01              0.08382  0.08333  0.08382  0.08333  0.00000  0.00000
 observation and previous action, cells   then l, see 1    0    1/n               0.08501  0.08333  0.00669  0.00000  0.25052  0.25000
+observation and previous action, cells   then l, see 1    0    1/n (TD)          0.08342  0.08333  0.00000  0.00000  0.25011  0.25000
 observation and previous action, cells   then l, see 1    0    0.1/(1+n/1e+03)   0.08345  0.08333  0.00001  0.00000  0.25006  0.25000
 observation and previous action, cells   then l, see 1    0    0.01              0.08367  0.08333  0.00000  0.00000  0.25018  0.25000
 observation and previous action, cells   then l, see 1    0.5  1/n               0.08351  0.08333  0.00015  0.00000  0.12504  0.12500
