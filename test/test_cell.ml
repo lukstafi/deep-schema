@@ -56,15 +56,23 @@ let unroll (w : Trace.weights) xs =
   in
   (last, Array.split (Array.init 2 row))
 
-(* At zero candidate and state, the candidate bias sensitivity is the gate.
-   Scale it back to order one so a rounded-away gate cannot pass. *)
-let small_gate () =
+let seed_tag () =
+  let w = Trace.init ~seed:17 ~inputs:1 ~width:1 in
+  let rng = Random.State.make [| 17; 1 |] in
+  require "cell seed tag" (w.candidate.(0).(0) = Random.State.float rng 2. -. 1.)
+
+(* With zero candidates, the candidate bias sensitivity is the gate and
+   the old state decays by its complement. Scale the small terms to order one. *)
+let saturated_gates () =
   let w : Trace.weights =
-    { candidate = [| [| 0.; 0. |] |]; gate = [| [| 0.; -40. |] |] }
+    { candidate = Array.make_matrix 2 2 0.; gate = [| [| 0.; -40. |]; [| 0.; 40. |] |] }
   in
-  let state = Trace.step w (Trace.start w) [| 0. |] in
-  let grad = Trace.gradient state ~dh:[| exp 40. |] in
-  require "small gate gradient" (near grad.candidate.(0).(1) 1.)
+  let state = Trace.step w (Trace.start ~h:[| 0.; 1. |] w) [| 0. |] in
+  let scale = exp 40. in
+  let grad = Trace.gradient state ~dh:[| scale; scale |] in
+  require "small gate gradient" (near grad.candidate.(0).(1) 1.);
+  require "small complement"
+    (near (scale *. state.h.(1)) 1. && near grad.gate.(1).(1) (-1.))
 
 let trace () =
   let w = Trace.init ~seed:17 ~inputs:3 ~width:2 in
@@ -147,7 +155,8 @@ let changing_gates () =
     a.candidate grad.candidate
 
 let () =
-  small_gate ();
+  seed_tag ();
+  saturated_gates ();
   changing_gates ();
   trace ();
   gru_step ();

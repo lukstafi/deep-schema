@@ -1,13 +1,17 @@
 (** Float64 state sources for one stream. [init ~seed ~inputs ~width] draws each affine
-    row uniformly within ±1/sqrt(fan-in), with zero bias. [start weights] begins an
-    episode at zero (or a supplied constant [~h]). [step weights state x] consumes one
-    valid input, returning fresh state. Read [state.h] before updating weights. Skip
-    padding by keeping the state. Treat weights and states as immutable, allocating fresh
-    weights of the same shape for updates. The caller may reuse the input buffer.
+    row uniformly within ±1/sqrt(fan-in), with zero bias. The generator uses [| seed; 1 |]
+    to distinguish initialization from the world stream in [Run.run]. [start weights]
+    begins an episode at zero (or a supplied constant [~h]). [step weights state x]
+    consumes one valid input, returning fresh state. Read [state.h] before updating
+    weights. Skip padding by keeping the state. Treat weights and states as immutable,
+    allocating fresh weights of the same shape for updates. The caller may reuse the input
+    buffer.
 
     Each matrix has one row per channel. Columns are the inputs in order, then the bias,
     then (for Gru only) the previous state. The candidate's recurrent columns read the
-    reset-gated state. The update gate weights the new candidate.
+    reset-gated state. The update gate weights the new candidate. Compute both sigmoid(x)
+    and its complement sigmoid(-x) directly, so a gate rounded to one still has a small
+    complement for the carry and the derivative.
 
     [gradient state ~dh] takes the loss derivative with respect to the latest h and
     returns the parameter derivatives in weight layout. Inputs are given. Trace carries
@@ -27,7 +31,7 @@ let affine rng ~inputs ~width ~recurrent =
 
 let generator ~seed ~inputs ~width =
   if inputs <= 0 || width <= 0 then invalid_arg "Cell.init: nonpositive dimension";
-  Random.State.make [| seed |]
+  Random.State.make [| seed; 1 |]
 
 let check_length size x =
   if Array.length x <> size then invalid_arg "Cell: vector length mismatch"
@@ -38,10 +42,15 @@ let initial width = function
       check_length width h;
       Array.copy h
 
-(* The tanh form loses small gates to cancellation at negative logits. *)
+type gate = { value : float; complement : float }
+
 let sigmoid x =
   let e = exp (-.abs_float x) in
-  if x < 0. then e /. (1. +. e) else 1. /. (1. +. e)
+  let small = e /. (1. +. e) and large = 1. /. (1. +. e) in
+  if x < 0. then { value = small; complement = large }
+  else { value = large; complement = small }
+
+let slope g = g.value *. g.complement
 
 let activate f weights x =
   Array.map
@@ -50,7 +59,8 @@ let activate f weights x =
       f (Gq.dot row x))
     weights
 
-let mix h g u = Array.mapi (fun i old -> ((1. -. g.(i)) *. old) +. (g.(i) *. u.(i))) h
+let mix h g u =
+  Array.mapi (fun i old -> (g.(i).complement *. old) +. (g.(i).value *. u.(i))) h
 
 module Trace = struct
   type weights = { candidate : matrix; gate : matrix }
@@ -77,14 +87,12 @@ module Trace = struct
       Array.mapi
         (fun i row ->
           let d = local i in
-          Array.map2 (fun old xj -> ((1. -. g.(i)) *. old) +. (d *. xj)) row x)
+          Array.map2 (fun old xj -> (g.(i).complement *. old) +. (d *. xj)) row x)
         p
     in
     let candidate =
-      carry state.sensitivity.candidate (fun i -> g.(i) *. (1. -. (u.(i) *. u.(i))))
-    and gate =
-      carry state.sensitivity.gate (fun i -> g.(i) *. (1. -. g.(i)) *. (u.(i) -. h.(i)))
-    in
+      carry state.sensitivity.candidate (fun i -> g.(i).value *. (1. -. (u.(i) *. u.(i))))
+    and gate = carry state.sensitivity.gate (fun i -> slope g.(i) *. (u.(i) -. h.(i))) in
     { h = mix h g u; sensitivity = { candidate; gate } }
 
   let gradient state ~dh =
@@ -99,8 +107,8 @@ module Gru = struct
     weights : weights;
     gates_input : float array;
     candidate_input : float array;
-    r : float array;
-    z : float array;
+    r : gate array;
+    z : gate array;
     u : float array;
   }
 
@@ -128,7 +136,9 @@ module Gru = struct
     let r = activate sigmoid weights.reset gates_input
     and z = activate sigmoid weights.update gates_input in
     (* Reset before the recurrent matrix: U (r × h). *)
-    let candidate_input = Array.concat [ x; [| 1. |]; Array.map2 ( *. ) r h ] in
+    let candidate_input =
+      Array.concat [ x; [| 1. |]; Array.map2 (fun gate v -> gate.value *. v) r h ]
+    in
     let u = activate tanh weights.candidate candidate_input in
     let frame = { weights; gates_input; candidate_input; r; z; u } in
     let rec take n = function
@@ -159,16 +169,17 @@ module Gru = struct
       let old i = gates_input.(offset + i) in
       let drh = Array.make width 0. in
       backward weights.candidate grad.candidate candidate_input
-        (fun i -> dh.(i) *. z.(i) *. (1. -. (u.(i) *. u.(i))))
+        (fun i -> dh.(i) *. z.(i).value *. (1. -. (u.(i) *. u.(i))))
         drh;
       let prev =
-        Array.init width (fun i -> (dh.(i) *. (1. -. z.(i))) +. (drh.(i) *. r.(i)))
+        Array.init width (fun i ->
+            (dh.(i) *. z.(i).complement) +. (drh.(i) *. r.(i).value))
       in
       backward weights.reset grad.reset gates_input
-        (fun i -> drh.(i) *. old i *. r.(i) *. (1. -. r.(i)))
+        (fun i -> drh.(i) *. old i *. slope r.(i))
         prev;
       backward weights.update grad.update gates_input
-        (fun i -> dh.(i) *. (u.(i) -. old i) *. z.(i) *. (1. -. z.(i)))
+        (fun i -> dh.(i) *. (u.(i) -. old i) *. slope z.(i))
         prev;
       prev
     in

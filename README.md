@@ -46,4 +46,5 @@ dune exec bin/e1_given.exe -- --world flip
 
 The [trace cell and GRU](lib/cell.ml) can supply recurrent state. Their
 [tests](test/test_cell.ml) check gradients. Neither recorded experiment
-uses them yet. Items are still planned.
+uses them yet. Items are still planned. The rest of the documents
+describe proposed work.
