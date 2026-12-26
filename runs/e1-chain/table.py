@@ -27,7 +27,7 @@ pilot = runpy.run_path("reference/pilot_chain.py")["run"]
 worlds = ("flip", "float-reset")
 seeds = range(1, 31)
 development = range(31, 34)
-workers = 5
+workers = 2 if platform.system() == "Darwin" else 5
 
 
 def write(name, content):
