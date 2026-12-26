@@ -852,7 +852,7 @@ they stopped adding schemas but kept updating their reliabilities.
 **Repeating the current value gave 26.75% wrong while learning** and
 26.78% on test in [our run](../runs/e4/table.txt). The training gap
 from 30.3% is 3.55 percentage points, larger than the spread across
-our five arms on training. Their bin edges are unknown. We treat the
+our arms on training. Their bin edges are unknown. We treat the
 tables as **not comparable**. We reproduced neither the baseline nor
 the lower figures, and the step to 1.2% remains unexplained.
 
@@ -867,21 +867,52 @@ mistake more heavily. Both measures are better when lower.
 | Add sensor pairs | 29.51% | 27.87% | 0.28947 | 0.28381 |
 | Add a trace cell | 29.62% | 30.43% | 0.29374 | 0.31035 |
 | Add a GRU | 29.62% | 30.39% | 0.29376 | 0.31029 |
+| Current sensors from repeat | 27.20% | 29.85% | 0.30372 | 0.29505 |
 
 Repeating made the fewest wrong calls on both splits. It also had
 the highest log loss. It gives only zeros and ones, so the penalty
-for each mistake depends on the clip at 0.001 and 0.999. Pairs led
-the learned arms on both measures. The cells barely changed either
+for each mistake depends on the clip at 0.001 and 0.999. Among heads
+started at zero, pairs led on both measures. The cells barely changed either
 score. Both lowered log loss slightly compared with current sensors
 alone. In 48,048 training calls the trace cell made 13 more mistakes
 and the GRU made 15 more.
 
-The current sensors suffice to repeat exactly. Each head can copy
-its own indicator with weight one and set all other weights to zero.
-The gap shows what the heads learned in one pass with untuned step
-sizes. This exploratory run leaves the value of memory on speech
-open. We still have to test whether items created by the residual
-test can stay switched on at this size.
+### Learning to repeat and predicting changes
+
+For both actions, give each head weight one on its own current
+indicator and zero elsewhere. This repeats exactly before the first
+update. Compare these heads with the same heads started at zero.
+Both see the same frames and take the same steps. Count a change
+when that sensor moves to another bin. Each fraction gives mistakes
+over calls. Log loss averages all five answers per call.
+
+| Start and outcome | Wrong (online) | Wrong (frozen) | Log loss (online) | Log loss (frozen) |
+|---|---:|---:|---:|---:|
+| Fixed repeat, stay | 0/35197 | 0/46718 | 0.00100 | 0.00100 |
+| Fixed repeat, change | 12851/12851 | 17086/17086 | 2.76370 | 2.76370 |
+| Zero, stay | 2747/35197 | 4842/46718 | 0.16393 | 0.21031 |
+| Zero, change | 11471/12851 | 14537/17086 | 0.65054 | 0.58467 |
+| Repeat, stay | 749/35197 | 4192/46718 | 0.10461 | 0.19342 |
+| Repeat, change | 12318/12851 | 14855/17086 | 0.84907 | 0.57295 |
+
+**Learning to repeat accounts for most of the online gap.** Starting
+at repeat cut the excess over fixed repeat from 1,367 mistakes to
+216. The heads got 533 changes right but lost 749 calls on sensors
+that stayed put. Starting at zero caught more changes and gave lower
+online log loss, at the cost of many more false alarms.
+
+**On frozen test the tradeoff accounts for most of the gap.** Even
+from repeat, the heads lost 4,192 stays to gain 2,231 changes. That
+leaves 1,961 extra mistakes, close to the 2,293 from zero. Both
+starts beat fixed repeat on log loss on both splits.
+
+For the item comparison start both the current heads and the heads
+with items at repeat. Give the item inputs zero weight. This gives
+both arms the same first prediction and removes the large online
+cost of learning to copy. Keep fixed repeat as a separate baseline.
+This one pass with untuned steps leaves the value of memory open.
+
+### Stream and updates
 
 Fit five bins per sensor on all frames of the 270 training utterances.
 The four [upper edges](../runs/e4/edges.csv) are the sorted values at
@@ -897,8 +928,9 @@ Start each utterance with empty memory, even on test.
 
 Each action has a separate linear head for each sensor and possible
 value. Pick the largest answer, breaking ties toward the lowest bin.
-Heads start at zero and read a constant and the 60 indicators of
-current values. Pairs add the 66 combinations of two sensors, each
+Except for the repeat start, heads start at zero. They read a
+constant and the 60 indicators of current values. Pairs add the 66
+combinations of two sensors, each
 with 25 possible values. Each cell instead adds 16 numbers from the
 current indicators and the action that produced the current frame,
 with seed 1 for the initial weights. Take a gradient step on half
