@@ -27,11 +27,15 @@ let pull_cell source h first =
   | Skip, History -> 8 + cell h
   | Skip, Visible -> if h.calibration = Opened then 8 else 10
 
+let left_target = 0
+let right_target = 1
+let coin_target = 2
+
 let target h p first =
   match pulls h p first with
-  | [ (Left, _) ] -> 0
-  | [ (Right, _) ] -> 1
-  | [ (Left, l); (Right, r) ] when Q.equal l half && Q.equal r half -> 2
+  | [ (Left, _) ] -> left_target
+  | [ (Right, _) ] -> right_target
+  | [ (Left, l); (Right, r) ] when Q.equal l half && Q.equal r half -> coin_target
   | _ -> invalid_arg "E3 expects a fixed pull or a fair coin"
 
 let question goal index : Question.t =
@@ -45,7 +49,12 @@ let question goal index : Question.t =
     | Noise -> noise
     | Utility (cost, w) -> Q.sub (Q.sub success (Q.mul cost count)) (Q.mul w noise)
   in
-  let left = [| Q.one; Q.zero; half |].(index) in
+  let left =
+    if index = left_target then Q.one
+    else if index = right_target then Q.zero
+    else if index = coin_target then half
+    else invalid_arg "E3: unknown target"
+  in
   {
     name = "drawer";
     cumulant;
