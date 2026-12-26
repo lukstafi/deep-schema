@@ -13,6 +13,42 @@ continuous integration.
 | [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with five arms | `sh runs/e4/regenerate.sh` |
+| [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
+
+## Drawer decisions
+
+Run under `opam exec --` with Python 3.10 or newer. The
+[development](e3/development/manifest.json) and
+[confirmation](e3/confirmation/manifest.json) folders keep every
+seed. Each manifest gives the settings and counts. Speed counts
+the transitions generated once across all five logs, with all
+learning and replay included in the processor time.
+
+- `logs.csv` keeps one symbol per episode in the alphabet A to Z,
+  then 2 to 7. Read its index from zero. From low bit to high the
+  flags are blue, skip, right, success and noise. The calibration is
+  constant. Inspect and left each have probability p, their alternatives
+  1 − p. The digest covers the string of symbols.
+- `support.csv` scores each mark before the update. The last half
+  uses episode numbers from 5,000 on, counting from zero. The
+  missing column names the first action if short, otherwise the
+  required pulls with too few pairs. The spread is the population
+  standard deviation of target probability divided by behaviour
+  probability at the pull, divided by its mean. Include zero weights
+  and leave it blank without visits or a positive mean.
+- `coverage.csv` gives the choice at each cost. Regret is the best
+  oracle value less the chosen policy’s value. A refusal has no regret
+  entry.
+- `blocks.csv` gives scores at the switch and every 1,000 episodes
+  after it, in order of inspect, left, right and, for the control,
+  remember. The first maximum wins a predicted tie. The original
+  log establishes support for all arms before replay.
+- `decisions.csv` records the first hit and the start of the final
+  unbroken run of hits. A blank means no such hit. Time counts
+  episodes after the cost change and transitions for noise.
+  Head updates count the two heads trained per replayed transition
+  through sustained recovery. Mean regret covers the 10,000 choices
+  after updates. The table reports medians of observed times.
 
 ## Speech frames
 
@@ -82,8 +118,8 @@ For the two baselines, `table.txt` and the manifest also give
 the one-step D from the kernel by first action.
 
 All experiments use [lib/tally.ml](../lib/tally.ml) for the
-windows and [lib/record.ml](../lib/record.ml) for the files. Only
-the small worlds use [lib/run.ml](../lib/run.ml) for the loop.
+windows and [lib/record.ml](../lib/record.ml) for the files. The drawer game runs in pairs of steps. The other
+small worlds use [lib/run.ml](../lib/run.ml) for the loop.
 
 A rerun reproduces every figure except the three that measure the
 machine: processor time, steps per second and peak heap. The manifest
