@@ -208,7 +208,9 @@ Four things follow.
   flip with the previous action, mean D moves from 0.11408 to 0.11118
   when the correction is removed. The kernel gives 0.11111, so the
   gap falls from 23.4 to 2.2 standard errors. With the observation
-  alone, both flip means are within two standard errors of the kernel.
+  alone on flip, deviations on either side of the kernel value partly
+  cancel in the mean. The standard deviation of D across seeds is
+  3.4 times as large with the correction.
   On float/reset, mean D moves from 0.02392 to 0.02467 against 0.02470
   with the observation alone, and from 0.00329 to 0.00312 against
   0.00311 with the previous action.

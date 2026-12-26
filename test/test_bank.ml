@@ -169,7 +169,7 @@ let mixed_by_hand () =
   require "step 2: the trace carries the float's credit, scaled by the ratio 1.5"
     (holds h (0.26, 0.64) (0.06, 0.04) (0.75, 1.0));
   step f 0;
-  require "step 3: the default retains the correction"
+  require "step 3: the trace is cut and the default keeps the correction"
     (holds h (0.28775, 0.63775) (0.0825, 0.04) (1.0, 0.0));
   (* Without the correction, only the trace contributes to θ: 0.26 + 0.1 x 0.285. *)
   require "step 3: removing the correction preserves the trace and auxiliary update"
