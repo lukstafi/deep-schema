@@ -1,5 +1,5 @@
 {
-  "commit": "781de37d8e557cc589a95e3e91bae8a8ed9eefe6",
+  "commit": "df2e80170214b5077e3c8c308be6e03ffdfdd686",
   "means": {
     "gru/0.03": 0.02279158519139577,
     "gru/0.1": 0.005068015985411842,
@@ -17,16 +17,16 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 7.673,
-      "steps_per_second": 13033,
-      "peak_heap_bytes": 20873880,
+      "processor_seconds": 7.648,
+      "steps_per_second": 13076,
+      "peak_heap_bytes": 20644504,
       "block": 1000,
       "designated_tests": {
         "activations": 33535,
         "residual_parameters": 25,
         "previous_parameters": 29,
-        "last_share": 0.8890280096502923,
-        "previous_last_share": 0.60919187299373
+        "last_share": 0.8890280096502929,
+        "previous_last_share": 0.6091918729937241
       },
       "verdicts": {
         "local": null,
@@ -795,7 +795,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             }
           ],
@@ -805,35 +805,35 @@
               "path": "l",
               "support": 512,
               "matches": 32852,
-              "share": -248659482.97110415,
+              "share": -248661884.056545,
               "successes": 262
             },
             {
               "path": "u",
               "support": 512,
               "matches": 32492,
-              "share": -1195942097935.446,
+              "share": -2.5467520978190356e+20,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 10951,
-              "share": -68643608900.59308,
+              "share": -654546538706942,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 10928,
-              "share": -22460954726.90028,
+              "share": -365893578366191.44,
               "successes": 0
             },
             {
               "path": "ur",
               "support": 512,
               "matches": 10777,
-              "share": -25700715.08002358,
+              "share": -25700875.470768757,
               "successes": 266
             }
           ],
@@ -881,7 +881,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             },
             {
@@ -891,7 +891,7 @@
               "path": "l",
               "support": 512,
               "matches": 667,
-              "share": 0.6214938745882578,
+              "share": 0.6214938745882576,
               "successes": 246
             },
             {
@@ -901,7 +901,7 @@
               "path": "ur",
               "support": 512,
               "matches": 542,
-              "share": 0.24008126061031576,
+              "share": 0.2400812606103152,
               "successes": 267
             },
             {
@@ -911,7 +911,7 @@
               "path": "ul",
               "support": 512,
               "matches": 779,
-              "share": 0.23142141365686875,
+              "share": 0.23142141365683766,
               "successes": 266
             },
             {
@@ -921,7 +921,7 @@
               "path": "uul",
               "support": 512,
               "matches": 526,
-              "share": 0.18965547936170668,
+              "share": 0.18965547936171245,
               "successes": 264
             },
             {
@@ -931,7 +931,7 @@
               "path": "uur",
               "support": 512,
               "matches": 524,
-              "share": 0.17895481876515118,
+              "share": 0.1789548187651514,
               "successes": 266
             },
             {
@@ -941,7 +941,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 526,
-              "share": 0.27612293504288565,
+              "share": 0.27612293504288554,
               "successes": 277
             }
           ],
@@ -951,35 +951,35 @@
               "path": "u",
               "support": 512,
               "matches": 4391,
-              "share": -301163.78794838046,
+              "share": -301164.31236562144,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1428,
-              "share": -94568.56414424039,
+              "share": -94568.55625029029,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1388,
-              "share": -66471.73200646356,
+              "share": -66471.72493387201,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1439,
-              "share": -10292.440132775924,
+              "share": -10292.440148297197,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1468,
-              "share": -512319.49981094996,
+              "share": -512319.8301353977,
               "successes": 512
             },
             {
@@ -1111,7 +1111,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             },
             {
@@ -1121,7 +1121,7 @@
               "path": "l",
               "support": 512,
               "matches": 667,
-              "share": 0.6214938745882578,
+              "share": 0.6214938745882576,
               "successes": 246
             },
             {
@@ -1131,7 +1131,7 @@
               "path": "ur",
               "support": 512,
               "matches": 542,
-              "share": 0.24008126061031576,
+              "share": 0.2400812606103152,
               "successes": 267
             },
             {
@@ -1141,7 +1141,7 @@
               "path": "ul",
               "support": 512,
               "matches": 779,
-              "share": 0.23142141365686875,
+              "share": 0.23142141365683766,
               "successes": 266
             },
             {
@@ -1151,7 +1151,7 @@
               "path": "uul",
               "support": 512,
               "matches": 526,
-              "share": 0.18965547936170668,
+              "share": 0.18965547936171245,
               "successes": 264
             },
             {
@@ -1161,7 +1161,7 @@
               "path": "uur",
               "support": 512,
               "matches": 524,
-              "share": 0.17895481876515118,
+              "share": 0.1789548187651514,
               "successes": 266
             },
             {
@@ -1171,7 +1171,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 526,
-              "share": 0.27612293504288565,
+              "share": 0.27612293504288554,
               "successes": 277
             }
           ],
@@ -1181,35 +1181,35 @@
               "path": "u",
               "support": 512,
               "matches": 4391,
-              "share": -301163.78794838046,
+              "share": -301164.31236562144,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1428,
-              "share": -94568.56414424039,
+              "share": -94568.55625029029,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1388,
-              "share": -66471.73200646356,
+              "share": -66471.72493387201,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1439,
-              "share": -10292.440132775924,
+              "share": -10292.440148297197,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1468,
-              "share": -512319.49981094996,
+              "share": -512319.8301353977,
               "successes": 512
             },
             {
@@ -1341,7 +1341,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             },
             {
@@ -1351,7 +1351,7 @@
               "path": "l",
               "support": 512,
               "matches": 667,
-              "share": 0.6214938745882578,
+              "share": 0.6214938745882576,
               "successes": 246
             },
             {
@@ -1361,7 +1361,7 @@
               "path": "ur",
               "support": 512,
               "matches": 542,
-              "share": 0.24008126061031576,
+              "share": 0.2400812606103152,
               "successes": 267
             },
             {
@@ -1371,7 +1371,7 @@
               "path": "ul",
               "support": 512,
               "matches": 563,
-              "share": 0.025774808988570985,
+              "share": 0.025774808988564768,
               "successes": 262
             },
             {
@@ -1381,7 +1381,7 @@
               "path": "uul",
               "support": 512,
               "matches": 518,
-              "share": 0.1942891558024431,
+              "share": 0.19428915580244233,
               "successes": 268
             },
             {
@@ -1391,7 +1391,7 @@
               "path": "uur",
               "support": 512,
               "matches": 515,
-              "share": 0.22114757309474442,
+              "share": 0.22114757309474387,
               "successes": 271
             },
             {
@@ -1401,7 +1401,7 @@
               "path": "uuur",
               "support": 512,
               "matches": 522,
-              "share": 0.2247451100532306,
+              "share": 0.22474511005323206,
               "successes": 239
             }
           ],
@@ -1411,63 +1411,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1888875.9881338323,
+              "share": -1888821.432585394,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1646,
-              "share": -790492.043591704,
+              "share": -790492.1189568858,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1634,
-              "share": -7567.021433521788,
+              "share": -7567.021104387487,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -64715.732004763166,
+              "share": -64715.71580136576,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1687,
-              "share": -384735.27469903795,
+              "share": -384735.53472905676,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 541,
-              "share": -0.2807738051072133,
+              "share": -0.28077380510723127,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 562,
-              "share": -0.7460883405685041,
+              "share": -0.7460883405683996,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 560,
-              "share": -1.6498490456394208,
+              "share": -1.6498490456396633,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 533,
-              "share": 0.2609925485493243,
+              "share": 0.26099254854933185,
               "successes": 512
             },
             {
@@ -1571,7 +1571,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             },
             {
@@ -1581,7 +1581,7 @@
               "path": "l",
               "support": 512,
               "matches": 667,
-              "share": 0.6214938745882578,
+              "share": 0.6214938745882576,
               "successes": 246
             },
             {
@@ -1591,7 +1591,7 @@
               "path": "ur",
               "support": 512,
               "matches": 542,
-              "share": 0.24008126061031576,
+              "share": 0.2400812606103152,
               "successes": 267
             },
             {
@@ -1601,7 +1601,7 @@
               "path": "ul",
               "support": 512,
               "matches": 563,
-              "share": 0.025774808988570985,
+              "share": 0.025774808988564768,
               "successes": 262
             },
             {
@@ -1611,7 +1611,7 @@
               "path": "uul",
               "support": 512,
               "matches": 518,
-              "share": 0.1942891558024431,
+              "share": 0.19428915580244233,
               "successes": 268
             },
             {
@@ -1621,7 +1621,7 @@
               "path": "uur",
               "support": 512,
               "matches": 515,
-              "share": 0.22114757309474442,
+              "share": 0.22114757309474387,
               "successes": 271
             },
             {
@@ -1631,7 +1631,7 @@
               "path": "uuur",
               "support": 512,
               "matches": 522,
-              "share": 0.2247451100532306,
+              "share": 0.22474511005323206,
               "successes": 239
             }
           ],
@@ -1641,63 +1641,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1888875.9881338323,
+              "share": -1888821.432585394,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1646,
-              "share": -790492.043591704,
+              "share": -790492.1189568858,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1634,
-              "share": -7567.021433521788,
+              "share": -7567.021104387487,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -64715.732004763166,
+              "share": -64715.71580136576,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1687,
-              "share": -384735.27469903795,
+              "share": -384735.53472905676,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 541,
-              "share": -0.2807738051072133,
+              "share": -0.28077380510723127,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 562,
-              "share": -0.7460883405685041,
+              "share": -0.7460883405683996,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 560,
-              "share": -1.6498490456394208,
+              "share": -1.6498490456396633,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 533,
-              "share": 0.2609925485493243,
+              "share": 0.26099254854933185,
               "successes": 512
             },
             {
@@ -1801,7 +1801,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             },
             {
@@ -1811,7 +1811,7 @@
               "path": "l",
               "support": 512,
               "matches": 667,
-              "share": 0.6214938745882578,
+              "share": 0.6214938745882576,
               "successes": 246
             },
             {
@@ -1821,7 +1821,7 @@
               "path": "ur",
               "support": 512,
               "matches": 542,
-              "share": 0.24008126061031576,
+              "share": 0.2400812606103152,
               "successes": 267
             },
             {
@@ -1831,7 +1831,7 @@
               "path": "ul",
               "support": 512,
               "matches": 563,
-              "share": 0.025774808988570985,
+              "share": 0.025774808988564768,
               "successes": 262
             },
             {
@@ -1841,7 +1841,7 @@
               "path": "uul",
               "support": 512,
               "matches": 518,
-              "share": 0.1942891558024431,
+              "share": 0.19428915580244233,
               "successes": 268
             },
             {
@@ -1851,7 +1851,7 @@
               "path": "uur",
               "support": 512,
               "matches": 515,
-              "share": 0.22114757309474442,
+              "share": 0.22114757309474387,
               "successes": 271
             },
             {
@@ -1861,7 +1861,7 @@
               "path": "uuur",
               "support": 512,
               "matches": 522,
-              "share": 0.2247451100532306,
+              "share": 0.22474511005323206,
               "successes": 239
             }
           ],
@@ -1871,63 +1871,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1888875.9881338323,
+              "share": -1888821.432585394,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1646,
-              "share": -790492.043591704,
+              "share": -790492.1189568858,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1634,
-              "share": -7567.021433521788,
+              "share": -7567.021104387487,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -64715.732004763166,
+              "share": -64715.71580136576,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1687,
-              "share": -384735.27469903795,
+              "share": -384735.53472905676,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 541,
-              "share": -0.2807738051072133,
+              "share": -0.28077380510723127,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 562,
-              "share": -0.7460883405685041,
+              "share": -0.7460883405683996,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 560,
-              "share": -1.6498490456394208,
+              "share": -1.6498490456396633,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 533,
-              "share": 0.2609925485493243,
+              "share": 0.26099254854933185,
               "successes": 512
             },
             {
@@ -2031,7 +2031,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             },
             {
@@ -2041,7 +2041,7 @@
               "path": "l",
               "support": 512,
               "matches": 667,
-              "share": 0.6214938745882578,
+              "share": 0.6214938745882576,
               "successes": 246
             },
             {
@@ -2051,7 +2051,7 @@
               "path": "ur",
               "support": 512,
               "matches": 542,
-              "share": 0.24008126061031576,
+              "share": 0.2400812606103152,
               "successes": 267
             },
             {
@@ -2061,7 +2061,7 @@
               "path": "ul",
               "support": 512,
               "matches": 563,
-              "share": 0.025774808988570985,
+              "share": 0.025774808988564768,
               "successes": 262
             },
             {
@@ -2071,7 +2071,7 @@
               "path": "uul",
               "support": 512,
               "matches": 518,
-              "share": 0.1942891558024431,
+              "share": 0.19428915580244233,
               "successes": 268
             },
             {
@@ -2081,7 +2081,7 @@
               "path": "uur",
               "support": 512,
               "matches": 515,
-              "share": 0.22114757309474442,
+              "share": 0.22114757309474387,
               "successes": 271
             },
             {
@@ -2091,7 +2091,7 @@
               "path": "uuur",
               "support": 512,
               "matches": 522,
-              "share": 0.2247451100532306,
+              "share": 0.22474511005323206,
               "successes": 239
             }
           ],
@@ -2101,63 +2101,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1888875.9881338323,
+              "share": -1888821.432585394,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1646,
-              "share": -790492.043591704,
+              "share": -790492.1189568858,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1634,
-              "share": -7567.021433521788,
+              "share": -7567.021104387487,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -64715.732004763166,
+              "share": -64715.71580136576,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1687,
-              "share": -384735.27469903795,
+              "share": -384735.53472905676,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 541,
-              "share": -0.2807738051072133,
+              "share": -0.28077380510723127,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 562,
-              "share": -0.7460883405685041,
+              "share": -0.7460883405683996,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 560,
-              "share": -1.6498490456394208,
+              "share": -1.6498490456396633,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 533,
-              "share": 0.2609925485493243,
+              "share": 0.26099254854933185,
               "successes": 512
             },
             {
@@ -2261,7 +2261,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             },
             {
@@ -2271,7 +2271,7 @@
               "path": "l",
               "support": 512,
               "matches": 667,
-              "share": 0.6214938745882578,
+              "share": 0.6214938745882576,
               "successes": 246
             },
             {
@@ -2281,7 +2281,7 @@
               "path": "ur",
               "support": 512,
               "matches": 542,
-              "share": 0.24008126061031576,
+              "share": 0.2400812606103152,
               "successes": 267
             },
             {
@@ -2291,7 +2291,7 @@
               "path": "ul",
               "support": 512,
               "matches": 563,
-              "share": 0.025774808988570985,
+              "share": 0.025774808988564768,
               "successes": 262
             },
             {
@@ -2301,7 +2301,7 @@
               "path": "uul",
               "support": 512,
               "matches": 518,
-              "share": 0.1942891558024431,
+              "share": 0.19428915580244233,
               "successes": 268
             },
             {
@@ -2311,7 +2311,7 @@
               "path": "uur",
               "support": 512,
               "matches": 515,
-              "share": 0.22114757309474442,
+              "share": 0.22114757309474387,
               "successes": 271
             },
             {
@@ -2321,7 +2321,7 @@
               "path": "uuur",
               "support": 512,
               "matches": 522,
-              "share": 0.2247451100532306,
+              "share": 0.22474511005323206,
               "successes": 239
             }
           ],
@@ -2331,63 +2331,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1888875.9881338323,
+              "share": -1888821.432585394,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1646,
-              "share": -790492.043591704,
+              "share": -790492.1189568858,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1634,
-              "share": -7567.021433521788,
+              "share": -7567.021104387487,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -64715.732004763166,
+              "share": -64715.71580136576,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1687,
-              "share": -384735.27469903795,
+              "share": -384735.53472905676,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 541,
-              "share": -0.2807738051072133,
+              "share": -0.28077380510723127,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 562,
-              "share": -0.7460883405685041,
+              "share": -0.7460883405683996,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 560,
-              "share": -1.6498490456394208,
+              "share": -1.6498490456396633,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 533,
-              "share": 0.2609925485493243,
+              "share": 0.26099254854933185,
               "successes": 512
             },
             {
@@ -2491,7 +2491,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             },
             {
@@ -2501,7 +2501,7 @@
               "path": "l",
               "support": 512,
               "matches": 667,
-              "share": 0.6214938745882578,
+              "share": 0.6214938745882576,
               "successes": 246
             },
             {
@@ -2511,7 +2511,7 @@
               "path": "ur",
               "support": 512,
               "matches": 542,
-              "share": 0.24008126061031576,
+              "share": 0.2400812606103152,
               "successes": 267
             },
             {
@@ -2521,7 +2521,7 @@
               "path": "ul",
               "support": 512,
               "matches": 563,
-              "share": 0.025774808988570985,
+              "share": 0.025774808988564768,
               "successes": 262
             },
             {
@@ -2531,7 +2531,7 @@
               "path": "uul",
               "support": 512,
               "matches": 518,
-              "share": 0.1942891558024431,
+              "share": 0.19428915580244233,
               "successes": 268
             },
             {
@@ -2541,7 +2541,7 @@
               "path": "uur",
               "support": 512,
               "matches": 515,
-              "share": 0.22114757309474442,
+              "share": 0.22114757309474387,
               "successes": 271
             },
             {
@@ -2551,7 +2551,7 @@
               "path": "uuur",
               "support": 512,
               "matches": 522,
-              "share": 0.2247451100532306,
+              "share": 0.22474511005323206,
               "successes": 239
             }
           ],
@@ -2561,63 +2561,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1888875.9881338323,
+              "share": -1888821.432585394,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1646,
-              "share": -790492.043591704,
+              "share": -790492.1189568858,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1634,
-              "share": -7567.021433521788,
+              "share": -7567.021104387487,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -64715.732004763166,
+              "share": -64715.71580136576,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1687,
-              "share": -384735.27469903795,
+              "share": -384735.53472905676,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 541,
-              "share": -0.2807738051072133,
+              "share": -0.28077380510723127,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 562,
-              "share": -0.7460883405685041,
+              "share": -0.7460883405683996,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 560,
-              "share": -1.6498490456394208,
+              "share": -1.6498490456396633,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 533,
-              "share": 0.2609925485493243,
+              "share": 0.26099254854933185,
               "successes": 512
             },
             {
@@ -2721,7 +2721,7 @@
               "path": "r",
               "support": 512,
               "matches": 666,
-              "share": 0.7498726805393732,
+              "share": 0.7498726805393734,
               "successes": 258
             },
             {
@@ -2731,7 +2731,7 @@
               "path": "l",
               "support": 512,
               "matches": 667,
-              "share": 0.6214938745882578,
+              "share": 0.6214938745882576,
               "successes": 246
             },
             {
@@ -2741,7 +2741,7 @@
               "path": "ur",
               "support": 512,
               "matches": 542,
-              "share": 0.24008126061031576,
+              "share": 0.2400812606103152,
               "successes": 267
             },
             {
@@ -2751,7 +2751,7 @@
               "path": "ul",
               "support": 512,
               "matches": 563,
-              "share": 0.025774808988570985,
+              "share": 0.025774808988564768,
               "successes": 262
             },
             {
@@ -2761,7 +2761,7 @@
               "path": "uul",
               "support": 512,
               "matches": 518,
-              "share": 0.1942891558024431,
+              "share": 0.19428915580244233,
               "successes": 268
             },
             {
@@ -2771,7 +2771,7 @@
               "path": "uur",
               "support": 512,
               "matches": 515,
-              "share": 0.22114757309474442,
+              "share": 0.22114757309474387,
               "successes": 271
             },
             {
@@ -2781,7 +2781,7 @@
               "path": "uuur",
               "support": 512,
               "matches": 522,
-              "share": 0.2247451100532306,
+              "share": 0.22474511005323206,
               "successes": 239
             }
           ],
@@ -2791,63 +2791,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1888875.9881338323,
+              "share": -1888821.432585394,
               "successes": 0
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1646,
-              "share": -790492.043591704,
+              "share": -790492.1189568858,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1634,
-              "share": -7567.021433521788,
+              "share": -7567.021104387487,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -64715.732004763166,
+              "share": -64715.71580136576,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1687,
-              "share": -384735.27469903795,
+              "share": -384735.53472905676,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 541,
-              "share": -0.2807738051072133,
+              "share": -0.28077380510723127,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 562,
-              "share": -0.7460883405685041,
+              "share": -0.7460883405683996,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 560,
-              "share": -1.6498490456394208,
+              "share": -1.6498490456396633,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 533,
-              "share": 0.2609925485493243,
+              "share": 0.26099254854933185,
               "successes": 512
             },
             {
@@ -2924,16 +2924,16 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 7.312,
-      "steps_per_second": 13677,
-      "peak_heap_bytes": 20316824,
+      "processor_seconds": 7.629,
+      "steps_per_second": 13107,
+      "peak_heap_bytes": 20710040,
       "block": 1000,
       "designated_tests": {
         "activations": 33288,
         "residual_parameters": 25,
         "previous_parameters": 29,
-        "last_share": 0.9033185273270192,
-        "previous_last_share": 0.6577187420041948
+        "last_share": 0.903318527327019,
+        "previous_last_share": 0.6577187420041997
       },
       "verdicts": {
         "local": null,
@@ -3712,35 +3712,35 @@
               "path": "r",
               "support": 512,
               "matches": 32836,
-              "share": -252304099.60936677,
+              "share": -252300694.86509407,
               "successes": 258
             },
             {
               "path": "u",
               "support": 512,
               "matches": 32545,
-              "share": 0,
+              "share": -5.507656196520683e+19,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 10939,
-              "share": -43060591922.36529,
+              "share": -613419860578993.9,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 10898,
-              "share": -702231593892.7865,
+              "share": -772696669615124.6,
               "successes": 512
             },
             {
               "path": "ul",
               "support": 512,
               "matches": 10782,
-              "share": -31310033.6702834,
+              "share": -31309871.03445206,
               "successes": 259
             }
           ],
@@ -3798,7 +3798,7 @@
               "path": "r",
               "support": 512,
               "matches": 665,
-              "share": 0.6501318295575149,
+              "share": 0.6501318295575137,
               "successes": 255
             },
             {
@@ -3808,7 +3808,7 @@
               "path": "ur",
               "support": 512,
               "matches": 588,
-              "share": 0.20092440513783216,
+              "share": 0.20092440513783305,
               "successes": 234
             },
             {
@@ -3818,7 +3818,7 @@
               "path": "ul",
               "support": 512,
               "matches": 793,
-              "share": 0.21756873736288407,
+              "share": 0.21756873736286886,
               "successes": 251
             },
             {
@@ -3828,7 +3828,7 @@
               "path": "uur",
               "support": 512,
               "matches": 522,
-              "share": 0.23867316943146322,
+              "share": 0.23867316943146033,
               "successes": 243
             },
             {
@@ -3838,7 +3838,7 @@
               "path": "uul",
               "support": 512,
               "matches": 526,
-              "share": 0.26348334193670087,
+              "share": 0.26348334193669987,
               "successes": 243
             },
             {
@@ -3848,7 +3848,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 513,
-              "share": 0.14718601279439247,
+              "share": 0.14718601279439225,
               "successes": 257
             }
           ],
@@ -3858,49 +3858,49 @@
               "path": "u",
               "support": 512,
               "matches": 4724,
-              "share": -2452627.4528776254,
+              "share": -2452625.73288645,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1565,
-              "share": -36968.617067639396,
+              "share": -36968.62313563303,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1539,
-              "share": -89622.25654561343,
+              "share": -89622.26428421686,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1544,
-              "share": -32017.74623230186,
+              "share": -32017.74373476649,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1518,
-              "share": -12609.290225637513,
+              "share": -12609.290867693648,
               "successes": 0
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 530,
-              "share": 0.3318319047615137,
+              "share": 0.33183190476151436,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 519,
-              "share": 0.7224050206753083,
+              "share": 0.7224050206753084,
               "successes": 0
             },
             {
@@ -4028,7 +4028,7 @@
               "path": "r",
               "support": 512,
               "matches": 665,
-              "share": 0.6501318295575149,
+              "share": 0.6501318295575137,
               "successes": 255
             },
             {
@@ -4038,7 +4038,7 @@
               "path": "ur",
               "support": 512,
               "matches": 588,
-              "share": 0.20092440513783216,
+              "share": 0.20092440513783305,
               "successes": 234
             },
             {
@@ -4048,7 +4048,7 @@
               "path": "ul",
               "support": 512,
               "matches": 793,
-              "share": 0.21756873736288407,
+              "share": 0.21756873736286886,
               "successes": 251
             },
             {
@@ -4058,7 +4058,7 @@
               "path": "uur",
               "support": 512,
               "matches": 522,
-              "share": 0.23867316943146322,
+              "share": 0.23867316943146033,
               "successes": 243
             },
             {
@@ -4068,7 +4068,7 @@
               "path": "uul",
               "support": 512,
               "matches": 526,
-              "share": 0.26348334193670087,
+              "share": 0.26348334193669987,
               "successes": 243
             },
             {
@@ -4078,7 +4078,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 513,
-              "share": 0.14718601279439247,
+              "share": 0.14718601279439225,
               "successes": 257
             }
           ],
@@ -4088,49 +4088,49 @@
               "path": "u",
               "support": 512,
               "matches": 4724,
-              "share": -2452627.4528776254,
+              "share": -2452625.73288645,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1565,
-              "share": -36968.617067639396,
+              "share": -36968.62313563303,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1539,
-              "share": -89622.25654561343,
+              "share": -89622.26428421686,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1544,
-              "share": -32017.74623230186,
+              "share": -32017.74373476649,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1518,
-              "share": -12609.290225637513,
+              "share": -12609.290867693648,
               "successes": 0
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 530,
-              "share": 0.3318319047615137,
+              "share": 0.33183190476151436,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 519,
-              "share": 0.7224050206753083,
+              "share": 0.7224050206753084,
               "successes": 0
             },
             {
@@ -4258,7 +4258,7 @@
               "path": "r",
               "support": 512,
               "matches": 665,
-              "share": 0.6501318295575149,
+              "share": 0.6501318295575137,
               "successes": 255
             },
             {
@@ -4268,7 +4268,7 @@
               "path": "ur",
               "support": 512,
               "matches": 588,
-              "share": 0.20092440513783216,
+              "share": 0.20092440513783305,
               "successes": 234
             },
             {
@@ -4278,7 +4278,7 @@
               "path": "ul",
               "support": 512,
               "matches": 569,
-              "share": 0.024601588087367898,
+              "share": 0.024601588087366566,
               "successes": 272
             },
             {
@@ -4288,7 +4288,7 @@
               "path": "uul",
               "support": 512,
               "matches": 528,
-              "share": 0.1346864218095446,
+              "share": 0.13468642180954327,
               "successes": 229
             },
             {
@@ -4298,7 +4298,7 @@
               "path": "uur",
               "support": 512,
               "matches": 530,
-              "share": 0.20417480136515398,
+              "share": 0.20417480136515354,
               "successes": 243
             },
             {
@@ -4318,63 +4318,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1469022.2803375125,
+              "share": -1469022.7363463019,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -85716.06687884386,
+              "share": -85716.06454502519,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1639,
-              "share": -35142.24624275888,
+              "share": -35142.24826242501,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1652,
-              "share": -80649.26629237304,
+              "share": -80649.28413089963,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1654,
-              "share": -624918.1365738135,
+              "share": -624917.1314192369,
               "successes": 0
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 563,
-              "share": 0.08453919667084708,
+              "share": 0.08453919667083365,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 555,
-              "share": -0.9863086101762282,
+              "share": -0.9863086101761591,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 528,
-              "share": 0.4334388251008918,
+              "share": 0.43343882510089626,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 554,
-              "share": -0.24582799595342286,
+              "share": -0.24582799595345328,
               "successes": 512
             },
             {
@@ -4488,7 +4488,7 @@
               "path": "r",
               "support": 512,
               "matches": 665,
-              "share": 0.6501318295575149,
+              "share": 0.6501318295575137,
               "successes": 255
             },
             {
@@ -4498,7 +4498,7 @@
               "path": "ur",
               "support": 512,
               "matches": 588,
-              "share": 0.20092440513783216,
+              "share": 0.20092440513783305,
               "successes": 234
             },
             {
@@ -4508,7 +4508,7 @@
               "path": "ul",
               "support": 512,
               "matches": 569,
-              "share": 0.024601588087367898,
+              "share": 0.024601588087366566,
               "successes": 272
             },
             {
@@ -4518,7 +4518,7 @@
               "path": "uul",
               "support": 512,
               "matches": 528,
-              "share": 0.1346864218095446,
+              "share": 0.13468642180954327,
               "successes": 229
             },
             {
@@ -4528,7 +4528,7 @@
               "path": "uur",
               "support": 512,
               "matches": 530,
-              "share": 0.20417480136515398,
+              "share": 0.20417480136515354,
               "successes": 243
             },
             {
@@ -4548,63 +4548,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1469022.2803375125,
+              "share": -1469022.7363463019,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -85716.06687884386,
+              "share": -85716.06454502519,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1639,
-              "share": -35142.24624275888,
+              "share": -35142.24826242501,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1652,
-              "share": -80649.26629237304,
+              "share": -80649.28413089963,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1654,
-              "share": -624918.1365738135,
+              "share": -624917.1314192369,
               "successes": 0
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 563,
-              "share": 0.08453919667084708,
+              "share": 0.08453919667083365,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 555,
-              "share": -0.9863086101762282,
+              "share": -0.9863086101761591,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 528,
-              "share": 0.4334388251008918,
+              "share": 0.43343882510089626,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 554,
-              "share": -0.24582799595342286,
+              "share": -0.24582799595345328,
               "successes": 512
             },
             {
@@ -4718,7 +4718,7 @@
               "path": "r",
               "support": 512,
               "matches": 665,
-              "share": 0.6501318295575149,
+              "share": 0.6501318295575137,
               "successes": 255
             },
             {
@@ -4728,7 +4728,7 @@
               "path": "ur",
               "support": 512,
               "matches": 588,
-              "share": 0.20092440513783216,
+              "share": 0.20092440513783305,
               "successes": 234
             },
             {
@@ -4738,7 +4738,7 @@
               "path": "ul",
               "support": 512,
               "matches": 569,
-              "share": 0.024601588087367898,
+              "share": 0.024601588087366566,
               "successes": 272
             },
             {
@@ -4748,7 +4748,7 @@
               "path": "uul",
               "support": 512,
               "matches": 528,
-              "share": 0.1346864218095446,
+              "share": 0.13468642180954327,
               "successes": 229
             },
             {
@@ -4758,7 +4758,7 @@
               "path": "uur",
               "support": 512,
               "matches": 530,
-              "share": 0.20417480136515398,
+              "share": 0.20417480136515354,
               "successes": 243
             },
             {
@@ -4778,63 +4778,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1469022.2803375125,
+              "share": -1469022.7363463019,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -85716.06687884386,
+              "share": -85716.06454502519,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1639,
-              "share": -35142.24624275888,
+              "share": -35142.24826242501,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1652,
-              "share": -80649.26629237304,
+              "share": -80649.28413089963,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1654,
-              "share": -624918.1365738135,
+              "share": -624917.1314192369,
               "successes": 0
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 563,
-              "share": 0.08453919667084708,
+              "share": 0.08453919667083365,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 555,
-              "share": -0.9863086101762282,
+              "share": -0.9863086101761591,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 528,
-              "share": 0.4334388251008918,
+              "share": 0.43343882510089626,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 554,
-              "share": -0.24582799595342286,
+              "share": -0.24582799595345328,
               "successes": 512
             },
             {
@@ -4948,7 +4948,7 @@
               "path": "r",
               "support": 512,
               "matches": 665,
-              "share": 0.6501318295575149,
+              "share": 0.6501318295575137,
               "successes": 255
             },
             {
@@ -4958,7 +4958,7 @@
               "path": "ur",
               "support": 512,
               "matches": 588,
-              "share": 0.20092440513783216,
+              "share": 0.20092440513783305,
               "successes": 234
             },
             {
@@ -4968,7 +4968,7 @@
               "path": "ul",
               "support": 512,
               "matches": 569,
-              "share": 0.024601588087367898,
+              "share": 0.024601588087366566,
               "successes": 272
             },
             {
@@ -4978,7 +4978,7 @@
               "path": "uul",
               "support": 512,
               "matches": 528,
-              "share": 0.1346864218095446,
+              "share": 0.13468642180954327,
               "successes": 229
             },
             {
@@ -4988,7 +4988,7 @@
               "path": "uur",
               "support": 512,
               "matches": 530,
-              "share": 0.20417480136515398,
+              "share": 0.20417480136515354,
               "successes": 243
             },
             {
@@ -5008,63 +5008,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1469022.2803375125,
+              "share": -1469022.7363463019,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -85716.06687884386,
+              "share": -85716.06454502519,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1639,
-              "share": -35142.24624275888,
+              "share": -35142.24826242501,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1652,
-              "share": -80649.26629237304,
+              "share": -80649.28413089963,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1654,
-              "share": -624918.1365738135,
+              "share": -624917.1314192369,
               "successes": 0
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 563,
-              "share": 0.08453919667084708,
+              "share": 0.08453919667083365,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 555,
-              "share": -0.9863086101762282,
+              "share": -0.9863086101761591,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 528,
-              "share": 0.4334388251008918,
+              "share": 0.43343882510089626,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 554,
-              "share": -0.24582799595342286,
+              "share": -0.24582799595345328,
               "successes": 512
             },
             {
@@ -5178,7 +5178,7 @@
               "path": "r",
               "support": 512,
               "matches": 665,
-              "share": 0.6501318295575149,
+              "share": 0.6501318295575137,
               "successes": 255
             },
             {
@@ -5188,7 +5188,7 @@
               "path": "ur",
               "support": 512,
               "matches": 588,
-              "share": 0.20092440513783216,
+              "share": 0.20092440513783305,
               "successes": 234
             },
             {
@@ -5198,7 +5198,7 @@
               "path": "ul",
               "support": 512,
               "matches": 569,
-              "share": 0.024601588087367898,
+              "share": 0.024601588087366566,
               "successes": 272
             },
             {
@@ -5208,7 +5208,7 @@
               "path": "uul",
               "support": 512,
               "matches": 528,
-              "share": 0.1346864218095446,
+              "share": 0.13468642180954327,
               "successes": 229
             },
             {
@@ -5218,7 +5218,7 @@
               "path": "uur",
               "support": 512,
               "matches": 530,
-              "share": 0.20417480136515398,
+              "share": 0.20417480136515354,
               "successes": 243
             },
             {
@@ -5238,63 +5238,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1469022.2803375125,
+              "share": -1469022.7363463019,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -85716.06687884386,
+              "share": -85716.06454502519,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1639,
-              "share": -35142.24624275888,
+              "share": -35142.24826242501,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1652,
-              "share": -80649.26629237304,
+              "share": -80649.28413089963,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1654,
-              "share": -624918.1365738135,
+              "share": -624917.1314192369,
               "successes": 0
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 563,
-              "share": 0.08453919667084708,
+              "share": 0.08453919667083365,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 555,
-              "share": -0.9863086101762282,
+              "share": -0.9863086101761591,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 528,
-              "share": 0.4334388251008918,
+              "share": 0.43343882510089626,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 554,
-              "share": -0.24582799595342286,
+              "share": -0.24582799595345328,
               "successes": 512
             },
             {
@@ -5408,7 +5408,7 @@
               "path": "r",
               "support": 512,
               "matches": 665,
-              "share": 0.6501318295575149,
+              "share": 0.6501318295575137,
               "successes": 255
             },
             {
@@ -5418,7 +5418,7 @@
               "path": "ur",
               "support": 512,
               "matches": 588,
-              "share": 0.20092440513783216,
+              "share": 0.20092440513783305,
               "successes": 234
             },
             {
@@ -5428,7 +5428,7 @@
               "path": "ul",
               "support": 512,
               "matches": 569,
-              "share": 0.024601588087367898,
+              "share": 0.024601588087366566,
               "successes": 272
             },
             {
@@ -5438,7 +5438,7 @@
               "path": "uul",
               "support": 512,
               "matches": 528,
-              "share": 0.1346864218095446,
+              "share": 0.13468642180954327,
               "successes": 229
             },
             {
@@ -5448,7 +5448,7 @@
               "path": "uur",
               "support": 512,
               "matches": 530,
-              "share": 0.20417480136515398,
+              "share": 0.20417480136515354,
               "successes": 243
             },
             {
@@ -5468,63 +5468,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1469022.2803375125,
+              "share": -1469022.7363463019,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -85716.06687884386,
+              "share": -85716.06454502519,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1639,
-              "share": -35142.24624275888,
+              "share": -35142.24826242501,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1652,
-              "share": -80649.26629237304,
+              "share": -80649.28413089963,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1654,
-              "share": -624918.1365738135,
+              "share": -624917.1314192369,
               "successes": 0
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 563,
-              "share": 0.08453919667084708,
+              "share": 0.08453919667083365,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 555,
-              "share": -0.9863086101762282,
+              "share": -0.9863086101761591,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 528,
-              "share": 0.4334388251008918,
+              "share": 0.43343882510089626,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 554,
-              "share": -0.24582799595342286,
+              "share": -0.24582799595345328,
               "successes": 512
             },
             {
@@ -5638,7 +5638,7 @@
               "path": "r",
               "support": 512,
               "matches": 665,
-              "share": 0.6501318295575149,
+              "share": 0.6501318295575137,
               "successes": 255
             },
             {
@@ -5648,7 +5648,7 @@
               "path": "ur",
               "support": 512,
               "matches": 588,
-              "share": 0.20092440513783216,
+              "share": 0.20092440513783305,
               "successes": 234
             },
             {
@@ -5658,7 +5658,7 @@
               "path": "ul",
               "support": 512,
               "matches": 569,
-              "share": 0.024601588087367898,
+              "share": 0.024601588087366566,
               "successes": 272
             },
             {
@@ -5668,7 +5668,7 @@
               "path": "uul",
               "support": 512,
               "matches": 528,
-              "share": 0.1346864218095446,
+              "share": 0.13468642180954327,
               "successes": 229
             },
             {
@@ -5678,7 +5678,7 @@
               "path": "uur",
               "support": 512,
               "matches": 530,
-              "share": 0.20417480136515398,
+              "share": 0.20417480136515354,
               "successes": 243
             },
             {
@@ -5698,63 +5698,63 @@
               "path": "u",
               "support": 512,
               "matches": 5047,
-              "share": -1469022.2803375125,
+              "share": -1469022.7363463019,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 1674,
-              "share": -85716.06687884386,
+              "share": -85716.06454502519,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 1639,
-              "share": -35142.24624275888,
+              "share": -35142.24826242501,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1652,
-              "share": -80649.26629237304,
+              "share": -80649.28413089963,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1654,
-              "share": -624918.1365738135,
+              "share": -624917.1314192369,
               "successes": 0
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 563,
-              "share": 0.08453919667084708,
+              "share": 0.08453919667083365,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 555,
-              "share": -0.9863086101762282,
+              "share": -0.9863086101761591,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 528,
-              "share": 0.4334388251008918,
+              "share": 0.43343882510089626,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 554,
-              "share": -0.24582799595342286,
+              "share": -0.24582799595345328,
               "successes": 512
             },
             {
@@ -5831,16 +5831,16 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 7.205,
-      "steps_per_second": 13879,
-      "peak_heap_bytes": 20296608,
+      "processor_seconds": 7.757,
+      "steps_per_second": 12891,
+      "peak_heap_bytes": 20067232,
       "block": 1000,
       "designated_tests": {
         "activations": 33421,
         "residual_parameters": 25,
         "previous_parameters": 29,
-        "last_share": 0.8956375463434209,
-        "previous_last_share": 0.6417023779684639
+        "last_share": 0.8956375463434232,
+        "previous_last_share": 0.6417023779684679
       },
       "verdicts": {
         "local": null,
@@ -6609,7 +6609,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             }
           ],
@@ -6619,35 +6619,35 @@
               "path": "r",
               "support": 512,
               "matches": 32631,
-              "share": -486820211.49133795,
+              "share": -486865080.25110155,
               "successes": 234
             },
             {
               "path": "u",
               "support": 512,
               "matches": 32635,
-              "share": 0,
+              "share": -8.189820554941398e+20,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 10975,
-              "share": -237648728009.27252,
+              "share": -1780802963096227.8,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 10779,
-              "share": -62947763219.5215,
+              "share": -898475246635664,
               "successes": 512
             },
             {
               "path": "ul",
               "support": 512,
               "matches": 10979,
-              "share": -45620837.33748645,
+              "share": -45621302.38613469,
               "successes": 268
             }
           ],
@@ -6695,7 +6695,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             },
             {
@@ -6705,7 +6705,7 @@
               "path": "r",
               "support": 512,
               "matches": 685,
-              "share": 0.6465747274427562,
+              "share": 0.6465747274427569,
               "successes": 247
             },
             {
@@ -6715,7 +6715,7 @@
               "path": "ul",
               "support": 512,
               "matches": 548,
-              "share": 0.2509078017206353,
+              "share": 0.250907801720635,
               "successes": 240
             },
             {
@@ -6725,7 +6725,7 @@
               "path": "ur",
               "support": 512,
               "matches": 770,
-              "share": 0.11956540390492243,
+              "share": 0.1195654039049372,
               "successes": 268
             }
           ],
@@ -6735,77 +6735,77 @@
               "path": "u",
               "support": 512,
               "matches": 28033,
-              "share": 0,
+              "share": -9.023051729304116e+20,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 9362,
-              "share": -96968553619.83673,
+              "share": -2.7242662394160775e+20,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 9226,
-              "share": -115954786862.37119,
+              "share": -3.390483495990628e+20,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 9214,
-              "share": 0,
+              "share": -1.2012240350461723e+20,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 9415,
-              "share": -2166451356451.707,
+              "share": -5.5856805357155536e+20,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 3126,
-              "share": 0,
+              "share": -895999371367.9391,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 3182,
-              "share": -138492332937.5612,
+              "share": -2395226870008.36,
               "successes": 512
             },
             {
               "path": "uul",
               "support": 512,
               "matches": 3102,
-              "share": 0,
+              "share": -403137106739186.9,
               "successes": 260
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 3141,
-              "share": -34000586215.86963,
+              "share": -790015271783.2715,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 3093,
-              "share": -149768196801.0937,
+              "share": -1067954769117.8921,
               "successes": 0
             },
             {
               "path": "uur",
               "support": 512,
               "matches": 3105,
-              "share": -99010310874.70708,
+              "share": -1452724680119147.2,
               "successes": 269
             }
           ],
@@ -6853,7 +6853,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             },
             {
@@ -6863,7 +6863,7 @@
               "path": "r",
               "support": 512,
               "matches": 685,
-              "share": 0.6465747274427562,
+              "share": 0.6465747274427569,
               "successes": 247
             },
             {
@@ -6873,7 +6873,7 @@
               "path": "ul",
               "support": 512,
               "matches": 548,
-              "share": 0.2509078017206353,
+              "share": 0.250907801720635,
               "successes": 240
             },
             {
@@ -6883,7 +6883,7 @@
               "path": "ur",
               "support": 512,
               "matches": 553,
-              "share": 0.09536401679966378,
+              "share": 0.095364016799665,
               "successes": 254
             },
             {
@@ -6903,7 +6903,7 @@
               "path": "uur",
               "support": 512,
               "matches": 529,
-              "share": 0.191474739962452,
+              "share": 0.1914747399624439,
               "successes": 260
             },
             {
@@ -6913,7 +6913,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 520,
-              "share": 0.2201551221276945,
+              "share": 0.2201551221276946,
               "successes": 258
             }
           ],
@@ -6923,63 +6923,63 @@
               "path": "u",
               "support": 512,
               "matches": 5903,
-              "share": -58021247.397654705,
+              "share": -58013780.907755435,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 2087,
-              "share": -142271984.87530068,
+              "share": -142403737.0246966,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 2014,
-              "share": -3080186.006810047,
+              "share": -3080192.2987185,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1970,
-              "share": -24424301.838663444,
+              "share": -24422780.431944452,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2029,
-              "share": -680738.7940817049,
+              "share": -680742.1361980804,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 669,
-              "share": -0.06800465079011309,
+              "share": -0.0680046507895824,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 678,
-              "share": 0.16368128667984172,
+              "share": 0.163681286679924,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 668,
-              "share": -2.667506894425532,
+              "share": -2.667506894431195,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 665,
-              "share": -0.3261613871633713,
+              "share": -0.3261613871617324,
               "successes": 0
             },
             {
@@ -7083,7 +7083,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             },
             {
@@ -7093,7 +7093,7 @@
               "path": "r",
               "support": 512,
               "matches": 685,
-              "share": 0.6465747274427562,
+              "share": 0.6465747274427569,
               "successes": 247
             },
             {
@@ -7103,7 +7103,7 @@
               "path": "ul",
               "support": 512,
               "matches": 548,
-              "share": 0.2509078017206353,
+              "share": 0.250907801720635,
               "successes": 240
             },
             {
@@ -7113,7 +7113,7 @@
               "path": "ur",
               "support": 512,
               "matches": 553,
-              "share": 0.09536401679966378,
+              "share": 0.095364016799665,
               "successes": 254
             },
             {
@@ -7133,7 +7133,7 @@
               "path": "uur",
               "support": 512,
               "matches": 529,
-              "share": 0.191474739962452,
+              "share": 0.1914747399624439,
               "successes": 260
             },
             {
@@ -7143,7 +7143,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 520,
-              "share": 0.2201551221276945,
+              "share": 0.2201551221276946,
               "successes": 258
             }
           ],
@@ -7153,63 +7153,63 @@
               "path": "u",
               "support": 512,
               "matches": 5903,
-              "share": -58021247.397654705,
+              "share": -58013780.907755435,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 2087,
-              "share": -142271984.87530068,
+              "share": -142403737.0246966,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 2014,
-              "share": -3080186.006810047,
+              "share": -3080192.2987185,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1970,
-              "share": -24424301.838663444,
+              "share": -24422780.431944452,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2029,
-              "share": -680738.7940817049,
+              "share": -680742.1361980804,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 669,
-              "share": -0.06800465079011309,
+              "share": -0.0680046507895824,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 678,
-              "share": 0.16368128667984172,
+              "share": 0.163681286679924,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 668,
-              "share": -2.667506894425532,
+              "share": -2.667506894431195,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 665,
-              "share": -0.3261613871633713,
+              "share": -0.3261613871617324,
               "successes": 0
             },
             {
@@ -7313,7 +7313,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             },
             {
@@ -7323,7 +7323,7 @@
               "path": "r",
               "support": 512,
               "matches": 685,
-              "share": 0.6465747274427562,
+              "share": 0.6465747274427569,
               "successes": 247
             },
             {
@@ -7333,7 +7333,7 @@
               "path": "ul",
               "support": 512,
               "matches": 548,
-              "share": 0.2509078017206353,
+              "share": 0.250907801720635,
               "successes": 240
             },
             {
@@ -7343,7 +7343,7 @@
               "path": "ur",
               "support": 512,
               "matches": 553,
-              "share": 0.09536401679966378,
+              "share": 0.095364016799665,
               "successes": 254
             },
             {
@@ -7363,7 +7363,7 @@
               "path": "uur",
               "support": 512,
               "matches": 529,
-              "share": 0.191474739962452,
+              "share": 0.1914747399624439,
               "successes": 260
             },
             {
@@ -7373,7 +7373,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 520,
-              "share": 0.2201551221276945,
+              "share": 0.2201551221276946,
               "successes": 258
             }
           ],
@@ -7383,63 +7383,63 @@
               "path": "u",
               "support": 512,
               "matches": 5903,
-              "share": -58021247.397654705,
+              "share": -58013780.907755435,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 2087,
-              "share": -142271984.87530068,
+              "share": -142403737.0246966,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 2014,
-              "share": -3080186.006810047,
+              "share": -3080192.2987185,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1970,
-              "share": -24424301.838663444,
+              "share": -24422780.431944452,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2029,
-              "share": -680738.7940817049,
+              "share": -680742.1361980804,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 669,
-              "share": -0.06800465079011309,
+              "share": -0.0680046507895824,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 678,
-              "share": 0.16368128667984172,
+              "share": 0.163681286679924,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 668,
-              "share": -2.667506894425532,
+              "share": -2.667506894431195,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 665,
-              "share": -0.3261613871633713,
+              "share": -0.3261613871617324,
               "successes": 0
             },
             {
@@ -7543,7 +7543,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             },
             {
@@ -7553,7 +7553,7 @@
               "path": "r",
               "support": 512,
               "matches": 685,
-              "share": 0.6465747274427562,
+              "share": 0.6465747274427569,
               "successes": 247
             },
             {
@@ -7563,7 +7563,7 @@
               "path": "ul",
               "support": 512,
               "matches": 548,
-              "share": 0.2509078017206353,
+              "share": 0.250907801720635,
               "successes": 240
             },
             {
@@ -7573,7 +7573,7 @@
               "path": "ur",
               "support": 512,
               "matches": 553,
-              "share": 0.09536401679966378,
+              "share": 0.095364016799665,
               "successes": 254
             },
             {
@@ -7593,7 +7593,7 @@
               "path": "uur",
               "support": 512,
               "matches": 529,
-              "share": 0.191474739962452,
+              "share": 0.1914747399624439,
               "successes": 260
             },
             {
@@ -7603,7 +7603,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 520,
-              "share": 0.2201551221276945,
+              "share": 0.2201551221276946,
               "successes": 258
             }
           ],
@@ -7613,63 +7613,63 @@
               "path": "u",
               "support": 512,
               "matches": 5903,
-              "share": -58021247.397654705,
+              "share": -58013780.907755435,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 2087,
-              "share": -142271984.87530068,
+              "share": -142403737.0246966,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 2014,
-              "share": -3080186.006810047,
+              "share": -3080192.2987185,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1970,
-              "share": -24424301.838663444,
+              "share": -24422780.431944452,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2029,
-              "share": -680738.7940817049,
+              "share": -680742.1361980804,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 669,
-              "share": -0.06800465079011309,
+              "share": -0.0680046507895824,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 678,
-              "share": 0.16368128667984172,
+              "share": 0.163681286679924,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 668,
-              "share": -2.667506894425532,
+              "share": -2.667506894431195,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 665,
-              "share": -0.3261613871633713,
+              "share": -0.3261613871617324,
               "successes": 0
             },
             {
@@ -7773,7 +7773,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             },
             {
@@ -7783,7 +7783,7 @@
               "path": "r",
               "support": 512,
               "matches": 685,
-              "share": 0.6465747274427562,
+              "share": 0.6465747274427569,
               "successes": 247
             },
             {
@@ -7793,7 +7793,7 @@
               "path": "ul",
               "support": 512,
               "matches": 548,
-              "share": 0.2509078017206353,
+              "share": 0.250907801720635,
               "successes": 240
             },
             {
@@ -7803,7 +7803,7 @@
               "path": "ur",
               "support": 512,
               "matches": 553,
-              "share": 0.09536401679966378,
+              "share": 0.095364016799665,
               "successes": 254
             },
             {
@@ -7823,7 +7823,7 @@
               "path": "uur",
               "support": 512,
               "matches": 529,
-              "share": 0.191474739962452,
+              "share": 0.1914747399624439,
               "successes": 260
             },
             {
@@ -7833,7 +7833,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 520,
-              "share": 0.2201551221276945,
+              "share": 0.2201551221276946,
               "successes": 258
             }
           ],
@@ -7843,63 +7843,63 @@
               "path": "u",
               "support": 512,
               "matches": 5903,
-              "share": -58021247.397654705,
+              "share": -58013780.907755435,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 2087,
-              "share": -142271984.87530068,
+              "share": -142403737.0246966,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 2014,
-              "share": -3080186.006810047,
+              "share": -3080192.2987185,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1970,
-              "share": -24424301.838663444,
+              "share": -24422780.431944452,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2029,
-              "share": -680738.7940817049,
+              "share": -680742.1361980804,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 669,
-              "share": -0.06800465079011309,
+              "share": -0.0680046507895824,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 678,
-              "share": 0.16368128667984172,
+              "share": 0.163681286679924,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 668,
-              "share": -2.667506894425532,
+              "share": -2.667506894431195,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 665,
-              "share": -0.3261613871633713,
+              "share": -0.3261613871617324,
               "successes": 0
             },
             {
@@ -8003,7 +8003,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             },
             {
@@ -8013,7 +8013,7 @@
               "path": "r",
               "support": 512,
               "matches": 685,
-              "share": 0.6465747274427562,
+              "share": 0.6465747274427569,
               "successes": 247
             },
             {
@@ -8023,7 +8023,7 @@
               "path": "ul",
               "support": 512,
               "matches": 548,
-              "share": 0.2509078017206353,
+              "share": 0.250907801720635,
               "successes": 240
             },
             {
@@ -8033,7 +8033,7 @@
               "path": "ur",
               "support": 512,
               "matches": 553,
-              "share": 0.09536401679966378,
+              "share": 0.095364016799665,
               "successes": 254
             },
             {
@@ -8053,7 +8053,7 @@
               "path": "uur",
               "support": 512,
               "matches": 529,
-              "share": 0.191474739962452,
+              "share": 0.1914747399624439,
               "successes": 260
             },
             {
@@ -8063,7 +8063,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 520,
-              "share": 0.2201551221276945,
+              "share": 0.2201551221276946,
               "successes": 258
             }
           ],
@@ -8073,63 +8073,63 @@
               "path": "u",
               "support": 512,
               "matches": 5903,
-              "share": -58021247.397654705,
+              "share": -58013780.907755435,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 2087,
-              "share": -142271984.87530068,
+              "share": -142403737.0246966,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 2014,
-              "share": -3080186.006810047,
+              "share": -3080192.2987185,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1970,
-              "share": -24424301.838663444,
+              "share": -24422780.431944452,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2029,
-              "share": -680738.7940817049,
+              "share": -680742.1361980804,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 669,
-              "share": -0.06800465079011309,
+              "share": -0.0680046507895824,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 678,
-              "share": 0.16368128667984172,
+              "share": 0.163681286679924,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 668,
-              "share": -2.667506894425532,
+              "share": -2.667506894431195,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 665,
-              "share": -0.3261613871633713,
+              "share": -0.3261613871617324,
               "successes": 0
             },
             {
@@ -8233,7 +8233,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             },
             {
@@ -8243,7 +8243,7 @@
               "path": "r",
               "support": 512,
               "matches": 685,
-              "share": 0.6465747274427562,
+              "share": 0.6465747274427569,
               "successes": 247
             },
             {
@@ -8253,7 +8253,7 @@
               "path": "ul",
               "support": 512,
               "matches": 548,
-              "share": 0.2509078017206353,
+              "share": 0.250907801720635,
               "successes": 240
             },
             {
@@ -8263,7 +8263,7 @@
               "path": "ur",
               "support": 512,
               "matches": 553,
-              "share": 0.09536401679966378,
+              "share": 0.095364016799665,
               "successes": 254
             },
             {
@@ -8283,7 +8283,7 @@
               "path": "uur",
               "support": 512,
               "matches": 529,
-              "share": 0.191474739962452,
+              "share": 0.1914747399624439,
               "successes": 260
             },
             {
@@ -8293,7 +8293,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 520,
-              "share": 0.2201551221276945,
+              "share": 0.2201551221276946,
               "successes": 258
             }
           ],
@@ -8303,63 +8303,63 @@
               "path": "u",
               "support": 512,
               "matches": 5903,
-              "share": -58021247.397654705,
+              "share": -58013780.907755435,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 2087,
-              "share": -142271984.87530068,
+              "share": -142403737.0246966,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 2014,
-              "share": -3080186.006810047,
+              "share": -3080192.2987185,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1970,
-              "share": -24424301.838663444,
+              "share": -24422780.431944452,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2029,
-              "share": -680738.7940817049,
+              "share": -680742.1361980804,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 669,
-              "share": -0.06800465079011309,
+              "share": -0.0680046507895824,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 678,
-              "share": 0.16368128667984172,
+              "share": 0.163681286679924,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 668,
-              "share": -2.667506894425532,
+              "share": -2.667506894431195,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 665,
-              "share": -0.3261613871633713,
+              "share": -0.3261613871617324,
               "successes": 0
             },
             {
@@ -8463,7 +8463,7 @@
               "path": "l",
               "support": 512,
               "matches": 687,
-              "share": 0.7568840890047104,
+              "share": 0.7568840890047108,
               "successes": 253
             },
             {
@@ -8473,7 +8473,7 @@
               "path": "r",
               "support": 512,
               "matches": 685,
-              "share": 0.6465747274427562,
+              "share": 0.6465747274427569,
               "successes": 247
             },
             {
@@ -8483,7 +8483,7 @@
               "path": "ul",
               "support": 512,
               "matches": 548,
-              "share": 0.2509078017206353,
+              "share": 0.250907801720635,
               "successes": 240
             },
             {
@@ -8493,7 +8493,7 @@
               "path": "ur",
               "support": 512,
               "matches": 553,
-              "share": 0.09536401679966378,
+              "share": 0.095364016799665,
               "successes": 254
             },
             {
@@ -8513,7 +8513,7 @@
               "path": "uur",
               "support": 512,
               "matches": 529,
-              "share": 0.191474739962452,
+              "share": 0.1914747399624439,
               "successes": 260
             },
             {
@@ -8523,7 +8523,7 @@
               "path": "uuul",
               "support": 512,
               "matches": 520,
-              "share": 0.2201551221276945,
+              "share": 0.2201551221276946,
               "successes": 258
             }
           ],
@@ -8533,63 +8533,63 @@
               "path": "u",
               "support": 512,
               "matches": 5903,
-              "share": -58021247.397654705,
+              "share": -58013780.907755435,
               "successes": 0
             },
             {
               "path": "ll",
               "support": 512,
               "matches": 2087,
-              "share": -142271984.87530068,
+              "share": -142403737.0246966,
               "successes": 0
             },
             {
               "path": "rl",
               "support": 512,
               "matches": 2014,
-              "share": -3080186.006810047,
+              "share": -3080192.2987185,
               "successes": 512
             },
             {
               "path": "lr",
               "support": 512,
               "matches": 1970,
-              "share": -24424301.838663444,
+              "share": -24422780.431944452,
               "successes": 512
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2029,
-              "share": -680738.7940817049,
+              "share": -680742.1361980804,
               "successes": 0
             },
             {
               "path": "lul",
               "support": 512,
               "matches": 669,
-              "share": -0.06800465079011309,
+              "share": -0.0680046507895824,
               "successes": 0
             },
             {
               "path": "rul",
               "support": 512,
               "matches": 678,
-              "share": 0.16368128667984172,
+              "share": 0.163681286679924,
               "successes": 512
             },
             {
               "path": "lur",
               "support": 512,
               "matches": 668,
-              "share": -2.667506894425532,
+              "share": -2.667506894431195,
               "successes": 512
             },
             {
               "path": "rur",
               "support": 512,
               "matches": 665,
-              "share": -0.3261613871633713,
+              "share": -0.3261613871617324,
               "successes": 0
             },
             {
@@ -8666,16 +8666,16 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 5.609,
-      "steps_per_second": 17829,
-      "peak_heap_bytes": 11163520,
+      "processor_seconds": 6.035,
+      "steps_per_second": 16569,
+      "peak_heap_bytes": 11261824,
       "block": 1000,
       "designated_tests": {
         "activations": 50099,
         "residual_parameters": 18,
         "previous_parameters": 20,
-        "last_share": 0.15665060298491584,
-        "previous_last_share": 0.007825052408668931
+        "last_share": 0.1566506029849174,
+        "previous_last_share": 0.007825052408682254
       },
       "verdicts": {
         "local": 2000,
@@ -9696,7 +9696,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             }
           ],
@@ -9706,21 +9706,21 @@
               "path": "f",
               "support": 512,
               "matches": 48892,
-              "share": 0.5219758689003837,
+              "share": 0.5219758689002529,
               "successes": 0
             },
             {
               "path": "fr",
               "support": 512,
               "matches": 24602,
-              "share": 0.010374336102413007,
+              "share": 0.010374336102419779,
               "successes": 248
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 24505,
-              "share": 0.4880324744083744,
+              "share": 0.4880324744082827,
               "successes": 512
             }
           ],
@@ -9766,7 +9766,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             }
           ],
@@ -9776,21 +9776,21 @@
               "path": "f",
               "support": 512,
               "matches": 48892,
-              "share": 0.5219758689003837,
+              "share": 0.5219758689002529,
               "successes": 0
             },
             {
               "path": "fr",
               "support": 512,
               "matches": 24602,
-              "share": 0.010374336102413007,
+              "share": 0.010374336102419779,
               "successes": 248
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 24505,
-              "share": 0.4880324744083744,
+              "share": 0.4880324744082827,
               "successes": 512
             }
           ],
@@ -9836,7 +9836,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             }
           ],
@@ -9846,21 +9846,21 @@
               "path": "f",
               "support": 512,
               "matches": 48892,
-              "share": 0.5219758689003837,
+              "share": 0.5219758689002529,
               "successes": 0
             },
             {
               "path": "fr",
               "support": 512,
               "matches": 24602,
-              "share": 0.010374336102413007,
+              "share": 0.010374336102419779,
               "successes": 248
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 24505,
-              "share": 0.4880324744083744,
+              "share": 0.4880324744082827,
               "successes": 512
             }
           ],
@@ -9906,7 +9906,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             },
             {
@@ -9916,7 +9916,7 @@
               "path": "fr",
               "support": 512,
               "matches": 5244,
-              "share": 0.010904924543388206,
+              "share": 0.010904924543387762,
               "successes": 245
             }
           ],
@@ -9926,28 +9926,28 @@
               "path": "f",
               "support": 512,
               "matches": 38479,
-              "share": 0.6226125032366947,
+              "share": 0.6226125032366785,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 19162,
-              "share": 0.6990251144964168,
+              "share": 0.6990251144964985,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 9566,
-              "share": -0.007579656236838872,
+              "share": -0.007579656236835541,
               "successes": 224
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 9792,
-              "share": -0.0012612827682820793,
+              "share": -0.0012612827682780825,
               "successes": 252
             }
           ],
@@ -9993,7 +9993,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             },
             {
@@ -10003,7 +10003,7 @@
               "path": "fr",
               "support": 512,
               "matches": 5244,
-              "share": 0.010904924543388206,
+              "share": 0.010904924543387762,
               "successes": 245
             }
           ],
@@ -10013,28 +10013,28 @@
               "path": "f",
               "support": 512,
               "matches": 38479,
-              "share": 0.6226125032366947,
+              "share": 0.6226125032366785,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 19162,
-              "share": 0.6990251144964168,
+              "share": 0.6990251144964985,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 9566,
-              "share": -0.007579656236838872,
+              "share": -0.007579656236835541,
               "successes": 224
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 9792,
-              "share": -0.0012612827682820793,
+              "share": -0.0012612827682780825,
               "successes": 252
             }
           ],
@@ -10080,7 +10080,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             },
             {
@@ -10090,7 +10090,7 @@
               "path": "fr",
               "support": 512,
               "matches": 5244,
-              "share": 0.010904924543388206,
+              "share": 0.010904924543387762,
               "successes": 245
             }
           ],
@@ -10100,28 +10100,28 @@
               "path": "f",
               "support": 512,
               "matches": 38479,
-              "share": 0.6226125032366947,
+              "share": 0.6226125032366785,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 19162,
-              "share": 0.6990251144964168,
+              "share": 0.6990251144964985,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 9566,
-              "share": -0.007579656236838872,
+              "share": -0.007579656236835541,
               "successes": 224
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 9792,
-              "share": -0.0012612827682820793,
+              "share": -0.0012612827682780825,
               "successes": 252
             }
           ],
@@ -10167,7 +10167,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             },
             {
@@ -10177,7 +10177,7 @@
               "path": "fr",
               "support": 512,
               "matches": 5244,
-              "share": 0.010904924543388206,
+              "share": 0.010904924543387762,
               "successes": 245
             },
             {
@@ -10187,7 +10187,7 @@
               "path": "rfr",
               "support": 512,
               "matches": 9671,
-              "share": 0.0005984874564963771,
+              "share": 0.0005984874564993747,
               "successes": 249
             }
           ],
@@ -10271,7 +10271,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             },
             {
@@ -10281,7 +10281,7 @@
               "path": "fr",
               "support": 512,
               "matches": 5244,
-              "share": 0.010904924543388206,
+              "share": 0.010904924543387762,
               "successes": 245
             },
             {
@@ -10291,7 +10291,7 @@
               "path": "rfr",
               "support": 512,
               "matches": 9671,
-              "share": 0.0005984874564963771,
+              "share": 0.0005984874564993747,
               "successes": 249
             }
           ],
@@ -10375,7 +10375,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             },
             {
@@ -10385,7 +10385,7 @@
               "path": "fr",
               "support": 512,
               "matches": 5244,
-              "share": 0.010904924543388206,
+              "share": 0.010904924543387762,
               "successes": 245
             },
             {
@@ -10395,7 +10395,7 @@
               "path": "rfr",
               "support": 512,
               "matches": 9671,
-              "share": 0.0005984874564963771,
+              "share": 0.0005984874564993747,
               "successes": 249
             }
           ],
@@ -10479,7 +10479,7 @@
               "path": "r",
               "support": 512,
               "matches": 991,
-              "share": 0.18235029554716908,
+              "share": 0.18235029554717053,
               "successes": 351
             },
             {
@@ -10489,7 +10489,7 @@
               "path": "fr",
               "support": 512,
               "matches": 514,
-              "share": -0.055949729344643595,
+              "share": -0.05594972934464315,
               "successes": 230
             },
             {
@@ -10499,7 +10499,7 @@
               "path": "rfr",
               "support": 512,
               "matches": 599,
-              "share": -0.05364916876061199,
+              "share": -0.05364916876061088,
               "successes": 251
             },
             {
@@ -10509,7 +10509,7 @@
               "path": "ffr",
               "support": 512,
               "matches": 618,
-              "share": -0.05806619174923666,
+              "share": -0.05806619174923977,
               "successes": 226
             },
             {
@@ -10529,7 +10529,7 @@
               "path": "rrfr",
               "support": 512,
               "matches": 564,
-              "share": -0.033565135556937076,
+              "share": -0.0335651355569373,
               "successes": 254
             },
             {
@@ -10539,7 +10539,7 @@
               "path": "fffr",
               "support": 512,
               "matches": 553,
-              "share": -0.04894881168434173,
+              "share": -0.04894881168434129,
               "successes": 190
             },
             {
@@ -10549,7 +10549,7 @@
               "path": "frfr",
               "support": 512,
               "matches": 554,
-              "share": -0.052774297986311725,
+              "share": -0.05277429798631195,
               "successes": 254
             },
             {
@@ -10559,7 +10559,7 @@
               "path": "ffrfr",
               "support": 512,
               "matches": 514,
-              "share": -0.06381904576182995,
+              "share": -0.06381904576182973,
               "successes": 236
             },
             {
@@ -10589,14 +10589,14 @@
               "path": "f",
               "support": 512,
               "matches": 2451,
-              "share": 0.7249369870554693,
+              "share": 0.7249369870554632,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1252,
-              "share": 0.6796655178861474,
+              "share": 0.6796655178861549,
               "successes": 512
             },
             {
@@ -10652,16 +10652,16 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 6.116,
-      "steps_per_second": 16351,
-      "peak_heap_bytes": 11655040,
+      "processor_seconds": 6.063,
+      "steps_per_second": 16493,
+      "peak_heap_bytes": 11786112,
       "block": 1000,
       "designated_tests": {
         "activations": 50230,
         "residual_parameters": 18,
         "previous_parameters": 20,
         "last_share": 0.12655744587468076,
-        "previous_last_share": 0.004944263569825025
+        "previous_last_share": 0.004944263569836349
       },
       "verdicts": {
         "local": 2000,
@@ -11682,7 +11682,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             }
           ],
@@ -11692,21 +11692,21 @@
               "path": "f",
               "support": 512,
               "matches": 48769,
-              "share": 0.3276695857988162,
+              "share": 0.3276695857988282,
               "successes": 0
             },
             {
               "path": "fr",
               "support": 512,
               "matches": 24549,
-              "share": 0.009902014763660483,
+              "share": 0.00990201476366781,
               "successes": 265
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 24682,
-              "share": 0.30424424351791557,
+              "share": 0.30424424351793944,
               "successes": 512
             }
           ],
@@ -11752,7 +11752,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             }
           ],
@@ -11762,21 +11762,21 @@
               "path": "f",
               "support": 512,
               "matches": 48769,
-              "share": 0.3276695857988162,
+              "share": 0.3276695857988282,
               "successes": 0
             },
             {
               "path": "fr",
               "support": 512,
               "matches": 24549,
-              "share": 0.009902014763660483,
+              "share": 0.00990201476366781,
               "successes": 265
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 24682,
-              "share": 0.30424424351791557,
+              "share": 0.30424424351793944,
               "successes": 512
             }
           ],
@@ -11822,7 +11822,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             }
           ],
@@ -11832,21 +11832,21 @@
               "path": "f",
               "support": 512,
               "matches": 48769,
-              "share": 0.3276695857988162,
+              "share": 0.3276695857988282,
               "successes": 0
             },
             {
               "path": "fr",
               "support": 512,
               "matches": 24549,
-              "share": 0.009902014763660483,
+              "share": 0.00990201476366781,
               "successes": 265
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 24682,
-              "share": 0.30424424351791557,
+              "share": 0.30424424351793944,
               "successes": 512
             }
           ],
@@ -11892,7 +11892,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             },
             {
@@ -11902,7 +11902,7 @@
               "path": "fr",
               "support": 512,
               "matches": 8496,
-              "share": 0.011550686303384072,
+              "share": 0.011550686303385183,
               "successes": 253
             }
           ],
@@ -11912,28 +11912,28 @@
               "path": "f",
               "support": 512,
               "matches": 31840,
-              "share": 0.2646737236371386,
+              "share": 0.26467372363701736,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 16107,
-              "share": 0.12325211207179831,
+              "share": 0.12325211207175846,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 7928,
-              "share": -0.006176755441656967,
+              "share": -0.006176755441653858,
               "successes": 219
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 8124,
-              "share": -0.011894278452775797,
+              "share": -0.011894278452778684,
               "successes": 266
             }
           ],
@@ -11979,7 +11979,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             },
             {
@@ -11999,28 +11999,28 @@
               "path": "f",
               "support": 512,
               "matches": 41289,
-              "share": 0.28644977148244744,
+              "share": 0.2864497714825317,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 20912,
-              "share": 0.09659711600327614,
+              "share": 0.09659711600326981,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 10240,
-              "share": -0.0039042464509446706,
+              "share": -0.0039042464509477792,
               "successes": 219
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 10558,
-              "share": -0.009011237575069053,
+              "share": -0.009011237575074382,
               "successes": 266
             }
           ],
@@ -12066,7 +12066,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             },
             {
@@ -12086,28 +12086,28 @@
               "path": "f",
               "support": 512,
               "matches": 41289,
-              "share": 0.28644977148244744,
+              "share": 0.2864497714825317,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 20912,
-              "share": 0.09659711600327614,
+              "share": 0.09659711600326981,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 10240,
-              "share": -0.0039042464509446706,
+              "share": -0.0039042464509477792,
               "successes": 219
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 10558,
-              "share": -0.009011237575069053,
+              "share": -0.009011237575074382,
               "successes": 266
             }
           ],
@@ -12153,7 +12153,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             },
             {
@@ -12173,7 +12173,7 @@
               "path": "rfr",
               "support": 512,
               "matches": 9159,
-              "share": 0.0009505226432116043,
+              "share": 0.0009505226432117153,
               "successes": 243
             }
           ],
@@ -12183,35 +12183,35 @@
               "path": "f",
               "support": 512,
               "matches": 5447,
-              "share": -0.24604576428384828,
+              "share": -0.24604576428370906,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2776,
-              "share": 0.5783608759426823,
+              "share": 0.5783608759427095,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 1377,
-              "share": -0.02823692631831798,
+              "share": -0.028236926318316646,
               "successes": 219
             },
             {
               "path": "frfr",
               "support": 512,
               "matches": 696,
-              "share": -0.054510046323716255,
+              "share": -0.05451004632371714,
               "successes": 242
             },
             {
               "path": "rrfr",
               "support": 512,
               "matches": 703,
-              "share": -0.043809883776122494,
+              "share": -0.043809883776123826,
               "successes": 288
             }
           ],
@@ -12257,7 +12257,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             },
             {
@@ -12277,7 +12277,7 @@
               "path": "rfr",
               "support": 512,
               "matches": 9159,
-              "share": 0.0009505226432116043,
+              "share": 0.0009505226432117153,
               "successes": 243
             }
           ],
@@ -12287,35 +12287,35 @@
               "path": "f",
               "support": 512,
               "matches": 5447,
-              "share": -0.24604576428384828,
+              "share": -0.24604576428370906,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2776,
-              "share": 0.5783608759426823,
+              "share": 0.5783608759427095,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 1377,
-              "share": -0.02823692631831798,
+              "share": -0.028236926318316646,
               "successes": 219
             },
             {
               "path": "frfr",
               "support": 512,
               "matches": 696,
-              "share": -0.054510046323716255,
+              "share": -0.05451004632371714,
               "successes": 242
             },
             {
               "path": "rrfr",
               "support": 512,
               "matches": 703,
-              "share": -0.043809883776122494,
+              "share": -0.043809883776123826,
               "successes": 288
             }
           ],
@@ -12361,7 +12361,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             },
             {
@@ -12381,7 +12381,7 @@
               "path": "rfr",
               "support": 512,
               "matches": 9159,
-              "share": 0.0009505226432116043,
+              "share": 0.0009505226432117153,
               "successes": 243
             }
           ],
@@ -12391,35 +12391,35 @@
               "path": "f",
               "support": 512,
               "matches": 5447,
-              "share": -0.24604576428384828,
+              "share": -0.24604576428370906,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 2776,
-              "share": 0.5783608759426823,
+              "share": 0.5783608759427095,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 1377,
-              "share": -0.02823692631831798,
+              "share": -0.028236926318316646,
               "successes": 219
             },
             {
               "path": "frfr",
               "support": 512,
               "matches": 696,
-              "share": -0.054510046323716255,
+              "share": -0.05451004632371714,
               "successes": 242
             },
             {
               "path": "rrfr",
               "support": 512,
               "matches": 703,
-              "share": -0.043809883776122494,
+              "share": -0.043809883776123826,
               "successes": 288
             }
           ],
@@ -12465,7 +12465,7 @@
               "path": "r",
               "support": 512,
               "matches": 999,
-              "share": 0.1483859019715984,
+              "share": 0.1483859019716005,
               "successes": 375
             },
             {
@@ -12475,7 +12475,7 @@
               "path": "fr",
               "support": 512,
               "matches": 751,
-              "share": -0.04961368345273276,
+              "share": -0.04961368345273098,
               "successes": 260
             },
             {
@@ -12485,7 +12485,7 @@
               "path": "ffr",
               "support": 512,
               "matches": 648,
-              "share": -0.04930907928406758,
+              "share": -0.049309079284066915,
               "successes": 210
             },
             {
@@ -12495,7 +12495,7 @@
               "path": "rfr",
               "support": 512,
               "matches": 633,
-              "share": -0.05290464129304939,
+              "share": -0.05290464129305006,
               "successes": 252
             },
             {
@@ -12505,7 +12505,7 @@
               "path": "rrfr",
               "support": 512,
               "matches": 517,
-              "share": -0.06259012036803369,
+              "share": -0.06259012036803391,
               "successes": 257
             },
             {
@@ -12515,7 +12515,7 @@
               "path": "frfr",
               "support": 512,
               "matches": 539,
-              "share": -0.05477946604281181,
+              "share": -0.05477946604281225,
               "successes": 261
             },
             {
@@ -12525,7 +12525,7 @@
               "path": "fffr",
               "support": 512,
               "matches": 559,
-              "share": -0.05717577947219166,
+              "share": -0.0571757794721921,
               "successes": 179
             },
             {
@@ -12535,7 +12535,7 @@
               "path": "rffr",
               "support": 512,
               "matches": 557,
-              "share": -0.034109239221423726,
+              "share": -0.03410923922142528,
               "successes": 246
             },
             {
@@ -12545,7 +12545,7 @@
               "path": "frrfr",
               "support": 512,
               "matches": 515,
-              "share": -0.04732984788471928,
+              "share": -0.0473298478847195,
               "successes": 257
             },
             {
@@ -12555,7 +12555,7 @@
               "path": "frffr",
               "support": 512,
               "matches": 520,
-              "share": -0.06766133405620067,
+              "share": -0.0676613340562009,
               "successes": 247
             },
             {
@@ -12575,14 +12575,14 @@
               "path": "f",
               "support": 512,
               "matches": 1470,
-              "share": 0.4042422292701683,
+              "share": 0.4042422292701877,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 794,
-              "share": 0.5922480497670297,
+              "share": 0.5922480497670459,
               "successes": 512
             },
             {
@@ -12638,16 +12638,16 @@
       "ocaml": "5.5.1",
       "os_type": "Unix",
       "word_size": 64,
-      "processor_seconds": 5.546,
-      "steps_per_second": 18030,
-      "peak_heap_bytes": 11839480,
+      "processor_seconds": 5.811,
+      "steps_per_second": 17208,
+      "peak_heap_bytes": 11872248,
       "block": 1000,
       "designated_tests": {
         "activations": 49872,
         "residual_parameters": 18,
         "previous_parameters": 20,
-        "last_share": 0.15243794456839344,
-        "previous_last_share": 0.012073175457514074
+        "last_share": 0.15243794456838744,
+        "previous_last_share": 0.012073175457517071
       },
       "verdicts": {
         "local": 2000,
@@ -13668,7 +13668,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             }
           ],
@@ -13678,21 +13678,21 @@
               "path": "f",
               "support": 512,
               "matches": 49108,
-              "share": 0.45567469372935143,
+              "share": 0.45567469372922353,
               "successes": 0
             },
             {
               "path": "fr",
               "support": 512,
               "matches": 24406,
-              "share": 0.013238853936756612,
+              "share": 0.013238853936755168,
               "successes": 238
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 24486,
-              "share": 0.534275734640686,
+              "share": 0.534275734640675,
               "successes": 512
             }
           ],
@@ -13738,7 +13738,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             }
           ],
@@ -13748,21 +13748,21 @@
               "path": "f",
               "support": 512,
               "matches": 49108,
-              "share": 0.45567469372935143,
+              "share": 0.45567469372922353,
               "successes": 0
             },
             {
               "path": "fr",
               "support": 512,
               "matches": 24406,
-              "share": 0.013238853936756612,
+              "share": 0.013238853936755168,
               "successes": 238
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 24486,
-              "share": 0.534275734640686,
+              "share": 0.534275734640675,
               "successes": 512
             }
           ],
@@ -13808,7 +13808,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             }
           ],
@@ -13818,21 +13818,21 @@
               "path": "f",
               "support": 512,
               "matches": 49108,
-              "share": 0.45567469372935143,
+              "share": 0.45567469372922353,
               "successes": 0
             },
             {
               "path": "fr",
               "support": 512,
               "matches": 24406,
-              "share": 0.013238853936756612,
+              "share": 0.013238853936755168,
               "successes": 238
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 24486,
-              "share": 0.534275734640686,
+              "share": 0.534275734640675,
               "successes": 512
             }
           ],
@@ -13878,7 +13878,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             },
             {
@@ -13888,7 +13888,7 @@
               "path": "fr",
               "support": 512,
               "matches": 11929,
-              "share": 0.01938283879064251,
+              "share": 0.01938283879064162,
               "successes": 227
             }
           ],
@@ -13898,28 +13898,28 @@
               "path": "f",
               "support": 512,
               "matches": 25138,
-              "share": 0.12596283930096708,
+              "share": 0.12596283930109065,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 12384,
-              "share": 0.5649233756864263,
+              "share": 0.5649233756864077,
               "successes": 512
             },
             {
               "path": "ffr",
               "support": 512,
               "matches": 6295,
-              "share": -0.006812213326560235,
+              "share": -0.006812213326562455,
               "successes": 221
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 6182,
-              "share": -0.007575824763915273,
+              "share": -0.007575824763915717,
               "successes": 262
             }
           ],
@@ -13965,7 +13965,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             },
             {
@@ -13975,7 +13975,7 @@
               "path": "fr",
               "support": 512,
               "matches": 2197,
-              "share": 0.005197009936407593,
+              "share": 0.00519700993640948,
               "successes": 234
             },
             {
@@ -13985,7 +13985,7 @@
               "path": "ffr",
               "support": 512,
               "matches": 10486,
-              "share": 0.0035187889106862436,
+              "share": 0.0035187889106896852,
               "successes": 220
             }
           ],
@@ -13995,21 +13995,21 @@
               "path": "f",
               "support": 512,
               "matches": 2958,
-              "share": 0.7110100918303676,
+              "share": 0.7110100918303788,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1539,
-              "share": 0.7365500265575097,
+              "share": 0.7365500265575089,
               "successes": 512
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 757,
-              "share": -0.04747761715010168,
+              "share": -0.047477617150106566,
               "successes": 262
             },
             {
@@ -14069,7 +14069,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             },
             {
@@ -14079,7 +14079,7 @@
               "path": "fr",
               "support": 512,
               "matches": 2197,
-              "share": 0.005197009936407593,
+              "share": 0.00519700993640948,
               "successes": 234
             },
             {
@@ -14089,7 +14089,7 @@
               "path": "ffr",
               "support": 512,
               "matches": 9351,
-              "share": 0.0022623367850155285,
+              "share": 0.0022623367850196363,
               "successes": 245
             }
           ],
@@ -14099,35 +14099,35 @@
               "path": "f",
               "support": 512,
               "matches": 7523,
-              "share": 0.6487329776072897,
+              "share": 0.6487329776072793,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 3708,
-              "share": 0.7597941322681272,
+              "share": 0.7597941322681061,
               "successes": 512
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 1887,
-              "share": -0.02567191771826427,
+              "share": -0.025671917718263382,
               "successes": 262
             },
             {
               "path": "fffr",
               "support": 512,
               "matches": 978,
-              "share": -0.04072386977880793,
+              "share": -0.0407238697788046,
               "successes": 171
             },
             {
               "path": "rffr",
               "support": 512,
               "matches": 903,
-              "share": -0.04739088653434842,
+              "share": -0.047390886534346865,
               "successes": 270
             }
           ],
@@ -14173,7 +14173,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             },
             {
@@ -14183,7 +14183,7 @@
               "path": "fr",
               "support": 512,
               "matches": 2197,
-              "share": 0.005197009936407593,
+              "share": 0.00519700993640948,
               "successes": 234
             },
             {
@@ -14193,7 +14193,7 @@
               "path": "ffr",
               "support": 512,
               "matches": 9351,
-              "share": 0.0022623367850155285,
+              "share": 0.0022623367850196363,
               "successes": 245
             }
           ],
@@ -14203,35 +14203,35 @@
               "path": "f",
               "support": 512,
               "matches": 7523,
-              "share": 0.6487329776072897,
+              "share": 0.6487329776072793,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 3708,
-              "share": 0.7597941322681272,
+              "share": 0.7597941322681061,
               "successes": 512
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 1887,
-              "share": -0.02567191771826427,
+              "share": -0.025671917718263382,
               "successes": 262
             },
             {
               "path": "fffr",
               "support": 512,
               "matches": 978,
-              "share": -0.04072386977880793,
+              "share": -0.0407238697788046,
               "successes": 171
             },
             {
               "path": "rffr",
               "support": 512,
               "matches": 903,
-              "share": -0.04739088653434842,
+              "share": -0.047390886534346865,
               "successes": 270
             }
           ],
@@ -14277,7 +14277,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             },
             {
@@ -14287,7 +14287,7 @@
               "path": "fr",
               "support": 512,
               "matches": 2197,
-              "share": 0.005197009936407593,
+              "share": 0.00519700993640948,
               "successes": 234
             },
             {
@@ -14297,7 +14297,7 @@
               "path": "ffr",
               "support": 512,
               "matches": 9351,
-              "share": 0.0022623367850155285,
+              "share": 0.0022623367850196363,
               "successes": 245
             }
           ],
@@ -14307,35 +14307,35 @@
               "path": "f",
               "support": 512,
               "matches": 7523,
-              "share": 0.6487329776072897,
+              "share": 0.6487329776072793,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 3708,
-              "share": 0.7597941322681272,
+              "share": 0.7597941322681061,
               "successes": 512
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 1887,
-              "share": -0.02567191771826427,
+              "share": -0.025671917718263382,
               "successes": 262
             },
             {
               "path": "fffr",
               "support": 512,
               "matches": 978,
-              "share": -0.04072386977880793,
+              "share": -0.0407238697788046,
               "successes": 171
             },
             {
               "path": "rffr",
               "support": 512,
               "matches": 903,
-              "share": -0.04739088653434842,
+              "share": -0.047390886534346865,
               "successes": 270
             }
           ],
@@ -14381,7 +14381,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             },
             {
@@ -14391,7 +14391,7 @@
               "path": "fr",
               "support": 512,
               "matches": 2197,
-              "share": 0.005197009936407593,
+              "share": 0.00519700993640948,
               "successes": 234
             },
             {
@@ -14401,7 +14401,7 @@
               "path": "ffr",
               "support": 512,
               "matches": 9351,
-              "share": 0.0022623367850155285,
+              "share": 0.0022623367850196363,
               "successes": 245
             }
           ],
@@ -14411,35 +14411,35 @@
               "path": "f",
               "support": 512,
               "matches": 7523,
-              "share": 0.6487329776072897,
+              "share": 0.6487329776072793,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 3708,
-              "share": 0.7597941322681272,
+              "share": 0.7597941322681061,
               "successes": 512
             },
             {
               "path": "rfr",
               "support": 512,
               "matches": 1887,
-              "share": -0.02567191771826427,
+              "share": -0.025671917718263382,
               "successes": 262
             },
             {
               "path": "fffr",
               "support": 512,
               "matches": 978,
-              "share": -0.04072386977880793,
+              "share": -0.0407238697788046,
               "successes": 171
             },
             {
               "path": "rffr",
               "support": 512,
               "matches": 903,
-              "share": -0.04739088653434842,
+              "share": -0.047390886534346865,
               "successes": 270
             }
           ],
@@ -14485,7 +14485,7 @@
               "path": "r",
               "support": 512,
               "matches": 980,
-              "share": 0.14290669040013082,
+              "share": 0.14290669040013038,
               "successes": 376
             },
             {
@@ -14495,7 +14495,7 @@
               "path": "fr",
               "support": 512,
               "matches": 736,
-              "share": -0.05708285458964468,
+              "share": -0.05708285458964313,
               "successes": 243
             },
             {
@@ -14505,7 +14505,7 @@
               "path": "ffr",
               "support": 512,
               "matches": 621,
-              "share": -0.026767510281606954,
+              "share": -0.026767510281607176,
               "successes": 222
             },
             {
@@ -14515,7 +14515,7 @@
               "path": "rfr",
               "support": 512,
               "matches": 593,
-              "share": -0.05299656588798185,
+              "share": -0.052996565887983405,
               "successes": 259
             },
             {
@@ -14525,7 +14525,7 @@
               "path": "frfr",
               "support": 512,
               "matches": 524,
-              "share": -0.0582443577565932,
+              "share": -0.058244357756593645,
               "successes": 242
             },
             {
@@ -14535,7 +14535,7 @@
               "path": "rffr",
               "support": 512,
               "matches": 548,
-              "share": -0.06668285830670118,
+              "share": -0.06668285830670162,
               "successes": 248
             },
             {
@@ -14555,7 +14555,7 @@
               "path": "fffr",
               "support": 512,
               "matches": 522,
-              "share": -0.054296717784387605,
+              "share": -0.05429671778438827,
               "successes": 187
             },
             {
@@ -14565,7 +14565,7 @@
               "path": "rrrfr",
               "support": 512,
               "matches": 520,
-              "share": -0.04827219065916455,
+              "share": -0.04827219065916477,
               "successes": 258
             },
             {
@@ -14595,14 +14595,14 @@
               "path": "f",
               "support": 512,
               "matches": 2442,
-              "share": 0.6608120100490453,
+              "share": 0.6608120100490498,
               "successes": 0
             },
             {
               "path": "rr",
               "support": 512,
               "matches": 1306,
-              "share": 0.6555330317520838,
+              "share": 0.6555330317520872,
               "successes": 512
             },
             {
