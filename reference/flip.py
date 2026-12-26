@@ -125,32 +125,54 @@ check("share of the error that history explains", share,
       "flip.share.observation")
 require("predictable residual fires (share 0.1)", share >= F(1, 10))
 
+
+def two_step_distance(first_action, lam, *, previous_action):
+    """Squared distance for a two-step question that continues to left."""
+    def cell(action, obs):
+        return (action, obs) if previous_action else obs
+
+    # The six stationary (state, previous action) histories are equally
+    # likely. Keep repeated states to retain their weights within a cell.
+    cells = {}
+    for start, action in product((0, 1), ACTIONS):
+        state, obs = step(start, action)
+        cells.setdefault(cell(action, obs), []).append(state)
+    one_step = {
+        seen: F(sum(step(state, "l")[1] for state in states), len(states))
+        for seen, states in cells.items()
+    }
+    squared_error = F(0)
+    for states in cells.values():
+        returns = []
+        outcomes = []
+        for state in states:
+            middle, obs = step(state, first_action)
+            outcome = step(middle, "l")[1]
+            bootstrap = one_step[cell(first_action, obs)]
+            returns.append(lam * outcome + (1 - lam) * bootstrap)
+            outcomes.append(outcome)
+        answer = sum(returns) / len(returns)
+        squared_error += sum((answer - outcome) ** 2 for outcome in outcomes)
+    return squared_error / sum(len(states) for states in cells.values())
+
+
 print("E1: flip two-step settling distances")
-# For two steps the lambda return blends the conditional mean of the
-# final outcome with the head's one-step answer at the middle step.
-# After right the outcome is 1. At the middle step only a head that
-# reads the previous action knows it, since the observation alone
-# leaves the state uniform. The observation-only head therefore has
-# squared bias ((1 - lambda) / 2)^2, and the other has zero error.
-# After stay both heads see 0 and bootstrap from 1/2. With the previous
-# action, the starting state is known on 2/3 of steps and uniform on
-# the other 1/3. Those two groups contribute squared bias and 1/4,
-# respectively. With observation alone the state is always uniform.
+# After right the final outcome is 1, and the observation-only head
+# bootstraps from 1/2, giving squared bias ((1 - lambda) / 2)^2.
+# After stay the middle prediction is 1/2 in either context. Reading
+# the previous action at the start resolves the state on 2/3 of steps.
+# Those steps contribute squared bias, and the rest contribute 1/4.
 for suffix, lam in (("0", F(0)), ("0.5", F(1, 2)), ("1", F(1))):
-    squared_bias = ((1 - lam) / 2) ** 2
-    right_previous = F(0)
-    stay_previous = F(2, 3) * squared_bias + F(1, 12)
-    for context, right, stay in (
-        ("observation", squared_bias, F(1, 4)),
-        ("previous_action", right_previous, stay_previous),
-    ):
+    for context, previous_action in (("observation", False), ("previous_action", True)):
+        right = two_step_distance("r", lam, previous_action=previous_action)
+        stay = two_step_distance("u", lam, previous_action=previous_action)
         prefix = f"flip.settling.{context}"
         check(f"{context}, right, λ = {suffix}", right, f"{prefix}.right.{suffix}")
         check(f"{context}, stay, λ = {suffix}", stay, f"{prefix}.stay.{suffix}")
-    if lam == 0:
-        # First action left ends the question at once, as in E0.
-        mean_d = (distance_left_question(1) + right_previous + stay_previous) / 3
-        check_with_pin("previous action, mean D, λ = 0", mean_d,
-                       "flip.settling.previous_action.mean.0")
+        if previous_action and lam == 0:
+            # First action left ends the question at once, as in E0.
+            mean_d = (distance_left_question(1) + right + stay) / 3
+            check_with_pin("previous action, mean D, λ = 0", mean_d,
+                           "flip.settling.previous_action.mean.0")
 
 finish()

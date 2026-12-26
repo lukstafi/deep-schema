@@ -376,6 +376,7 @@ let documented_settling () =
   in
   let flip = Flip.world in
   let flip_actions = [ (Flip.move_right, "right"); (Flip.stay, "stay") ] in
+  (* E1 quotes only the individual first actions for observation-only flip. *)
   check_context Context.observation flip then_left "flip.settling.observation"
     flip_actions ~check_action:check_float ~check_mean:false;
   check_context
