@@ -29,7 +29,10 @@ learning and replay included in the processor time.
   flags are blue, skip, right, success and noise. The calibration is
   constant. Inspect and left each have probability p, their alternatives
   1 − p. The digest covers the string of symbols.
-- `support.csv` scores each mark before the update. The last half
+- `support.csv` scores each mark before the update. The continuation
+  names the trained head. The informed column marks which head
+  supplies that policy’s answer here. The table gives means over
+  trained heads and over the three policy questions. The last half
   uses episode numbers from 5,000 on, counting from zero. The
   missing column names the first action if short, otherwise the
   required pulls with too few pairs. The spread is the population

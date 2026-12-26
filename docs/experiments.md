@@ -556,7 +556,8 @@ earlier mark even when the policy ignores it.
 **Support.** The behaviour inspects with probability p and pulls left
 with the same probability. Each row below covers 720 answers per λ
 and state source. There are two marks, two first actions, three
-continuations and two outcomes on each seed. Require 30 visits and
+policy questions (left, right and informed) and two outcomes on each
+seed. The table below counts those questions. Require 30 visits and
 30 pairs as in E1. Refuse a library comparison if any answer it
 needs is missing. D averages the raw errors over the last 5,000
 episodes for each answer, then over answers, including refusals.
@@ -567,6 +568,11 @@ episodes for each answer, then over answers, including refusals.
 | 0.9 | 4 | 29 | 0.02727 | 0.05335 |
 | 0.99 | 240 | 0 | 0.14887 | 0.14976 |
 | 1 | 540 | 0 | 0.21875 | 0.21875 |
+
+The run also counts each trained head once. After inspection the
+informed question reuses one fixed handle. Counting the coin head
+in its place raises refusals from 540 to 600 at p = 1, since the
+coin needs evidence for both handles.
 
 The [individual answers](../runs/e3/confirmation/support.csv) show
 why first visits alone mislead. At p = 0.9 seed 25 skipped on red 457
