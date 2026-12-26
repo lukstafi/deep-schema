@@ -68,9 +68,9 @@ places when both computations support them. A pinned decimal uses
 half a unit in its last printed place. For a numerical fit,
 pin only as many places as both computations reliably reproduce.
 For example, rounding in the float/reset line searches affects their
-fitted coefficients more than it affects the resulting D. A decimal
-already checked against a fraction for the same quantity has its
-precision check.
+fitted coefficients more than it affects the resulting D. Reuse a
+fraction check that already covers the same quantity, as for
+`float_reset.occupied.decimal`.
 
 ## What the scripts settle and what they do not
 

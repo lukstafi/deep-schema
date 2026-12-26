@@ -6,8 +6,8 @@
 #   a decimal                  half a unit in its last printed place
 #                              (plus 1e-12 for documented entries)
 #
-# Change a value here and in the documents together.
-# The .pinned entries record agreement at higher precision; see README.md.
+# Change a documented value here and in the documents together.
+# The .pinned entries record additional digits for tests; see README.md.
 
 # E0 item 1: one GQ(lambda) update
 gq.update.delta = 4/5
