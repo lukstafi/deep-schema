@@ -25,7 +25,7 @@ cells = ("trace", "gru")
 
 def run(args, world, seed, steps):
     path = root / f"{world}-{seed}.json"
-    command = ["_build/default/bin/e1_cells.exe", "--seed", str(seed)]
+    command = ["dune", "exec", "--no-build", "bin/e1_cells.exe", "--", "--seed", str(seed)]
     if world == "flip":
         command.append("--flip")
     for cell in cells:
@@ -52,38 +52,44 @@ def run(args, world, seed, steps):
 
 
 def select(cell, scores):
+    grid = list(scores)
     eligible = [step for step, score in scores.items() if score is not None]
+    if not eligible:
+        raise SystemExit(f"MISMATCH {cell} failed at every step")
     best = min(eligible, key=scores.get)
-    i = eligible.index(best)
-    if (i == 0 or i == len(eligible) - 1 or
-            scores[best] >= min(scores[eligible[i-1]], scores[eligible[i+1]])):
+    i = grid.index(best)
+    if (i == 0 or i == len(grid) - 1 or
+            any(scores[k] is None or scores[k] <= scores[best]
+                for k in (grid[i-1], grid[i+1]))):
         raise SystemExit(f"MISMATCH {cell} minimum at {best} is not bracketed")
     return best
 
 
+def item_d(runs, cell, step):
+    arms = [a for r in runs for a in r["arms"]
+            if a["source"] == cell and a["initial"] == step]
+    if any(a["failed"] is not None for a in arms):
+        return None
+    return mean(a["half"]["item"] for a in arms)
+
+
 def develop(args):
     grid = settings["grid"]
-    runs = [run(args, world, seed, dict.fromkeys(cells, grid))
-            for world in ("flip", "float-reset") for seed in settings["development"]]
+    runs = {world: [run(args, world, seed, dict.fromkeys(cells, grid))
+                    for seed in settings["development"]] for world in ("flip", "float-reset")}
     chosen = {"pooled": {}, "reset": {}}
     with output(root / "development.txt") as table:
-        print("Mean last-half item D. A failed arm excludes the step.", file=table)
+        print("Mean last-half item D. A failure excludes the step from means using that run.", file=table)
         print("source  step       flip float/reset    pooled", file=table)
         for cell in cells:
             scores, reset = {}, {}
             for step in grid:
-                arms = [a for r in runs for a in r["arms"]
-                        if a["source"] == cell and a["initial"] == step]
-                if any(a["failed"] is not None for a in arms):
-                    scores[step] = reset[step] = None
-                    print(cell, step, "failed", file=table)
-                    continue
-                errors = [a["half"]["item"] for a in arms]
-                mid = len(errors) // 2
-                scores[step] = mean(errors)
-                reset[step] = mean(errors[mid:])
-                print(f"{cell:6} {step:5g} {mean(errors[:mid]):10.7f} "
-                      f"{reset[step]:10.7f} {scores[step]:10.7f}", file=table)
+                flip = item_d(runs["flip"], cell, step)
+                reset[step] = item_d(runs["float-reset"], cell, step)
+                scores[step] = item_d(runs["flip"] + runs["float-reset"], cell, step)
+                fields = [f"{v:10.7f}" if v is not None else "    failed"
+                          for v in (flip, reset[step], scores[step])]
+                print(f"{cell:6} {step:5g}", *fields, file=table)
             for target, values in (("pooled", scores), ("reset", reset)):
                 chosen[target][cell] = select(cell, values)
                 print(cell, target, "selected", chosen[target][cell], file=table)
