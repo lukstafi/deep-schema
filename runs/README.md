@@ -11,7 +11,7 @@ continuous integration.
 |---|---|---|
 | [minimal-float-reset](minimal-float-reset/table-100-seeds.txt) | The [minimal run](../docs/experiments.md#minimal-run-to-schedule-first): tabular one-step heads on float/reset, 100,000 steps a seed | `sh runs/minimal-float-reset/regenerate.sh` |
 | [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, with paired two-step arms that omit the GQ correction, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
-| [e1-given/settling](e1-given/settling/table.txt) | [Settling with a visit-count step](../docs/experiments.md#settling-with-a-visit-count-step) on the paired two-step heads | `python3 runs/e1-given/settling.py run CACHE` |
+| [e1-given/settling](e1-given/settling/table.txt) | [Settling with a visit-count step](../docs/experiments.md#settling-with-a-visit-count-step) on the paired two-step heads | [Record and table commands](#regenerate-the-e1-settling-series) |
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
@@ -150,16 +150,6 @@ For the paired per-action summary of an earlier run, pass its
 `seeds.csv` and `seed-1/manifest.json` to
 `python3 runs/e1-given/paired.py`.
 
-The [settling series](e1-given/settling/settings.json) uses Python 3.10
-or newer and two processes at nice 15. Run from a clean checkout and
-give `run` a dedicated scratch cache outside the checkout. Redirect
-stdout to a fresh records file. On the same commit and host, rerunning
-with that cache reuses each seed whose three lengths finished. The
-combined records have one JSON line per world and seed. Each line names
-the host and holds three manifests, including stream digests, the
-scoring blocks in `blocks_csv`, and the endpoint weights and reachable indices.
-Use `python3 runs/e1-given/settling.py table RECORDS` to rebuild the table.
-
 E1 with one item keeps the same seeds. Its [development runs](e1-items/development.json)
 compare three cell steps before confirmation. In each world, `wrong.csv`
 gives the share of wrong calls over all seeds in blocks of 100 steps.
@@ -256,3 +246,24 @@ machine: processor time, steps per second and peak heap. The manifest
 names no host. The stream depends on OCaml's random number generator,
 so a different major version of OCaml may give a different stream; the
 digest will show it.
+
+## Regenerate the E1 settling series
+
+The [settling series](e1-given/settling/settings.json) uses Python 3.10
+or newer and two processes at nice 15. Run from a clean checkout.
+Set `scratch` to a dedicated directory outside the checkout. Keep
+the cache and both redirected outputs in that directory, then copy
+the completed records and table into their tracked regular files.
+
+```sh
+scratch=/absolute/path/to/existing/scratch
+python3 runs/e1-given/settling.py run "$scratch/cache" > "$scratch/records.jsonl" &&
+  python3 runs/e1-given/settling.py table "$scratch/records.jsonl" > "$scratch/table.txt" &&
+  cp "$scratch/records.jsonl" "$scratch/table.txt" runs/e1-given/settling/
+```
+
+On the same commit and host, rerunning with that cache reuses each
+seed whose three lengths finished. The records have one JSON line
+per world and seed. Each line names the host and holds three
+manifests with stream digests, scoring blocks in `blocks_csv`,
+endpoint weights and reachable indices.
