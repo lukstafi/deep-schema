@@ -134,4 +134,11 @@ for q_left, q_right, w, cost in ((F(3, 10), F(3, 5), F(1, 2), F(1, 5)),
             utility(informed, cost, w, q)
             == 1 - cost - w * (q_left + q_right) / 2)
 
+for quiet in (0, 1):
+    q = (F(1, 10), F(9, 10))[::1 - 2 * quiet]
+    for name, policy in (("quiet", always(quiet)), ("inspect", informed),
+                         ("loud", always(1 - quiet))):
+        check_with_pin(f"charge one per noise, {name}", utility(policy, F(1, 5), 1, q),
+                       "drawer.noise." + name)
+
 finish()

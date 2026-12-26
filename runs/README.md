@@ -14,6 +14,51 @@ continuous integration.
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with five arms | `sh runs/e4/regenerate.sh` |
+| [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
+
+## Drawer decisions
+
+Run under `opam exec --` with Python 3.10 or newer. The
+[development](e3/development/manifest.json) and
+[confirmation](e3/confirmation/manifest.json) folders keep every
+seed. Each manifest gives the settings and counts. Speed counts
+the transitions generated once across all five logs, with all
+learning and replay included in the processor time.
+
+- `logs.csv` keeps one symbol per episode in the alphabet A to Z,
+  then 2 to 7. Read its index from zero. From low bit to high the
+  flags are blue, skip, right, success and noise. The calibration is
+  constant. Inspect and left each have probability p, their alternatives
+  1 − p. The digest covers the string of symbols.
+- `support.csv` scores each mark before the update. The continuation
+  names the trained head. The informed column marks which head
+  supplies that policy’s answer here. The table gives means over
+  trained heads and over the three policy questions. The last half
+  uses episode numbers from 5,000 on, counting from zero. The
+  missing column names the first action if short, otherwise the
+  required pulls with too few pairs. The spread is the population
+  standard deviation of target probability divided by behaviour
+  probability at the pull, divided by its mean. Include zero weights
+  and leave it blank without visits or a positive mean.
+- `table.txt` splits last-half D by support at the end of the log.
+  The pair counts refer to the required pull after the given first
+  action at the given mark. For a coin use the smaller count.
+  Each group pools the four behaviour settings. The row count
+  includes both outcomes. The spread column averages the rows
+  where it is defined. A dash means the group has no such value.
+- `coverage.csv` gives the choice at each cost. Regret is the best
+  oracle value less the chosen policy’s value. A refusal has no regret
+  entry.
+- `blocks.csv` gives scores at the switch and every 1,000 episodes
+  after it, in order of inspect, left, right and, for the control,
+  remember. The first maximum wins a predicted tie. The original
+  log establishes support for all arms before replay.
+- `decisions.csv` records the first hit and the start of the final
+  unbroken run of hits. A blank means no such hit. Time counts
+  episodes after the cost change and transitions for noise.
+  Head updates count the two heads trained per replayed transition
+  through sustained recovery. Mean regret covers the 10,000 choices
+  after updates. The table reports medians of observed times.
 
 ## Speech frames
 
@@ -111,8 +156,9 @@ the first reset on. They use the original Python generator. The
 The E1 chain records were made on minix-amd-linux.
 
 The OCaml experiments use [lib/tally.ml](../lib/tally.ml) for the
-windows and [lib/record.ml](../lib/record.ml) for the files. Only
-the small worlds use [lib/run.ml](../lib/run.ml) for the loop.
+windows and [lib/record.ml](../lib/record.ml) for the files.
+The drawer game runs in pairs of steps. The other small worlds
+use [lib/run.ml](../lib/run.ml) for the loop.
 
 A rerun reproduces every figure except the three that measure the
 machine: processor time, steps per second and peak heap. The manifest

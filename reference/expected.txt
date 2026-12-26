@@ -96,6 +96,12 @@ drawer.inspect.high = 0.2
 drawer.inspect.high.pinned = 1/5
 drawer.biased = 0.9
 drawer.biased.pinned = 9/10
+drawer.noise.quiet = 0.4
+drawer.noise.quiet.pinned = 2/5
+drawer.noise.inspect = 0.3
+drawer.noise.inspect.pinned = 3/10
+drawer.noise.loud = -0.4
+drawer.noise.loud.pinned = -2/5
 
 # E1: two-step settling D, by first action and lambda
 flip.settling.observation.right.0 = 1/4

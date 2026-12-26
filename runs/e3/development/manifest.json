@@ -1,0 +1,57 @@
+{
+  "commit": "08d3426682c330891ea0d8adbca2c2b1078ace96",
+  "command": "opam exec -- sh runs/e3/regenerate.sh development",
+  "workshops": "one fair convention per seed, fair marks, no delay",
+  "episodes_per_tape": 10000,
+  "tapes": "old and new uniform, then p(inspect)=p(left)=0.9, 0.99, 1",
+  "stream_digest": "MD5 of packed episodes in logs.csv",
+  "support": 30,
+  "lambda": [
+    0,
+    0.5,
+    1
+  ],
+  "step": "0.1/(1+n/1000) from n=1, same for both vectors, initially zero",
+  "cost": [
+    0.2,
+    0.8
+  ],
+  "noise": "cost 0.2, charge 1, q_left 0.1 on even seeds and 0.9 on odd, q_right complementary",
+  "replay": "one pass in order, new clock for each arm, warm keeps both vectors",
+  "parameters": "96 per head (12 cells x 4 actions x two weight vectors), 20000 updates per pass",
+  "heads_per_lambda": {
+    "support_per_source_and_p": 6,
+    "decision_bank_reused_from_support": 4,
+    "old_critic": 2,
+    "continuing_critic_additional_pass": 2,
+    "noise_additional": 2,
+    "warm": 2,
+    "fresh": 2
+  },
+  "model": "8 successor/count entries and 16 pull success means, 20000 updates once",
+  "speed": "100000 generated transitions per seed divided by processor seconds for all arms",
+  "rejected": [],
+  "runs": [
+    {
+      "seed": "31",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.537889",
+      "steps_per_second": "18057.4222",
+      "peak_heap_bytes": "9525368"
+    },
+    {
+      "seed": "32",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.714056",
+      "steps_per_second": "17500.7035",
+      "peak_heap_bytes": "9590904"
+    },
+    {
+      "seed": "33",
+      "ocaml": "5.5.1",
+      "processor_seconds": "5.704043",
+      "steps_per_second": "17531.4246",
+      "peak_heap_bytes": "9590904"
+    }
+  ]
+}

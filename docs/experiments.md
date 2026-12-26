@@ -259,8 +259,7 @@ The bank cannot see a branch until it appears in the log. The first
 visit to a new continuing branch can therefore turn an answer into
 a refusal until that branch has enough pairs.
 
-The decision studies will test the bank
-on the [drawer game](#e3--the-drawer-game). Blocks are
+[E3](#e3--the-drawer-game) tests decisions. Here blocks are
 10,000 steps, so these records do not give the curves in blocks of 100
 or the steps each source needs.
 
@@ -701,6 +700,139 @@ noise question and learn it off-policy from the log. The critic is
 retrained on the log with rewards relabelled. Report the updates each
 needs to reach the oracle ranking. The bank has no advantage here until
 that count shows one.
+
+### E3 results
+
+The [confirmation runs](../runs/e3/confirmation/table.txt) use seeds
+1 to 30. Each seed gives one workshop with a fixed convention. There
+are no intervening observations. We kept the two-step setting from E1
+on [development seeds 31 to 33](../runs/e3/development/manifest.json)
+and on confirmation. Both sets of weights start at zero. The step is
+0.1/(1 + n/1000), counting transitions from one.
+
+At a given mark and first action we already know what the policy will
+see at the pull. We can therefore look up one of three heads for each
+outcome. They target left, right and a fair coin. The informed policy
+uses the coin head only after skipping. A predictor can remember the
+earlier mark even when the policy ignores it.
+
+**Support.** The behaviour inspects with probability p and pulls left
+with the same probability. Each row below covers 720 answers per λ
+and state source. There are two marks, two first actions, three
+policy questions (left, right and informed) and two outcomes on each
+seed. The table below counts those questions. Require 30 visits and
+30 pairs as in E1. Refuse a library comparison if any answer it
+needs is missing. D averages the raw errors over the last 5,000
+episodes for each answer, then over answers, including refusals.
+
+| p | Refused | Seeds supporting the library | D at λ = 0, full history | D at λ = 0, visible only |
+|---|---:|---:|---:|---:|
+| 0.5 | 0 | 30 | 0.00000063 | 0.04174 |
+| 0.9 | 4 | 29 | 0.02727 | 0.05335 |
+| 0.99 | 240 | 0 | 0.14887 | 0.14976 |
+| 1 | 540 | 0 | 0.21875 | 0.21875 |
+
+The run also counts each trained head once. After inspection the
+informed question reuses one fixed handle. Counting the coin head
+in its place raises refusals from 540 to 600 at p = 1, since the
+coin needs evidence for both handles.
+
+The [individual answers](../runs/e3/confirmation/support.csv) show
+why first visits alone mislead. At p = 0.9 seed 25 skipped on red 457
+times but pulled right afterwards only 27 times. At p = 1 even 10,000
+inspections give no evidence for pulling right. Regret was zero on
+every [supported comparison](../runs/e3/confirmation/coverage.csv)
+at both costs, for both sources and all three λ values. This choice
+can hide large errors. Before the mark, the fixed handles tie and
+inspection is 0.3 away from them at either cost.
+
+Under uniform behaviour the limit at λ = 0 is what the predictor
+can see. After a skip the visible cells pool the two marks. The
+one-step answer they supply for a fixed handle is near a half even
+though the earlier mark determines success. At λ = 1 the outcome
+reaches the earlier cell through the trace. D for the visible cells
+falls to 0.00021.
+
+Passing the support test still leaves room for large errors. With
+full history at λ = 0, supported answers account for over 99.9% of
+the mean D at p = 0.9 and 60% at p = 0.99. At p = 1
+almost all the error is on refused answers. The means below split
+the same policy questions by their support at the end of the log.
+
+| p | λ | D on supported answers | D on refused answers |
+|---|---:|---:|---:|
+| 0.9 | 0 | 0.02741 | 0.00236 |
+| 0.9 | 1 | 0.00062 | 0.00000010 |
+| 0.99 | 0 | 0.13408 | 0.17846 |
+| 0.99 | 1 | 0.02652 | 0.17974 |
+
+Consider the full-history head for success after pulling right.
+Group its answers across all four settings by the number of times
+right followed that first action at that mark. The weight at a pull
+is its target probability divided by its behaviour probability. Its
+relative spread is the standard deviation divided by the mean.
+
+| Right pairs | Mean first visits | Mean relative spread | D at λ = 0 | D at λ = 1 |
+|---|---:|---:|---:|---:|
+| 30–99 | 2,745 | 6.59 | 0.26067 | 0.02262 |
+| 100–999 | 4,499 | 3.01 | 0.00134 | 0.00000010 |
+
+At p = 0.9, seed 2 skipped on red 476 times and pulled right on
+38 of them. Success was certain. The final answer at λ = 0 was
+only 0.208. The first step here learns from a pull prediction
+based on very few observed outcomes. At λ = 1 the answer reached 0.868
+on the same log.
+
+**Cost.** Use full history and the uniform log. The model fits the
+successor and inspection count for each first step and success for
+each pull. Work back through each fixed policy. All selectors average
+over the two equally likely marks before choosing. The bank and
+model switched immediately on all 30 seeds at every λ. The frozen
+critic kept choosing inspection, losing 0.3 per episode. The continuing
+critic kept both weight vectors and its step schedule. On 10,000 new
+uniform episodes it took a median 671.5, 613 and 599.5 episodes at
+λ = 0, 0.5 and 1 to choose an optimal handle and stay with an optimal
+choice. With remembered skip added, all four chose it immediately
+and stayed right. Its oracle value is 1 at both costs.
+
+**Noise.** Start again at cost 0.2. Charge 1 per noise. The noise
+probabilities are 0.1 and 0.9, with left quieter on even seeds and
+right quieter on odd ones. The quiet fixed handle is worth 0.4,
+inspection 0.3 and the loud handle −0.4. Each arm gets one pass over
+the original uniform log, in order, with a fresh step schedule.
+The bank fits only noise. One critic keeps both old weight vectors
+and the other starts at zero. All three reached the full strict
+order on all seeds.
+
+| λ | Bank | Critic from old weights | Critic from zero |
+|---|---:|---:|---:|
+| 0 | 752 | 752 | 92 |
+| 0.5 | 518 | 518 | 193 |
+| 1 | 3,465 | 3,465 | 3,465 |
+
+These are median replayed transitions until the order stayed right
+through the end. Check after each episode, including the starting
+point. Each transition updates two heads per arm. A first hit can
+be brief. At λ = 1 the bank first got the order right after a median
+71 transitions. The [paired records](../runs/e3/confirmation/decisions.csv)
+show no advantage in sustained ranking for the bank here. Reusing
+forecasts saved learning when only the price changed. It gave no
+such saving for this new outcome.
+
+The three fits share more than the log. The [linearity test](../test/test_drawer_log.ml)
+checks that fitting a weighted sum of outcomes gives the same weights
+as combining separate fits with the same steps. During replay the bank
+and the critic from old weights therefore learn the same noise term.
+They differ by how much further training changes the old utility.
+Equal median times here need not hold on another log. The critic
+from zero reproduces the bank’s scores at the end of the pass, up to
+rounding.
+
+The critic from zero can get the order right while its scores are
+still small. The bank starts with inspection ahead by about 0.3.
+After 1,000 episodes on [seed 2](../runs/e3/confirmation/blocks.csv)
+at λ = 0 both ranked the policies correctly. The critic from zero
+valued inspection at 0.237 and the bank at 0.321, against 0.3.
 
 ## E4 · Speech frames
 
