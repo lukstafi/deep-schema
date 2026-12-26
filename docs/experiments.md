@@ -1192,7 +1192,9 @@ the highest log loss. It gives only zeros and ones, so the penalty
 for each mistake depends on the clip at 0.001 and 0.999. Among heads
 started at zero, pairs led on both measures. The cells barely changed either
 score. Both lowered log loss slightly compared with current sensors
-alone. In 48,048 training calls the trace cell made 13 more mistakes
+alone.
+
+In 48,048 training calls the trace cell made 13 more mistakes
 and the GRU made 15 more.
 
 ### Learning to repeat and predicting changes

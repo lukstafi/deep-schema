@@ -131,19 +131,15 @@ let () =
   let learn (context : Run.context) answered ({ action; obs } : Run.outcome) =
     List.iter2
       (fun (arm, tally) (cell, x, answers) ->
-        let sq question = (answers.(question) -. context.exact.(question)) ** 2.0 in
-        let p = answers.(action) in
-        let clipped = Float.min 0.999 (Float.max 0.001 p) in
-        let outside =
-          Array.fold_left (fun n a -> if a < 0.0 || a > 1.0 then n + 1 else n) 0 answers
-        in
+        let scores = Score.actions answers ~truth:context.exact in
+        let wrong, loss = Score.call answers.(action) ~obs in
         Tally.add tally ~step:context.step
           [|
-            sq Float_reset.reset;
-            sq Float_reset.float;
-            (if (if p > 0.5 then 1 else 0) <> obs then 1.0 else 0.0);
-            -.log (if obs = 1 then clipped else 1.0 -. clipped);
-            float_of_int outside /. float_of_int n_actions;
+            scores.squared.(Float_reset.reset);
+            scores.squared.(Float_reset.float);
+            wrong;
+            loss;
+            scores.outside;
           |];
         arm.counts.(action).(cell) <- arm.counts.(action).(cell) + 1;
         arm.updates <- arm.updates + 1;

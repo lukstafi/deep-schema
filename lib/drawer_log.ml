@@ -27,6 +27,8 @@ let pull_cell source h first =
   | Skip, History -> 8 + cell h
   | Skip, Visible -> if h.calibration = Opened then 8 else 10
 
+(* The two-head allocation uses a prefix of these indices, so the
+   optional coin target must come last. *)
 let left_target = 0
 let right_target = 1
 let coin_target = 2

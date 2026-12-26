@@ -37,15 +37,16 @@ def closed_forms(N, G=4):
     memory, the gap seen at a pull and the gap seen at a random step
     have the same distribution, and the figures hold for both.
     """
-    h = 0.04 * G / N                 # 0.16/N at G = 4
+    group_pull = Fraction(G, N)
+    h = group_pull / 25              # 0.16/N at G = 4
     r = 1 - 2 * h
     # Convention: the filter gives s = (1 + r^g)/2 to the handle the
     # last seen bit selects. The outcome is that handle with
     # probability s, so the squared error is s (1 - s) = (1 - r^2g)/4.
-    conv_err = (1 - geometric_mean_of_power(G / N, r * r)) / 4
-    conv_rel = 0.5
+    conv_err = (1 - geometric_mean_of_power(group_pull, r * r)) / 4
+    conv_rel = Fraction(1, 2)
     # Sticking: armed with probability p = 1 - (1 - u)^g, u = 1/N.
-    u = 1 / N
+    u = Fraction(1, N)
     e1 = geometric_mean_of_power(u, 1 - u)
     e2 = geometric_mean_of_power(u, (1 - u) ** 2)
     stick_rel = 1 - e1
@@ -53,12 +54,13 @@ def closed_forms(N, G=4):
     out = {}
     for kind, rel, err in (("convention", conv_rel, conv_err),
                            ("sticking", stick_rel, stick_err),
-                           ("coin", 0.5, 0.25)):
+                           ("coin", Fraction(1, 2), Fraction(1, 4))):
         const_err = rel * (1 - rel)  # squared error of the constant answer
         d_const = const_err - err    # its D: distance to the filter's answer
         out[kind] = dict(rel=rel, err=err, const_err=const_err,
                          d_const=d_const, share=d_const / (d_const + err))
-    weights = {"convention": 0.5, "sticking": 0.25, "coin": 0.25}
+    weights = {"convention": Fraction(1, 2), "sticking": Fraction(1, 4),
+               "coin": Fraction(1, 4)}
     out["overall"] = {key: sum(weights[k] * out[k][key] for k in weights)
                       for key in ("err", "const_err", "d_const")}
     return out
@@ -222,6 +224,15 @@ for kind, doc_share in SHARES:
 
 check_with_pin("sticking share given the observation", sticking_observation_share(16),
                "workshop.sticking.share.observation")
+
+# For a fixed convention handle the hidden bit is fair even given the
+# previous outcome: on a convention pull the previous handle was uniform,
+# and on other pulls the outcome is independent of the convention bits.
+# A coin's outcome is fresh. Both observation-conditioned answers are
+# therefore 1/2, with squared error 1/4 before reading any more history.
+for kind in ("convention", "coin"):
+    check_with_pin(f"{kind} share given the observation", 1 - 4 * c[kind]["err"],
+                   f"workshop.{kind}.share")
 
 if args.simulate:
     print("E0 item 7: the verdict statistics, by kind of drawer")
