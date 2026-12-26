@@ -77,8 +77,8 @@ split, in blocks of 100 with a shorter final block. The
 for each learned arm. The current heads start at zero in `current`
 and at exact repeat in `current-copy`. For each arm, `stay` and
 `change` count calls and mistakes per sensor and average binary log
-loss over the five indicators per call. Its speed counts a transition through all six
-arms as one step. The float64 OCaml run was on macbook-pro. Different
+loss over the five indicators per call. Speed counts a transition
+through all six arms as one step. The float64 OCaml run was on macbook-pro. Different
 math libraries can change the cell results slightly.
 
 ## What a seed's folder holds for the small worlds

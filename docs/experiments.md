@@ -930,8 +930,8 @@ Each action has a separate linear head for each sensor and possible
 value. Pick the largest answer, breaking ties toward the lowest bin.
 Except for the repeat start, heads start at zero. They read a
 constant and the 60 indicators of current values. Pairs add the 66
-combinations of two sensors, each
-with 25 possible values. Each cell instead adds 16 numbers from the
+combinations of two sensors, each with 25 possible values.
+Each cell instead adds 16 numbers from the
 current indicators and the action that produced the current frame,
 with seed 1 for the initial weights. Take a gradient step on half
 the sum of squared errors against the 60 next indicators. Use 0.2

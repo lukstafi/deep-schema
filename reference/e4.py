@@ -94,7 +94,12 @@ for name, (wrong_train, wrong_test, loss_train, loss_test) in printed_rows(
 for arm, result in arms.items():
     for split in ("train", "test"):
         scores = result[split]
-        groups = [scores["stay"], scores["change"]]
+        outcomes = ("stay", "change")
+        groups = [scores[k] for k in outcomes]
+        # The observed bins alone determine which calls changed.
+        require(f"E4 {arm} {split} shared groups",
+                all(scores[k]["calls"] == arms["repeat"][split][k]["calls"]
+                    for k in outcomes))
         calls = 12 * scores["steps"]
         require(f"E4 {arm} {split} calls", sum(g["calls"] for g in groups) == calls)
         show(f"E4 {arm} {split} pooled wrong", sum(g["mistakes"] for g in groups) / calls,
