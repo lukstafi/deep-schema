@@ -235,6 +235,81 @@ let online () =
     && D.exhausted counts ~refine:true
     && not (D.exhausted counts ~refine:false))
 
+let startup () =
+  let module D = Discovery in
+  let history = D.traces 2 and x = [| 1.; 0. |] in
+  let make protocol = D.candidate ~protocol ~actions:2 ~dim:2 [ 0 ] in
+  let example c step =
+    let s = D.snapshot c ~step ~x:(Array.copy c.head) ~history ~previous:0 in
+    let obs = if step < 2 then 1 else step mod 2 in
+    let y, r = if step < 2 then (0., 0.) else (0.5, float obs -. 0.5) in
+    D.label c { s with y; r } ~step ~obs
+  in
+  let cold = make Frozen and trained = make (Discard 2) and wait = make (Delayed 2) in
+  for step = 0 to D.window + 1 do
+    List.iter (fun c -> example c step) [ cold; trained; wait ];
+    if step = 1 then (
+      require "discard excludes both outcomes and errors"
+        (trained.successes = 0 && D.errors trained = (0., 0.));
+      require "control delays both fits"
+        (wait.head = [| 0.5; 0.5 |] && Array.for_all (( = ) 0.) wait.u && wait.fits = 0));
+    if step = D.window - 1 then
+      require "cold window" (near (D.share cold) (1. -. (2. /. 129.5)));
+    if step = D.window then
+      require "incomplete trained window" (not (D.qualifies Items.reference trained))
+  done;
+  require "training unchanged" (cold.head = trained.head && cold.u = trained.u);
+  require "trained window"
+    (trained.successes = 256
+    && D.share trained = 1.
+    && D.qualifies Items.reference trained
+    && wait.fits = D.window);
+  let overlap = D.candidate ~protocol:(Discard 1) ~actions:2 ~dim:2 [ 0; 0 ] in
+  for step = 0 to 2 do
+    D.update overlap ~step ~x ~history ~previous:0 ~action:0 ~obs:1
+  done;
+  require "warm at prediction" (overlap.fits = 2 && overlap.filled = 0);
+  let policy = [| 0.5; 0.5 |] in
+  let create f = f ~policy ~cap:2 ~threshold:0.1 in
+  require "frozen by default"
+    ((create D.create).candidates = (create (D.create_with Frozen)).candidates);
+  let g = create (D.create_with (Carry 2)) in
+  let first = List.hd g.candidates and other = List.nth g.candidates 1 in
+  for step = 0 to D.window + 1 do
+    example first step
+  done;
+  for step = 0 to 4 do
+    example other step
+  done;
+  let before = D.updates g in
+  D.decide g 1000;
+  let survivor = List.hd g.candidates in
+  require "conserve matches" (D.updates g = before && D.fits g = before);
+  require "carry fits"
+    (survivor.head = Array.append other.head [| 0. |]
+    && survivor.u = other.u && survivor.updates = 5 && survivor.fits = 5
+    && survivor.last = other.last
+    && survivor.outcome = other.outcome);
+  require "clear evidence"
+    (survivor.matches = 0 && survivor.filled = 0 && survivor.successes = 0
+    && D.errors survivor = (0., 0.));
+  let child = List.nth g.candidates 1 in
+  require "warm each child" (child.updates = 0 && child.protocol = Carry 2);
+  let take c dim step action =
+    D.update c ~step ~x:(Array.make dim 1.) ~history ~previous:0 ~action ~obs:1
+  in
+  take child 3 1001 0;
+  require "partial before change" (child.pending <> []);
+  for step = 0 to D.window - 1 do
+    example survivor step
+  done;
+  D.decide g 2000;
+  let child = List.hd g.candidates in
+  require "drop pending" (child.path = [ 0; 0 ] && child.pending = []);
+  if child.pending = [] then (
+    take child 4 2001 0;
+    require "no cross-feature label" (child.updates = 0))
+
 let inert () =
   let head dim =
     Bank.create world (Question.one_step world) ~dim ~lambda:0.
@@ -255,6 +330,7 @@ let inert () =
 
 let () =
   online ();
+  startup ();
   inert ();
 
   ranks ();

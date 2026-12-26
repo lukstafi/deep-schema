@@ -534,6 +534,85 @@ matches. Their windows exclude the first 512 matches. In the negative
 control, 188 of the 300 such questions pass within 543 matches. That
 count shares the start-up problem on flip.
 
+#### How much of creation is start-up?
+
+A new test can pass while its own predictions are still poor.
+Waiting also gives earlier items time to learn and leaves fewer
+chances to create another. To separate these effects, compare
+three changes to the frozen test.
+
+- **Discard** trains both predictors for 128 or 512 matches after
+  each restart. Only then can a prediction enter the 512-match window.
+- **Delayed** waits just as long and observes the same history,
+  but starts fitting only on the predictions that count.
+- **Carry** trains for the same period once per new question. On a
+  creation, surviving questions keep both fits and the step count.
+  Give the new input weight zero. Finish any warm-up still due.
+
+Every creation clears the window and unfinished sequences. A match
+that starts during warm-up and ends after it stays out of the window.
+The [settings](../runs/e1-startup/settings.json) use seeds 31 to 33
+for development and 101 to 130 for confirmation. Every arm sees the
+same 100,000 steps within a world and seed.
+
+At share 0.1 on [flip](../runs/e1-startup/flip-confirmation.txt),
+all 30 runs of each arm add one independent item and reach the
+accuracy threshold. T is the median time to sustained accuracy
+(see the next section). Matches are the mean for a winner since the last
+creation or the start of the run.
+
+| Rule | Redundant | Of length ≥ 3 | Matches | T |
+|---|---|---|---|---|
+| Frozen | 177 | 87 | 594 | 12,000 |
+| Delayed 128 | 141 | 51 | 694 | 12,000 |
+| Discard 128 | 88 | 0 | 754 | 12,000 |
+| Carry 128 | 90 | 0 | 613 | 12,000 |
+| Delayed 512 | 99 | 28 | 1,180 | 15,000 |
+| Discard 512 | 60 | 0 | 1,200 | 15,000 |
+| Carry 512 | 77 | 0 | 866 | 14,000 |
+
+Of the 177 redundant items, waiting 128 matches removes 36.
+Training during that wait removes another **53** (1.77 per seed,
+standard error 0.16). **88** remain under competition. At 512
+matches the split is 78, 39 and 60. These are net changes. Different
+winners change which paths can compete later. Even after warm-up,
+the items they read may still be learning and windows are noisy.
+Only 15 of the 88 redundant wins had another passing candidate at
+that check. The split cannot assign a cause to each win.
+
+On [float/reset](../runs/e1-startup/float-reset-confirmation.txt)
+at 0.1, every rule gives 30 useful items, none redundant and median
+T of 80,000 with 29 arrivals. At 0.001 the frozen rule gives 77
+useful and three redundant items. Discard 128 gives 78 and three.
+Carry 128 gives 78 and five and raises median T from 86,000 to
+88,000, still with 29 arrivals. At −0.1 the drop from 210 redundant
+items to 120 with Discard 512 is already present in the delayed
+control. Training during that wait gives no further net reduction.
+Carry 128 still gives 210 redundant items at −0.1, against 179 for
+Discard 128. Carry 512 gives 180 against 120 for Discard 512.
+
+**Use Carry 128 for the workshop residual test**, serial and
+parallel. At the reference share it removes all long redundant
+questions on flip at unchanged median T. It needs at least 640 matches
+for a new host and 512 for a warmed survivor. Discard 128 costs 640
+each time, Discard 512 costs 1,024. At 64 drawers, each of 128
+handles gets 32,768 matches in expectation. At that rate there is
+room for about 64 frozen windows, 63 after one warm-up of 128,
+51 with repeated warm-ups of 128 or 32 with repeated warm-ups of
+512. Actual counts depend on sampling and check times.
+
+A warmed survivor starts counting evidence while it learns the
+new weight from zero at its decayed step. Discard excludes the
+first training matches of that adjustment. The comparison does
+not isolate the effect of the step count or test how slowly a
+long-lived workshop head will take up a new item.
+
+Only serial growth was measured here. In parallel, choose all
+winners before changing features, extend the surviving heads by one
+zero per winner and clear evidence once for the whole group. The
+match cost is shared. Several hosts of one cause can still pass
+together before any new item has had a chance to explain the others.
+
 #### How many steps?
 
 T is the end of the first 1,000-step block from which every block
@@ -665,12 +744,14 @@ pair of action and observation, 4N pairs in all. At 256 drawers that
 is 262,144 weights. Full matrices over the items would take 17
 million. Record parameter counts for every source, since they differ.
 
-Check for new items every 1,000 steps. In the serial variant create at
-most one, at the host with the best score. In the parallel variant
-create one at every host that passes. The residual test holds its own
-weights, one row per host over the history features. At 256 drawers
-that is about 1.8 million weights. Report this cost with the results,
-because it grows with the square of the world.
+Use [Carry 128](#how-much-of-creation-is-start-up) for the residual
+test in both variants. Check for new items every 1,000 steps.
+In the serial variant create at most one, at the host with the best
+score. In the parallel variant create one at every host that passes.
+The residual test holds its own weights, one row per host over the
+history features. At 256 drawers that is about 1.8 million weights.
+Report this cost with the results, because it grows with the square
+of the world.
 
 ### Q1 · Steps to the filter
 

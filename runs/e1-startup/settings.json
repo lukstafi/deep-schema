@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "development": [31, 32, 33],
+  "confirmation": [101, 130],
+  "steps": 100000,
+  "protocols": ["share", "discard128", "delayed128", "carry128", "discard512", "delayed512", "carry512"],
+  "shares": [0.1, 0.01, 0.001, -0.1],
+  "primary": 0.1,
+  "growth": "E1 chains, all actions, serial, depth 5, cap 12, lambda 0, step 0.005. Check every 1000 steps on 512 completed matches. Both fits use 0.1/(1+n/1000)/max(1,squared feature norm) per fit.",
+  "evidence": "share is frozen. Discard trains for w matches before starting eligible predictions, delayed waits w without fitting. Carry trains for w only at birth, preserving both fits and clock. Always refill evidence and clear partial matches after creation.",
+  "redundancy": "Constant or dependent in admission order. Frozen minus delayed measures waiting, delayed minus discard measures start-up at equal delay, discard counts the remainder under competition. Signed paired differences at each w.",
+  "T": "End of first block of 1000 in the strictly passing suffix, left <0.01 or reset <0.004. Paired differences among joint arrivals.",
+  "budget": "Seed 31, both worlds, 21.1 CPU seconds on macbook-pro. About 0.19 core-hours for 33 pairs at two processes."
+}

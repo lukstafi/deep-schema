@@ -1,7 +1,15 @@
 (** Online E1 tests. Only a completed action string supplies a label. Its head and
     residual guesses are snapshots from before the first action. Growth is serial. Each
-    live path is permanently retired from testing. Candidates restart on a change of
-    features. No filter enters a decision. *)
+    live path is permanently retired from testing. No filter enters a decision.
+
+    [create] uses Frozen, the original E1 rule. Every feature change clears evidence and
+    partial matches. Frozen restarts the fits and counts from the first match. Discard w
+    trains for w completed matches after each restart before starting the evidence window.
+    Delayed w waits as long but leaves both fits cold. Carry w pays the training period
+    only at birth. Survivors retain both fits, decay clock and last result, with zero
+    weights for added features. They finish any remaining warm-up and refill the window. A
+    prediction begun before warm-up ends cannot enter evidence, even if its label arrives
+    later. *)
 
 let evidence n k : Items.evidence = { trials = Q.of_int n; successes = Q.of_int k }
 
@@ -65,9 +73,17 @@ let observe a ~action ~obs =
       a.(i) <- ((rate *. v) +. if j = action || j = n + pair then 1. -. rate else 0.))
     a
 
-type sample = { x : float array; psi : float array; y : float; r : float }
+type protocol = Frozen | Discard of int | Carry of int | Delayed of int
+
+let warm = function Frozen -> 0 | Discard w | Carry w | Delayed w -> w
+
+type sample = { ready : bool; x : float array; psi : float array; y : float; r : float }
 
 type candidate = {
+  protocol : protocol;
+  mutable filled : int;
+  mutable fits : int;
+  mutable matches : int;
   path : Chain.path;
   head : float array;
   u : float array;
@@ -79,8 +95,13 @@ type candidate = {
   ring : (int * float * float) array;
 }
 
-let candidate ~actions ~dim path =
+let candidate ?(protocol = Frozen) ~actions ~dim path =
+  if warm protocol < 0 then invalid_arg "negative warm-up";
   {
+    protocol;
+    filled = 0;
+    fits = 0;
+    matches = 0;
     path;
     head = Array.init dim (fun i -> if i < 2 then 0.5 else 0.);
     u = Array.make ((7 * actions) + 2) 0.;
@@ -98,7 +119,13 @@ let snapshot c ~step ~x ~history ~previous =
   let psi =
     Array.concat [ [| float c.outcome; age |]; Context.one_hot actions previous; history ]
   in
-  { x; psi; y = Gq.dot c.head x; r = Gq.dot c.u psi }
+  {
+    ready = c.updates >= warm c.protocol;
+    x;
+    psi;
+    y = Gq.dot c.head x;
+    r = Gq.dot c.u psi;
+  }
 
 let fit w x error alpha =
   Array.iteri (fun i v -> w.(i) <- v +. (alpha *. error *. x.(i))) w
@@ -106,16 +133,23 @@ let fit w x error alpha =
 let label c s ~step ~obs =
   let d = float obs -. s.y in
   let e = d -. s.r in
-  let i = c.updates mod window in
-  let z, _, _ = c.ring.(i) in
-  c.successes <- c.successes - z + obs;
-  c.ring.(i) <- (obs, d *. d, e *. e);
+  if s.ready then (
+    let i = c.filled mod window in
+    let z, _, _ = c.ring.(i) in
+    c.successes <- c.successes - z + obs;
+    c.ring.(i) <- (obs, d *. d, e *. e);
+    c.filled <- c.filled + 1);
+  c.matches <- c.matches + 1;
   c.updates <- c.updates + 1;
   c.last <- step;
   c.outcome <- obs;
-  let rate = Items.rate 0.1 c.updates in
-  fit c.head s.x d (rate /. max 1. (Gq.dot s.x s.x));
-  fit c.u s.psi e (rate /. max 1. (Gq.dot s.psi s.psi))
+  match c.protocol with
+  | Delayed _ when not s.ready -> ()
+  | _ ->
+      c.fits <- c.fits + 1;
+      let rate = Items.rate 0.1 c.fits in
+      fit c.head s.x d (rate /. max 1. (Gq.dot s.x s.x));
+      fit c.u s.psi e (rate /. max 1. (Gq.dot s.psi s.psi))
 
 let update c ~step ~x ~history ~previous ~action ~obs =
   let pending = c.pending in
@@ -142,7 +176,7 @@ let share c =
   if total > 0. then 1. -. (left /. total) else 0.
 
 let qualifies setting c =
-  c.updates >= window
+  c.filled >= window
   &&
   let total, left = errors c in
   Items.predictable_residual setting (evidence window c.successes)
@@ -157,9 +191,10 @@ type t = {
   mutable events : event list;
   mutable refused : int;
   mutable retired_updates : int;
+  mutable retired_fits : int;
 }
 
-let create ~policy ~cap ~threshold =
+let create_with protocol ~policy ~cap ~threshold =
   let actions = Array.length policy in
   let chain =
     Chain.create ~policy ~capacity:cap ~lambda:0. ~step:(fun _ -> growth_step)
@@ -167,11 +202,15 @@ let create ~policy ~cap ~threshold =
   {
     setting = { Items.reference with share = Q.of_string (Record.exactly threshold) };
     chain;
-    candidates = List.init actions (fun a -> candidate ~actions ~dim:2 [ a ]);
+    candidates = List.init actions (fun a -> candidate ~protocol ~actions ~dim:2 [ a ]);
     events = [];
     refused = 0;
     retired_updates = 0;
+    retired_fits = 0;
   }
+
+let create ~policy ~cap ~threshold = create_with Frozen ~policy ~cap ~threshold
+let fits t = t.retired_fits + List.fold_left (fun n c -> n + c.fits) 0 t.candidates
 
 let updates t =
   t.retired_updates + List.fold_left (fun n c -> n + c.updates) 0 t.candidates
@@ -194,16 +233,38 @@ let decide t at =
         if List.length winner.path >= depth then []
         else List.init actions (fun a -> a :: winner.path)
       in
-      let others =
-        List.filter_map
-          (fun c -> if c.path = winner.path then None else Some c.path)
-          t.candidates
+      let dim = 2 + Array.length t.chain.rows in
+      let fresh = candidate ~protocol:winner.protocol ~actions ~dim in
+      let retire c =
+        t.retired_updates <- t.retired_updates + c.updates;
+        t.retired_fits <- t.retired_fits + c.fits
       in
-      t.retired_updates <- updates t;
-      t.candidates <-
-        List.map
-          (candidate ~actions ~dim:(2 + Array.length t.chain.rows))
-          (others @ new_paths)
+      let keep c =
+        if c.path = winner.path then (
+          retire c;
+          None)
+        else
+          match c.protocol with
+          | Carry _ ->
+              let head =
+                Array.init dim (fun i ->
+                    if i < Array.length c.head then c.head.(i) else 0.)
+              in
+              Some
+                {
+                  c with
+                  head;
+                  pending = [];
+                  matches = 0;
+                  filled = 0;
+                  successes = 0;
+                  ring = Array.make window (0, 0., 0.);
+                }
+          | _ ->
+              retire c;
+              Some (fresh c.path)
+      in
+      t.candidates <- List.filter_map keep t.candidates @ List.map fresh new_paths
 
 let advance t ~step ~x ~history ~previous ~action ~obs =
   let x = Array.sub x 0 (2 + Array.length t.chain.rows) in
