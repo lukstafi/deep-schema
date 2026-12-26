@@ -1,4 +1,4 @@
-Mean last-half item D. A failed arm excludes the step.
+Mean last-half item D. A failure excludes the step from means using that run.
 source  step       flip float/reset    pooled
 trace   0.03  0.0461427  0.0102690  0.0282058
 trace    0.1  0.0084158  0.0034410  0.0059284
