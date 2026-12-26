@@ -10,7 +10,8 @@
     Support covers one or two consecutive logged steps. By default a situation is the
     whole feature vector, matched exactly. Two situations can share weights without
     sharing support. Only continuations seen in the log count: an unobserved branch is
-    invisible, even if the world allows it. *)
+    invisible, even if the world allows it. Log steps in order and call {!break_pair}
+    across gaps or independent logs. *)
 
 (** How the step size of an update is chosen. *)
 type rule =
@@ -120,6 +121,9 @@ let entry table context make =
       Hashtbl.add table (Array.copy context) value;
       value
 
+(** Break adjacency for support alone. Counts, weights and traces stay intact. *)
+let break_pair h = h.pending <- None
+
 let record h context action continues next_context =
   let context = h.situation context in
   (match h.pending with
@@ -167,7 +171,7 @@ let learn h ~context ~action ~behaviour ~obs ~next_context =
     (Gq.update_each ~correction:h.correction h.gq ~x ~x_next ~c ~gamma_next
        ~lambda:h.lambda ~alpha:step ~alpha_w:step);
   h.gamma_previous <- gamma_next;
-  record h context action (Q.gt continuation Q.zero) next_context
+  record h context action (not (Q.equal continuation Q.zero)) next_context
 
 (** Require [at_least] visits to this first action here. For each distinct continuing
     successor, require as many adjacent pairs for each action the target can take there.

@@ -198,6 +198,11 @@ let support () =
     Bank.learn h ~context ~action ~behaviour:0.5 ~obs ~next_context
   in
   step (cell 0 0.1) f 0 (cell 0 0.2);
+  Bank.break_pair h;
+  step (cell 0 0.2) r 0 (cell 0 0.1);
+  require "independent logs cannot complete a pair even in the same cell"
+    (Bank.support h (cell 0 0.1) ~action:f ~at_least:1 = Error [ r ]);
+  step (cell 0 0.1) f 0 (cell 0 0.2);
   step (cell 0 0.2) r 1 (cell 1 0.3);
   require "support pools item values in the same observation cell"
     (Bank.refused_actions h ~at_least:1 = 0

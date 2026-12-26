@@ -555,6 +555,16 @@ let guards () =
   Bank.learn h ~context:[| 1.0 |] ~action:r ~behaviour:1.0 ~obs:1 ~next_context:[| 1.0 |];
   require "the first continuing reset needs its follow-up even at the end of the log"
     (ask () = Refused [ f ]);
+  let signed =
+    {
+      then_reset with
+      continues = (fun ~action ~obs:_ -> if action = f then Q.neg Q.one else Q.zero);
+    }
+  in
+  let h = Bank.create fr signed ~dim:1 ~lambda:0.0 ~rule:Per_feature () in
+  Bank.learn h ~context:[| 1.0 |] ~action:f ~behaviour:1.0 ~obs:0 ~next_context:[| 1.0 |];
+  require "a negative continuation still needs the next action"
+    (Bank.ask h [| 1.0 |] ~action:f ~at_least:1 = Refused [ r ]);
   require "\"see 1\" counts an observation of 1 and nothing else"
     (let q = Question.one_step fr and t = Question.then_take fr ~follow:r in
      Q.equal (q.cumulant ~action:r ~obs:2) Q.zero
