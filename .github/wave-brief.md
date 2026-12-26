@@ -55,17 +55,19 @@ Each manifest names the commit that produced it, so the order matters:
 
 The records go stale when you change code an experiment runs: its file in `bin/`, its scripts
 under `runs/`, or a module of `lib/` it uses, directly or through another. A rerun always changes
-the commit and the machine's timings. This shows what else moved, and prints nothing when nothing did:
+the commit and the machine's timings and heap. This shows what else moved: changed files, then new
+ones. It prints nothing when nothing did:
 
 ```bash
 git diff -I '"commit":' -I '"processor_seconds":' -I '"steps_per_second":' \
-  -I '"peak_heap_bytes":' -I 'steps per second' --stat -- runs/
+  -I '"peak_heap_bytes":' -I 'steps per second' -I 'KiB peak heap' --stat -- runs/
+git ls-files --others --exclude-standard -- runs/
 ```
 
 - **It prints nothing:** discard the rerun (`git restore runs/`), keep the committed records, and say
   so in the PR body.
-- **A figure moved:** commit the records, correct every sentence and table in `docs/` that quotes
-  them, and say in the PR body what moved and why.
+- **It prints something:** commit the records, correct every sentence and table in the documents that
+  quotes a figure that moved, and say in the PR body what moved and why.
 
 A new experiment gets its own folder under `runs/`, with a `regenerate.sh` and a row in
 `runs/README.md`. What to save is under
@@ -95,5 +97,5 @@ to you. When the exit test is not met, that report is the result: do not loosen 
   ```bash
   git clone -q "@@WT@@" "@@SCR@@/merged" && cd "@@SCR@@/merged" &&
     git pull -q --no-rebase --no-edit https://github.com/lukstafi/deep-schema.git master &&
-    opam exec -- dune runtest && python3 reference/check_all.py
+    opam exec -- dune build && opam exec -- dune runtest && python3 reference/check_all.py
   ```
