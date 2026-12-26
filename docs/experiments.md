@@ -1228,10 +1228,12 @@ Every stress run raised frozen log loss. There is no clear size at
 which harm begins. Keep the reference threshold on this evidence.
 
 Holding all 100 inputs at their means **saved 1,042 mistakes**
-on test. The values changing from frame to frame hurt these
-trained heads. Adding inputs also changes the size of a learning
-step. Holding them after training cannot say what would happen if
-the heads learned with constant inputs from the start. These
+on test. The training means worked better for these heads than
+the live inputs. Holding an input removes its variation and can
+also shift its average on test. We cannot separate those effects.
+Adding inputs also changes the size of a learning step. This
+comparison cannot say what would happen if the heads learned with
+constant inputs from the start. These
 [comparisons](../runs/e4/manifest.json) describe one ordered split.
 
 #### How a question gets an item
