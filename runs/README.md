@@ -13,6 +13,7 @@ continuous integration.
 | [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, with paired two-step arms that omit the GQ correction, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
+| [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with six arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
@@ -153,6 +154,37 @@ one-step rows at λ = 0 and 1 refer to one set of weights and updates.
 Here `summary.txt` gives only the measured D of each head.
 For the two baselines, `table.txt` and the manifest also give
 the one-step D from the kernel by first action.
+
+The [creation study](e1-startup/settings.json) keeps one JSON manifest
+per world and seed on macbook-pro. Seed numbers 31–33 are development,
+101–130 confirmation. Each file records the common stream digest,
+command, settings hash, code commit and resources. Each arm includes
+whole and last-half scores, host and mean D by 1,000-step block, and
+the E1 chain counts. The frozen arm is labelled `share`. A null T
+means no arrival. A non-null failure step marks a nonfinite score.
+
+For a winner or remaining candidate, matches count from the last
+fit restart and since_change counts from the last change of features.
+Fits count training examples, evidence counts eligible examples since
+the change and support counts those still in the window. Head error
+is the window mean squared error before the residual correction.
+Remaining candidates are classified against the final items.
+
+In each table, useful means independent by rank. Long and multi
+count redundant wins of at least three actions and redundant wins
+with multiple requests, respectively. Short and failing count
+remaining redundant questions with incomplete windows and full
+windows that fail at the end. Lost and gained compare redundant
+paths within seed against frozen. T quartiles use arrivals, joint
+counts arrivals in both arms and ΔR compares redundant totals per
+seed. Winner matches average since_change across admissions. Matches
+and fits average totals over seeds. D averages last-half host scores
+over successful runs.
+
+Run the script from the checkout root under `opam exec --`. After
+an interruption, add `--resume` at the same code commit. It reuses
+completed seeds and rebuilds the tables. A run without this option
+regenerates the entire series.
 
 E1 with chains keeps the [settings](e1-chain/settings.json) and
 [development scores](e1-chain/development.json) beside three sets of
