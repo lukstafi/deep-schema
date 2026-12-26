@@ -68,7 +68,9 @@ let outcomes game convention history first handle =
     (binary true false q)
 
 type episode = { history : history; outcome : outcome; p_first : Q.t; p_pull : Q.t }
-(** One realised path, with the behaviour probabilities of the two actions. *)
+(** One realised path, with the behaviour probabilities of the two actions. [history]
+    records what the actor saw at the first decision. At the second,
+    [visible history outcome.first] gives the mark still in view. *)
 
 let sample rng game convention policy =
   let draw choices = World.pick rng (List.map (fun (x, p) -> ((x, p), p)) choices) in
@@ -169,8 +171,8 @@ let decisions game boundary =
       | After_mark -> List.map (fun (h, _) -> (convention, [ (h, Q.one) ])) marks)
     workshops
 
-(** Average the forecasts once at the selector's boundary, then reprice them. The direct
-    expectation of terminal utility in [evaluate] is an independent check. *)
+(** Average the forecasts once at the selector's boundary, then reprice them. [evaluate]
+    checks the averaging and repricing by scoring utility on the same branches. *)
 let predictions_at game policies (convention, marks) =
   let predict policy =
     let by_mark =

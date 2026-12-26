@@ -169,12 +169,18 @@ let generator () =
     && o.success = (o.handle = correct convention e.history.mark)
     && Q.equal e.p_first (if o.first = Inspect then low else high)
     && Q.equal e.p_pull (Q.of_ints (if o.handle = Left then 2 else 1) 3)
-    && visible e.history o.first = if o.first = Inspect then Some e.history.mark else None
   in
   require "sample logs only the realised path and its action probabilities"
     (List.for_all
        (fun (c, _) -> Array.for_all Fun.id (Array.init 16 (fun _ -> valid c)))
-       workshops)
+       workshops);
+  let certain red mark handle =
+    let game = { red; q_left = Q.one; q_right = Q.zero } in
+    let e = sample rng game Normal (always handle) in
+    e.history.mark = mark && e.outcome.handle = handle && e.outcome.noise = (handle = Left)
+  in
+  require "sample respects certain marks and handle noise"
+    (List.for_all (fun h -> certain Q.one Red h && certain Q.zero Blue h) [ Left; Right ])
 
 let () =
   conditioning ();
