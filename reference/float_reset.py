@@ -14,7 +14,7 @@ Run: python3 reference/float_reset.py
 import math
 from fractions import Fraction as F
 
-from _check import check, finish, require
+from _check import check, check_with_pin, finish, require
 
 K = 300
 
@@ -70,15 +70,15 @@ after_float = sum(P[k] * p[k] for k in range(1, K)) / sum(P[1:])
 wrong_prev = F(1, 2) * sum(
     P[k] * ((1 - p[k]) if after_float > F(1, 2) else p[k])
     for k in range(1, K))
-check("wrong share, previous action", wrong_prev,
-      "float_reset.wrong.previous_action")
+check_with_pin("wrong share, previous action", wrong_prev,
+               "float_reset.wrong.previous_action")
 require("p[1] and p[2] sit exactly at one half",
         p[1] == F(1, 2) and p[2] == F(1, 2))
 
 # D on the reset question: the squared distance between a head's answer
 # and p[k], averaged over all steps, whichever action is then taken.
 d_constant = mean(lambda k: (occupied - p[k]) ** 2)
-check("D, constant answer", d_constant, "float_reset.d.constant")
+check_with_pin("D, constant answer", d_constant, "float_reset.d.constant")
 # The current observation is 1 exactly when the previous action was a
 # reset taken in the reset state. That happens on a share occupied/2 of
 # steps, and the exact answer is then p[0] = 1. A previous reset from
@@ -87,18 +87,18 @@ saw_one = occupied / 2
 answer_after_zero = ((F(1, 2) * (1 - occupied) * 1
                       + sum(P[k] * p[k] for k in range(1, K)))
                      / (1 - saw_one))
-check("answer after an observation of 0", answer_after_zero,
-      "float_reset.answer.after_zero")
+check_with_pin("answer after an observation of 0", answer_after_zero,
+               "float_reset.answer.after_zero")
 d_observation = (F(1, 2) * (1 - occupied) * (1 - answer_after_zero) ** 2
                  + sum(P[k] * (p[k] - answer_after_zero) ** 2
                        for k in range(1, K)))
-check("D, head reading the current observation", d_observation,
-      "float_reset.d.observation")
+check_with_pin("D, head reading the current observation", d_observation,
+               "float_reset.d.observation")
 require("that head still predicts 1 everywhere",
         answer_after_zero > F(1, 2))
 d_previous = sum(P[k] * (p[k] - after_float) ** 2 for k in range(1, K))
-check("D, head reading the previous action", d_previous,
-      "float_reset.d.previous_action")
+check_with_pin("D, head reading the previous action", d_previous,
+               "float_reset.d.previous_action")
 
 
 def one_item(b):
@@ -124,10 +124,10 @@ for _ in range(80):
         lo = m1
 best_b = (lo + hi) / 2
 best_d, best_a = one_item(best_b)
-check("one linear item: offset a", best_a, "float_reset.item.offset")
-check("one linear item: coefficient b", best_b,
-      "float_reset.item.coefficient")
-check("one linear item: D", best_d, "float_reset.item.d")
+check_with_pin("one linear item: offset a", best_a, "float_reset.item.offset")
+check_with_pin("one linear item: coefficient b", best_b,
+               "float_reset.item.coefficient")
+check_with_pin("one linear item: D", best_d, "float_reset.item.d")
 
 
 def least_squares(rows, weights, targets):
@@ -175,8 +175,8 @@ for _ in range(80):
     else:
         lo = m1
 free_d = free_item((lo + hi) / 2)
-check("one linear item, value after a reset learned too: D", free_d,
-      "float_reset.item.free.d")
+check_with_pin("one linear item, value after a reset learned too: D", free_d,
+               "float_reset.item.free.d")
 require("learning that value lowers D by less than 0.000001",
         0 <= best_d - free_d < 1e-6)
 

@@ -1,5 +1,5 @@
-(** The values the documents quote, from reference/expected.txt, which the Python
-    reference scripts read too. *)
+(** The documented values and higher-precision pins from reference/expected.txt, which the
+    Python reference scripts read too. *)
 
 let path = "../reference/expected.txt"
 
@@ -29,10 +29,10 @@ let table =
 
 let exact_tolerance = Q.of_string "1/1000000000000"
 
-(** The text of the documented value, the value, and the difference its notation allows:
-    an integer or a fraction is exact, a decimal is good to half a unit in its last
-    printed place. *)
-let find key =
+(** The text of the reference value, the value, and the difference its notation allows: an
+    integer or a fraction is exact, a decimal is good to half a unit in its last printed
+    place. *)
+let find ?(pinned = false) key =
   let text =
     match Hashtbl.find_opt (Lazy.force table) key with
     | Some text -> text
@@ -46,4 +46,4 @@ let find key =
       let scale = Z.pow (Z.of_int 10) places in
       let value = Q.make (Z.of_string digits) scale in
       let half_unit = Q.make Z.one (Z.mul (Z.of_int 2) scale) in
-      (text, value, Q.add exact_tolerance half_unit)
+      (text, value, if pinned then half_unit else Q.add exact_tolerance half_unit)

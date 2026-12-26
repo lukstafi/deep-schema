@@ -4,8 +4,10 @@
 # How a value is written fixes how closely it must be matched:
 #   an integer or a fraction   exact (to 1e-12)
 #   a decimal                  half a unit in its last printed place
+#                              (plus 1e-12 for documented entries)
 #
 # Change a value here and in the documents together.
+# The .pinned entries record agreement at higher precision; see README.md.
 
 # E0 item 1: one GQ(lambda) update
 gq.update.delta = 4/5
@@ -48,14 +50,23 @@ float_reset.wrong.no_history.decimal = 0.1340
 float_reset.wrong.filter = 97/836
 float_reset.wrong.filter.decimal = 0.1160
 float_reset.wrong.previous_action = 0.1160
+float_reset.wrong.previous_action.pinned = 97/836
 float_reset.d.constant = 0.0739
+float_reset.d.constant.pinned = 247253344/3347231349
 float_reset.answer.after_zero = 0.577
+float_reset.answer.after_zero.pinned = 153/265
 float_reset.d.observation = 0.0324
+float_reset.d.observation.pinned = 137583392/4244097165
 float_reset.d.previous_action = 0.0021
+float_reset.d.previous_action.pinned = 6944800/3347231349
 float_reset.item.offset = 0.334
+float_reset.item.offset.pinned = 0.3342354
 float_reset.item.coefficient = 0.178
+float_reset.item.coefficient.pinned = 0.1780802
 float_reset.item.d = 0.0012
+float_reset.item.d.pinned = 0.001205864676
 float_reset.item.free.d = 0.0012
+float_reset.item.free.d.pinned = 0.001205722278
 
 # E0 item 7, the float/reset row: "reset, see 1"
 float_reset.reliability = 0.73

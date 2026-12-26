@@ -3,8 +3,10 @@
 Each script computes a number from its definition and compares it with
 the value the documents quote. A mismatch is printed and makes the
 script exit with status 1. `check` takes the documented value from
-expected.txt, which the OCaml tests read too. `show` takes it as an
-argument, for the scripts whose worlds have no OCaml counterpart yet.
+expected.txt, which the OCaml tests read too. `check_with_pin` also
+compares with the separate, more precise entry. `show` takes the
+reference value as an argument, for the scripts whose worlds have no
+OCaml counterpart yet.
 """
 
 import os
@@ -15,8 +17,8 @@ _failures = []
 _expected = None
 
 
-def expected(key):
-    """The value the documents quote for `key`, as written in
+def expected(key, *, pinned=False):
+    """The reference value for `key`, as written in
     expected.txt, with the difference its notation allows: an integer
     or a fraction is exact, a decimal is good to half a unit in its
     last printed place."""
@@ -33,20 +35,28 @@ def expected(key):
     text = _expected[key]
     tol = 1e-12
     if "." in text:
-        tol += 0.5 * 10.0 ** (-len(text.split(".")[1]))
+        half_unit = 0.5 * 10.0 ** (-len(text.split(".")[1]))
+        tol = half_unit if pinned else half_unit + tol
     return text, Fraction(text), tol
 
 
-def check(label, value, key):
-    """Print `value` and compare it with the documented value for `key`."""
-    text, documented, tol = expected(key)
+def check(label, value, key, *, pinned=False):
+    """Print `value` and compare it with the reference value for `key`."""
+    text, target, tol = expected(key, pinned=pinned)
     value = float(value)
-    ok = abs(value - float(documented)) <= tol
-    print(f"  {label}: {value:.6g}   documented {text}   "
+    ok = abs(value - float(target)) <= tol
+    precision, kind = (12, "pinned") if pinned else (6, "documented")
+    print(f"  {label}: {value:.{precision}g}   {kind} {text}   "
           f"{'ok' if ok else 'MISMATCH'}")
     if not ok:
         _failures.append(label)
     return value
+
+
+def check_with_pin(label, value, key):
+    """Check the documented value and the separately pinned value."""
+    check(label, value, key)
+    return check(label, value, key + ".pinned", pinned=True)
 
 
 def show(label, value, documented=None, places=None, tol=None,

@@ -230,13 +230,13 @@ let float_reset () =
   check "the same, as a decimal"
     (wrong (Exact.filter w))
     "float_reset.wrong.filter.decimal";
-  check "wrong share, previous action" (wrong Exact.last_action)
+  check_with_pin "wrong share, previous action" (wrong Exact.last_action)
     "float_reset.wrong.previous_action";
   check "wrong share, current observation"
     (wrong Exact.last_observation)
     "float_reset.wrong.no_history.decimal";
   let rows observer = Exact.rows w observer ~question:reset ~steps in
-  check "D, constant answer"
+  check_with_pin "D, constant answer"
     (Exact.tabular_distance (rows Exact.nothing))
     "float_reset.d.constant";
   let by_observation = rows Exact.last_observation in
@@ -248,13 +248,13 @@ let float_reset () =
   in
   require "a head reading the current observation answers 1 after a 1"
     (Q.equal (answer_after 1) Q.one);
-  check "its answer after an observation of 0" (answer_after 0)
+  check_with_pin "its answer after an observation of 0" (answer_after 0)
     "float_reset.answer.after_zero";
   require "so it still predicts 1 everywhere" (Q.gt (answer_after 0) half);
-  check "D, head reading the current observation"
+  check_with_pin "D, head reading the current observation"
     (Exact.tabular_distance by_observation)
     "float_reset.d.observation";
-  check "D, head reading the previous action"
+  check_with_pin "D, head reading the previous action"
     (Exact.tabular_distance (rows Exact.last_action))
     "float_reset.d.previous_action";
 
@@ -287,9 +287,10 @@ let float_reset () =
   in
   let best_b = Linear.minimise (fun b -> fst (one_item b)) ~lo:0.0 ~hi:0.9 in
   let best_d, best_a = one_item best_b in
-  check_float "one linear item: offset a" best_a "float_reset.item.offset";
-  check_float "one linear item: coefficient b" best_b "float_reset.item.coefficient";
-  check_float "one linear item: D" best_d "float_reset.item.d";
+  check_float_with_pin "one linear item: offset a" best_a "float_reset.item.offset";
+  check_float_with_pin "one linear item: coefficient b" best_b
+    "float_reset.item.coefficient";
+  check_float_with_pin "one linear item: D" best_d "float_reset.item.d";
   (* With the value after a reset learned too, a linear head over the
      item answers A + B b^k. *)
   let free_item b =
@@ -300,7 +301,7 @@ let float_reset () =
          ~targets:(List.map (fun (_, _, exact) -> exact) by_floats))
   in
   let free_d = free_item (Linear.minimise free_item ~lo:0.01 ~hi:0.9) in
-  check_float "one linear item, value after a reset learned too: D" free_d
+  check_float_with_pin "one linear item, value after a reset learned too: D" free_d
     "float_reset.item.free.d";
   require "learning that value lowers D by less than 0.000001"
     (0.0 <= best_d -. free_d && best_d -. free_d < 1e-6);
