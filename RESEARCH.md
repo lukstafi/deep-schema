@@ -46,26 +46,56 @@ Others have been here. State what they settled before claiming anything.
   one step, continuous sensors, and no way to abstract over similar
   schemas.
 - [Temporal-difference networks](https://doi.org/10.1145/1102351.1102463)
-  learn predictions about predictions, and
-  [Makino and Takagi](https://doi.org/10.1145/1390156.1390236) grow such
-  a network online.
-- For deep agents, [Veeriah and colleagues](https://arxiv.org/abs/1909.04607)
-  find auxiliary questions by meta-gradients and
-  [Rafiee and colleagues](https://arxiv.org/abs/2210.14361) by generating
-  questions and keeping the useful ones. Questions chosen
+  learn predictions about predictions.
+  [Makino and Takagi](https://www.snowelm.com/~t/research/pub/Makino2008ICML.pdf)
+  (2008, §§2–3) expand a leaf by asking what it will predict after
+  each action. A second network tries to reconstruct the leaf's
+  prediction from the observation and earlier nodes. For expansion,
+  its short-term mean squared error must be at least the long-term
+  mean. The latter must reach a threshold yet be no larger than the
+  parent's. The leaf's own mean squared error against its prediction
+  target must also exceed a scaled share of the parent's by a set
+  margin. The share is γ times the relative frequency of the action
+  sequence (eqs. 12–18). They test on five- and eight-state
+  rings, float/reset, Paint, Tiger and Network (§4, Fig. 3).
+- [Parr and colleagues](https://doi.org/10.1145/1273496.1273589)
+  (2007, §§3–3.2) add the Bellman error as a state feature. This is
+  the expected sum of reward and discounted next value, less the
+  current value. They show when an approximate feature tightens a
+  bound on value error. The test uses the angle between the feature
+  and the Bellman error (Theorem 3.6).
+  With noiseless data they suggest checking the fit by a dot product.
+  On a 50-state chain and in Puddle World they fit features for each
+  action to sampled errors. They stop adding them when the largest
+  absolute value of the latest feature falls below 10⁻⁵ (§4.2).
+- [Veeriah and colleagues](https://arxiv.org/pdf/1909.04607)
+  (2019, §§2–4) fix the number of questions per run. They learn what
+  signals to predict under the agent's policy and, on Atari, how to
+  discount them. They follow the effect of changing the questions
+  through several learning steps to reduce the main task's loss,
+  usually summed over those steps (eq. 3). They use Collect-Objects,
+  Puddleworld and 57 Atari games.
+- [Rafiee and colleagues](https://arxiv.org/pdf/2210.14361)
+  (2023, §3, Algorithm 1) periodically replace the lowest-scoring
+  tasks past a minimum age. Each task trains its own features.
+  Its score sums their contributions to the main task's action
+  values. Each contribution is a running average of the feature
+  times the sum of its absolute weights to the main task's actions
+  (eqs. 1–2). In Four-Rooms, Maze and Pinball the new tasks aim
+  to reach random locations or drive high-scoring features trained
+  by the main task to their maximum (§§4–5). Questions chosen
   [at random](https://arxiv.org/abs/2102.04897) are a strong baseline.
-- [Bellman-error basis functions](https://doi.org/10.1145/1273496.1273589)
-  add a feature that predicts what the current features leave
-  unexplained. The residual test below applies that idea to history.
 - [Successor features](https://arxiv.org/abs/1606.05312) turn a bank of
   predictions into decisions when the goal changes.
 
-We have not found these pieces compared on worlds where the right answer
-can be computed, with the schema operators acting as rules for growing a
-bank learned by gradient TD. The search took a few hours. Treat novelty
-as unverified. The project is worth doing if it yields three things: a
-checked implementation of the mechanism, the cost curves named below,
-and a recurrent workload for OCANNL.
+The [residual test](#three-tests-for-a-new-item) borrows the idea of
+fitting the error from Parr and colleagues. Like Makino and Takagi,
+we want to tell missing state from chance as the learner runs. None
+of these four studies uses the share of error predicted from extra
+history to decide when to invent a state element. We can compare that
+rule with the two schema rules on worlds with exact answers. The aims
+are a checked implementation, the cost curves named below and a
+recurrent workload for OCANNL.
 
 ## What a world this small can tell us
 
@@ -202,6 +232,12 @@ r[t]   = dot(u, ψ[t])                        computed before the update below
 u      = u + α_u (δ[t] − r[t]) ψ[t]
 share  = 1 − sum (δ − r)² / sum δ²           over the last n activations
 ```
+
+Parr and colleagues use the fitted function itself as the new feature
+(§4.2). Here the fit decides whether to create an item. We score each
+prediction of the error before learning from that outcome, against
+predicting zero error. [How the item keeps state](#keeping-an-items-state)
+is a separate choice.
 
 The auxiliary weights w of GQ(λ) are this estimator applied to the
 head's own features. At λ=0 they hold the least-squares prediction of δ

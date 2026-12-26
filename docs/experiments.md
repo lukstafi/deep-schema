@@ -65,7 +65,18 @@ and 4 the OCaml code does the same under `dune runtest`.
    filter. The previous action alone also reaches 0.1160, because
    p[1] and p[2] sit exactly at one half. Published: 0.134 and 0.136
    for the schema learner, 0.115 for the predictive state
-   representation. D on the reset question is 0.0739 for a constant
+   representation.
+
+   [Makino and Takagi](https://www.snowelm.com/~t/research/pub/Makino2008ICML.pdf#page=6)
+   (§4, Fig. 3c) plot mean squared error against the exact observation
+   probability for the action taken, in blocks of 10,000 steps under
+   uniform random actions. This differs from both the share of wrong
+   predictions above and D for reset alone. At 1.4 million steps the
+   plot reads about 10⁻⁶ with or without expansion. The network stays
+   at two nodes. The curve labelled “w/ max nodes” reaches the
+   plot's lower edge (10⁻⁷) around 600,000 steps.
+
+   D on the reset question is 0.0739 for a constant
    answer. An observation of 1 means the last action was a reset from
    the reset state, so the next reset succeeds. A head that reads the
    current observation answers 1 after a 1 and 0.577 after a 0, and
