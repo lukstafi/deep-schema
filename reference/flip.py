@@ -1,4 +1,4 @@
-"""E0 items 3 and 7 for the flip benchmark, by exact enumeration.
+"""E0 items 3 and 7 and E1 settling distances for flip.
 
 Two hidden states, left (0) and right (1). Action l moves left, r moves
 right, u stays. The observation is 1 when the state changed. Actions are
@@ -10,7 +10,7 @@ Run: python3 reference/flip.py
 from fractions import Fraction as F
 from itertools import product
 
-from _check import check, finish, require
+from _check import check, check_with_pin, finish, require
 
 ACTIONS = "lru"
 
@@ -124,5 +124,55 @@ share = head_d / (head_d + filter_error)     # share = D / (D + filter error)
 check("share of the error that history explains", share,
       "flip.share.observation")
 require("predictable residual fires (share 0.1)", share >= F(1, 10))
+
+
+def two_step_distance(first_action, lam, *, previous_action):
+    """Squared distance for a two-step question that continues to left."""
+    def cell(action, obs):
+        return (action, obs) if previous_action else obs
+
+    # The six stationary (state, previous action) histories are equally
+    # likely. Keep repeated states to retain their weights within a cell.
+    cells = {}
+    for start, action in product((0, 1), ACTIONS):
+        state, obs = step(start, action)
+        cells.setdefault(cell(action, obs), []).append(state)
+    one_step = {
+        seen: F(sum(step(state, "l")[1] for state in states), len(states))
+        for seen, states in cells.items()
+    }
+    squared_error = F(0)
+    for states in cells.values():
+        returns = []
+        outcomes = []
+        for state in states:
+            middle, obs = step(state, first_action)
+            outcome = step(middle, "l")[1]
+            bootstrap = one_step[cell(first_action, obs)]
+            returns.append(lam * outcome + (1 - lam) * bootstrap)
+            outcomes.append(outcome)
+        answer = sum(returns) / len(returns)
+        squared_error += sum((answer - outcome) ** 2 for outcome in outcomes)
+    return squared_error / sum(len(states) for states in cells.values())
+
+
+print("E1: flip two-step settling distances")
+# After right the final outcome is 1, and the observation-only head
+# bootstraps from 1/2, giving squared bias ((1 - lambda) / 2)^2.
+# After stay the middle prediction is 1/2 in either context. Reading
+# the previous action at the start resolves the state on 2/3 of steps.
+# Those steps contribute squared bias, and the rest contribute 1/4.
+for suffix, lam in (("0", F(0)), ("0.5", F(1, 2)), ("1", F(1))):
+    for context, previous_action in (("observation", False), ("previous_action", True)):
+        right = two_step_distance("r", lam, previous_action=previous_action)
+        stay = two_step_distance("u", lam, previous_action=previous_action)
+        prefix = f"flip.settling.{context}"
+        check(f"{context}, right, λ = {suffix}", right, f"{prefix}.right.{suffix}")
+        check(f"{context}, stay, λ = {suffix}", stay, f"{prefix}.stay.{suffix}")
+        if previous_action and lam == 0:
+            # First action left ends the question at once, as in E0.
+            mean_d = (distance_left_question(1) + right + stay) / 3
+            check_with_pin("previous action, mean D, λ = 0", mean_d,
+                           "flip.settling.previous_action.mean.0")
 
 finish()
