@@ -15,6 +15,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+import os
 from math import sqrt
 from pathlib import Path
 import runpy
@@ -37,7 +38,7 @@ names = [f"{p}/{s}" for p in protocols for s in design["shares"]]
 def run(job):
     world, seed = job
     path = root / world / f"{seed}.json"
-    cmd = ["_build/default/bin/e1_chain.exe", "--startup", "--seed", str(seed)]
+    cmd = [executable, "--startup", "--seed", str(seed)]
     if world == "flip":
         cmd.append("--flip")
     header = dict(commit=commit, settings_sha256=hashlib.sha256(settings).hexdigest(),
@@ -96,7 +97,7 @@ def summary(group, base):
     pairs = list(zip(group, base, strict=True))
     dt = [a["T"] - b["T"] for a, b in pairs if None not in (a["T"], b["T"])]
     dr = [len(paths(a)) - len(paths(b)) for a, b in pairs]
-    good = [a["half"]["host"] for a in group if a["failed"] is None]
+    scores = [a["half"]["host"] for a in group]
     return [
         len(events) - len(red), len(red), sum(len(e["path"]) >= 3 for e in red),
         sum(e["requests"] > 1 for e in red),
@@ -109,16 +110,24 @@ def summary(group, base):
         f"{mean(e['since_change'] for e in events):.1f}" if events else "—",
         f"{mean(a['test_updates'] for a in group):.1f}",
         f"{mean(a['test_fits'] for a in group):.1f}",
-        f"{mean(good):.8f}" if good else "—", len(group) - len(good)
+        f"{mean(scores):.8f}"
     ]
 
 
 def table(runs):
     lines = ["Paired differences from frozen, mean ± SE per seed. ΔT on joint arrivals.",
              "arm useful redundant long multi short failing arrivals Q1/T/Q3 joint ΔT ΔR "
-             "lost gained winner_matches matches fits D failures"]
+             "lost gained winner_matches matches fits D"]
     for share in design["shares"]:
-        groups = {p: [r["arms"][f"{p}/{share}"] for r in runs] for p in protocols}
+        rows = [{p: r["arms"][f"{p}/{share}"] for p in protocols} for r in runs]
+        # A truncated trajectory cannot earn credit for avoiding creation.
+        complete = [row for row in rows if all(a["failed"] is None for a in row.values())]
+        failures = {p: sum(row[p]["failed"] is not None for row in rows) for p in protocols}
+        lines.append(f"Share {share}, complete seeds {len(complete)}/{len(rows)}, failures "
+                     + (", ".join(f"{p} {n}" for p, n in failures.items() if n) or "none"))
+        if not complete:
+            continue
+        groups = {p: [row[p] for row in complete] for p in protocols}
         base = groups["share"]
         for p, group in groups.items():
             lines.append(" ".join(map(str, [f"{p}/{share}", *summary(group, base)])))
@@ -140,6 +149,10 @@ if __name__ == "__main__":
                     "bin/dune", "dune-project", "runs/e1-items/table.py", "runs/e1-startup/settings.json",
                     "runs/e1-startup/table.py", "runs/e1-startup/regenerate.sh"], check=True)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    # Resolve the active build directory once, before parallel workers start.
+    executable = os.path.relpath(subprocess.check_output(
+        ["dune", "exec", "--no-build", "bin/e1_chain.exe", "--", "--print-path"],
+        text=True).rstrip("\n"))
     for world in worlds:
         directory(root / world)
     first, last = design["confirmation"]

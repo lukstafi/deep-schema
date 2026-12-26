@@ -179,7 +179,8 @@ paths within seed against frozen. T quartiles use arrivals, joint
 counts arrivals in both arms and ΔR compares redundant totals per
 seed. Winner matches average since_change across admissions. Matches
 and fits average totals over seeds. D averages last-half host scores
-over successful runs.
+over the same seeds. At each share the table lists failures and
+uses only seeds that completed all protocols for that share.
 
 Run the script from the checkout root under `opam exec --`. After
 an interruption, add `--resume` at the same code commit. It reuses
