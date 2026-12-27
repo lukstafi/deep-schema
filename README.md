@@ -14,7 +14,7 @@ predictions, on worlds small enough that every answer can be computed.
 - [Research plan](RESEARCH.md) — what can and cannot be derived, the learner and the milestones
 - [Experiment protocols](docs/experiments.md) — worlds, reference numbers, comparisons and decision rules
 - [OCANNL integration](docs/ocannl.md) — existing interfaces, tests to build and potential upstream work
-- [Reference numbers](reference/README.md) — scripts that compute every number the protocols quote
+- [Reference numbers](reference/README.md) — exact derivations, comparisons with saved records, and documented exceptions
 - [Run records](runs/README.md) — what each run saved and how to regenerate it
 - [One exposure and a delay](docs/one-exposure.md) — what the plan of 22 to 24 December established
 

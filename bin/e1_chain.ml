@@ -12,27 +12,6 @@ let floats xs = List (Array.to_list (Array.map (fun v -> Float v) xs))
 let means tally name =
   Array.map (fun b -> Tally.mean b (Tally.index tally name)) tally.Tally.blocks
 
-let gru ~actions ~host ~seed initial =
-  let module G = Cell.Gru in
-  let inputs = 2 * actions in
-  let weights = ref (G.init ~seed ~inputs ~width:1) in
-  let state = ref (G.start !weights) in
-  let fit ~alpha ~dh =
-    let grad = G.gradient !state ~dh in
-    let step = Items.descend alpha in
-    weights :=
-      {
-        candidate = step !weights.candidate grad.candidate;
-        update = step !weights.update grad.update;
-        reset = step !weights.reset grad.reset;
-      }
-  in
-  Items.learned ~host ~inputs ~initial ~fit
-    ~value:(fun () -> !state.h.(0))
-    ~step:(fun x -> state := G.step !weights !state x)
-    ~parameters:(fun () ->
-      Array.concat [ !weights.candidate.(0); !weights.update.(0); !weights.reset.(0) ])
-
 type arm = {
   name : string;
   head : Bank.t;
@@ -323,7 +302,8 @@ let () =
     else
       let grus =
         List.map
-          (fun a -> scalar "" ("gru/" ^ exactly a) (gru ~actions ~host ~seed a))
+          (fun a ->
+            scalar "" ("gru/" ^ exactly a) (Items.gru ~actions ~host ~seed ~initial:a))
           (if develop then [ 0.03; 0.1; 0.3 ] else [ !gru_step ])
       in
       plain ()

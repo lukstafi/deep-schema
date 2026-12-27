@@ -4,28 +4,6 @@
 open Deep_schema
 open Record
 
-(* Use the same width-one adapter as the chain comparison. *)
-let gru ~actions ~host ~seed initial =
-  let module G = Cell.Gru in
-  let inputs = 2 * actions in
-  let weights = ref (G.init ~seed ~inputs ~width:1) in
-  let state = ref (G.start !weights) in
-  let fit ~alpha ~dh =
-    let grad = G.gradient !state ~dh in
-    let step = Items.descend alpha in
-    weights :=
-      {
-        candidate = step !weights.candidate grad.candidate;
-        update = step !weights.update grad.update;
-        reset = step !weights.reset grad.reset;
-      }
-  in
-  Items.learned ~host ~inputs ~initial ~fit
-    ~value:(fun () -> !state.h.(0))
-    ~step:(fun x -> state := G.step !weights !state x)
-    ~parameters:(fun () ->
-      Array.concat [ !weights.candidate.(0); !weights.update.(0); !weights.reset.(0) ])
-
 let () =
   let seed = ref 0 and flip = ref false and traces = ref [] and grus = ref [] in
   let add steps = Arg.Float (fun a -> steps := a :: !steps) in
@@ -112,7 +90,9 @@ let () =
          (fun initial ->
            arm "trace" initial (Items.recurrent ~host ~actions ~seed ~initial))
          !traces
-    @ List.rev_map (fun a -> arm "gru" a (gru ~actions ~host ~seed a)) !grus
+    @ List.rev_map
+        (fun a -> arm "gru" a (Items.gru ~actions ~host ~seed ~initial:a))
+        !grus
   in
   let answer c = List.map (fun (f, _) -> f c) arms in
   let learn _ answers o = List.iter (fun f -> f o) answers in
