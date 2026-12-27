@@ -1,0 +1,219 @@
+(* Hand computations and implementation identities only. *)
+open Deep_schema
+open Check
+module S = Workshop_stream
+module H = Workshop_heads
+module R = Growth
+
+let close a b = abs_float (a -. b) < 1e-12
+
+let filter drawers group =
+  let w = Workshop.make ~drawers ~group () in
+  let tracker = S.tracker w and exact = ref (Workshop.prior w) in
+  let sampler = ref true in
+  Array.iter
+    (fun (p : Workshop.part) ->
+      for s = 0 to p.world.n_states - 1 do
+        for a = 0 to Workshop.elsewhere p do
+          let row = List.map (fun (s, o, q) -> ((s, o), q)) (p.world.kernel s a) in
+          Array.iteri
+            (fun i value ->
+              if value <> World.choose row (Z.of_int i) then sampler := false)
+            (S.table p s a)
+        done
+      done)
+    w.parts;
+  require "integer sampler" !sampler;
+  let same = ref true in
+  String.iter
+    (fun c ->
+      let pair = Char.code c in
+      let action = pair / 2 and obs = pair mod 2 in
+      Array.iteri
+        (fun i p -> if not (close p (S.answer tracker i)) then same := false)
+        (Workshop.answers w !exact);
+      S.advance tracker ~action ~obs;
+      exact := Workshop.update w !exact ~action ~obs)
+    (S.generate w 7 45);
+  require "filter parity" !same;
+  require "one supplied host per cause" (List.length (S.hosts w) = Workshop.causes w)
+
+let heads () =
+  let h = H.create 2 1 Visits in
+  let x = [| 1.; 2. |] in
+  h.rows.(1).theta.(1) <- 0.1;
+  h.magnitude.(0) <- 0.1;
+  let dh = H.derivative h.rows.(1) (-0.3) in
+  H.learn h ~time:1000 ~action:1 ~obs:1 ~x ~prune:true;
+  let change = 0.1 /. 1.001 *. 0.3 /. 5. in
+  require "visit clock"
+    (close h.rows.(1).theta.(0) (0.5 +. change) && h.rows.(0).theta.(0) = 0.5);
+  require "old gradient" (close dh.(0) (-0.03));
+  require "cached contributions" (close h.magnitude.(0) (0.1 +. (2. *. change)));
+  H.reset h 0;
+  require "reset column"
+    (h.rows.(1).theta.(1) = 0. && h.rows.(1).w.(1) = 0. && h.magnitude.(0) = 0.)
+
+let diagonal () =
+  let r = R.item 2 0 and old = Items.graded ~host:0 ~actions:2 in
+  let last = ref 0 in
+  List.iteri
+    (fun time pair ->
+      R.advance r Visits ~initial:0.1 ~time ~pair ~last:!last;
+      old.advance ~action:(pair / 2) ~obs:(pair mod 2);
+      last := pair;
+      require "diagonal prediction"
+        (close r.value (old.value ()) && r.labels = old.updates ()))
+    [ 1; 1; 2; 0; 2; 1; 2; 0; 3; 0 ];
+  require "pair clock"
+    (close (H.rate Pair ~initial:0.1 ~time:500 ~visits:19 ~pair:2) (0.1 /. 1.002));
+  let probe = R.item 2 0 in
+  R.advance probe Pair ~initial:0.4 ~time:0 ~pair:2 ~last:0;
+  R.advance probe Pair ~initial:0.4 ~time:1 ~pair:1 ~last:2;
+  require "item initial step" (close probe.models.(2).theta.(0) (0.5 +. (0.2 /. 1.001)));
+  let w = Workshop.make ~drawers:16 () in
+  let tracker = S.tracker w and r = R.item 32 0 in
+  Array.iteri
+    (fun pair (m : Gq.t) ->
+      let a = pair / 2 in
+      if fst w.routes.(a) = 0 then
+        m.theta.(0) <- (if tracker.positive.(a) = (pair mod 2 = 1) then 0.01 else 0.99)
+      else (
+        m.theta.(0) <- 0.01;
+        m.theta.(1) <- 0.98))
+    r.models;
+  List.iter
+    (fun pair ->
+      S.advance tracker ~action:(pair / 2) ~obs:(pair mod 2);
+      R.advance r Visits ~initial:0.1 ~time:1 ~pair ~last:0;
+      require "known recursion" (close r.value (S.answer tracker 0)))
+    [ 3; 17; 21; 6; 35 ]
+
+let setup rule parallel cap =
+  ( R.create ~actions:4 ~cap ~clock:Visits ~initial:0.1 ~rule ~parallel ~seed:0,
+    H.create 4 cap Visits )
+
+let carry () =
+  let t, h = setup Residual true 2 in
+  let c = Option.get t.candidates.(3) in
+  require "one bias" (c.head = [| 0.5 |]);
+  c.fits <- 200;
+  c.updates <- 200;
+  c.filled <- 600;
+  c.successes <- 100;
+  c.ring.(0) <- (1, 1., 1.);
+  R.decide t h 1000 [ (0, 0.9); (1, 0.8); (2, 0.6) ];
+  let survivor = Option.get t.candidates.(3) in
+  require "parallel reset"
+    (survivor.head = [| 0.5; 0.; 0. |]
+    && survivor.filled = 0 && survivor.fits = 200 && survivor.updates = 200
+    && survivor.ring.(0) = (0, 0., 0.));
+  require "parallel cap"
+    (Array.length t.rows = 2
+    && t.requests = [| 1; 1; 1; 0 |]
+    && t.refused = [| 0; 0; 1; 0 |]);
+  R.decide t h 2000 [ (2, 0.6); (3, 0.4) ];
+  require "repeat refusals" (t.refused = [| 0; 0; 2; 1 |] && t.refusing = 2);
+  let d =
+    Discovery.create_with (Carry 128) ~policy:[| 0.5; 0.5 |] ~cap:1 ~threshold:0.1
+  in
+  let winner = List.hd d.candidates and old = List.nth d.candidates 1 in
+  winner.filled <- 512;
+  winner.successes <- 256;
+  winner.ring.(0) <- (1, 1., 0.);
+  old.filled <- 128;
+  old.fits <- 256;
+  old.head.(0) <- 0.4;
+  let fresh = R.carry 1 old in
+  Discovery.decide d 1000;
+  require "carry parity" (fresh = List.hd d.candidates);
+  let serial, h = setup Local false 1 in
+  R.decide serial h 1000 [ (0, 1.); (1, 0.8) ];
+  require "serial deferral" (serial.deferred = 1 && serial.refused.(1) = 0);
+  R.count serial ~time:1 ~last:0 ~action:0 ~obs:1;
+  R.count serial ~time:5 ~last:0 ~action:0 ~obs:1;
+  R.count serial ~time:10 ~last:0 ~action:0 ~obs:1;
+  require "local recency" (serial.counts.(0).recent.n = 1);
+  let c = serial.counts.(1) in
+  c.all.n <- 512;
+  c.all.k <- 256;
+  c.cells.(0).n <- 256;
+  c.cells.(0).k <- 256;
+  require "observation context" (not (Discovery.exhausted c ~refine:false))
+
+let first_pull () =
+  let t, _ = setup Residual true 2 in
+  R.prime t ~action:0 ~obs:1;
+  let c = Option.get t.candidates.(0) in
+  require "initial history" (c.last = 0 && c.outcome = 1 && c.updates = 0 && c.filled = 0);
+  let t, _ = setup Local false 2 in
+  R.prime t ~action:0 ~obs:1;
+  R.count t ~time:1 ~last:1 ~action:0 ~obs:0;
+  require "initial recency" (t.counts.(0).recent.n = 1 && t.counts.(0).all.n = 1);
+  let t, _ = setup Local false 2 in
+  Array.iteri
+    (fun i (c : Discovery.counts) ->
+      c.all.n <- 1000;
+      c.all.k <- 500 + (100 * i);
+      c.recent.n <- 10;
+      c.recent.k <- 7 + i)
+    t.counts;
+  require "exact tie" (List.map fst (R.proposals t) = [ 0; 1; 2; 3 ])
+
+let prune () =
+  let t, h = setup Prune true 2 in
+  R.decide t h 1000 [ (0, 1.); (1, 0.5) ];
+  Array.iter
+    (fun (r : R.item) ->
+      r.age <- 1;
+      r.labels <- 512)
+    t.rows;
+  (* Equal inputs and opposite errors give opposite readout weights.
+     Each absolute weight for the first item is 0.05 / (1.001 × 2.0625). *)
+  let x = [| 1.; 1.; 0.25 |] in
+  H.learn h ~time:1 ~action:0 ~obs:1 ~x ~prune:true;
+  H.learn h ~time:2 ~action:1 ~obs:0 ~x ~prune:true;
+  t.rows.(0).value <- -0.5;
+  Array.iteri (fun i r -> R.contribute r h.magnitude.(i)) t.rows;
+  require "absolute contribution"
+    (close (R.utility 4 t.rows.(0)) (0.05 /. 1.001 /. 2.0625 /. 4.));
+  R.decide t h 2000 [ (2, 1.) ];
+  require "signed cancellation"
+    (t.rows.(0).host = 0 && t.rows.(1).host = 2 && t.rows.(1).born = 2000);
+  t.rows.(1).age <- 1000;
+  t.rows.(1).labels <- 8;
+  t.rows.(0).labels <- 511;
+  R.decide t h 3000 [ (3, 1.) ];
+  require "minimum age" (t.rows.(1).host = 2 && t.refused.(3) = 1);
+  let c = t.counts.(1) in
+  c.all.n <- 512;
+  c.all.k <- 256;
+  let serial = { t with parallel = false } in
+  require "evicted host returns" (List.map fst (R.proposals serial) = [ 1 ])
+
+let () =
+  List.iter (filter 64) [ 2; 4; 8; 16 ];
+  filter 16 4;
+  heads ();
+  diagonal ();
+  carry ();
+  first_pull ();
+  prune ();
+  require "strict relapse"
+    (S.arrival ~threshold:(Q.of_ints 1 4) [ (1000, 0.); (2000, 0.25); (4000, 0.2) ]
+    = Some 4000);
+  require "miss" (S.arrival ~threshold:(Q.of_ints 1 4) [ (1000, 0.); (2000, 0.3) ] = None);
+  let _, delta, _ = Expected.find "workshop.threshold.16.pinned" in
+  require "pin above rounded threshold"
+    (S.arrival ~threshold:delta [ (1000, 0.00632) ] = Some 1000);
+  let steps = 524288 and count = ref 0 in
+  for i = 0 to steps - 1 do
+    if S.selection steps i then incr count
+  done;
+  require "selection stride" (!count = 2622);
+  let grid = S.checkpoints steps in
+  require "doubling subset"
+    (List.length (List.filter snd grid) = 10
+    && List.hd grid = (1000, true)
+    && List.nth grid 4 = (2000, true));
+  finish ()
