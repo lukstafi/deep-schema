@@ -62,7 +62,8 @@ def reusable(path, key):
         r = json.loads(path.read_text())
     except json.JSONDecodeError:
         return None
-    if r.get("inputs") == key and r.get("checksum") == digest(r.get("result")):
+    if isinstance(r, dict) and r.get("inputs") == key and isinstance(r.get("result"), dict) and (
+            r.get("checksum") == digest(r["result"])):
         return r["result"]
     return None
 
@@ -103,11 +104,24 @@ def batch(phase, n, group, seed, steps, jobs):
     seconds = resource.getrusage(resource.RUSAGE_CHILDREN).ru_utime - before + time.process_time() - start
     if len(data) != steps + 1:
         raise ValueError("MISMATCH stream length")
-    with output(folder / "stream.pairs") as f:
-        f.buffer.write(data)
-    save(folder / "stream.json", dict(command=command, commit=commit, code=code,
-         sha256=hashlib.sha256(data).hexdigest(), processor_seconds=seconds,
-         machine=platform.machine(), system=platform.system(), precision="float64"))
+    packed, meta = folder / "stream.pairs", folder / "stream.json"
+    # Leave the original generator receipt intact when replay agrees.
+    receipt = dict(command=command, code=code, sha256=hashlib.sha256(data).hexdigest(),
+                   machine=platform.machine(), system=platform.system(), precision="float64")
+    same = False
+    if args.resume and all(not p.is_symlink() and p.is_file() and p.stat().st_nlink == 1
+                           for p in (packed, meta)):
+        try:
+            previous = json.loads(meta.read_text())
+            same = (isinstance(previous, dict) and all(previous.get(k) == v for k, v in receipt.items())
+                    and "commit" in previous and "processor_seconds" in previous
+                    and packed.read_bytes() == data)
+        except json.JSONDecodeError:
+            pass
+    if not same:
+        with output(packed) as f:
+            f.buffer.write(data)
+        save(meta, dict(receipt, commit=commit, processor_seconds=seconds))
     stream = n, group, seed, steps, data, folder
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         return list(pool.map(partial(job, stream), jobs))
@@ -219,7 +233,11 @@ if __name__ == "__main__":
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--seeds", type=int, nargs="+")
     args = parser.parse_args()
-    if args.phase == "confirmation" and not config["rule"]:
+    first, last = config["confirmation"]
+    if set(config["development"]) & set(range(first, last+1)) or not (
+            set(config["full_development"]) <= set(config["development"])):
+        parser.error("development and confirmation must be disjoint")
+    if args.phase == "confirmation" and not (config["rule"] and config["selected"]):
         parser.error("confirmation blocked pending the maintainer's rule")
     if args.seeds and args.phase not in ("development", "confirmation"):
         parser.error("subsets apply to full runs only")
@@ -227,8 +245,9 @@ if __name__ == "__main__":
            "runs/e2/*.py", "runs/e2/*.sh", "runs/e2/settings.json"):
         parser.error("commit inputs first")
     commit = git("rev-parse", "HEAD")
-    code = digest(git("ls-tree", "-r", "HEAD", "--", "lib", "bin/e2.ml", "bin/dune",
-                      "dune-project", "runs/e2/study.py", "runs/e2/regenerate.sh"))
+    code = digest([git("ls-tree", "-r", "HEAD", "--", "lib", "bin/e2.ml", "bin/dune",
+                       "dune-project", "runs/e2/study.py", "runs/e2/regenerate.sh"),
+                   subprocess.check_output(["ocamlc", "-version"], text=True).strip()])
     thresholds = pins()
     if args.phase == "pilot":
         pilot()

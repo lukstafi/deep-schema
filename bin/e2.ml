@@ -163,7 +163,11 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
   consume 0;
   source.advance 0 (pair 0) [||];
   Option.iter
-    (fun (t : R.t) -> if t.rule = Supplied then R.supply t heads 0 causes)
+    (fun (t : R.t) ->
+      if t.rule = Supplied then (
+        R.supply t heads 0 causes;
+        (* The initial pair supplies the input for the first scored label. *)
+        Array.iter (fun r -> R.advance r t.clock ~time:0 ~pair:(pair 0) ~last:0) t.rows))
     growth;
   let exception Failed in
   let check v = if not (Float.is_finite v) then raise Failed in
@@ -298,6 +302,10 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
       ("source_weights", Int items);
       ("source_reserved", Int reserved);
       ("test_weights", Int test);
+      ( "test_initial",
+        Int (if name = "residual" then actions * ((7 * actions) + 3) else 0) );
+      ("head_auxiliary", Int ((1 + dim) * actions));
+      ("source_auxiliary", Int (if Option.is_some growth then items else 0));
       ("selection_samples", Int !samples);
       ( "selection",
         if !failed = None then Float (!selection_sum /. float !samples) else Null );
@@ -319,9 +327,7 @@ let () =
       let stream = really_input_string stdin (steps + 1) in
       let result =
         run w (int_of_string seed) steps name (mode = "parallel") (int_of_string cap)
-          (clock h) (clock i) (float_of_string initial)
-          (Q.to_float (Q.of_string delta))
-          stream
+          (clock h) (clock i) (float_of_string initial) (Q.of_string delta) stream
       in
       print_endline (to_string result)
   | _ -> invalid_arg "e2: use runs/e2/regenerate.sh"

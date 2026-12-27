@@ -70,8 +70,8 @@ def summarize(folder, output, rows):
     with output(folder / "causes.csv") as f, output(folder / "resources.csv") as resources:
         causes = csv.writer(f)
         costs = csv.writer(resources)
-        causes.writerow(fields + "seed part kind first all_at end_hosts final_D".split())
-        keys = ("head_weights head_reserved source_weights source_reserved test_weights "
+        causes.writerow(fields + "seed part kind first all_at end_hosts final_D item_D".split())
+        keys = ("head_weights head_reserved source_weights source_reserved head_auxiliary source_auxiliary test_initial test_weights "
                 "head_updates source_updates test_fits processor_seconds steps_per_second peak_heap_bytes").split()
         costs.writerow(fields + ["seed", *keys])
         for (n, group, seed, q, src, mode, *_), r in rows:
@@ -87,9 +87,12 @@ def summarize(folder, output, rows):
             if r["failed"] is None:
                 metrics[arm].append(values)
             for i, (kind, _) in enumerate(layout(n, group)):
+                final = r["final"]
+                items = [f"{host}={d}" for host, _, d in final[7]
+                         if host in live[i]] if final else []
                 causes.writerow([*arm, seed, i, kind, first[i], all_at,
                                  " ".join(map(str, sorted(live[i]))),
-                                 r["final"][6][i] if r["final"] else None])
+                                 final[6][i] if final else None, " ".join(items)])
     with output(folder / "table.csv") as f, output(folder / "ratios.csv") as pairs:
         table, ratios = csv.writer(f), csv.writer(pairs)
         table.writerow(fields + ("grid attempts arrivals failures majority q1_T median_T q3_T "

@@ -106,5 +106,6 @@ let selection steps t = t >= steps / 2 && (t - (steps / 2)) mod 100 = 0
 let arrival ~threshold blocks =
   List.fold_left
     (fun start (at, d) ->
-      if d < threshold then if start = None then Some at else start else None)
+      if Q.lt (Q.of_float d) threshold then if start = None then Some at else start
+      else None)
     None blocks

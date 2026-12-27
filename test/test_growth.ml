@@ -143,12 +143,15 @@ let prune () =
       r.age <- 1;
       r.labels <- 512)
     t.rows;
-  let contribution weights i =
-    R.contribute t.rows.(i) (Array.fold_left (fun s v -> s +. abs_float v) 0. weights)
-  in
-  contribution [| 1.; -1.; 0.; 0. |] 0;
-  contribution [| 0.5; 0.; 0.; 0. |] 1;
-  require "absolute contribution" (R.utility 4 t.rows.(0) = 0.25);
+  (* Equal inputs and opposite errors give opposite readout weights.
+     Each absolute weight for the first item is 0.05 / (1.001 × 2.0625). *)
+  let x = [| 1.; 1.; 0.25 |] in
+  H.learn h ~time:1 ~action:0 ~obs:1 ~x ~prune:true;
+  H.learn h ~time:2 ~action:1 ~obs:0 ~x ~prune:true;
+  t.rows.(0).value <- -0.5;
+  Array.iteri (fun i r -> R.contribute r h.magnitude.(i)) t.rows;
+  require "absolute contribution"
+    (close (R.utility 4 t.rows.(0)) (0.05 /. 1.001 /. 2.0625 /. 4.));
   R.decide t h 2000 [ (2, 1.) ];
   require "signed cancellation" (t.rows.(0).host = 0 && t.rows.(1).host = 2);
   t.rows.(1).age <- 1000;
@@ -170,8 +173,12 @@ let () =
   carry ();
   prune ();
   require "strict relapse"
-    (S.arrival ~threshold:0.25 [ (1000, 0.); (2000, 0.25); (4000, 0.2) ] = Some 4000);
-  require "miss" (S.arrival ~threshold:0.25 [ (1000, 0.); (2000, 0.3) ] = None);
+    (S.arrival ~threshold:(Q.of_ints 1 4) [ (1000, 0.); (2000, 0.25); (4000, 0.2) ]
+    = Some 4000);
+  require "miss" (S.arrival ~threshold:(Q.of_ints 1 4) [ (1000, 0.); (2000, 0.3) ] = None);
+  let _, delta, _ = Expected.find "workshop.threshold.16.pinned" in
+  require "pin above rounded threshold"
+    (S.arrival ~threshold:delta [ (1000, 0.00632) ] = Some 1000);
   let steps = 524288 and count = ref 0 in
   for i = 0 to steps - 1 do
     if S.selection steps i then incr count
