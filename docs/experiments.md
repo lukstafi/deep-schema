@@ -841,13 +841,34 @@ consistency should make none for sticking drawers. Both are checks.
 
 ### Stage 1 · Frozen comparison at 16 and 64 drawers
 
-**Maintainer decision pending.** Should finding and keeping items
-be judged together or apart? Enter the rule here and in `rule` in
-[the settings](../runs/e2/settings.json) before confirmation. The
-runner refuses confirmation while that field is empty. Keep both
-comparisons whatever the answer. Specify how to judge a cell that
-arrives when the items do not. There is then no time ratio to
-compare with two. The three-size decision still needs 256 drawers.
+**[Maintainer decision](https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8119139971).**
+Judge keeping and finding items separately at each size. To test
+keeping, supply one item per hidden cause. If most seeds of either
+trained cell reach the target and most seeds of the supplied items
+miss, keeping fails. If most seeds of all three miss, there is no
+verdict. Judge finding only where the supplied items succeed.
+Elsewhere it stays undecided whatever the discovered items do.
+Dropping items altogether still requires the 256-drawer study.
+
+**Details set by the wave coordinator before confirmation.** The
+[recorded rule](../runs/e2/settings.json) uses sustained arrival on
+the doubling grid. Most means more than 15 of 30 seeds. Take medians
+of T among arrivals only and give both arrival counts with each
+comparison.
+
+- If most supplied seeds arrive, keeping fails if either cell also
+  arrives on most seeds with a median T at most twice that of the
+  supplied items. Keeping holds if neither cell arrives on most seeds.
+- Where most supplied seeds arrive, compare parallel residual
+  discovery with supply. Finding fails if most discovery seeds miss
+  or its median T exceeds twice the supplied median.
+- Report discovered items against both cells too. That comparison
+  alone decides nothing.
+
+Each supplied item and preceding action–outcome pair gets about
+512 labels at 16 drawers and 128 at 64. A handle gets about 32,768
+pulls, split over 4N preceding pairs. Fewer labels could make
+keeping harder. This comparison cannot isolate that effect.
 
 Use seeds **20101 to 20130** for every arm. Pair arms by seed and
 layout. Start sticking drawers armed. Take one unscored pull for
