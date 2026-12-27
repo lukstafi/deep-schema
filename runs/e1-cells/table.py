@@ -10,6 +10,7 @@ rerun in full if records may have been edited. Rebuild tables each time.
 import argparse
 import json
 from pathlib import Path
+import platform
 import runpy
 import shlex
 from statistics import mean, median, quantiles
@@ -41,7 +42,7 @@ def run(args, world, seed, steps):
             if record["commit"] == args.commit and record["command"] == label:
                 return record
     record = json.loads(subprocess.check_output(command))
-    record.update(commit=args.commit, command=label)
+    record.update(commit=args.commit, command=label, host=platform.node())
     with output(path) as stream:
         # One line per arm keeps its block sequences together.
         metadata = {k: v for k, v in record.items() if k != "arms"}

@@ -6,44 +6,28 @@ open Deep_schema
 open Drawer
 open Drawer_log
 
-let episodes = 10000
+let episodes = Drawer_tape.episodes
 let lambdas = [ 0.; 0.5; 1. ]
 let f = Record.measure
 let int = string_of_int
 let seed = int_of_string Sys.argv.(1)
-let rng = Random.State.make [| seed |]
-let convention = World.pick rng workshops
-let calibration = if convention = Normal then Opened else Shut
-let q = if seed mod 2 = 0 then 1 else 9
-let game = { fair with q_left = Q.of_ints q 10; q_right = Q.of_ints (10 - q) 10 }
+let started = Sys.time ()
+let tapes = Drawer_tape.make seed
+let { Drawer_tape.game; convention; calibration; _ } = tapes
 let row name fields = print_string (Record.csv_line (name :: int seed :: fields))
 
-(* One symbol per episode. The calibration and behaviour distribution
-   are constant within a tape, so the two action bits recover both propensities. *)
-let tape name p =
-  let policy = policy p (Random_left p) in
-  let log = Array.init episodes (fun _ -> sample rng game convention policy) in
-  let packed =
-    String.init episodes (fun i ->
-        let e = log.(i) in
-        let o = e.outcome in
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".[Bool.to_int (e.history.mark = Blue)
-                                            + (2 * first_id o.first)
-                                            + (4 * (pull_id o.handle - 2))
-                                            + (8 * Bool.to_int o.success)
-                                            + (16 * Bool.to_int o.noise)])
-  in
+let write_tape name p log =
+  let packed = Drawer_tape.packed log in
   row "logs"
     [
       name;
       Q.to_string p;
-      (if calibration = Opened then "opened" else "shut");
+      Drawer_tape.calibration_label calibration;
       Q.to_string game.q_left;
       Q.to_string game.q_right;
       Digest.to_hex (Digest.string packed);
       packed;
-    ];
-  log
+    ]
 
 let label p =
   if p = informed then "inspect"
@@ -268,22 +252,24 @@ let decisions log fresh m lambda (s, i) =
     [ ("cost", library); ("control", controls) ]
 
 let () =
-  let started = Sys.time () in
-  let log = tape "old" half in
-  let fresh = tape "new" half in
-  let m = model () in
-  Array.iter (fit m) log;
-  List.iter
-    (fun (name, prob) ->
-      let log = if name = "old" then log else tape name prob in
-      let p = Q.to_float prob in
-      List.iter
-        (fun lambda ->
-          ignore (support_study log p Visible lambda);
-          let bank = support_study log p History lambda in
-          if p = 0.5 then decisions log fresh m lambda bank)
-        lambdas)
-    [ ("old", half); ("90", Q.of_ints 9 10); ("99", Q.of_ints 99 100); ("100", Q.one) ];
+  let support prob log on_history =
+    let p = Q.to_float prob in
+    List.iter
+      (fun lambda ->
+        ignore (support_study log p Visible lambda);
+        on_history lambda (support_study log p History lambda))
+      lambdas
+  in
+  Drawer_tape.iter tapes
+    ~uniform:(fun old fresh ->
+      write_tape "old" half old;
+      write_tape "new" half fresh;
+      let m = model () in
+      Array.iter (fit m) old;
+      support half old (decisions old fresh m))
+    ~biased:(fun name p log ->
+      write_tape name p log;
+      support p log (fun _ _ -> ()));
   let seconds = Sys.time () -. started in
   row "run"
     [

@@ -1,7 +1,7 @@
 """Run the reference figures and compare the E4 text with its saved records.
 
 Continuous integration runs the arithmetic, enumeration, closed forms
-and saved-record comparisons. `--simulate` also runs the seeded workshop
+and saved-record comparisons, plus the offline E1 table fixtures. `--simulate` also runs the seeded workshop
 simulation.
 
 Run: python3 reference/check_all.py
@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 SCRIPTS = ["gq_door.py", "flip.py", "float_reset.py", "workshop.py",
-           "drawer_game.py", "e4.py"]
+           "drawer_game.py", "e4.py", "e1_tables.py"]
 
 here = os.path.dirname(os.path.abspath(__file__))
 failed = []
@@ -28,4 +28,4 @@ for name in SCRIPTS:
 if failed:
     print("FAILED: " + ", ".join(failed))
     sys.exit(1)
-print("every reference script reproduced its documented values")
+print("all reference checks passed")
