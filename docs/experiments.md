@@ -850,7 +850,8 @@ comparisons whatever the answer. The three-size decision still needs
 
 Use seeds **20101 to 20130** for every arm. Pair arms by seed and
 layout. Start sticking drawers armed. Take one unscored pull for
-history, including that handle's outcome and age, then 1,048,576 or 4,194,304 uniform pulls respectively.
+history, including that handle's outcome and age. Then take
+1,048,576 or 4,194,304 uniform pulls respectively.
 Run the following command from the checkout root. It can resume
 after interruption.
 
@@ -873,7 +874,7 @@ opam exec -- nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 
   pair at retentions 0.5 and 0.9. Give the oracle one exact belief
   per hidden cause. It still has to learn its readouts.
 
-**Q2.** Run all five rules above, serially and in parallel, at 16
+**Q2.** Run all five creation rules, serially and in parallel, at 16
 drawers with groups of four and at 64 with groups of 2, 4, 8 and 16.
 Keep up to 2N items, except for random creation with pruning at N/2.
 A host here is a single handle. Check inactive hosts every 1,000 steps.
@@ -887,9 +888,9 @@ A host here is a single handle. Check inactive hosts every 1,000 steps.
 - For the other rules use cumulative counts from 512 trials on,
   with reliability from 0.1 through 0.9. Local consistency needs a
   gain of 0.2 following a success on that same handle at its last
-  trial within 2N steps. Exhausted context requires both observed
-  bit values with support to give less than 1.2 times the overall
-  reliability. Rank by residual share, local gain or distance below
+  trial within 2N steps. Exhausted context requires that
+  no observed bit value with support raises reliability to 1.2
+  times the overall rate. Rank by residual share, local gain or distance below
   the ratio limit. Break ties by handle.
 - The random rules propose one eligible inactive host uniformly
   in serial mode. In parallel propose each independently with
@@ -898,9 +899,10 @@ A host here is a single handle. Check inactive hosts every 1,000 steps.
   run out early. Once exhausted, its size determines the count.
   Compare D and T as well.
 - With pruning, an incumbent needs 512 training labels before
-  replacement. Average the absolute value of each head weight times
-  the item value over all heads and steps since admission, before
-  updating. Replace the lowest scores first, breaking ties by slot.
+  replacement. Take the absolute value of the product of the head
+  weight and item value before updating. Average over heads and
+  steps since admission. Replace the lowest scores first, breaking
+  ties by slot.
   Choose victims among incumbents only. Refuse excess proposals.
   Clear the slot and its readout weights. An evicted host can be
   proposed again at the next check.
@@ -970,10 +972,12 @@ group sweep. Report the last 10,000 steps as final D separately.
 | Costs | Readout, source, auxiliary and test weights, updates, test fits, processor seconds, throughput and peak heap |
 
 Leave missing times and undefined ratios blank. The [development
-tables](../runs/e2/development/table.csv) show why. At 64 drawers,
-parallel discovery filled 32 slots covering eight of 24 causes.
-It refused 87,663 requests from 32 distinct handles. Giving all
-24 causes from the start still left final D at 0.12388, against
+tables](../runs/e2/development/table.csv) show why. At 16 drawers,
+parallel discovery filled eight slots covering two of six causes
+and refused 10,320 requests from 16 handles. At 64 it filled 32
+slots covering eight of 24 causes and refused 87,663 requests
+from 32 handles. Supplying all 24 causes from the start still
+left final D at 0.12388, against
 0.00127 with oracle beliefs. Neither item arm in this comparison
 arrived. One seed cannot settle the comparison.
 
@@ -981,17 +985,17 @@ arrived. One seed cannot settle the comparison.
 
 The [full development runs](../runs/e2/development/resources.csv)
 used float64 OCaml on macbook-pro. For 30 seeds the projection is
-**52.04 core-hours**, or **65.05** with a quarter added. Keep
+**52.36 core-hours**, or **65.45** with a quarter added. Keep
 every group size and all 30 seeds. The short pilot spent a larger
 fraction of its time reading all the heads for scoring.
 
 | Work | Processor seconds on seed 20031 | Core-hours for 30 seeds |
 |---|---:|---:|
-| Q1 at 16 | 92.43 | 0.77 |
-| Q1 at 64 | 4,248.51 | 35.40 |
-| Q2 at 16 | 29.61 | 0.25 |
-| Q2 at 64, all four groups | 1,869.20 | 15.58 |
-| Stream generation | 4.83 | 0.04 |
+| Q1 at 16 | 91.41 | 0.76 |
+| Q1 at 64 | 4,295.08 | 35.79 |
+| Q2 at 16 | 31.82 | 0.27 |
+| Q2 at 64, all four groups | 1,859.74 | 15.50 |
+| Stream generation | 4.75 | 0.04 |
 
 ### Q3 · A change of structure
 
