@@ -1,5 +1,4 @@
-(** One seed of the E3 pull study. Reproduce the original tape order, including the unused
-    uniform tape for the goal change. The runner checks the old streams and the global GQ
+(** One seed of the E3 pull study. The runner checks the shared streams and the global GQ
     scores against E3. *)
 
 open Deep_schema
@@ -7,30 +6,18 @@ open Drawer
 open Drawer_log
 open Drawer_lag
 
-let episodes = 10000
+let episodes = Drawer_tape.episodes
 let seed = int_of_string Sys.argv.(1)
-let rng = Random.State.make [| seed |]
-let convention = World.pick rng workshops
-let calibration = if convention = Normal then Opened else Shut
-let q = if seed mod 2 = 0 then 1 else 9
-let game = { fair with q_left = Q.of_ints q 10; q_right = Q.of_ints (10 - q) 10 }
+
+let () =
+  if int_of_string Sys.argv.(2) <> threshold then
+    failwith "support cutoff MISMATCH between E3 and the pull study"
+
+let started = Sys.time ()
+let { Drawer_tape.convention; calibration; old; biased; _ } = Drawer_tape.make seed
 let f = Record.measure
 let int = string_of_int
 let row fields = print_string (Record.csv_line fields)
-
-let tape p =
-  let policy = policy p (Random_left p) in
-  Array.init episodes (fun _ -> sample rng game convention policy)
-
-let packed log =
-  String.init episodes (fun i ->
-      let e = log.(i) in
-      let o = e.outcome in
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".[Bool.to_int (e.history.mark = Blue)
-                                          + (2 * first_id o.first)
-                                          + (4 * Bool.to_int (o.handle = Right))
-                                          + (8 * Bool.to_int o.success)
-                                          + (16 * Bool.to_int o.noise)])
 
 let study log p clock correction =
   let head = ref (create ~correction) in
@@ -97,19 +84,15 @@ let study log p clock correction =
   List.iter (fun (_, save) -> save ()) (red @ blue)
 
 let () =
-  if int_of_string Sys.argv.(2) <> threshold then
-    failwith "support cutoff MISMATCH between E3 and the pull study";
-  let start = Sys.time () in
   List.iter
-    (fun prob ->
-      let log = tape prob and p = f (Q.to_float prob) in
-      if Q.equal prob half then ignore (tape half);
-      let stream = packed log in
+    (fun (_, prob, log) ->
+      let p = f (Q.to_float prob) in
+      let stream = Drawer_tape.packed log in
       row
         [
           "log";
           p;
-          (if calibration = Opened then "opened" else "shut");
+          Drawer_tape.calibration_label calibration;
           Digest.to_hex (Digest.string stream);
           stream;
         ];
@@ -118,8 +101,8 @@ let () =
           study log p clock true;
           study log p clock false)
         [ Global; Visits ])
-    [ half; Q.of_ints 9 10; Q.of_ints 99 100; Q.one ];
-  let seconds = Sys.time () -. start in
+    (("old", half, old) :: biased);
+  let seconds = Sys.time () -. started in
   row
     [
       "run";
