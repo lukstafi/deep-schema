@@ -13,9 +13,9 @@ python3 reference/check_all.py
 ```
 
 That runs arithmetic, enumeration, closed forms and the E4 record
-comparison, plus offline E1 table fixtures. Continuous integration runs the same command. The workshop
-simulation is a seeded run compared within a tolerance, so it is asked
-for:
+comparison, plus offline E1 table fixtures. Continuous integration runs
+the same command. Request the workshop simulation separately. It uses a
+fixed seed and compares the results within a tolerance.
 
 ```bash
 python3 reference/check_all.py --simulate
@@ -29,11 +29,11 @@ python3 reference/check_all.py --simulate
 | `workshop.py` | E0 item 5, the constant and observation shares in item 7, and the counts in E2; with `--simulate`, the drawer verdicts | closed forms; a simulation at 16 drawers when asked |
 | `drawer_game.py` | E0 item 6 and the oracle values of E3 | exact enumeration |
 | `e1_tables.py` | E1 table pairing and completeness | hand fixtures for a truncated arm, different stream digests and a missing checkpoint arm |
-| `e4.py` | The E4 score tables, stays and changes, item counts, and selected mistake counts in the prose | comparison with the saved run manifest and blocks |
+| `e4.py` | The E4 score tables, stays and changes, item counts, and selected mistake counts in the prose | comparison with the saved manifest and blocks, including growth arms against `current-copy` |
 | `pilot_chain.py` | the pilot figure of 0.0018 in the research plan | one seeded run, not checked |
 
-`check_all.py` runs the first six. `pilot_chain.py` is kept apart: it
-reproduces a single exploratory run and asserts nothing.
+`check_all.py` runs all but the last script. `pilot_chain.py` reproduces
+a single exploratory run and has no assertions.
 
 ## The same numbers from the OCaml worlds
 

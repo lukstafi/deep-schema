@@ -189,31 +189,30 @@ def check_prose(section, overall, grouped, arms, blocks):
     early, late = block_mistakes(blocks)
     online_lost, online_gained = tradeoff("train")
     frozen_lost, frozen_gained = tradeoff("test")
-    number = NUMBER
-    prose_counts(cells, rf"In {number} training calls the trace cell made {number} more mistakes "
-                 rf"and the GRU made {number} more\.$",
+    prose_counts(cells, rf"In {NUMBER} training calls the trace cell made {NUMBER} more mistakes "
+                 rf"and the GRU made {NUMBER} more\.$",
                  ("cell training calls", arms["repeat"]["train"]["steps"] * SENSORS),
                  ("trace excess training mistakes", mistakes(arms, "trace", "train") - mistakes(arms, "current", "train")),
                  ("GRU excess training mistakes", mistakes(arms, "gru", "train") - mistakes(arms, "current", "train")))
     prose_counts(online, r"\*\*Learning to repeat accounts for most of the online gap\.\*\* "
-                 rf"Starting at repeat cut the excess over fixed repeat from {number} mistakes to {number}\. "
-                 rf"The heads got {number} changes right but lost {number} calls on sensors that stayed put\. ",
+                 rf"Starting at repeat cut the excess over fixed repeat from {NUMBER} mistakes to {NUMBER}\. "
+                 rf"The heads got {NUMBER} changes right but lost {NUMBER} calls on sensors that stayed put\. ",
                  ("zero-start excess training mistakes", mistakes(arms, "current", "train") - mistakes(arms, "repeat", "train")),
                  ("repeat-start excess training mistakes", mistakes(arms, "current-copy", "train") - mistakes(arms, "repeat", "train")),
                  ("repeat-start training gains on changes", online_gained),
                  ("repeat-start training losses on stays", online_lost))
     prose_counts(windows, r"Most of the cost of learning to copy came early\. In the "
                  r"\[first 1,000 training transitions\]\(\.\./runs/e4/blocks\.csv\), the heads "
-                 rf"started at zero made {number} more mistakes than fixed repeat\. Those "
-                 rf"started at repeat made just {number} more\. By transitions 3,000 to 3,999 "
-                 rf"\(counting from zero\), the gaps were much closer at {number} and {number}\.$",
+                 rf"started at zero made {NUMBER} more mistakes than fixed repeat\. Those "
+                 rf"started at repeat made just {NUMBER} more\. By transitions 3,000 to 3,999 "
+                 rf"\(counting from zero\), the gaps were much closer at {NUMBER} and {NUMBER}\.$",
                  ("early zero-start excess mistakes", early[0]),
                  ("early repeat-start excess mistakes", early[1]),
                  ("late zero-start excess mistakes", late[0]),
                  ("late repeat-start excess mistakes", late[1]))
     prose_counts(frozen, r"\*\*On frozen test the tradeoff accounts for most of the gap\.\*\* "
-                 rf"Even from repeat, the heads lost {number} stays to gain {number} changes\. "
-                 rf"That leaves {number} extra mistakes, close to the {number} from zero\. ",
+                 rf"Even from repeat, the heads lost {NUMBER} stays to gain {NUMBER} changes\. "
+                 rf"That leaves {NUMBER} extra mistakes, close to the {NUMBER} from zero\. ",
                  ("repeat-start frozen losses on stays", frozen_lost),
                  ("repeat-start frozen gains on changes", frozen_gained),
                  ("repeat-start excess frozen mistakes", mistakes(arms, "current-copy", "test") - mistakes(arms, "repeat", "test")),
@@ -228,7 +227,8 @@ def check_growth_prose(section, growth, arms):
     remaining = stress["train"]["steps"] - last_check
     late = [i for i in g["items"] if i["at"] == last_check and i["extra_mistakes"] > 0]
     require("E4 late useful item updates", all(i["updates"] == remaining for i in late))
-    # These two small integers are written as words in the paragraph.
+
+    # The paragraph writes its small counts as words.
     def word(n):
         return {2: "two", 4: "four"}.get(n, str(n))
 

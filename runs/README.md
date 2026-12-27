@@ -262,11 +262,12 @@ windows and [lib/record.ml](../lib/record.ml) for the files.
 The drawer game runs in pairs of steps. The other small worlds
 use [lib/run.ml](../lib/run.ml) for the loop.
 
-Processor time, steps per second and peak heap vary by machine.
-Math library differences can also change cell scores. The stream
-depends on OCaml's random number generator, so a different major
-version of OCaml may give a different stream; the
-digest will show it.
+With the same inputs and software on one machine, a rerun reproduces
+the experiment figures apart from processor time, steps per second and
+peak heap. Across machines, math library differences can also change
+cell scores. Manifests name the host where noted above. The stream
+depends on OCaml's random number generator. The digest will show if a
+different major version of OCaml changes the stream.
 
 ## Regenerate the E1 settling series
 
