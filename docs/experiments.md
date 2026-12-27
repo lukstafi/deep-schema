@@ -845,15 +845,18 @@ consistency should make none for sticking drawers. Both are checks.
 be judged together or apart? Enter the rule here and in `rule` in
 [the settings](../runs/e2/settings.json) before confirmation. The
 runner refuses confirmation while that field is empty. Keep both
-comparisons whatever the answer. The three-size decision still needs
-256 drawers.
+comparisons whatever the answer. Specify how to judge a cell that
+arrives when the items do not. There is then no time ratio to
+compare with two. The three-size decision still needs 256 drawers.
 
 Use seeds **20101 to 20130** for every arm. Pair arms by seed and
 layout. Start sticking drawers armed. Take one unscored pull for
 history, including that handle's outcome and age. Then take
 1,048,576 or 4,194,304 uniform pulls respectively.
 Run the following command from the checkout root. It can resume
-after interruption.
+after interruption. Keep the generated streams, including failed
+runs. The five layouts take 17,825,797 bytes per seed, about
+535 MB for the 30 seeds before compression, plus the arm records.
 
 ```sh
 opam exec -- nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume
@@ -885,6 +888,9 @@ A host here is a single handle. Check inactive hosts every 1,000 steps.
   128 warm-up matches. Choose all winners before changing any inputs.
   Keep both fits and the match clock of every survivor. Give each
   added input zero weight and restart evidence once for the group.
+  Keep Carry's fit clock to test the E1 rule unchanged. Development
+  did not compare restarting that clock. A change in coverage
+  alone would not separate the clock from the history limit.
 - For the other rules use cumulative counts from 512 trials on,
   with reliability from 0.1 through 0.9. Local consistency needs a
   gain of 0.2 following a success on that same handle at its last
@@ -919,11 +925,13 @@ the offset and slope that produced the item's preceding prediction.
 Start these at 0.5 and zero. Only the chosen readout learns, with
 step 0.1/(1 + n/1,000) divided by the larger of one and its squared
 input length. Count pulls of this handle, including the current one.
-Use the same decay without length scaling for each item's coefficients.
-Count labels for that item and preceding pair only.
+Use the same decay without length scaling for each item's coefficients,
+starting at 0.15 for 16 drawers and 0.1 for 64. Count labels for
+that item and preceding pair only.
 
 On [development seeds 20031 to 20033](../runs/e2/selection.json),
-average D over the oracle, supplied items and a late introduction
+choose the clocks at initial step 0.1, with constant 0.005 as a
+control. Average D over the oracle, supplied items and a late introduction
 of supplied items. In the last arm add alternate hosts from the
 supplied list a quarter and halfway through. Count all questions
 every 100 steps throughout the second half. Counting transitions
@@ -932,12 +940,28 @@ handle visits and item labels gave 0.06026 and 0.08443. Counting
 handle visits and labels per pair gave **0.02849 and 0.08403**,
 the lowest means among six schedules.
 
+With the clocks fixed, choose one initial item step for all item
+arms at each size. Give equal weight to supplied and late items
+on the three full streams. Exclude the oracle. For items and cells
+require a finite minimum with strictly higher finite means on both
+sides. A step with any failed run cannot win or bound the minimum.
+
+| Drawers | Item steps | Mean D in the same order |
+|---|---|---|
+| 16 | 0.1, **0.15**, 0.2 | 0.042591, **0.038272**, 0.039512 |
+| 64 | 0.06, **0.1**, 0.15 | 0.125322, **0.125317**, 0.125489 |
+
+At 16 drawers all three seeds chose 0.15. Against 0.1, late items
+improved from 0.06272 to 0.05212 while supplied items slipped from
+0.02246 to 0.02443. At 64 the minimum was shallow. One seed chose
+0.06 and two chose 0.1. Even the best step for supplied items alone
+gave 0.12418 at 0.06. A larger step did not rescue them.
+
 Train the cells from the observed error through the old readout
 weights. Use the trace sensitivity or eight GRU steps. Decay the
 initial step by the same factor, with n equal to transitions divided
 by 2N, the mean pulls per handle. Use the same sampling stride on
-prefixes of 262,144 and 524,288 steps respectively. Require finite
-means strictly higher on both sides of the minimum.
+prefixes of 262,144 and 524,288 steps respectively.
 
 | Drawers | Cell | Initial steps | Mean D in the same order |
 |---|---|---|---|
@@ -972,14 +996,34 @@ group sweep. Report the last 10,000 steps as final D separately.
 | Costs | Readout, source, auxiliary and test weights, updates, test fits, processor seconds, throughput and peak heap |
 
 Leave missing times and undefined ratios blank. The [development
-tables](../runs/e2/development/table.csv) show why. At 16 drawers,
-parallel discovery filled eight slots covering two of six causes
-and refused 10,320 requests from 16 handles. At 64 it filled 32
-slots covering eight of 24 causes and refused 87,663 requests
-from 32 handles. Supplying all 24 causes from the start still
-left final D at 0.12388, against
-0.00127 with oracle beliefs. Neither item arm in this comparison
-arrived. One seed cannot settle the comparison.
+tables](../runs/e2/development/table.csv) show why. On seed 20031
+the trace cell and GRU arrived on the doubling grid at 256,000
+and 1,024,000 steps at 16 drawers. Neither arrived at 64. Their
+final D there was 0.01135 and 0.04042 respectively. Supplying
+all 24 causes gave 0.12388, close to the constant baseline of
+0.12811. Oracle beliefs gave 0.00127. One seed cannot settle the
+comparison.
+
+At 64 drawers parallel Q1 discovery filled 32 slots and refused
+87,663 requests from 32 handles. It covered all eight conventions
+and none of the 16 sticking drawers. Raising the cap to 128 in Q2
+gave the same coverage. The cap alone cannot explain the misses.
+
+In fact parallel Q2 residual growth admitted exactly the 64
+convention handles in each layout. Across both modes and four
+layouts it found just one sticking drawer in 128 opportunities,
+in serial mode with groups of 16. No run filled the cap. With
+groups of two, all 32 sticking handles ended the parallel run
+with full windows and shares of 0.030 to 0.076, below 0.1.
+
+The E1 history stops counting age at 16 steps and its slowest
+average retains 0.9 per step. A sticking drawer takes 64 steps
+on average to re-arm here. Keep that history fixed to test how
+well the same rule transfers. Sticking causes were almost out of
+reach in development. Q1 cannot say whether a longer history
+would find them. If this pattern holds, Q2 measures how many
+copies of a convention the rule makes, with little evidence on
+how item counts track the whole set of causes.
 
 #### Confirmation budget
 

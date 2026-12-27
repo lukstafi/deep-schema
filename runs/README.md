@@ -25,7 +25,7 @@ continuous integration.
 
 Run from the checkout root under `opam exec --`, with Python 3.10
 or newer. Run `python3 -B runs/e2/test_study.py` for the runner hand checks.
-The default command runs schedule selection, cell brackets
+The default command runs schedule selection, item and cell brackets
 and the full development series. Use `--phase pilot` separately for
 the 65,536-step timing pilot. The [frozen protocol](../docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers)
 reserves confirmation until the maintainer supplies a rule.
