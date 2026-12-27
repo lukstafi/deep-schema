@@ -36,12 +36,12 @@ let item ?(born = 0) actions host =
     total = 0.;
   }
 
-let advance r clock ~time ~pair ~last =
+let advance r clock ~initial ~time ~pair ~last =
   let y = r.value in
   if pair / 2 = r.host && r.age > 0 then (
     r.labels <- r.labels + 1;
     r.counts.(last) <- r.counts.(last) + 1;
-    let alpha = rate clock ~time ~visits:r.labels ~pair:r.counts.(last) in
+    let alpha = rate clock ~initial ~time ~visits:r.labels ~pair:r.counts.(last) in
     ignore
       (Gq.one_step r.models.(last) ~x:[| 1.; r.previous |]
          ~c:(float (pair mod 2))
@@ -73,6 +73,7 @@ type t = {
   actions : int;
   cap : int;
   clock : clock;
+  initial : float;
   rng : Random.State.t;
   history : float array;
   candidates : Discovery.candidate option array;
@@ -90,7 +91,7 @@ type t = {
   mutable labels : int;
 }
 
-let create ~actions ~cap ~clock ~rule ~parallel ~seed =
+let create ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
   let candidates =
     Array.init actions (fun a ->
         if rule = Residual then
@@ -103,6 +104,7 @@ let create ~actions ~cap ~clock ~rule ~parallel ~seed =
     actions;
     cap;
     clock;
+    initial;
     rng = Random.State.make [| seed; 2 |];
     history = Discovery.traces actions;
     candidates;
@@ -152,7 +154,7 @@ let observe t ~time ~last ~pair ~x =
   Array.iter
     (fun (r : item) ->
       let before = r.labels in
-      advance r t.clock ~time ~pair ~last;
+      advance r t.clock ~initial:t.initial ~time ~pair ~last;
       t.labels <- t.labels + r.labels - before)
     t.rows
 

@@ -134,7 +134,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
           | "prune" -> Prune
           | _ -> invalid_arg "source"
         in
-        let t = R.create ~rule ~parallel ~cap ~clock:item_clock ~actions ~seed in
+        let t = R.create ~rule ~parallel ~cap ~clock:item_clock ~initial ~actions ~seed in
         ( passive cap (fun x ->
               Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.rows),
           Some t )
@@ -165,7 +165,9 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
       if t.rule = Supplied then (
         R.supply t heads 0 causes;
         (* The initial pair supplies the input for the first scored label. *)
-        Array.iter (fun r -> R.advance r t.clock ~time:0 ~pair:(pair 0) ~last:0) t.rows))
+        Array.iter
+          (fun r -> R.advance r t.clock ~initial ~time:0 ~pair:(pair 0) ~last:0)
+          t.rows))
     growth;
   let exception Failed in
   let check v = if not (Float.is_finite v) then raise Failed in

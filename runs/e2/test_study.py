@@ -58,6 +58,15 @@ def main():
     path.read_text.return_value = '{"inputs":"a"'
     check("interrupted job", study.reusable(path, "a") is None)
 
+    choice = dict(schedule=["visits", "pair"], item=0.3, trace=3, gru=1)
+    for _, src, _, _, _, _, step in study.arms(16, 4, choice):
+        if src not in ("trace", "gru", "oracle", "traces"):
+            check("shared item step", step == 0.3)
+    rows = [((16, 4, 1, "schedule", src, "fixed", 8, "visits", "pair", 0.3),
+             dict(failed=None, selection=d))
+            for src, d in (("supplied", 0.5), ("late", 0.25), ("oracle", 0))]
+    check("item score", study.item_scores([0.3], rows)[0.3] == 0.375)
+
     for scores in ([3, 2, 1], [2, 1, 1], [None, 1, 2]):
         try:
             study.bracket([1, 2, 3], dict(enumerate(scores, 1)))

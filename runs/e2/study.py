@@ -152,17 +152,18 @@ def arms(n, group, choice):
     h, i = choice["schedule"]
     if group == 4:
         for src in ("oracle", "traces", "supplied", *cells):
-            yield "q1", src, "fixed", n//2, h, i, choice.get(src, 0)
+            step = choice["item"] if src == "supplied" else choice.get(src, 0)
+            yield "q1", src, "fixed", n//2, h, i, step
         for mode in ("parallel", "serial"):
-            yield "q1", "residual", mode, n//2, h, i, 0
+            yield "q1", "residual", mode, n//2, h, i, choice["item"]
     for src in ("residual", "local", "exhausted", "random", "prune"):
         for mode in ("parallel", "serial"):
-            yield "q2", src, mode, n//2 if src == "prune" else 2*n, h, i, 0
+            yield "q2", src, mode, n//2 if src == "prune" else 2*n, h, i, choice["item"]
 
 
 def pilot():
     for n in sizes:
-        choice = dict(schedule=["visits", "visits"], trace=0.3, gru=1)
+        choice = dict(schedule=["visits", "visits"], item=0.1, trace=0.3, gru=1)
         rows = batch("pilot", n, 4, config["development"][0], 65536, arms(n, 4, choice))
         for q, copies in (("q1", 1), ("q2", 1 if n == 16 else 4)):
             cost = sum(r["processor_seconds"] for k, r in rows if k[3] == q)
@@ -189,12 +190,20 @@ def bracket(grid, scores):
     return choice
 
 
+def item_scores(grid, rows):
+    # Both placements carry equal weight on each seed. Oracle beliefs
+    # never depend on the item step and cannot establish a bracket.
+    return {step: average([r for k, r in rows if k[4] in ("supplied", "late") and k[9] == step])
+            for step in grid}
+
+
 def tune():
     chosen = {}
     scores_by_size = {}
     for n in sizes:
         size = str(n)
-        jobs = sorted({("schedule", src, "fixed", n//2, h, i if src != "oracle" else "visits", 0)
+        jobs = sorted({("schedule", src, "fixed", n//2, h, i if src != "oracle" else "visits",
+                        0 if src == "oracle" else 0.1)
                        for h, i in config["schedules"] for src in ("oracle", "supplied", "late")})
         records = [row for seed in config["development"]
                    for row in batch("schedule", n, 4, seed, 65536*n, jobs)]
@@ -205,10 +214,22 @@ def tune():
             print("schedule", n, h, i, scores[h, i], flush=True)
         scores_by_size[size] = dict(schedules=[[*key, v] for key, v in scores.items()])
         h, i = best(scores)
-        chosen[size] = dict(schedule=[h, i])
+        if i == "constant":
+            raise ValueError("fixed 0.005 has no adjustable initial step")
+        grids = config["grid"][size]
+        grid = grids["item"]
+        # The schedule comparison already ran 0.1 on these full streams.
+        matched = [(k, r) for k, r in records if k[7:9] == (h, i)]
+        jobs = [("schedule", src, "fixed", n//2, h, i, step)
+                for src in ("supplied", "late") for step in grid if step != 0.1]
+        matched.extend(row for seed in config["development"]
+                       for row in batch("schedule", n, 4, seed, 65536*n, jobs))
+        scores = item_scores(grid, matched)
+        print("bracket", n, "item", scores, flush=True)
+        scores_by_size[size]["item"] = [[v, scores[v]] for v in grid]
+        chosen[size] = dict(schedule=[h, i], item=bracket(grid, scores))
         if args.phase == "schedule":
             continue
-        grids = config["grid"][size]
         jobs = [("bracket", src, "fixed", n//2, h, i, step)
                 for src in cells for step in grids[src]]
         records = [row for seed in config["development"]

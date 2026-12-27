@@ -59,13 +59,18 @@ let diagonal () =
   let last = ref 0 in
   List.iteri
     (fun time pair ->
-      R.advance r Visits ~time ~pair ~last:!last;
+      R.advance r Visits ~initial:0.1 ~time ~pair ~last:!last;
       old.advance ~action:(pair / 2) ~obs:(pair mod 2);
       last := pair;
       require "diagonal prediction"
         (close r.value (old.value ()) && r.labels = old.updates ()))
     [ 1; 1; 2; 0; 2; 1; 2; 0; 3; 0 ];
-  require "pair clock" (close (H.rate Pair ~time:500 ~visits:19 ~pair:2) (0.1 /. 1.002));
+  require "pair clock"
+    (close (H.rate Pair ~initial:0.1 ~time:500 ~visits:19 ~pair:2) (0.1 /. 1.002));
+  let probe = R.item 2 0 in
+  R.advance probe Pair ~initial:0.4 ~time:0 ~pair:2 ~last:0;
+  R.advance probe Pair ~initial:0.4 ~time:1 ~pair:1 ~last:2;
+  require "item initial step" (close probe.models.(2).theta.(0) (0.5 +. (0.2 /. 1.001)));
   let w = Workshop.make ~drawers:16 () in
   let tracker = S.tracker w and r = R.item 32 0 in
   Array.iteri
@@ -80,12 +85,13 @@ let diagonal () =
   List.iter
     (fun pair ->
       S.advance tracker ~action:(pair / 2) ~obs:(pair mod 2);
-      R.advance r Visits ~time:1 ~pair ~last:0;
+      R.advance r Visits ~initial:0.1 ~time:1 ~pair ~last:0;
       require "known recursion" (close r.value (S.answer tracker 0)))
     [ 3; 17; 21; 6; 35 ]
 
 let setup rule parallel cap =
-  (R.create ~actions:4 ~cap ~clock:Visits ~rule ~parallel ~seed:0, H.create 4 cap Visits)
+  ( R.create ~actions:4 ~cap ~clock:Visits ~initial:0.1 ~rule ~parallel ~seed:0,
+    H.create 4 cap Visits )
 
 let carry () =
   let t, h = setup Residual true 2 in

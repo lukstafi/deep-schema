@@ -2,10 +2,11 @@
     before consuming that pair. Normalisation affects the readout step only. *)
 type clock = Global | Visits | Constant | Pair
 
-let rate clock ~time ~visits ~pair =
+let rate clock ~initial ~time ~visits ~pair =
   match clock with
   | Constant -> Discovery.growth_step
-  | _ -> Items.rate 0.1 (match clock with Global -> time | Pair -> pair | _ -> visits)
+  | _ ->
+      Items.rate initial (match clock with Global -> time | Pair -> pair | _ -> visits)
 
 type heads = {
   rows : Gq.t array;
@@ -35,7 +36,8 @@ let learn h ~time ~action ~obs ~x ~prune =
   let row = h.rows.(action) in
   h.visits.(action) <- h.visits.(action) + 1;
   let alpha =
-    rate h.clock ~time ~visits:h.visits.(action) ~pair:0 /. max 1. (Gq.dot x x)
+    rate h.clock ~initial:0.1 ~time ~visits:h.visits.(action) ~pair:0
+    /. max 1. (Gq.dot x x)
   in
   let account sign =
     if prune then
