@@ -68,8 +68,8 @@ def summarize(folder, output, rows):
               "coins sticks covered duplicates full_checks refusing_checks").split()
     metrics = defaultdict(list)
     with output(folder / "causes.csv") as f, output(folder / "resources.csv") as resources:
-        causes = csv.writer(f)
-        costs = csv.writer(resources)
+        causes = csv.writer(f, lineterminator="\n")
+        costs = csv.writer(resources, lineterminator="\n")
         causes.writerow(fields + "seed part kind first all_at end_hosts final_D item_D".split())
         keys = ("head_weights head_reserved source_weights source_reserved head_auxiliary source_auxiliary test_initial test_weights "
                 "head_updates source_updates test_fits processor_seconds steps_per_second peak_heap_bytes").split()
@@ -94,10 +94,10 @@ def summarize(folder, output, rows):
                                  " ".join(map(str, sorted(live[i]))),
                                  final[6][i] if final else None, " ".join(items)])
     with output(folder / "table.csv") as f, output(folder / "ratios.csv") as pairs:
-        table, ratios = csv.writer(f), csv.writer(pairs)
-        table.writerow(fields + ("grid attempts arrivals failures majority q1_T median_T q3_T "
+        table, ratios = csv.writer(f, lineterminator="\n"), csv.writer(pairs, lineterminator="\n")
+        table.writerow(fields + ("grid causes attempts arrivals failures majority q1_T median_T q3_T "
                                 "q1_logT median_logT q3_logT final_D full_seeds refusing_seeds").split() + counts)
-        ratios.writerow(fields + "grid comparison ratio joint q1_pair median_pair q3_pair".split())
+        ratios.writerow(fields + "grid comparison cell_arrivals item_arrivals ratio joint q1_pair median_pair q3_pair".split())
         for arm, runs in sorted(groups.items()):
             n, group, q, src, mode = arm
             complete = [r for r in runs.values() if r["failed"] is None]
@@ -105,7 +105,7 @@ def summarize(folder, output, rows):
                            for r in complete if r["growth"]) for k in ("first_full", "refusing_checks")]
             for grid in ("T", "fine"):
                 a = times(runs, grid)
-                table.writerow([*arm, grid, len(runs), len(a), len(runs)-len(complete),
+                table.writerow([*arm, grid, n//(2*group)+n//4, len(runs), len(a), len(runs)-len(complete),
                                 2*len(a) > len(runs), *spread(list(a.values())),
                                 *spread([log(v) for v in a.values()]),
                                 mean(r["final"][1] for r in complete) if complete else None,
@@ -115,4 +115,4 @@ def summarize(folder, output, rows):
                     for target, variant in (("supplied", "fixed"), ("residual", "parallel"),
                                             ("residual", "serial")):
                         b = times(groups[n, group, q, target, variant], grid)
-                        ratios.writerow([*arm, grid, target+"-"+variant, *ratio(a, b)])
+                        ratios.writerow([*arm, grid, target+"-"+variant, len(a), len(b), *ratio(a, b)])
