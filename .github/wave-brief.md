@@ -65,7 +65,8 @@ ones. It prints nothing when nothing did:
 
 ```bash
 git diff -I '"commit":' -I '"processor_seconds":' -I '"steps_per_second":' \
-  -I '"peak_heap_bytes":' -I 'steps per second' -I 'KiB peak heap' --stat -- runs/
+  -I '"peak_heap_bytes":' -I 'steps per second' -I 'KiB peak heap' \
+  -I '^run,' -I '^commit,' --stat -- runs/
 git ls-files --others --exclude-standard -- runs/
 ```
 
