@@ -16,6 +16,7 @@ the no-admission reference arm. Ignore other prose, sections, fields
 and block scores.
 """
 
+from collections import Counter
 import csv
 import json
 import re
@@ -144,11 +145,13 @@ def check_growth_blocks(arms, blocks):
         return tuple(Fraction(row[k]) for k in ("steps", "wrong", "log_loss", "outside"))
 
     for arm in ITEMS.values():
-        items = arms[arm]["growth"]["items"]
+        checks = arms[arm]["growth"]["checks"]
         splits = ("train", "test") if arm == "items" else ("train",)
         for split in splits:
             steps = arms["current-copy"][split]["steps"]
-            limit = min((i["at"] for i in items), default=steps) if split == "train" else steps
+            limit = steps
+            if split == "train":
+                limit = min((c["step"] for c in checks if c["made"]), default=steps)
             for start in range(0, limit, BLOCK):
                 length = min(BLOCK, steps - start)
                 if start + length > limit:
@@ -226,16 +229,23 @@ def check_growth_prose(section, growth, arms):
     late = [i for i in g["items"] if i["at"] == last_check and i["extra_mistakes"] > 0]
     require("E4 late useful item updates", all(i["updates"] == remaining for i in late))
     # These two small integers are written as words in the paragraph.
-    words = {2: "two", 4: "four"}
+    def word(n):
+        return {2: "two", 4: "four"}.get(n, str(n))
+
+    held = sorted((i["extra_mistakes"] for i in late), reverse=True)
+    first_held, second_held, *_ = held + [0, 0]
     prose_counts(admissions,
                  rf"\*\*The run finished with {NUMBER} live items and no refusals\.\*\* "
                  r"([A-Za-z]+) of the ([a-z]+) useful items joined at step " + NUMBER
-                 + r"\. Each had just ([a-z]+) updates before training ended\. ",
+                 + r"\. Each had just ([a-z]+) updates before training ended\. "
+                 r"Holding them individually cost ([a-z]+) and ([a-z]+) extra mistakes on test\.$",
                  ("stress live items", g["kept"]),
-                 ("late useful items", words.get(len(late), str(len(late))).capitalize()),
-                 ("stress useful items", words.get(g["useful"], str(g["useful"]))),
+                 ("late useful items", word(len(late)).capitalize()),
+                 ("stress useful items", word(g["useful"])),
                  ("last admission check", last_check),
-                 ("updates left at last check", words.get(remaining, str(remaining))))
+                 ("updates left at last check", word(remaining)),
+                 ("larger late item holding cost", word(first_held)),
+                 ("smaller late item holding cost", word(second_held)))
     require("E4 stress run refusals", g["refused"] == 0)
 
     def extra(arm, split):
@@ -315,6 +325,10 @@ for row, (name, key) in enumerate(ITEMS.items(), start=2):
             and g["requested"] == g["made"] + g["refused"]
             and g["made"] == sum(c["made"] for c in g["checks"])
             == g["kept"] == len(items) <= g["cap"])
+    made_at = {c["step"]: c["made"] for c in g["checks"] if c["made"]}
+    require(f"E4 {name} admission steps",
+            Counter(i["at"] for i in items) == made_at
+            and all(0 < step <= arms[key]["train"]["steps"] for step in made_at))
     require(f"E4 {name} usefulness",
             g["useful"] == sum(i["extra_mistakes"] > 0 for i in items))
     require(f"E4 {name} updates",

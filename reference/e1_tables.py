@@ -36,12 +36,14 @@ class TableChecks(unittest.TestCase):
             return {"arms": arms}
 
         lines = startup["table"]([seed(True), seed(False)]).splitlines()
+        shares = {line.split(",", 1)[0]: line for line in lines if line.startswith("Share ")}
         for share in design["shares"]:
             with self.subTest(share=share):
                 expected = ("complete seeds 1/2, failures delayed128 1" if share == affected
                             else "complete seeds 2/2, failures none")
-                self.assertIn(f"Share {share}, {expected}", lines,
-                              f"MISMATCH seed eligibility for share {share}")
+                key = f"Share {share}"
+                self.assertEqual(shares.get(key), f"{key}, {expected}",
+                                 f"MISMATCH seed eligibility for share {share}")
         columns = lines[1].split()
         for share, expected in ((affected, ["0", "0"]), (healthy, ["1", "0"])):
             with self.subTest(share=share):

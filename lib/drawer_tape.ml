@@ -10,9 +10,7 @@ type t = {
   convention : convention;
   calibration : calibration;
   game : game;
-  old : episode array;
-  fresh : episode array;
-  biased : (string * Q.t * episode array) list;
+  rng : Random.State.t;
 }
 
 let make seed =
@@ -21,18 +19,19 @@ let make seed =
   let calibration = if convention = Normal then Opened else Shut in
   let q = if seed mod 2 = 0 then 1 else 9 in
   let game = { fair with q_left = Q.of_ints q 10; q_right = Q.of_ints (10 - q) 10 } in
+  { convention; calibration; game; rng }
+
+let iter t ~uniform ~biased =
   let tape p =
     let policy = policy p (Random_left p) in
-    Array.init episodes (fun _ -> sample rng game convention policy)
+    Array.init episodes (fun _ -> sample t.rng t.game t.convention policy)
   in
   let old = tape half in
   let fresh = tape half in
-  let biased =
-    List.map
-      (fun (name, p) -> (name, p, tape p))
-      [ ("90", Q.of_ints 9 10); ("99", Q.of_ints 99 100); ("100", Q.one) ]
-  in
-  { convention; calibration; game; old; fresh; biased }
+  uniform old fresh;
+  List.iter
+    (fun (name, p) -> biased name p (tape p))
+    [ ("90", Q.of_ints 9 10); ("99", Q.of_ints 99 100); ("100", Q.one) ]
 
 (* With calibration and behaviour fixed on a tape, these five flags
    recover the sampled episode and both action propensities. *)

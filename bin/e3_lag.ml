@@ -14,7 +14,8 @@ let () =
     failwith "support cutoff MISMATCH between E3 and the pull study"
 
 let started = Sys.time ()
-let { Drawer_tape.convention; calibration; old; biased; _ } = Drawer_tape.make seed
+let tapes = Drawer_tape.make seed
+let { Drawer_tape.convention; calibration; _ } = tapes
 let f = Record.measure
 let int = string_of_int
 let row fields = print_string (Record.csv_line fields)
@@ -83,25 +84,27 @@ let study log p clock correction =
     log;
   List.iter (fun (_, save) -> save ()) (red @ blue)
 
-let () =
+let study_tape prob log =
+  let p = f (Q.to_float prob) in
+  let stream = Drawer_tape.packed log in
+  row
+    [
+      "log";
+      p;
+      Drawer_tape.calibration_label calibration;
+      Digest.to_hex (Digest.string stream);
+      stream;
+    ];
   List.iter
-    (fun (_, prob, log) ->
-      let p = f (Q.to_float prob) in
-      let stream = Drawer_tape.packed log in
-      row
-        [
-          "log";
-          p;
-          Drawer_tape.calibration_label calibration;
-          Digest.to_hex (Digest.string stream);
-          stream;
-        ];
-      List.iter
-        (fun clock ->
-          study log p clock true;
-          study log p clock false)
-        [ Global; Visits ])
-    (("old", half, old) :: biased);
+    (fun clock ->
+      study log p clock true;
+      study log p clock false)
+    [ Global; Visits ]
+
+let () =
+  Drawer_tape.iter tapes
+    ~uniform:(fun old _ -> study_tape half old)
+    ~biased:(fun _ -> study_tape);
   let seconds = Sys.time () -. started in
   row
     [

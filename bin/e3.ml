@@ -13,7 +13,7 @@ let int = string_of_int
 let seed = int_of_string Sys.argv.(1)
 let started = Sys.time ()
 let tapes = Drawer_tape.make seed
-let { Drawer_tape.game; convention; calibration; old; fresh; biased } = tapes
+let { Drawer_tape.game; convention; calibration; _ } = tapes
 let row name fields = print_string (Record.csv_line (name :: int seed :: fields))
 
 let write_tape name p log =
@@ -252,21 +252,24 @@ let decisions log fresh m lambda (s, i) =
     [ ("cost", library); ("control", controls) ]
 
 let () =
-  write_tape "old" half old;
-  write_tape "new" half fresh;
-  let m = model () in
-  Array.iter (fit m) old;
-  List.iter
-    (fun (name, prob, log) ->
-      if name <> "old" then write_tape name prob log;
-      let p = Q.to_float prob in
-      List.iter
-        (fun lambda ->
-          ignore (support_study log p Visible lambda);
-          let bank = support_study log p History lambda in
-          if p = 0.5 then decisions log fresh m lambda bank)
-        lambdas)
-    (("old", half, old) :: biased);
+  let support prob log on_history =
+    let p = Q.to_float prob in
+    List.iter
+      (fun lambda ->
+        ignore (support_study log p Visible lambda);
+        on_history lambda (support_study log p History lambda))
+      lambdas
+  in
+  Drawer_tape.iter tapes
+    ~uniform:(fun old fresh ->
+      write_tape "old" half old;
+      write_tape "new" half fresh;
+      let m = model () in
+      Array.iter (fit m) old;
+      support half old (decisions old fresh m))
+    ~biased:(fun name p log ->
+      write_tape name p log;
+      support p log (fun _ _ -> ()));
   let seconds = Sys.time () -. started in
   row "run"
     [
