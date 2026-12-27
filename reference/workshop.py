@@ -62,8 +62,14 @@ def closed_forms(N, G=4):
     weights = {"convention": Fraction(1, 2), "sticking": Fraction(1, 4),
                "coin": Fraction(1, 4)}
     out["overall"] = {key: sum(weights[k] * out[k][key] for k in weights)
-                      for key in ("err", "const_err", "d_const")}
+                      for key in ("rel", "err", "const_err", "d_const")}
     return out
+
+
+def observation_share(filter_error, cells):
+    """Each cell gives P(obs) and the joint mass P(obs, next outcome = 1)."""
+    error = sum(opened * (1 - opened / mass) for mass, opened in cells)
+    return 1 - filter_error / error
 
 
 def sticking_observation_share(N):
@@ -86,10 +92,9 @@ def sticking_observation_share(N):
     armed_after_one = (u * p * u + other_sticking * (u * p + v * j)
                        + other_open * (u + v * p))
     armed_after_zero = p - armed_after_one
-    error = (armed_after_one * (1 - armed_after_one / saw_one)
-             + armed_after_zero * (1 - armed_after_zero / (1 - saw_one)))
     filter_error = geometric_mean_of_power(u, v) - geometric_mean_of_power(u, v**2)
-    return 1 - filter_error / error
+    return observation_share(filter_error, ((saw_one, armed_after_one),
+                                           (1 - saw_one, armed_after_zero)))
 
 
 def simulate(N, steps, seed):
@@ -228,10 +233,13 @@ check_with_pin("sticking share given the observation", sticking_observation_shar
 # For a fixed convention handle the hidden bit is fair even given the
 # previous outcome: on a convention pull the previous handle was uniform,
 # and on other pulls the outcome is independent of the convention bits.
-# A coin's outcome is fresh. Both observation-conditioned answers are
-# therefore 1/2, with squared error 1/4 before reading any more history.
+# A coin's outcome is fresh. Each joint mass is therefore half the
+# observation's mass, even though the previous outcome itself is not fair.
+saw_one = c["overall"]["rel"]
+fair_cells = [(mass, mass / 2) for mass in (saw_one, 1 - saw_one)]
 for kind in ("convention", "coin"):
-    check_with_pin(f"{kind} share given the observation", 1 - 4 * c[kind]["err"],
+    check_with_pin(f"{kind} share given the observation",
+                   observation_share(c[kind]["err"], fair_cells),
                    f"workshop.{kind}.share")
 
 if args.simulate:

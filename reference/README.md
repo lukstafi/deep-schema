@@ -114,7 +114,7 @@ The constant-answer share is 225/721. Both round to 0.31.
 For convention and coin drawers the last outcome leaves the answer at
 one half, so their observation and constant shares agree exactly.
 
-A documented value is written twice, once in the documents and once in
-`expected.txt`, a script, or the saved E4 manifest. Change both together.
+A documented value appears in the documents and has a counterpart in
+`expected.txt`, a script, or the saved E4 manifest and blocks.
 A check that fails after an edit to the documents has found a
 disagreement between a number and the sentence that defines it.

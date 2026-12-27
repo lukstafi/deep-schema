@@ -5,9 +5,9 @@ docs/experiments.md. Require the named rows below, percentages to two
 places in the first table, integer mistakes/calls in the second and
 log losses to five places. The third lists item counts and the signed
 all-held difference in the order below. Check the cell count paragraph
-ending the first subsection and the excess-mistake statements in the
-first three paragraphs after the second table. Only the literal forms
-below are accepted there, with prose line wrapping allowed. Read their
+ending the first subsection and the excess-mistake and stay/change
+statements in the first three paragraphs after the second table. Only
+the literal forms below are accepted there, with prose line wrapping allowed. Read their
 counts from the manifest's named arms and the training blocks at steps
 0–999 and 3,000–3,999 for repeat, current and current-copy. Ignore other
 prose, sections, manifest fields and block scores.
@@ -130,13 +130,22 @@ def block_mistakes():
 def check_prose(section, overall, grouped, arms):
     def mistakes(arm, split):
         scores = arms[arm][split]
-        return round(scores["wrong"] * scores["steps"] * SENSORS)
+        return sum(scores[outcome]["mistakes"] for outcome in ("stay", "change"))
+
+    def tradeoff(split):
+        repeat = arms["repeat"][split]
+        copy = arms["current-copy"][split]
+        lost = copy["stay"]["mistakes"] - repeat["stay"]["mistakes"]
+        gained = repeat["change"]["mistakes"] - copy["change"]["mistakes"]
+        return lost, gained
 
     first = section.split(overall, 1)[1].split("\n### ", 1)[0].strip()
     cells = first.split("\n\n")[-1]
     online, windows, frozen, *_ = (section.split(grouped, 1)[1].strip().split("\n\n")
                                     + ["", "", ""])
     early, late = block_mistakes()
+    online_lost, online_gained = tradeoff("train")
+    frozen_lost, frozen_gained = tradeoff("test")
     number = r"([0-9,]+)"
     prose_counts(cells, rf"In {number} training calls the trace cell made {number} more mistakes "
                  rf"and the GRU made {number} more\.$",
@@ -144,9 +153,12 @@ def check_prose(section, overall, grouped, arms):
                  ("trace excess training mistakes", mistakes("trace", "train") - mistakes("current", "train")),
                  ("GRU excess training mistakes", mistakes("gru", "train") - mistakes("current", "train")))
     prose_counts(online, r"\*\*Learning to repeat accounts for most of the online gap\.\*\* "
-                 rf"Starting at repeat cut the excess over fixed repeat from {number} mistakes to {number}\. ",
+                 rf"Starting at repeat cut the excess over fixed repeat from {number} mistakes to {number}\. "
+                 rf"The heads got {number} changes right but lost {number} calls on sensors that stayed put\. ",
                  ("zero-start excess training mistakes", mistakes("current", "train") - mistakes("repeat", "train")),
-                 ("repeat-start excess training mistakes", mistakes("current-copy", "train") - mistakes("repeat", "train")))
+                 ("repeat-start excess training mistakes", mistakes("current-copy", "train") - mistakes("repeat", "train")),
+                 ("repeat-start training gains on changes", online_gained),
+                 ("repeat-start training losses on stays", online_lost))
     prose_counts(windows, r"Most of the cost of learning to copy came early\. In the "
                  r"\[first 1,000 training transitions\]\(\.\./runs/e4/blocks\.csv\), the heads "
                  rf"started at zero made {number} more mistakes than fixed repeat\. Those "
@@ -157,8 +169,10 @@ def check_prose(section, overall, grouped, arms):
                  ("late zero-start excess mistakes", late[0]),
                  ("late repeat-start excess mistakes", late[1]))
     prose_counts(frozen, r"\*\*On frozen test the tradeoff accounts for most of the gap\.\*\* "
-                 r"Even from repeat, the heads lost [0-9,]+ stays to gain [0-9,]+ changes\. "
+                 rf"Even from repeat, the heads lost {number} stays to gain {number} changes\. "
                  rf"That leaves {number} extra mistakes, close to the {number} from zero\. ",
+                 ("repeat-start frozen losses on stays", frozen_lost),
+                 ("repeat-start frozen gains on changes", frozen_gained),
                  ("repeat-start excess frozen mistakes", mistakes("current-copy", "test") - mistakes("repeat", "test")),
                  ("zero-start excess frozen mistakes", mistakes("current", "test") - mistakes("repeat", "test")))
 
