@@ -839,6 +839,160 @@ causes or hosts is the open part. Report the count, the final D, and T
 for each arm. Exhausted context should spend items on coins. Local
 consistency should make none for sticking drawers. Both are checks.
 
+### Stage 1 · Frozen comparison at 16 and 64 drawers
+
+**Maintainer decision pending.** Should finding and keeping items
+be judged together or apart? Enter the rule here and in `rule` in
+[the settings](../runs/e2/settings.json) before confirmation. The
+runner refuses confirmation while that field is empty. Keep both
+comparisons whatever the answer. The three-size decision still needs
+256 drawers.
+
+Use seeds **20101 to 20130** for every arm. Pair arms by seed and
+layout. Start sticking drawers armed. Take one unscored pull for
+history, then 1,048,576 or 4,194,304 uniform pulls respectively.
+Run the following command from the checkout root. It can resume
+after interruption.
+
+```sh
+opam exec -- nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume
+```
+
+**Q1.** Use groups of four. Compare seven sources.
+
+- Create graded items by the residual test, in parallel as the main
+  arm and serially to measure the cost of waiting. Cap both at N/2.
+- Supply one graded item per cause from the start. Give it the
+  first handle of its group or sticking drawer. Only its identity
+  is given. It has to learn the same recursion as a discovered item.
+- Give the trace cell and the GRU N/2 channels each. Encode each
+  action and outcome together as one of 4N inputs. This lets the
+  meaning of an outcome depend on the handle. The [memory
+  example](ocannl.md) counts separate action and observation inputs.
+- Give the fixed traces moving averages of the action and of the
+  pair at retentions 0.5 and 0.9. Give the oracle one exact belief
+  per hidden cause. It still has to learn its readouts.
+
+**Q2.** Run all five rules above, serially and in parallel, at 16
+drawers with groups of four and at 64 with groups of 2, 4, 8 and 16.
+Keep up to 2N items, except for random creation with pruning at N/2.
+A host here is a single handle. Check inactive hosts every 1,000 steps.
+
+- For the residual test, use the [E1 history](#what-gets-created),
+  including the age capped at 16 steps. Fit a bias and the live items
+  for each host. Require share 0.1 over 512 eligible matches after
+  128 warm-up matches. Choose all winners before changing any inputs.
+  Keep both fits and the match clock of every survivor. Give each
+  added input zero weight and restart evidence once for the group.
+- For the other rules use cumulative counts from 512 trials on,
+  with reliability from 0.1 through 0.9. Local consistency needs a
+  gain of 0.2 following a success on that same handle at its last
+  trial within 2N steps. Exhausted context requires both observed
+  bit values with support to give less than 1.2 times the overall
+  reliability. Rank by residual share, local gain or distance below
+  the ratio limit. Break ties by handle.
+- The random rules propose one eligible inactive host uniformly
+  in serial mode. In parallel propose each independently with
+  probability 1,000/(512 × 2N) per check, a mean wait of one evidence
+  window. Order proposals at random. Without pruning the pool can
+  run out early. Once exhausted, its size determines the count.
+  Compare D and T as well.
+- With pruning, an incumbent needs 512 training labels before
+  replacement. Average the absolute value of each head weight times
+  the item value over all heads and steps since admission, before
+  updating. Replace the lowest scores first, breaking ties by slot.
+  Choose victims among incumbents only. Refuse excess proposals.
+  Clear the slot and its readout weights. An evicted host can be
+  proposed again at the next check.
+
+In serial mode, other passes at a check with one admission are
+deferred. At a full refusing cap count every pass again at every
+check. Report distinct hosts beside these repeated requests and
+refusals.
+
+#### Steps chosen on the workshop
+
+Read each answer before training. Start at 0.5. A host outcome trains
+the offset and slope that produced the item's preceding prediction.
+Start these at 0.5 and zero. Only the chosen readout learns, with
+step 0.1/(1 + n/1,000) divided by the larger of one and its squared
+input length. Count pulls of this handle, including the current one.
+Use the same decay without length scaling for each item's coefficients.
+Count labels for that item and preceding pair only.
+
+On [development seeds 20031 to 20033](../runs/e2/selection.json),
+average D over the oracle, supplied items and a late introduction
+of supplied items. In the last arm add alternate hosts from the
+supplied list a quarter and halfway through. Count all questions
+every 100 steps throughout the second half. Counting transitions
+for both steps gave 0.09001 and 0.11935 at the two sizes. Counting
+handle visits and item labels gave 0.06026 and 0.08443. Counting
+handle visits and labels per pair gave **0.02849 and 0.08403**,
+the lowest means among six schedules.
+
+Train the cells from the observed error through the old readout
+weights. Use the trace sensitivity or eight GRU steps. Decay the
+initial step by the same factor, with n equal to transitions divided
+by 2N, the mean pulls per handle. Use the same sampling stride on
+prefixes of 262,144 and 524,288 steps respectively. Require finite
+means strictly higher on both sides of the minimum.
+
+| Drawers | Cell | Initial steps | Mean D in the same order |
+|---|---|---|---|
+| 16 | Trace | 1, **3**, 6 | 0.012632, **0.006137**, 0.006834 |
+| 16 | GRU | 0.3, **1**, 3 | 0.018676, **0.015394**, 0.019380 |
+| 64 | Trace | 12, **24**, 36 | 0.030492, **0.028739**, 0.037672 |
+| 64 | GRU | 0.03, **0.1**, 0.3 | 0.123672, **0.098985**, 0.110450 |
+
+At 16 drawers the three seeds favoured trace steps 3, 6 and 12
+respectively. All agreed on the other three choices. These are
+prefix comparisons. Only seed 20031 ran every arm at full length.
+
+#### What to report
+
+After each checkpoint score the next 10,000 steps online over all
+handles. Overlapping blocks share answers. Start at 1,000 and double
+while a whole block fits. Also compute T separately on the finer
+grid of 1,000 × 2^(j/4), rounded to the nearest step for integers
+j from zero. Every fourth checkpoint gives the original grid.
+The finer grid distinguishes ratios close to two. Require every
+remaining block in the chosen grid to pass strictly. Use the
+[pinned fractions](../reference/expected.txt) for 16 and 64.
+Hold the four-drawer-group threshold fixed across the 64-drawer
+group sweep. Report the last 10,000 steps as final D separately.
+
+| Table | For each size, layout and arm |
+|---|---|
+| Arrival, both grids | Attempts, arrivals, failures, majority arriving, median and middle half of T and natural log T among arrivals, final D |
+| Paired comparisons | Each cell against supplied items and each discovery variant, both arrival counts, ratio of medians, joint count and middle half of within-seed ratios |
+| Growth | Alive, requested, admitted, deferred, refused, evicted, distinct requesting and refused hosts, seeds and checks full or refusing, coin and sticking admissions, causes covered and duplicates |
+| Causes | First coverage, first simultaneous coverage of all causes, surviving hosts, item D and head D |
+| Costs | Readout, source, auxiliary and test weights, updates, test fits, processor seconds, throughput and peak heap |
+
+Leave missing times and undefined ratios blank. The [development
+tables](../runs/e2/development/table.csv) show why. At 64 drawers,
+parallel discovery filled 32 slots covering eight of 24 causes.
+It refused 87,663 requests from 32 distinct handles. Giving all
+24 causes from the start still left final D at 0.12388, against
+0.00127 with oracle beliefs. Neither item arm in this comparison
+arrived. One seed cannot settle the comparison.
+
+#### Confirmation budget
+
+The [full development runs](../runs/e2/development/resources.csv)
+used float64 OCaml on macbook-pro. For 30 seeds the projection is
+**52.04 core-hours**, or **65.05** with a quarter added. Keep
+every group size and all 30 seeds. The short pilot spent a larger
+fraction of its time reading all the heads for scoring.
+
+| Work | Processor seconds on seed 20031 | Core-hours for 30 seeds |
+|---|---:|---:|
+| Q1 at 16 | 92.43 | 0.77 |
+| Q1 at 64 | 4,248.51 | 35.40 |
+| Q2 at 16 | 29.61 | 0.25 |
+| Q2 at 64, all four groups | 1,869.20 | 15.58 |
+| Stream generation | 4.83 | 0.04 |
+
 ### Q3 · A change of structure
 
 At the midpoint, reassign the convention drawers to new groups, redraw

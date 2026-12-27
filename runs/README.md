@@ -16,9 +16,59 @@ continuous integration.
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
+| [e2](e2/development/table.csv) | [Workshop growth](#workshop-growth), development at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 | [e3-lag](e3-lag/table.txt) | [Rare right pulls](../docs/experiments.md#which-step-is-slow), four matched logs per seed | `nice -n 15 sh runs/e3-lag/regenerate.sh` |
+
+## Workshop growth
+
+Run from the checkout root under `opam exec --`, with Python 3.10
+or newer. Run `python3 -B runs/e2/test_study.py` for the runner hand checks.
+The default command runs schedule selection, cell brackets
+and the full development series. Use `--phase pilot` separately for
+the 65,536-step timing pilot. The [frozen protocol](../docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers)
+reserves confirmation until the maintainer supplies a rule.
+
+Add `--resume` after interruption. The runner regenerates the stream
+and reuses complete matching jobs. Its key includes the command,
+stream digest, compiler version, library tree, driver and runner.
+Even an unrelated addition under `lib/` invalidates this cache.
+Keep the inputs and records unedited during a series. Use
+`--seeds 20031` to request a subset of full development runs.
+A subset skips the summary. Resume without a subset for complete
+tables. Read the tables only after a successful run.
+
+Each folder names drawers, group size and seed. `stream.pairs`
+stores one byte per pull, twice the handle index plus the outcome.
+The first pull supplies history. `stream.json` gives the generator
+command, digest and processor time. Each arm's JSON gives the code
+commit, command, input hash and result. The development runs used
+macbook-pro. Scores use float64.
+
+- Each block gives the checkpoint, D, outside share, wrong calls,
+  clipped log loss, constant baseline D, D by part and triples of
+  host, steps present and item D. The last two call scores use the
+  handle pulled. The constant uses stationary reliability by kind.
+  A failure gives the first failed step from zero and no T.
+- Each event gives step, host, slot, score and displaced host if
+  any. Step zero marks supply. Remaining residual candidates give
+  host, window support and share when full. Use the layout in
+  [causes.csv](e2/development/causes.csv) to follow each item.
+  Parts start at zero with the convention groups in order, followed
+  by sticking drawers and coins. Each drawer has two consecutive
+  handles. Final item errors refer to surviving hosts in the last
+  block.
+- [table.csv](e2/development/table.csv) averages counts and final D
+  over completed seeds. Full and refusing seeds are totals. The
+  supplied arm counts initial placements as admissions with no
+  requests. [ratios.csv](e2/development/ratios.csv) pairs by seed.
+  Quartiles are inclusive. [resources.csv](e2/development/resources.csv)
+  separates active prediction weights from capacity and auxiliary
+  weights. Test weights include each candidate's readout and history
+  fit at the start and end. Test fits count labelled matches, each
+  updating both rows. Arm times include scoring and exclude generating
+  the shared stream.
 
 ## Drawer decisions
 
