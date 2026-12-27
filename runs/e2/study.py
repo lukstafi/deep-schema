@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 import hashlib
 import json
+from math import isfinite
 from pathlib import Path
 import platform
 import resource
@@ -28,6 +29,8 @@ config = json.loads((root / "settings.json").read_text())
 exe = "_build/default/bin/e2.exe"
 cells = ("trace", "gru")
 sizes = (16, 64)
+# Keep personal machine names out of published records.
+host_id = hashlib.sha256(platform.node().encode()).hexdigest()[:16]
 
 
 def pins():
@@ -86,14 +89,18 @@ def git(*args):
 def job(stream, spec):
     q, source, mode, cap, head, item, step = spec
     n, group, seed, steps, data, folder = stream
+    if (head not in ("visits", "global", "constant") or item not in ("visits", "global", "constant", "pair")
+            or type(step) not in (int, float) or not isfinite(step) or step < 0):
+        raise ValueError("invalid schedule")
     name = f"{q}-{source}-{mode}-{head}-{item}-{step}"
     path = folder / f"{name}.json"
     command = list(map(str, [exe, n, group, seed, steps, source, mode, cap, head, item, step, thresholds[n]]))
-    key = digest([config["version"], code, command, hashlib.sha256(data).hexdigest(),
+    key = digest([config["version"], code, host_id, command, hashlib.sha256(data).hexdigest(),
                   config["rule"] if args.phase == "confirmation" else None])
     result = reusable(path, key) if args.resume else None
     if result is None:
         result = json.loads(subprocess.check_output(command, input=data))
+        result["host_id"] = host_id
         if result["stream_digest"] != hashlib.md5(data).hexdigest():
             raise ValueError("MISMATCH stream digest")
         if result["failed"] is None and result["selection_samples"] != (steps - steps//2 + 99)//100:
@@ -107,6 +114,9 @@ def job(stream, spec):
 
 
 def batch(phase, n, group, seed, steps, jobs):
+    if (type(n) is not int or n not in sizes or type(group) is not int
+            or group not in ((4,) if n == 16 else (2, 4, 8, 16)) or type(seed) is not int):
+        raise ValueError("invalid layout or seed")
     folder = directory(directory(root / phase) / f"{n}-{group}-{seed}")
     command = list(map(str, [exe, "--generate", n, group, seed, steps]))
     start = time.process_time()
@@ -117,7 +127,7 @@ def batch(phase, n, group, seed, steps, jobs):
         raise ValueError("MISMATCH stream length")
     packed, meta = folder / "stream.pairs", folder / "stream.json"
     # Leave the original generator receipt intact when replay agrees.
-    receipt = dict(command=command, code=code, sha256=hashlib.sha256(data).hexdigest(),
+    receipt = dict(command=command, code=code, host_id=host_id, sha256=hashlib.sha256(data).hexdigest(),
                    machine=platform.machine(), system=platform.system(), precision="float64")
     same = False
     if args.resume and all(not p.is_symlink() and p.is_file() and p.stat().st_nlink == 1

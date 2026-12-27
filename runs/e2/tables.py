@@ -61,6 +61,11 @@ def coverage(n, group, growth):
     return metrics, all_at, first, live
 
 
+def surviving_scores(events, scores):
+    latest = {host: at for at, host, *_ in events}
+    return {host: d for host, at, _, d in scores if latest[host] == at}
+
+
 def summarize(folder, output, rows):
     groups = defaultdict(dict)
     fields = "N group question source mode".split()
@@ -71,7 +76,7 @@ def summarize(folder, output, rows):
         causes = csv.writer(f, lineterminator="\n")
         costs = csv.writer(resources, lineterminator="\n")
         causes.writerow(fields + "seed part kind first all_at end_hosts final_D item_D".split())
-        keys = ("head_weights head_reserved source_weights source_reserved head_auxiliary source_auxiliary test_initial test_weights "
+        keys = ("host_id head_weights head_reserved source_weights source_reserved head_auxiliary source_auxiliary test_initial test_weights "
                 "head_updates source_updates test_fits processor_seconds steps_per_second peak_heap_bytes").split()
         costs.writerow(fields + ["seed", *keys])
         for (n, group, seed, q, src, mode, *_), r in rows:
@@ -86,10 +91,10 @@ def summarize(folder, output, rows):
                 raise ValueError("MISMATCH proposal accounting")
             if r["failed"] is None:
                 metrics[arm].append(values)
+            final = r["final"]
+            scores = surviving_scores(g["events"], final[7]) if final else {}
             for i, (kind, _) in enumerate(layout(n, group)):
-                final = r["final"]
-                items = [f"{host}={d}" for host, _, d in final[7]
-                         if host in live[i]] if final else []
+                items = [f"{host}={scores[host]}" for host in sorted(live[i]) if host in scores]
                 causes.writerow([*arm, seed, i, kind, first[i], all_at,
                                  " ".join(map(str, sorted(live[i]))),
                                  final[6][i] if final else None, " ".join(items)])

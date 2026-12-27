@@ -850,7 +850,7 @@ comparisons whatever the answer. The three-size decision still needs
 
 Use seeds **20101 to 20130** for every arm. Pair arms by seed and
 layout. Start sticking drawers armed. Take one unscored pull for
-history, then 1,048,576 or 4,194,304 uniform pulls respectively.
+history, including that handle's outcome and age, then 1,048,576 or 4,194,304 uniform pulls respectively.
 Run the following command from the checkout root. It can resume
 after interruption.
 

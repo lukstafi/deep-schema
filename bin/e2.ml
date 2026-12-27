@@ -28,8 +28,7 @@ type tally = {
   mutable loss : float;
   mutable baseline : float;
   parts : float array;
-  items : float array;
-  samples : int array;
+  items : (int * int, int * float) Hashtbl.t;
 }
 
 let tally n actions (at, doubling) =
@@ -42,8 +41,7 @@ let tally n actions (at, doubling) =
     loss = 0.;
     baseline = 0.;
     parts = Array.make n 0.;
-    items = Array.make actions 0.;
-    samples = Array.make actions 0;
+    items = Hashtbl.create actions;
   }
 
 let mean b = b.d /. float block
@@ -63,10 +61,9 @@ let describe w b =
       avg b.baseline;
       List (Array.to_list (Array.mapi part b.parts));
       list
-        (fun (a, n) -> List [ Int a; Int n; Float (b.items.(a) /. float n) ])
-        (List.filter
-           (fun (_, n) -> n > 0)
-           (List.mapi (fun a n -> (a, n)) (Array.to_list b.samples)));
+        (fun ((a, born), (n, total)) ->
+          List [ Int a; Int born; Int n; Float (total /. float n) ])
+        (Hashtbl.to_seq b.items |> List.of_seq |> List.sort compare);
     ]
 
 let growth_record (t : R.t) =
@@ -151,6 +148,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
     advance filter ~action ~obs;
     Option.iter
       (fun (t : R.t) ->
+        if i = 0 then R.prime t ~action ~obs;
         if t.rule = Residual then Discovery.observe t.history ~action ~obs)
       growth
   in
@@ -212,9 +210,13 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
             (fun (t : R.t) ->
               Array.iter
                 (fun (r : R.item) ->
-                  let a = r.host in
-                  b.items.(a) <- b.items.(a) +. Score.squared r.value truth.(a);
-                  b.samples.(a) <- b.samples.(a) + 1)
+                  (* A pruned host may return before the block ends. *)
+                  let key = (r.host, r.born) in
+                  let n, total =
+                    Option.value (Hashtbl.find_opt b.items key) ~default:(0, 0.)
+                  in
+                  Hashtbl.replace b.items key
+                    (n + 1, total +. Score.squared r.value truth.(r.host)))
                 t.rows)
             growth)
         !current)

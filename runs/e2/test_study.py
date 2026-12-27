@@ -30,6 +30,19 @@ def main():
             else:
                 check("rule guard", False)
 
+    with patch.dict(study.batch.__globals__, directory=Mock(side_effect=AssertionError("MISMATCH group path"))):
+        try:
+            study.batch("development", 64, "4/../other", 1, 1, [])
+        except ValueError:
+            pass
+        else:
+            check("group path", False)
+
+    events = [[1, 18, 0, 0, None], [1043000, 3, 0, 0, 18], [1045000, 18, 1, 0, None]]
+    check("surviving admission", tables.surviving_scores(
+        events, [[18, 1, 4424, 0.5], [18, 1045000, 3576, 0.1]]) == {18: 0.1})
+    check("newborn without a score", tables.surviving_scores(events, [[18, 1, 4424, 0.5]]) == {})
+
     path = Mock()
     path.is_symlink.return_value = False
     path.is_file.return_value = True

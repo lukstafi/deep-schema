@@ -32,7 +32,8 @@ reserves confirmation until the maintainer supplies a rule.
 
 Add `--resume` after interruption. The runner regenerates the stream
 and reuses complete matching jobs. Its key includes the command,
-stream digest, compiler version, library tree, driver and runner.
+stream digest, host ID, compiler version, library tree, driver and runner.
+The host ID is a digest of the node name. Each arm records it.
 Even an unrelated addition under `lib/` invalidates this cache.
 Keep the inputs and records unedited during a series. Use
 `--seeds 20031` to request a subset of full development runs.
@@ -47,8 +48,8 @@ commit, command, input hash and result. The development runs used
 macbook-pro. Scores use float64.
 
 - Each block gives the checkpoint, D, outside share, wrong calls,
-  clipped log loss, constant baseline D, D by part and triples of
-  host, steps present and item D. The last two call scores use the
+  clipped log loss, constant baseline D, D by part and rows giving
+  host, admission step, steps present and item D. The last two call scores use the
   handle pulled. The constant uses stationary reliability by kind.
   A failure gives the first failed step from zero and no T.
 - Each event gives step, host, slot, score and displaced host if
@@ -57,8 +58,8 @@ macbook-pro. Scores use float64.
   [causes.csv](e2/development/causes.csv) to follow each item.
   Parts start at zero with the convention groups in order, followed
   by sticking drawers and coins. Each drawer has two consecutive
-  handles. Final item errors refer to surviving hosts in the last
-  block.
+  handles. Final item errors refer to surviving admissions in the
+  last block, even when a host was evicted and readmitted.
 - [table.csv](e2/development/table.csv) averages counts and final D
   over completed seeds. Full and refusing seeds are totals. The
   supplied arm counts initial placements as admissions with no

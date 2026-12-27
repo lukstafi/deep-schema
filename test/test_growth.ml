@@ -135,6 +135,25 @@ let carry () =
   c.cells.(0).k <- 256;
   require "observation context" (not (Discovery.exhausted c ~refine:false))
 
+let first_pull () =
+  let t, _ = setup Residual true 2 in
+  R.prime t ~action:0 ~obs:1;
+  let c = Option.get t.candidates.(0) in
+  require "initial history" (c.last = 0 && c.outcome = 1 && c.updates = 0 && c.filled = 0);
+  let t, _ = setup Local false 2 in
+  R.prime t ~action:0 ~obs:1;
+  R.count t ~time:1 ~last:1 ~action:0 ~obs:0;
+  require "initial recency" (t.counts.(0).recent.n = 1 && t.counts.(0).all.n = 1);
+  let t, _ = setup Local false 2 in
+  Array.iteri
+    (fun i (c : Discovery.counts) ->
+      c.all.n <- 1000;
+      c.all.k <- 500 + (100 * i);
+      c.recent.n <- 10;
+      c.recent.k <- 7 + i)
+    t.counts;
+  require "exact tie" (List.map fst (R.proposals t) = [ 0; 1; 2; 3 ])
+
 let prune () =
   let t, h = setup Prune true 2 in
   R.decide t h 1000 [ (0, 1.); (1, 0.5) ];
@@ -153,7 +172,8 @@ let prune () =
   require "absolute contribution"
     (close (R.utility 4 t.rows.(0)) (0.05 /. 1.001 /. 2.0625 /. 4.));
   R.decide t h 2000 [ (2, 1.) ];
-  require "signed cancellation" (t.rows.(0).host = 0 && t.rows.(1).host = 2);
+  require "signed cancellation"
+    (t.rows.(0).host = 0 && t.rows.(1).host = 2 && t.rows.(1).born = 2000);
   t.rows.(1).age <- 1000;
   t.rows.(1).labels <- 8;
   t.rows.(0).labels <- 511;
@@ -171,6 +191,7 @@ let () =
   heads ();
   diagonal ();
   carry ();
+  first_pull ();
   prune ();
   require "strict relapse"
     (S.arrival ~threshold:(Q.of_ints 1 4) [ (1000, 0.); (2000, 0.25); (4000, 0.2) ]

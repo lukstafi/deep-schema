@@ -7,6 +7,7 @@ type rule = Supplied | Delayed | Residual | Local | Exhausted | Random_hosts | P
 
 type item = {
   host : int;
+  born : int;
   models : Gq.t array;
   counts : int array;
   mutable value : float;
@@ -16,7 +17,7 @@ type item = {
   mutable total : float;
 }
 
-let item actions host =
+let item ?(born = 0) actions host =
   let models =
     Array.init (2 * actions) (fun _ ->
         let g = Gq.create 2 in
@@ -25,6 +26,7 @@ let item actions host =
   in
   {
     host;
+    born;
     models;
     counts = Array.make (2 * actions) 0;
     value = 0.5;
@@ -118,6 +120,15 @@ let create ~actions ~cap ~clock ~rule ~parallel ~seed =
     labels = 0;
   }
 
+(* The unscored pull supplies history, never evidence or a label. *)
+let prime t ~action ~obs =
+  if obs = 1 then t.last_success.(action) <- 0;
+  Option.iter
+    (fun (c : Discovery.candidate) ->
+      c.last <- 0;
+      c.outcome <- obs)
+    t.candidates.(action)
+
 let count t ~time ~last ~action ~obs =
   let c = t.counts.(action) in
   Discovery.add c.all obs;
@@ -150,25 +161,25 @@ let proposals t =
   Array.iter (fun (r : item) -> active.(r.host) <- true) t.rows;
   let score a =
     let c = t.counts.(a) in
-    let rel count = Q.to_float (Items.reliability (Discovery.seen count)) in
+    let rel count = Items.reliability (Discovery.seen count) in
     if active.(a) then None
     else
       match t.rule with
       | Residual -> (
           match t.candidates.(a) with
           | Some candidate when Discovery.qualifies Items.reference candidate ->
-              Some (Discovery.share candidate)
+              Some (Q.of_float (Discovery.share candidate))
           | _ -> None)
       | _ when c.all.n < Discovery.window -> None
-      | Local when Discovery.local c -> Some (rel c.recent -. rel c.all)
+      | Local when Discovery.local c -> Some (Q.sub (rel c.recent) (rel c.all))
       | Exhausted when Discovery.exhausted c ~refine:false ->
           let best =
             Array.fold_left
               (fun acc (cell : Discovery.count) ->
-                if cell.n = 0 then acc else max acc (rel cell))
-              0. c.cells
+                if cell.n = 0 then acc else Q.max acc (rel cell))
+              Q.zero c.cells
           in
-          Some (Q.to_float Items.reference.ratio -. (best /. rel c.all))
+          Some (Q.sub Items.reference.ratio (Q.div best (rel c.all)))
       | (Random_hosts | Prune) when Items.eligible Items.reference (Discovery.seen c.all)
         ->
           if
@@ -176,14 +187,15 @@ let proposals t =
             && Random.State.float t.rng 1.
                >= float Discovery.cadence /. float (Discovery.window * t.actions)
           then None
-          else Some (Random.State.float t.rng 1.)
+          else Some (Q.of_float (Random.State.float t.rng 1.))
       | _ -> None
   in
   let sorted =
     List.init t.actions Fun.id
     |> List.filter_map (fun a -> Option.map (fun s -> (a, s)) (score a))
     |> List.sort (fun (a, x) (b, y) ->
-        match Float.compare y x with 0 -> compare a b | n -> n)
+        match Q.compare y x with 0 -> compare a b | n -> n)
+    |> List.map (fun (a, s) -> (a, Q.to_float s))
   in
   match (t.rule, t.parallel, sorted) with
   | (Random_hosts | Prune), false, h :: _ -> [ h ]
@@ -198,7 +210,7 @@ let victims t =
     |> List.sort compare
 
 let admit t heads at slot (host, score) =
-  let r = item t.actions host in
+  let r = item ~born:at t.actions host in
   let removed =
     if slot = Array.length t.rows then (
       t.rows <- Array.append t.rows [| r |];
