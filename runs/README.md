@@ -98,7 +98,8 @@ bins. The original coefficients stay out of the repository.
 
 [edges.csv](e4/edges.csv) numbers sensors from one.
 [blocks.csv](e4/blocks.csv) counts transitions from zero on each
-split, in blocks of 100 with a shorter final block. The
+split, in blocks of 100 with a shorter final block.
+[reference/e4.py](../reference/e4.py) reads these blocks and the manifest. The
 [manifest](e4/manifest.json) counts one update per training transition
 for each learned arm. The current heads start at zero in `current`
 and at exact repeat in `current-copy`. For each arm, `stay` and
@@ -165,7 +166,9 @@ that arm with `"correction": false`.
 
 For the paired per-action summary of an earlier run, pass its
 `seeds.csv` and `seed-1/manifest.json` to
-`python3 runs/e1-given/paired.py`.
+`python3 runs/e1-given/paired.py`. In the action column, flip uses
+`l` for move left, `r` for move right and `u` for stay. Float/reset
+uses `f` for float and `r` for reset.
 
 E1 with one item keeps the same seeds. Its [development runs](e1-items/development.json)
 compare three cell steps before confirmation. In each world, `wrong.csv`
@@ -244,7 +247,8 @@ After interruption, add `--resume` on the same commit with unchanged
 inputs to reuse completed seeds. Otherwise regenerate in full.
 The float64 runs used one process on macbook-pro.
 
-Each world and seed has one JSON manifest with all arms. Blocks
+Each world and seed has one JSON manifest with all arms. New records
+include the producing machine's hostname in `host`. Blocks
 run from the first through the hundredth, each with 1,000 steps.
 The item predicts the host outcome. Host and mean D score the
 head on the host action and over all actions. Wrong calls and log
@@ -258,10 +262,10 @@ windows and [lib/record.ml](../lib/record.ml) for the files.
 The drawer game runs in pairs of steps. The other small worlds
 use [lib/run.ml](../lib/run.ml) for the loop.
 
-A rerun reproduces every figure except the three that measure the
-machine: processor time, steps per second and peak heap. The manifest
-names no host. The stream depends on OCaml's random number generator,
-so a different major version of OCaml may give a different stream; the
+Processor time, steps per second and peak heap vary by machine.
+Math library differences can also change cell scores. The stream
+depends on OCaml's random number generator, so a different major
+version of OCaml may give a different stream; the
 digest will show it.
 
 ## Regenerate the E1 settling series
