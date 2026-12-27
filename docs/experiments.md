@@ -998,22 +998,30 @@ group sweep. Report the last 10,000 steps as final D separately.
 Leave missing times and undefined ratios blank. The [development
 tables](../runs/e2/development/table.csv) show why. On seed 20031
 the trace cell and GRU arrived on the doubling grid at 256,000
-and 1,024,000 steps at 16 drawers. Neither arrived at 64. Their
-final D there was 0.01135 and 0.04042 respectively. Supplying
-all 24 causes gave 0.12388, close to the constant baseline of
+and 1,024,000 steps at 16 drawers. Neither arrived at 64. No
+Q1 item arm arrived at either size, so all paired ratios are
+undefined. At 64, final D for the two cells was 0.01135 and
+0.04042 respectively. Supplying all 24 causes gave 0.12388,
+close to the constant baseline of
 0.12811. Oracle beliefs gave 0.00127. One seed cannot settle the
 comparison.
 
-At 64 drawers parallel Q1 discovery filled 32 slots and refused
-87,663 requests from 32 handles. It covered all eight conventions
-and none of the 16 sticking drawers. Raising the cap to 128 in Q2
-gave the same coverage. The cap alone cannot explain the misses.
+At 16 drawers parallel Q1 discovery filled eight slots and refused
+9,540 of 9,548 requests. The refusals came from 16 handles.
+It covered both conventions and no sticking drawers. Raising
+the cap to 32 in Q2 let the same test cover all six causes.
 
-In fact parallel Q2 residual growth admitted exactly the 64
+At 64 drawers parallel Q1 discovery filled 32 slots and refused
+87,663 of 87,695 requests. The refusals came from 32 handles.
+It covered all eight conventions and none of the 16 sticking
+drawers. Raising the cap to 128 in Q2 gave the same coverage.
+The cap alone cannot explain the misses.
+
+Parallel Q2 residual growth at 64 admitted exactly the 64
 convention handles in each layout. Across both modes and four
 layouts it found just one sticking drawer in 128 opportunities,
-in serial mode with groups of 16. No run filled the cap. With
-groups of two, all 32 sticking handles ended the parallel run
+in serial mode with groups of 16. None of these eight runs filled
+the cap. With groups of two, all 32 sticking handles ended the parallel run
 with full windows and shares of 0.030 to 0.076, below 0.1.
 
 The E1 history stops counting age at 16 steps and its slowest
@@ -1029,17 +1037,17 @@ how item counts track the whole set of causes.
 
 The [full development runs](../runs/e2/development/resources.csv)
 used float64 OCaml on macbook-pro. For 30 seeds the projection is
-**52.36 core-hours**, or **65.45** with a quarter added. Keep
+**52.85 core-hours**, or **66.06** with a quarter added. Keep
 every group size and all 30 seeds. The short pilot spent a larger
 fraction of its time reading all the heads for scoring.
 
 | Work | Processor seconds on seed 20031 | Core-hours for 30 seeds |
 |---|---:|---:|
-| Q1 at 16 | 91.41 | 0.76 |
-| Q1 at 64 | 4,295.08 | 35.79 |
-| Q2 at 16 | 31.82 | 0.27 |
-| Q2 at 64, all four groups | 1,859.74 | 15.50 |
-| Stream generation | 4.75 | 0.04 |
+| Q1 at 16 | 94.07 | 0.78 |
+| Q1 at 64 | 4,284.54 | 35.70 |
+| Q2 at 16 | 32.35 | 0.27 |
+| Q2 at 64, all four groups | 1,925.87 | 16.05 |
+| Stream generation | 4.82 | 0.04 |
 
 ### Q3 · A change of structure
 
