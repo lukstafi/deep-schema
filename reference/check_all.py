@@ -1,4 +1,4 @@
-"""Run the reference figures and compare the E4 table with its manifest.
+"""Run the reference figures and compare the E4 text with its saved records.
 
 Continuous integration runs the arithmetic, enumeration, closed forms
 and saved-record comparisons. `--simulate` also runs the seeded workshop

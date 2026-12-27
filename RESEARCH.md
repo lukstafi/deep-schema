@@ -158,7 +158,7 @@ change.
 | Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, at equal state width, on the workshop at 16, 64 and 256 drawers | If trained state arrives within a factor of two at every size, drop item construction and keep schemas as a source of auxiliary questions |
 | Q2. Items made per hidden cause, online | Three creation tests, random hosts, and random hosts with pruning by use, with the number of hosts per cause varied | If the count follows the number of hosts under every test, report the size at which construction stops paying. Holmes and Isbell reached that point on speech |
 | Q3. Recovery when structure changes | Regroup the drawers at the midpoint. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else |
-| Q4. One real stream | Speech frames, against a published table learner and a persistence baseline | If items must be switched off here too, the mechanism stays a small-world result |
+| Q4. One real stream | Speech frames, against a published table learner and a persistence baseline | If items must be switched off here too, the mechanism stays a small-world result. **The rule did not fire.** Creation could stay on, but the [reference test](docs/experiments.md#can-items-stay-switched-on) made no items. A [stress run](runs/e4/manifest.json) kept 100 without a refusal and made 118 more frozen mistakes than the matched heads without items. A benefit from the reference rule on speech remains unproven. |
 
 Decision quality after a change of goal is a fifth readout. With
 one-step questions it follows from prediction quality, so it is reported

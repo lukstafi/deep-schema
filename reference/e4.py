@@ -1,14 +1,22 @@
-"""Compare the printed E4 score tables with their saved manifest.
+"""Compare the E4 score tables and selected prose counts with saved records.
 
-Read exactly two contiguous pipe tables in the literal E4 section of
+Read exactly three contiguous pipe tables in the literal E4 section of
 docs/experiments.md. Require the named rows below, percentages to two
 places in the first table, integer mistakes/calls in the second and
-log losses to five places. Ignore prose, other sections and manifest
-fields outside the arm names, step counts and scores.
+log losses to five places. The third lists item counts and the signed
+all-held difference in the order below. Check the cell count paragraph
+ending the first subsection and the excess-mistake and stay/change
+statements in the first three paragraphs after the second table. Only
+the literal forms below are accepted there, with prose line wrapping allowed. Read their
+counts from the manifest's named arms and the training blocks at steps
+0–999 and 3,000–3,999 for repeat, current and current-copy. Ignore other
+prose, sections, manifest fields and block scores.
 """
 
+import csv
 import json
 import re
+from fractions import Fraction
 from pathlib import Path
 
 from _check import finish, require, show
@@ -18,6 +26,10 @@ HEADING = "## E4 · Speech frames\n"
 HEADER = "| Arm | Wrong (online) | Wrong (frozen) | Log loss (online) | Log loss (frozen) |"
 GROUP_HEADER = HEADER.replace("Arm", "Start and outcome")
 DIVIDER = "|---|---:|---:|---:|---:|"
+ITEMS = {
+    "Items from repeat": "items",
+    **{f"Stress {cap}": f"stress-{cap}" for cap in (1, 4, 16, 64, 120)},
+}
 ARMS = {
     "Repeat": "repeat",
     "Current sensors": "current",
@@ -25,6 +37,7 @@ ARMS = {
     "Add a trace cell": "trace",
     "Add a GRU": "gru",
     "Current sensors from repeat": "current-copy",
+    **ITEMS,
 }
 GROUPS = {
     f"{start}, {outcome}": (arm, outcome)
@@ -37,14 +50,17 @@ COUNTS = r"([0-9]+/[0-9]+)"
 LOSS = r"([0-9]+\.[0-9]{5})"
 
 
-def printed_tables(document):
+def e4_section(document):
     sections = document.split("\n" + HEADING)
     if len(sections) != 2:
         raise SystemExit("E4 score table: expected one E4 heading   MISMATCH")
-    section = sections[1].split("\n## ", 1)[0]
+    return sections[1].split("\n## ", 1)[0]
+
+
+def printed_tables(section):
     tables = re.findall(r"(?m)^(?:\|[^\n]*\n)+", section)
-    if len(tables) != 2:
-        raise SystemExit("E4 score tables: expected two pipe tables   MISMATCH")
+    if len(tables) != 3:
+        raise SystemExit("E4 score tables: expected three pipe tables   MISMATCH")
     return tables
 
 
@@ -65,13 +81,109 @@ def printed_rows(table, header, names, wrong):
     return scores
 
 
-document = (ROOT / "docs/experiments.md").read_text(encoding="utf-8")
+def prose_counts(paragraph, pattern, *figures):
+    match = re.match(pattern, " ".join(paragraph.split()))
+    require(f"E4 {figures[0][0]} prose form", match is not None)
+    if match:
+        for (name, count), printed in zip(figures, match.groups()):
+            require(f"E4 {name}: {count} recorded, {printed} printed",
+                    f"{count:,}" == printed)
+
+
+SENSORS = 12
+BLOCK = 100
+STARTS = (0, 3000)
+BASELINES = ("repeat", "current", "current-copy")
+
+
+def block_mistakes():
+    # The CSV prints each block's wrong rate to nine significant digits.
+    # A 100-step block has 1,200 calls, so only one integer can round
+    # to a given printed rate.
+    scores = {}
+    with (ROOT / "runs/e4/blocks.csv").open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            arm = row["arm"]
+            if arm not in BASELINES or row["split"] != "train":
+                continue
+            start = int(row["from_step"])
+            if not any(first <= start < first + 1000 for first in STARTS):
+                continue
+            key = arm, start
+            calls = BLOCK * SENSORS
+            scaled = Fraction(row["wrong"]) * calls
+            mistakes = round(scaled)
+            require(f"E4 {arm} training block {start} mistakes",
+                    key not in scores and int(row["steps"]) == BLOCK
+                    and 0 <= scaled <= calls
+                    and abs(scaled - mistakes) <= Fraction(calls, 2 * 10**9))
+            scores[key] = mistakes
+    expected = {(arm, step) for arm in BASELINES for first in STARTS
+                for step in range(first, first + 1000, BLOCK)}
+    require("E4 training block coverage", scores.keys() == expected)
+    return [tuple(sum(scores.get((arm, step), 0)
+                      - scores.get(("repeat", step), 0)
+                      for step in range(first, first + 1000, BLOCK))
+                  for arm in BASELINES[1:]) for first in STARTS]
+
+
+def check_prose(section, overall, grouped, arms):
+    def mistakes(arm, split):
+        scores = arms[arm][split]
+        return sum(scores[outcome]["mistakes"] for outcome in ("stay", "change"))
+
+    def tradeoff(split):
+        repeat = arms["repeat"][split]
+        copy = arms["current-copy"][split]
+        lost = copy["stay"]["mistakes"] - repeat["stay"]["mistakes"]
+        gained = repeat["change"]["mistakes"] - copy["change"]["mistakes"]
+        return lost, gained
+
+    first = section.split(overall, 1)[1].split("\n### ", 1)[0].strip()
+    cells = first.split("\n\n")[-1]
+    online, windows, frozen, *_ = (section.split(grouped, 1)[1].strip().split("\n\n")
+                                    + ["", "", ""])
+    early, late = block_mistakes()
+    online_lost, online_gained = tradeoff("train")
+    frozen_lost, frozen_gained = tradeoff("test")
+    number = r"([0-9,]+)"
+    prose_counts(cells, rf"In {number} training calls the trace cell made {number} more mistakes "
+                 rf"and the GRU made {number} more\.$",
+                 ("cell training calls", arms["repeat"]["train"]["steps"] * SENSORS),
+                 ("trace excess training mistakes", mistakes("trace", "train") - mistakes("current", "train")),
+                 ("GRU excess training mistakes", mistakes("gru", "train") - mistakes("current", "train")))
+    prose_counts(online, r"\*\*Learning to repeat accounts for most of the online gap\.\*\* "
+                 rf"Starting at repeat cut the excess over fixed repeat from {number} mistakes to {number}\. "
+                 rf"The heads got {number} changes right but lost {number} calls on sensors that stayed put\. ",
+                 ("zero-start excess training mistakes", mistakes("current", "train") - mistakes("repeat", "train")),
+                 ("repeat-start excess training mistakes", mistakes("current-copy", "train") - mistakes("repeat", "train")),
+                 ("repeat-start training gains on changes", online_gained),
+                 ("repeat-start training losses on stays", online_lost))
+    prose_counts(windows, r"Most of the cost of learning to copy came early\. In the "
+                 r"\[first 1,000 training transitions\]\(\.\./runs/e4/blocks\.csv\), the heads "
+                 rf"started at zero made {number} more mistakes than fixed repeat\. Those "
+                 rf"started at repeat made just {number} more\. By transitions 3,000 to 3,999 "
+                 rf"\(counting from zero\), the gaps were much closer at {number} and {number}\.$",
+                 ("early zero-start excess mistakes", early[0]),
+                 ("early repeat-start excess mistakes", early[1]),
+                 ("late zero-start excess mistakes", late[0]),
+                 ("late repeat-start excess mistakes", late[1]))
+    prose_counts(frozen, r"\*\*On frozen test the tradeoff accounts for most of the gap\.\*\* "
+                 rf"Even from repeat, the heads lost {number} stays to gain {number} changes\. "
+                 rf"That leaves {number} extra mistakes, close to the {number} from zero\. ",
+                 ("repeat-start frozen losses on stays", frozen_lost),
+                 ("repeat-start frozen gains on changes", frozen_gained),
+                 ("repeat-start excess frozen mistakes", mistakes("current-copy", "test") - mistakes("repeat", "test")),
+                 ("zero-start excess frozen mistakes", mistakes("current", "test") - mistakes("repeat", "test")))
+
+
+section = e4_section((ROOT / "docs/experiments.md").read_text(encoding="utf-8"))
 manifest = json.loads((ROOT / "runs/e4/manifest.json").read_text(encoding="utf-8"))
 arms = {arm["arm"]: arm for arm in manifest["arms"]}
 if len(manifest["arms"]) != len(ARMS) or arms.keys() != set(ARMS.values()):
     raise SystemExit("E4 manifest: unexpected or duplicate arms   MISMATCH")
 
-overall, grouped = printed_tables(document)
+overall, grouped, growth = printed_tables(section)
 for arm, (wrong_train, wrong_test, loss_train, loss_test) in printed_rows(
         overall, HEADER, ARMS, PERCENT).items():
     scores = arms[ARMS[arm]]
@@ -100,7 +212,7 @@ for arm, result in arms.items():
         require(f"E4 {arm} {split} shared groups",
                 all(scores[k]["calls"] == arms["repeat"][split][k]["calls"]
                     for k in outcomes))
-        calls = 12 * scores["steps"]
+        calls = SENSORS * scores["steps"]
         require(f"E4 {arm} {split} calls", sum(g["calls"] for g in groups) == calls)
         show(f"E4 {arm} {split} pooled wrong", sum(g["mistakes"] for g in groups) / calls,
              scores["wrong"], tol=1e-12, ref="overall")
@@ -108,4 +220,28 @@ for arm, result in arms.items():
              sum(g["calls"] * g["log_loss"] for g in groups) / calls,
              scores["log_loss"], tol=1e-10, ref="overall")
 
+lines = growth.splitlines()
+require("E4 growth header", len(lines) == 2 + len(ITEMS) and lines[:2] == [
+    "| Arm | Requests | Refused | Made | Kept | Useful | All held |",
+    "|---|---:|---:|---:|---:|---:|---:|",
+])
+for row, (name, key) in enumerate(ITEMS.items(), start=2):
+    g = arms[key]["growth"]
+    items = g["items"]
+    fields = ("requested", "refused", "made", "kept", "useful", "all_held_extra_mistakes")
+    counts = " | ".join(str(g[k]) for k in fields)
+    require(f"E4 {name} counts",
+            row < len(lines) and lines[row] == f"| {name} | {counts} |")
+    require(f"E4 {name} admissions",
+            g["requested"] == sum(c["requested"] for c in g["checks"])
+            and g["requested"] == g["made"] + g["refused"]
+            and g["made"] == sum(c["made"] for c in g["checks"])
+            == g["kept"] == len(items) <= g["cap"])
+    require(f"E4 {name} usefulness",
+            g["useful"] == sum(i["extra_mistakes"] > 0 for i in items))
+    require(f"E4 {name} updates",
+            g["item_updates"] == sum(i["updates"] for i in items)
+            and g["item_updates"] + g["residual_updates"] == 60 * arms[key]["updates"])
+
+check_prose(section, overall, grouped, arms)
 finish()

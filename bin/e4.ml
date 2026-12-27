@@ -43,6 +43,90 @@ let save name contents =
 
 let seed = 1
 
+module I = Speech_items
+
+let settings =
+  ("items", Items.reference, I.hosts)
+  :: List.map
+       (fun cap ->
+         ( "stress-" ^ string_of_int cap,
+           { Items.reference with share = Q.of_ints (-1) 10 },
+           cap ))
+       [ 1; 4; 16; 64; 120 ]
+
+let report (t : I.t) arm test frozen =
+  let open Record in
+  let sum f xs = List.fold_left (fun n x -> n + f x) 0 xs in
+  let check (c : I.check) =
+    Object
+      [
+        ("step", Int c.step);
+        ("full", Int c.full);
+        ("eligible", Int c.eligible);
+        ("best_share", Option.fold ~none:Null ~some:(fun s -> Float s) c.best);
+        ("local", Int c.local);
+        ("exhausted", Int c.exhausted);
+        ("requested", Int c.requested);
+        ("made", Int c.made);
+      ]
+  in
+  let delta hold = I.ablate t arm test frozen hold in
+  let one (i : I.item) =
+    let wrong, loss = delta (fun j -> j.host = i.host) in
+    ( wrong > 0,
+      Object
+        [
+          ("action", Int (I.action_of i.host));
+          ("sensor", Int (1 + (I.bit_of i.host / bins)));
+          ("bin", Int (I.bit_of i.host mod bins));
+          ("at", Int i.at);
+          ("share", Float i.share);
+          ("updates", Int i.updates);
+          ("mean", Float (I.mean i));
+          ("extra_mistakes", Int wrong);
+          ("extra_loss", Float loss);
+        ] )
+  in
+  let items = List.map one t.items in
+  let wrong, loss = delta (fun _ -> true) in
+  let requested = sum (fun (c : I.check) -> c.requested) t.checks in
+  let made = sum (fun (c : I.check) -> c.made) t.checks in
+  let kept = List.length t.items in
+  let residual = t.residual_parameters in
+  let graded =
+    sum
+      (fun (i : I.item) ->
+        Array.fold_left
+          (fun n (m : Gq.t) -> n + Array.length m.theta + Array.length m.w)
+          0 i.models)
+      t.items
+  in
+  let parameters = arm.parameters + residual + graded in
+  ( parameters,
+    Object
+      [
+        ("share", Float (Q.to_float t.setting.share));
+        ("cap", Int t.cap);
+        ("warm_up", Int (Discovery.warm I.protocol));
+        ("window", Int Discovery.window);
+        ("cadence", Int Discovery.cadence);
+        ("item_initial_rate", Float I.initial_rate);
+        ("residual_parameters", Int residual);
+        ("graded_parameters", Int graded);
+        ("live_readout_parameters", Int (arm.parameters - (I.hosts * (t.cap - kept))));
+        ("residual_updates", Int t.fits);
+        ("item_updates", Int (sum (fun (i : I.item) -> i.updates) t.items));
+        ("checks", List (List.map check (List.rev t.checks)));
+        ("requested", Int requested);
+        ("refused", Int (requested - made));
+        ("made", Int made);
+        ("kept", Int kept);
+        ("useful", Int (sum (fun (helps, _) -> Bool.to_int helps) items));
+        ("all_held_extra_mistakes", Int wrong);
+        ("all_held_extra_loss", Float loss);
+        ("items", List (List.map snd items));
+      ] )
+
 let () =
   let commit = Sys.argv.(1) and dir = Sys.argv.(2) in
   let raw = read dir "ae.train" in
@@ -84,26 +168,39 @@ let () =
   in
   let started = Sys.time () in
   let steps = ref 0 in
+  let evaluate ?growth arm =
+    let online = run arm ~learn:true train in
+    let frozen = run arm ~learn:false test in
+    steps := online.tally.steps + frozen.tally.steps;
+    let percent t = 100. *. Tally.whole t.tally "wrong" in
+    Printf.bprintf table "%-19s %8.2f %8.2f\n" arm.name (percent online) (percent frozen);
+    let training = phase arm.name "train" online in
+    let testing = phase arm.name "test" frozen in
+    let parameters, extra =
+      match growth with
+      | None -> (arm.parameters, [])
+      | Some t ->
+          let n, result = report t arm test frozen in
+          (n, [ ("growth", result) ])
+    in
+    Object
+      ([
+         ("arm", String arm.name);
+         ("parameters", Int parameters);
+         ("updates", Int (if arm.parameters = 0 then 0 else online.tally.steps));
+         ("train", training);
+         ("test", testing);
+       ]
+      @ extra)
+  in
+  let original = List.map (fun a -> evaluate a) (arms seed) in
   let results =
-    List.map
-      (fun arm ->
-        let online = run arm ~learn:true train in
-        let frozen = run arm ~learn:false test in
-        steps := online.tally.steps + frozen.tally.steps;
-        let percent t = 100. *. Tally.whole t.tally "wrong" in
-        Printf.bprintf table "%-19s %8.2f %8.2f\n" arm.name (percent online)
-          (percent frozen);
-        let training = phase arm.name "train" online in
-        let testing = phase arm.name "test" frozen in
-        Object
-          [
-            ("arm", String arm.name);
-            ("parameters", Int arm.parameters);
-            ("updates", Int (if arm.parameters = 0 then 0 else online.tally.steps));
-            ("train", training);
-            ("test", testing);
-          ])
-      (arms seed)
+    original
+    @ List.map
+        (fun (name, setting, cap) ->
+          let growth = I.create ~setting ~cap in
+          evaluate ~growth (I.arm name growth))
+        settings
   in
   let seconds = Sys.time () -. started in
   let manifest =

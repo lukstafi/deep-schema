@@ -189,3 +189,25 @@ let recurrent ~host ~actions ~seed ~initial =
     ~value:(fun () -> !state.h.(0))
     ~step:(fun x -> state := T.step !weights !state x)
     ~parameters:(fun () -> Array.append !weights.candidate.(0) !weights.gate.(0))
+
+(** A width-one source uses the same host labels and step clock as the trace cell. *)
+let gru ~actions ~host ~seed ~initial =
+  let module G = Cell.Gru in
+  let inputs = 2 * actions in
+  let weights = ref (G.init ~seed ~inputs ~width:1) in
+  let state = ref (G.start !weights) in
+  let fit ~alpha ~dh =
+    let grad = G.gradient !state ~dh in
+    let step = descend alpha in
+    weights :=
+      {
+        candidate = step !weights.candidate grad.candidate;
+        update = step !weights.update grad.update;
+        reset = step !weights.reset grad.reset;
+      }
+  in
+  learned ~host ~inputs ~initial ~fit
+    ~value:(fun () -> !state.h.(0))
+    ~step:(fun x -> state := G.step !weights !state x)
+    ~parameters:(fun () ->
+      Array.concat [ !weights.candidate.(0); !weights.update.(0); !weights.reset.(0) ])
