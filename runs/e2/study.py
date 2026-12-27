@@ -50,9 +50,20 @@ def digest(value):
 
 
 def save(path, record):
+    # Keep machine measurements on their own lines for the project diff.
+    def render(value, indent):
+        if not isinstance(value, dict):
+            return json.dumps(value, allow_nan=False, separators=(",", ":"))
+        pad = " " * indent
+        fields = [f'{pad}  "{k}": {render(v, indent+2)}' for k, v in value.items()]
+        return "{\n" + ",\n".join(fields) + "\n" + pad + "}"
     with output(path) as f:
-        json.dump(record, f, allow_nan=False, separators=(",", ":"))
-        f.write("\n")
+        f.write(render(record, 0) + "\n")
+
+
+def checksum(result):
+    volatile = ("processor_seconds", "steps_per_second", "peak_heap_bytes")
+    return digest({k: v for k, v in result.items() if k not in volatile})
 
 
 def reusable(path, key):
@@ -63,7 +74,7 @@ def reusable(path, key):
     except json.JSONDecodeError:
         return None
     if isinstance(r, dict) and r.get("inputs") == key and isinstance(r.get("result"), dict) and (
-            r.get("checksum") == digest(r["result"])):
+            r.get("checksum") == checksum(r["result"])):
         return r["result"]
     return None
 
@@ -88,7 +99,7 @@ def job(stream, spec):
         if result["failed"] is None and result["selection_samples"] != (steps - steps//2 + 99)//100:
             raise ValueError("MISMATCH selection window")
         save(path, dict(command=command, commit=commit, inputs=key, code=code,
-                        checksum=digest(result), result=result))
+                        checksum=checksum(result), result=result))
     print(folder.name, name, result["processor_seconds"], result["selection"], flush=True)
     # The compact summary never needs checkpoint vectors after validation.
     result.pop("blocks")
