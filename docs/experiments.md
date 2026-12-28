@@ -1152,6 +1152,41 @@ for the items themselves. The table gives active and reserved
 weights, updates, fits, processor time, speed and peak heap for
 every arm and seed.
 
+### Why do supplied items miss?
+
+This [development comparison](../runs/e2-supplied/) tests keeping at
+16 and 64 drawers. It leaves creation and the stage 1 verdict alone.
+Use groups of four, one item per cause and the same head and item
+clocks as in stage 1. Compare the last 10,000 steps of each budget.
+Report squared error for the items against their own handle's exact
+probability and for the heads against all handles, by kind. Only
+overall D has a target.
+
+* **Pair** learns a separate offset and slope for each preceding
+  action and outcome. Read the same stream at one, four and sixteen
+  times the stage 1 budget. Longer runs only test the cost of learning.
+* **Thin** runs four budgets. Train every head as before but keep
+  a random quarter of item labels. Only these advance the item's
+  label clock. Compare with Pair at the same step as well as with
+  separate step choices.
+* **Shared** pools all pulls outside each item's cause into one
+  update with its own clock. Keep the pairs inside the cause separate.
+  **Idle** supplies the exact update for outside pulls and learns
+  the rest. **Touch** supplies the updates for pulls of the cause
+  and learns the shared outside update. These three start at one
+  half. **Exact** supplies both updates and the prior. **Start**
+  begins with the exact prior and coefficients but trains separate
+  pairs as in Pair. All five use the answer key at the ordinary
+  budget. None is a proposed repair.
+
+Use seeds 20031 to 20033 to choose among initial steps 0.003,
+0.01, 0.03, 0.06, 0.1, 0.15, 0.2 and 0.3 for each size, arm and
+budget. Use the stage 1 second-half sampling and bracket rule on
+that arm alone. Without a bracket use the frozen step and flag the
+choice. Also report Pair and Thin at the frozen step. Use that
+step alone for Start. Exact has no item training. Report on seeds
+20041 to 20045, paired across arms.
+
 ### Q3 · A change of structure
 
 At the midpoint, reassign the convention drawers to new groups, redraw
