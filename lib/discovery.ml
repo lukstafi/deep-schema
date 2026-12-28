@@ -9,7 +9,10 @@
     only at birth. Survivors retain both fits, decay clock and last result, with zero
     weights for added features. They finish any remaining warm-up and refill the window. A
     prediction begun before warm-up ends cannot enter evidence, even if its label arrives
-    later. *)
+    later.
+
+    By default age saturates at 16 steps. A longer history can set its own limit and
+    append extra averages. Reserve one residual weight per extra input. *)
 
 let evidence n k : Items.evidence = { trials = Q.of_int n; successes = Q.of_int k }
 
@@ -95,7 +98,7 @@ type candidate = {
   ring : (int * float * float) array;
 }
 
-let candidate ?(protocol = Frozen) ~actions ~dim path =
+let candidate ?(protocol = Frozen) ?(extra = 0) ~actions ~dim path =
   if warm protocol < 0 then invalid_arg "negative warm-up";
   {
     protocol;
@@ -104,7 +107,7 @@ let candidate ?(protocol = Frozen) ~actions ~dim path =
     matches = 0;
     path;
     head = Array.init dim (fun i -> if i < 2 then 0.5 else 0.);
-    u = Array.make ((7 * actions) + 2) 0.;
+    u = Array.make ((7 * actions) + 2 + extra) 0.;
     pending = [];
     last = -1;
     outcome = 0;
@@ -113,11 +116,12 @@ let candidate ?(protocol = Frozen) ~actions ~dim path =
     ring = Array.make window (0, 0., 0.);
   }
 
-let snapshot c ~step ~x ~history ~previous =
+let snapshot ?(age_limit = 16.) ?(extra = [||]) c ~step ~x ~history ~previous =
   let actions = Array.length history / 6 in
-  let age = if c.last < 0 then 1. else min 1. (float (step - c.last) /. 16.) in
+  let age = if c.last < 0 then 1. else min 1. (float (step - c.last) /. age_limit) in
   let psi =
-    Array.concat [ [| float c.outcome; age |]; Context.one_hot actions previous; history ]
+    Array.concat
+      [ [| float c.outcome; age |]; Context.one_hot actions previous; history; extra ]
   in
   {
     ready = c.updates >= warm c.protocol;
@@ -151,7 +155,7 @@ let label c s ~step ~obs =
       fit c.head s.x d (rate /. max 1. (Gq.dot s.x s.x));
       fit c.u s.psi e (rate /. max 1. (Gq.dot s.psi s.psi))
 
-let update c ~step ~x ~history ~previous ~action ~obs =
+let update ?age_limit ?extra c ~step ~x ~history ~previous ~action ~obs =
   let pending = c.pending in
   c.pending <- [];
   let follow rest sample =
@@ -161,7 +165,7 @@ let update c ~step ~x ~history ~previous ~action ~obs =
   in
   (* A new start can coincide with an older completion. *)
   if List.hd c.path = action then
-    follow (List.tl c.path) (snapshot c ~step ~x ~history ~previous);
+    follow (List.tl c.path) (snapshot ?age_limit ?extra c ~step ~x ~history ~previous);
   List.iter
     (fun (tail, s) -> if List.hd tail = action then follow (List.tl tail) s)
     pending
