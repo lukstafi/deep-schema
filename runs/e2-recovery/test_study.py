@@ -1,6 +1,6 @@
 """Exact fixtures only. No learner jobs or output files."""
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import study as s
 
@@ -21,6 +21,15 @@ class Study(unittest.TestCase):
         for code, clean in (("old", True), ("new", False)):
             with self.assertRaisesRegex(ValueError, "MISMATCH commit", msg="MISMATCH gate"):
                 s.committed(dict(code="new"), code, clean)
+
+    def test_failure(self):
+        failed = dict(failed=17, blocks=[])
+        runs = [(1, dict(idle=failed, key=failed))]
+        with patch.object(s, "write") as write:
+            s.tables(runs)
+        rows, summary = [call.args[1] for call in write.call_args_list]
+        self.assertEqual(rows[0], dict(seed=1, arm="idle", failed_at=17))
+        self.assertEqual(summary[0], dict(arm="idle", failed=1), "MISMATCH failure")
 
     def test_anchor(self):
         with self.assertRaisesRegex(ValueError, "MISMATCH shared"):

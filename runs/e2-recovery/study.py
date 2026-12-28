@@ -84,7 +84,9 @@ def batch(phase, seed, jobs, resume):
                             checksum=e2["checksum"](result), result=result))
         print(seed, name, result["processor_seconds"], result["failed"], flush=True)
         if result["failed"] is not None:
-            if phase == "report" or name in ("plain", "pair"):
+            if phase == "report":
+                return name, result
+            if name in ("plain", "pair"):
                 raise ValueError("MISMATCH incomplete comparison")
             return name, None
         b, = result["blocks"]
@@ -150,13 +152,17 @@ def comparisons(seed, choice):
 
 
 def row(seed, name, r, idle):
+    out = dict(seed=seed, arm=name, failed_at=r["failed"])
+    if r["failed"] is not None:
+        return out
     b, = r["blocks"]
-    out = dict(seed=seed, arm=name, D=b["D"], coin=b["coin"])
+    out.update(D=b["D"], coin=b["coin"])
     for k in kinds:
         out[k] = b[k]["head"]
         out[k+"_item"] = b[k]["item"]
         out[k+"_variance"] = b[k]["idle"]["variance"]
-    out["gap_closed"] = (0.0820-out["sticking"])/(0.0820-idle)
+    if idle is not None and idle != 0.0820:
+        out["gap_closed"] = (0.0820-out["sticking"])/(0.0820-idle)
     out["below_cutoff"] = int(out["sticking"] < settings["sticking_cutoff"])
     out["below_pin"] = int(out["D"] < pin)
     for label, (_, error) in zip(("first", "quarter", "one", "later"), b["gaps"][1:], strict=True):
@@ -167,12 +173,18 @@ def row(seed, name, r, idle):
                           ("false", lambda a, b: b-a)):
             out[k+"_"+label] = (sum(len(op(set(v["true"]), set(v["selected"])))
                                     for v in items) if items else None)
+    if "grid" in r:
+        arrival = None
+        for at, d in r["grid"]:
+            arrival = (arrival or at) if d < pin else None
+        out["arrival"] = arrival
     return out
 
 
 def write(name, rows):
     with e2["output"](root / name) as f:
-        writer = csv.DictWriter(f, rows[0], lineterminator="\n")
+        fields = dict.fromkeys(k for row in rows for k in row)
+        writer = csv.DictWriter(f, fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -183,31 +195,28 @@ def tables(runs):
         group = []
         for seed, results in runs:
             r = results[name]
-            line = row(seed, name, r, results["idle"]["blocks"][0]["sticking"]["head"])
-            for k in ("D", *kinds):
+            idle = results["idle"]["blocks"]
+            line = row(seed, name, r, idle[0]["sticking"]["head"] if idle else None)
+            if r["failed"] is None and results["key"]["blocks"]:
                 base = results["key"]["blocks"][0]
-                line[k+"_minus_key"] = line[k] - (base[k] if k == "D" else base[k]["head"])
+                for k in ("D", *kinds):
+                    line[k+"_minus_key"] = line[k] - (base[k] if k == "D" else base[k]["head"])
             group.append(line)
             rows.append(line)
-        avg = dict(arm=name)
-        for k in group[0]:
-            if k not in ("arm", "seed"):
-                values = [g[k] for g in group]
-                avg[k] = None if None in values else mean(values)
-        for k in ("D", *kinds):
-            avg[k+"_min"] = min(g[k] for g in group)
-            avg[k+"_max"] = max(g[k] for g in group)
+        failed = sum(g["failed_at"] is not None for g in group)
+        avg = dict(arm=name, failed=failed)
+        # A survivor mean could make an unstable update look successful.
+        if not failed:
+            for k in group[0]:
+                if k not in ("arm", "seed", "failed_at", "arrival"):
+                    values = [g.get(k) for g in group]
+                    avg[k] = None if None in values else mean(values)
+            for k in ("D", *kinds):
+                avg[k+"_min"] = min(g[k] for g in group)
+                avg[k+"_max"] = max(g[k] for g in group)
+            if "arrival" in group[0]:
+                avg["arrivals"] = sum(g["arrival"] is not None for g in group)
         summary.append(avg)
-    for line in rows:
-        r = dict(runs)[line["seed"]][line["arm"]]
-        arrival = None
-        for at, d in r.get("grid", []):
-            arrival = (arrival or at) if d < pin else None
-        line["arrival"] = arrival
-    for avg in summary:
-        name = avg["arm"]
-        avg["arrivals"] = (sum(g["arrival"] is not None for g in rows if g["arm"] == name)
-                           if "grid" in runs[0][1][name] else None)
     write("seeds.csv", rows)
     write("table.csv", summary)
 
