@@ -8,8 +8,8 @@
   "ocaml": "5.5.1",
   "os_type": "Unix",
   "word_size": 64,
-  "processor_seconds": 2.487,
-  "steps_per_second": 603126,
+  "processor_seconds": 4.021,
+  "steps_per_second": 373032,
   "peak_heap_bytes": 11508728,
   "block": 10000,
   "compare_at": 1400000,
@@ -29,7 +29,7 @@
     "chosen_float",
     "chosen_reset"
   ],
-  "commit": "ee4e0098b5014e315f37fa0155d1fadb0c4a930a",
+  "commit": "5ee1313611304437319b4568dde5e98721ed6844",
   "command": "dune exec --no-build td_net/e0_td_net.exe -- 55033",
   "host": "minix-amd-linux",
   "arms": [
