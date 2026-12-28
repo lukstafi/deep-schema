@@ -1657,15 +1657,18 @@ On the same test transitions, the live inputs made 19,165 mistakes,
 the test means made 18,171, and the training means made 18,123.
 Holding all 100 inputs at their training means **saved 1,042 mistakes**.
 Removing frame-to-frame variation at the test means saved 994 mistakes.
-Swapping in the training means saved 48 more, leaving 0 unaccounted for.
+Swapping in the training means saved 48 more.
+Variation within actions accounts for most of the improvement.
 
 For each item, average its live value over all scored test transitions
 within each target action. The target action is the half of the utterance
 containing the frame being predicted. Give each transition equal weight.
 On replay, pass that action's mean to the head in place of the live value.
-The item still advances as before. The training mean pools all scored
-training transitions since the item joined, across both actions. The
-48 therefore measure the swap between these two sets of constants.
+The item still advances with its final weights. The training mean
+pools both actions and includes predictions made while the item was
+still learning. The remaining difference combines any shift between
+recordings with those changes in pooling and weights. This comparison
+leaves the contribution of a shift between recordings undetermined.
 
 These [comparisons](../runs/e4/manifest.json) use the same frozen heads
 and items from one ordered split. Only the inputs passed to the heads

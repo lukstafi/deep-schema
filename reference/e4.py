@@ -273,20 +273,22 @@ def check_growth_prose(section, growth, arms):
     test_means = stress["all_test_means_mistakes"]
     train_means = live - saved
     variation = live - test_means
-    mean_shift = test_means - train_means
+    mean_swap = test_means - train_means
     prose_counts(diagnostic,
                  rf"On the same test transitions, the live inputs made {NUMBER} mistakes, "
                  rf"the test means made {NUMBER}, and the training means made {NUMBER}\. "
                  rf"Holding all 100 inputs at their training means \*\*saved {NUMBER} mistakes\*\*\. "
                  rf"Removing frame-to-frame variation at the test means saved {NUMBER} mistakes\. "
-                 rf"Swapping in the training means saved {NUMBER} more, leaving {NUMBER} unaccounted for\.$",
+                 rf"Swapping in the training means saved {NUMBER} more\. "
+                 r"Variation within actions accounts for most of the improvement\.$",
                  ("stress live test mistakes", live),
                  ("stress test-mean mistakes", test_means),
                  ("stress training-mean mistakes", train_means),
                  ("stress total mistakes saved", saved),
                  ("stress mistakes saved by removing variation", variation),
-                 ("stress mistakes saved by swapping means", mean_shift),
-                 ("stress unaccounted mistakes", saved - variation - mean_shift))
+                 ("stress mistakes saved by swapping means", mean_swap))
+    require("E4 stress variation accounts for most of the improvement",
+            2 * variation > saved > 0)
 
 
 section = e4_section((ROOT / "docs/experiments.md").read_text(encoding="utf-8"))
