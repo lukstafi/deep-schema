@@ -31,6 +31,13 @@ class Study(unittest.TestCase):
         self.assertEqual(rows[0], dict(seed=1, arm="idle", failed_at=17))
         self.assertEqual(summary[0], dict(arm="idle", failed=1), "MISMATCH failure")
 
+    def test_score(self):
+        b = dict(steps=s.steps, samples=20972, convention=dict(head=0.25),
+                 sticking=dict(head=0.5), coin=0, D=0.25, gaps=[[160000, 0]])
+        s.supplied["validate"](64, "plain", b)
+        with self.assertRaisesRegex(ValueError, "MISMATCH scoring", msg="MISMATCH score"):
+            s.supplied["validate"](64, "plain", dict(b, D=0.125))
+
     def test_anchor(self):
         with self.assertRaisesRegex(ValueError, "MISMATCH shared"):
             s.anchor(20031, "plain", "wrong", {})

@@ -1425,16 +1425,117 @@ to one. Even starting all pairs at the exact solution and training
 at the frozen step left sticking item error at 0.09538. Holding
 the exact maps fixed reproduced the filter. So the item can
 represent this rise but the tested updates do not reliably keep it.
-How much comes from noisy labels, the step schedule or learning
-from the item's own imperfect past values stays open. These tests
-do not diagnose the trace cell.
+These tests leave the cause of the miss open. They do not
+diagnose the trace cell.
 
-**At 256** the same budget would give about 32 labels per pair
-and the rise would be slower still. Defer the unchanged comparison
-until an item can learn the recovery without the answer key at
-64, or run it expressly to judge the original rule at the last
-size. These development results cannot replace that verdict or
-settle whether to drop items.
+### Can an item learn the recovery?
+
+**Yes for the heads, with a limit.** On [five new development
+streams](../runs/e2-recovery/seeds.csv) at 64 drawers, sticking
+head error fell to **0.02162** without the answer key. The item
+gave the heads useful information about the climb. Its own estimate
+still rose too slowly on many drawers. Overall error was **0.00680**,
+above the target of about 0.0064.
+
+Keep the ordinary budget, groups of four, one supplied host per
+cause and the same heads. Keep Shared's separate updates for pulls
+that touch the cause. Between them, fit one line to predict the
+next host outcome from the previous item value. Train it only
+when the host is pulled and the line made the prediction. Use
+recursive least squares. This lets the variation in the previous
+value set the size of the slope update.
+
+First supply the set of actions that touch the cause. Then have
+the item learn it. For the first 1/32 of the budget it predicts
+one half while the heads keep training. At each host pull look
+back 16 pulls. For each action take its last occurrence in that
+window. How often does the host open after a success on that
+action? After a failure? Compare each rate with the host's
+overall opening rate. Require at least 24 examples of each outcome
+and an average absolute difference above 0.20. A convention can
+give opposite signs. A sticking drawer can give two drops.
+
+Freeze those choices. Learn a separate line for each outcome of
+each selected action and one line for the rest. Start learning
+from the boundary without replay. No marks, neighbours, group
+sizes or transition rates enter the test. Give a control the true
+grouping after the same wait.
+
+Use [seeds 20031 to 20033](../runs/e2-recovery/selection.json) to
+choose the fit with the grouping given, then the wait and rate
+threshold. Minimise mean overall D sampled every 100 pulls in the
+second half. Exclude a setting if any run fails. Break ties in
+[grid order](../runs/e2-recovery/settings.json), trying unbounded
+predictions first. The chosen fit keeps all labels at equal weight.
+For prediction only, limit the slope to ±0.9999, then move the
+intercept just enough to keep the line in the unit interval on
+inputs from zero to one. Keep the raw fit for the next update.
+
+Before reporting on seeds 20051 to 20055, set the recovery test
+halfway from 0.0820 to 0.00338. Require mean sticking head error
+below 0.04269 without the key. For the move to 256 also require
+mean final D and most seeds' final D below the exact threshold,
+and sustained arrival on the doubling grid on most seeds.
+
+[Mean error](../runs/e2-recovery/table.csv) over the last 10,000
+pulls follows. The first three columns score heads. The last
+scores the supplied items against their own hosts.
+
+| Update | Conventions | Sticking | Overall | Sticking item |
+|---|---:|---:|---:|---:|
+| Pair | 0.20653 | 0.08162 | 0.12376 | 0.09224 |
+| Shared | 0.00360 | 0.08201 | 0.02239 | 0.07878 |
+| Idle, exact recovery | 0.00219 | 0.00320 | 0.00200 | 0.00078 |
+| Least squares, grouping given | 0.00234 | 0.02073 | 0.00646 | 0.07221 |
+| Same, after the wait | 0.00256 | 0.02162 | 0.00679 | 0.07068 |
+| **Least squares, grouping learned** | **0.00259** | **0.02162** | **0.00680** | **0.07068** |
+
+**What worked?** All five streams passed the recovery test,
+with sticking error from 0.01989 to 0.02370. On average the heads
+closed 77% of the gap from the constant to Idle on the same stream.
+The test found all 160 relevant sticking actions across the five
+streams, with no extras. For conventions it found all 320 and added
+two. Giving the grouping after the same wait left sticking item
+error unchanged.
+
+**What remains?** From steps 2 through 16 after a sticking pull,
+item error fell from Shared's 0.14958 to 0.00724. Beyond 64 steps
+it rose from 0.10914 to 0.12712. The heads can rescale an informative
+item. Its value alone is still a poor probability estimate. For
+example, the median fitted sticking slope across the 80 items was
+0.99176. At that slope the bounded line can close at most 0.00824
+of the remaining distance to one per step. The true fraction is 1/64.
+
+Change just the training of the shared line with the grouping
+given from the start. Keep predicting from the item's own value.
+An exact target replaces a binary label with the filter probability.
+An exact input replaces the previous value in the fit, including
+in the prediction used to compute its error.
+
+| Update and substitution | Conventions | Sticking | Overall |
+|---|---:|---:|---:|
+| Shared, constant step 0.01 | 0.00921 | 0.08096 | 0.02493 |
+| Shared, exact target | 0.00132 | 0.08084 | 0.02096 |
+| Least squares, exact target | 0.00102 | 0.06454 | 0.01674 |
+| Least squares, exact input | 0.00271 | 0.01066 | 0.00413 |
+
+Shared with exact inputs diverged on every stream. Neither holding
+the step constant nor removing label noise rescued Shared. Exact
+targets made least squares worse. Exact inputs helped it and
+brought sticking item error down to 0.01620. That points to learning
+from the item's own imperfect values as a remaining obstacle.
+The input control uses the answer key.
+
+**At 256**, keep the unchanged comparison deferred. Only one
+learned run finished below the pinned target and two arrived on
+the doubling grid. These are related checks on late performance.
+Even with the grouping given from the start, mean D missed.
+The 16-pull window is hand-set. For each host label a given
+action occurs in it with probability 1 − (1 − 1/(2N))^16. The
+same budget fraction gives the same expected number of host
+labels at 256, but fewer chances per action to meet the support
+floor. These development results leave the stage 1 verdict intact.
+Dropping items still requires the last size.
 
 ### Q3 · A change of structure
 

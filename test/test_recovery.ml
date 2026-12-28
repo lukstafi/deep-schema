@@ -44,8 +44,17 @@ let () =
   in
   require "two signs and support"
     (select e 0.25 0 && (not (select e 0.5 0)) && not (select e 0.25 1));
-  require "true gap"
-    (gap ~touch:false 2 = 3 && gap ~touch:true 9 = 1 && gap ~touch:false 0 = 0);
+  let mistaken = create Step 0 [| false; true |] in
+  let pull pair age =
+    advance mistaken ~last:(-1) ~pair Observed;
+    gap ~touch:(pair / 2 = 0) age
+  in
+  require "true gap" (pull 2 0 = 0 && pull 0 9 = 1 && pull 2 2 = 3);
+  require "no label at handoff" (mistaken.pooled.used = 0);
+  advance mistaken ~last:2 ~pair:1 (Target 0.);
+  require "touch ignores teacher" (mistaken.by_pair.(2).model.theta.(0) > 0.5);
+  advance mistaken ~last:1 ~pair:1 (Target 0.);
+  require "target only on idle" (mistaken.pooled.model.theta.(0) < 0.5);
   let r = create Step 1 [| false; true |] and s = create Step 0 [| true; false |] in
   let swap p = if p < 0 then p else p lxor 2 in
   let last = ref (-1) in
