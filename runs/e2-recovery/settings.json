@@ -1,0 +1,11 @@
+{
+  "choose": [20031,20032,20033],
+  "report": [20051,20052,20053,20054,20055],
+  "c": [0,50,200,800],
+  "project": [false,true],
+  "prefix_denominator": [32,16,8],
+  "threshold": [0.15,0.2,0.25],
+  "constant": [0.003,0.01,0.03,0.1],
+  "sticking_cutoff": 0.04269,
+  "decision": "Yes if learned mean final sticking head error is strictly below the cutoff. Otherwise attribute the miss to grouping if delayed key passes, delay if only immediate key passes, recovery if neither passes. Recommend proceeding only with yes, learned mean and majority final D below the pin and majority sustained arrivals."
+}

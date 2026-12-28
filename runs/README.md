@@ -165,7 +165,10 @@ Rebuild just the tables with `python3 -B runs/e2-supplied/tables.py`.
   the item's host by previous pair. Used labels exclude those
   skipped or assigned to fixed maps. Per-map counts divide by
   learned maps only. Variance measures the previous item value
-  within each map, weighted by used labels. Blanks mean undefined.
+  within each map, weighted by used labels. In particular,
+  `sticking_idle_variance` covers all used recovery labels from
+  the start through the prefix. Gap errors cover only the last
+  10,000 steps of that prefix. Blanks mean undefined.
 * The source and head columns count learned prediction weights.
   Fixed weights count supplied coefficients. No unused slots are
   reserved. Each learned weight also has one auxiliary weight.

@@ -1,0 +1,38 @@
+"""Exact fixtures only. No learner jobs or output files."""
+import unittest
+from unittest.mock import Mock
+
+import study as s
+
+
+class Study(unittest.TestCase):
+    def test_seeds(self):
+        for bad in (20031, 20041, 20101):
+            with self.assertRaisesRegex(ValueError, "MISMATCH seed", msg="MISMATCH seed"):
+                s.check_seeds(s.settings["choose"], [bad, 20052, 20053, 20054, 20055])
+
+    def test_choice(self):
+        def scored(d):
+            return dict(blocks=[dict(selection=d)])
+
+        runs = [dict(a=scored(0.2), b=scored(0.1), c=None),
+                dict(a=scored(0.2), b=scored(0.3), c=scored(0.0))]
+        self.assertEqual(s.best(dict(a=1, b=2, c=3), runs)["winner"], "a", "MISMATCH choice")
+        for code, clean in (("old", True), ("new", False)):
+            with self.assertRaisesRegex(ValueError, "MISMATCH commit", msg="MISMATCH gate"):
+                s.committed(dict(code="new"), code, clean)
+
+    def test_anchor(self):
+        with self.assertRaisesRegex(ValueError, "MISMATCH shared"):
+            s.anchor(20031, "plain", "wrong", {})
+
+    def test_resume(self):
+        path = Mock()
+        path.is_symlink.return_value = False
+        path.stat.return_value.st_nlink = 1
+        path.read_text.return_value = '{"inputs":"a","result":{},"checksum":"wrong"}'
+        self.assertIsNone(s.e2["reusable"](path, "a"))
+
+
+if __name__ == "__main__":
+    unittest.main()
