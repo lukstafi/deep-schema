@@ -6,8 +6,8 @@ row counts for the four summaries derived from structured data. Treat the
 standalone pilot text as an exact record. Trust the exclusive
 checkout and a successful local regenerate.sh with unchanged HEAD. This is
 not a check of provenance for copied files or interrupted runs. Read only.
-Compare event shares only up to the first different identity in each event
-CSV or each arm's manifest event list. Continue checking other records.
+Compare shares only up to the first different identity in each event CSV
+or each arm's manifest event or candidate list. Continue checking other records.
 """
 
 import csv
@@ -30,6 +30,7 @@ RESOURCES = {"processor_seconds", "steps_per_second", "peak_heap_bytes", "proces
 SCORES = {"host", "mean", "wrong", "loss", "outside", "d_l", "d_r", "d_u", "d_f",
           "item0", "item1", "item2", "item3", "last_item"}
 SUMMARIES = {"flip.txt", "float-reset.txt", "long.txt", "pilot-summary.txt"}
+MANIFEST_IDENTITIES = {"events": ("at", "path"), "candidates": ("path",)}
 
 
 def command(text):
@@ -93,17 +94,16 @@ class Comparison:
                 self.errors.append(f"{where}: {len(old)} records -> {len(new)}")
             if field == "events":
                 self.events += len(old)
+            keys = MANIFEST_IDENTITIES.get(field)
             for i, (a, b) in enumerate(zip(old, new)):
-                if field == "events":
-                    if not all(isinstance(event, dict) and {"at", "path"} <= event.keys()
-                               for event in (a, b)):
-                        self.errors.append(f"{where}[{i}]: missing creation identity (at, path)")
-                        break
-                    old_event = (a["at"], a["path"])
-                    new_event = (b["at"], b["path"])
-                    if old_event != new_event:
+                if keys:
+                    old_id, new_id = (
+                        tuple(row.get(key) for key in keys) if isinstance(row, dict) else ()
+                        for row in (a, b)
+                    )
+                    if old_id != new_id or not old_id or None in old_id:
                         self.errors.append(
-                            f"{where}[{i}]: different creation (at, path): {old_event} -> {new_event}")
+                            f"{where}[{i}]: different or missing identity {keys}: {old_id} -> {new_id}")
                         break
                 self.manifest(f"{where}[{i}]", a, b, field=field, failed=failed)
         elif type(old) != type(new) or old != new:

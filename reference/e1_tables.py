@@ -172,8 +172,22 @@ class ChainChecks(unittest.TestCase):
         old = dict(events=[dict(at=1000, path="r", share=0.9)], T=2000)
         new = dict(events=[dict(at=1000, share=0.2)], T=3000)
         self.check.manifest("flip", old, new)
-        self.assertIn("flip.events[0]: missing creation identity (at, path)", self.check.errors)
+        self.assertIn("flip.events[0]: different or missing identity ('at', 'path'): "
+                      "(1000, 'r') -> (1000, None)", self.check.errors)
         self.assertIn("flip.T: 2000 -> 3000", self.check.errors)
+
+    def test_missing_creation_shifts_candidates(self):
+        winner = dict(at=1000, path="ul", share=0.1)
+        first = dict(path="lr", share=-2)
+        child = dict(path="lur", share=-8e12)
+        later = dict(path="rur", share=0.2)
+        old = dict(events=[winner], candidates=[first, child, later])
+        new = dict(events=[], candidates=[first, dict(path="ul", share=0.1), child, later])
+        self.check.manifest("flip", old, new)
+        self.assertFalse(self.check.changes["ordinary scores"],
+                         "MISMATCH scored different candidate paths")
+        self.assertIn("flip.candidates[1]: different or missing identity ('path',): "
+                      "('lur',) -> ('ul',)", self.check.errors)
 
     def test_changed_run_report(self):
         for i in range(9):

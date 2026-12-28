@@ -489,9 +489,11 @@ Pass `--workers N` to set the worker count for both the learner runs
 and Python pilot. The default is two on macOS and five elsewhere.
 
 ```bash
-opam exec -- nice -n 15 sh runs/e1-chain/regenerate.sh --workers 1
+opam exec -- sh runs/e1-chain/regenerate.sh
 python3 runs/e1-chain/compare.py
 ```
+
+For one worker, run `opam exec -- nice -n 15 sh runs/e1-chain/regenerate.sh --workers 1`.
 
 The comparison reads the minix-amd-linux archive (record commit
 `df2e801`) and prints the local hostname. It assumes a full local run.
@@ -514,8 +516,9 @@ It shows up to eight examples of each. A change in row count fails the
 comparison and still leaves the other files in the report.
 An event CSV stops pairing scores at the first different seed, source,
 step or path and still checks for extra or missing rows.
-Each manifest checks events up to the first different step or path in
-that arm and continues with the remaining arms and their scores.
+Each manifest stops pairing events at the first different step or path
+and stops pairing remaining candidates at the first different path.
+The other scores and arms are still checked.
 
 On another computer the command shows the pilot Python versions and
 reports the largest absolute change in each of three groups. A score
