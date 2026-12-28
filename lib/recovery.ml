@@ -209,9 +209,17 @@ let advance r ~last ~pair teaching =
   let line = r.by_pair.(pair) in
   let t = line.model.theta in
   r.previous <- r.value;
-  let a, b = if line.touch then (t.(0), t.(1)) else pooled_line r in
-  if a <> t.(0) || b <> t.(1) then r.projections <- r.projections + 1;
-  let v = a +. (b *. r.previous) in
+  (* Keep the two sums apart. On arm64 the compiler fuses the first and not the second,
+     and the records in runs/e2-recovery depend on the last digits of both. *)
+  let v =
+    match r.fit with
+    | Squares (_, { shape = Slope | Cut | Best; stored = false; _ }) when not line.touch
+      ->
+        let a, b = pooled_line r in
+        if a <> t.(0) || b <> t.(1) then r.projections <- r.projections + 1;
+        a +. (b *. r.previous)
+    | _ -> t.(0) +. (t.(1) *. r.previous)
+  in
   if v < 0. || v > 1. then r.outside <- r.outside + 1;
   r.value <-
     (match r.fit with
