@@ -1,4 +1,4 @@
-"""Hand checks on numeric examples, no learners or files written."""
+"""Hand checks and frozen replay inventory, no learners or files written."""
 import unittest
 
 import study as s
@@ -20,6 +20,16 @@ class Study(unittest.TestCase):
         choices = s.select(16, [jobs]*3)
         self.assertEqual(choices["pair", 4]["step"], 0.06)
         self.assertFalse(choices["pair", 16]["bracketed"])
+
+    def test_commands(self):
+        jobs = list(s.replay_jobs(False, "5.5.1"))
+        self.assertEqual(len(jobs), 60)
+        self.assertEqual(len(list(s.replay_jobs(True, "5.5.1"))), 56)
+        _, cmd, r = jobs[0]
+        with self.assertRaisesRegex(ValueError, "MISMATCH replay command", msg="MISMATCH command"):
+            s.check_command(dict(r, command=["other", *cmd[1:]]), cmd, "5.5.1")
+        with self.assertRaisesRegex(ValueError, "MISMATCH replay needs", msg="MISMATCH compiler"):
+            s.check_command(r, cmd, "other")
 
     def test_replay(self):
         result = dict(host_id="x", D=0.02)

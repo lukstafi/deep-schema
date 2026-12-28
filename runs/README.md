@@ -144,10 +144,12 @@ Rebuild just the tables with `python3 -B runs/e2-supplied/tables.py`.
   the rest through N and longer gaps. JSON also counts draws
   before the first pull. Each gap gives a count and mean item error.
 
-Use `--phase replay` to check the recorded commands for seed 20101
+Use `--phase replay` with OCaml 5.5.1 to check seed 20101
 on the saved streams, all arms at 16 and item arms at 64. Use
-`--phase items` for just the item arms at both sizes. These checks
-compare result checksums without the host change, time or heap.
+`--phase items` for just the item arms at both sizes. The runner
+checks every command against the frozen settings and verifies the
+compiler version before running the first job. It compares result
+checksums without the host change, time or heap.
 Run the hand checks with `python3 -B runs/e2-supplied/test_study.py`.
 
 ## Drawer decisions

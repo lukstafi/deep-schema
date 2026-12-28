@@ -137,24 +137,43 @@ def check_replay(record, result):
         raise ValueError("MISMATCH replay")
 
 
-def replay(items, pool):
-    def check(path):
-        r = json.loads(path.read_text())
-        result = json.loads(subprocess.check_output(r["command"],
-                            input=(path.parent / "stream.pairs").read_bytes()))
-        check_replay(r, result)
-        print(path, result["processor_seconds"], flush=True)
+def check_command(record, command, compiler):
+    if record["command"] != command:
+        raise ValueError("MISMATCH replay command")
+    required = record["result"]["ocaml"]
+    if required != compiler:
+        raise ValueError(f"MISMATCH replay needs OCaml {required}, found {compiler}")
 
-    paths = []
+
+def replay_jobs(items, compiler):
+    pins = e2["pins"]()
     for n in e2["sizes"]:
+        choice = e2["config"]["selected"][str(n)]
         for g in ([4] if n == 16 else e2["config"]["groups"]):
             folder = e2["root"] / "confirmation" / f"{n}-{g}-20101"
-            files = sorted(folder.glob("q[12]-*.json"))
-            if len(files) != (17 if g == 4 else 10):
-                raise ValueError("MISMATCH replay inventory")
-            paths.extend(p for p in files if (n == 16 and not items)
-                         or p.name.split("-")[1] not in ("oracle", "trace", "traces", "gru"))
-    list(pool.map(check, paths))
+            for q, src, mode, cap, h, i, step in e2["arms"](n, g, choice):
+                if (items or n == 64) and src in ("oracle", "traces", *e2["cells"]):
+                    continue
+                path = folder / f"{q}-{src}-{mode}-{h}-{i}-{step}.json"
+                command = list(map(str, [exe, n, g, 20101, n*65536, src, mode, cap,
+                                         h, i, step, pins[n]]))
+                record = json.loads(path.read_text())
+                check_command(record, command, compiler)
+                yield path, command, record
+
+
+def replay(items, pool):
+    def check(job):
+        path, command, record = job
+        result = json.loads(subprocess.check_output(command,
+                            input=(path.parent / "stream.pairs").read_bytes()))
+        check_replay(record, result)
+        print(path, result["processor_seconds"], flush=True)
+
+    # Check the whole inventory before paying for even the first learner.
+    compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
+    jobs = list(replay_jobs(items, compiler))
+    list(pool.map(check, jobs))
 
 
 def check_seeds(choose, report):
