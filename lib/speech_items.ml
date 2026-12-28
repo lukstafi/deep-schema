@@ -6,8 +6,9 @@
 
     A frame advances each live item before prediction. Only [learn] fits it, including on
     the final transition. An utterance forgets earlier frames but retains weights and
-    training evidence. For frozen diagnostics a held input presents its training mean
-    without changing the recursion. *)
+    training evidence. Frozen diagnostics replace only the value passed to the head.
+    Retrospective test means pool live predictions over scored transitions within each
+    target action, keeping the recursion and all learned weights fixed. *)
 
 open Speech
 module D = Discovery
@@ -65,7 +66,6 @@ let fit i ~action ~target =
     ignore (Gq.one_step i.models.(i.pair) ~x:i.input ~c:target ~alpha ~alpha_w:alpha))
 
 let mean i = if i.seen = 0 then 0.5 else i.sum /. float i.seen
-let feature i ~held = if held then mean i else i.value
 
 type check = {
   step : int;
@@ -89,7 +89,7 @@ type t = {
   mutable steps : int;
   mutable fits : int;
   mutable checks : check list;
-  mutable hold : item -> bool;
+  mutable feature : action:int -> item -> float;
 }
 
 let create ~setting ~cap =
@@ -109,7 +109,7 @@ let create ~setting ~cap =
     steps = 0;
     fits = 0;
     checks = [];
-    hold = (fun _ -> false);
+    feature = (fun ~action:_ i -> i.value);
   }
 
 let decide t =
@@ -199,12 +199,12 @@ let learn t ~previous ~action ~current ~values target =
 let arm name t =
   let source () =
     List.iter (fun i -> i.value <- 0.5) t.items;
-    fun ~previous _ current ->
+    fun ~previous ~action _ current ->
       let x = Array.make t.cap 0. in
       List.iteri
         (fun j i ->
           forward i ~action:previous ~obs:(int_of_float current.(bit_of i.host));
-          x.(j) <- feature i ~held:(t.hold i))
+          x.(j) <- t.feature ~action i)
         t.items;
       (x, ignore)
   in
@@ -225,12 +225,27 @@ let arm name t =
 
 let mistakes s = s.stay.mistakes + s.change.mistakes
 
+let with_feature t feature f =
+  let saved = t.feature in
+  t.feature <- feature;
+  Fun.protect ~finally:(fun () -> t.feature <- saved) f
+
 let ablate t arm test frozen hold =
-  t.hold <- hold;
-  let held =
-    Fun.protect
-      ~finally:(fun () -> t.hold <- (fun _ -> false))
-      (fun () -> run arm ~learn:false test)
-  in
+  let feature ~action:_ i = if hold i then mean i else i.value in
+  let held = with_feature t feature (fun () -> run arm ~learn:false test) in
   ( mistakes held - mistakes frozen,
     Tally.whole held.tally "log_loss" -. Tally.whole frozen.tally "log_loss" )
+
+let collect_test_means t arm test =
+  let totals = Array.make_matrix 2 hosts (0, 0.) in
+  let collect ~action i =
+    let n, sum = totals.(action).(i.host) in
+    totals.(action).(i.host) <- (n + 1, sum +. i.value);
+    i.value
+  in
+  let live = with_feature t collect (fun () -> run arm ~learn:false test) in
+  let test_mean ~action i =
+    let n, sum = totals.(action).(i.host) in
+    sum /. float n
+  in
+  (live, test_mean)

@@ -132,13 +132,37 @@ let () =
   require "freeze keeps fits and scores"
     (trained = snapshot () && run model ~learn:false test = frozen);
   let probe =
+    i.value <- 1.;
     {
       repeat with
       start =
         (fun () ~previous:_ ~action:_ _ ->
-          { values = indicators (frame (if t.hold i then 1 else 2)); learn = ignore });
+          {
+            values = indicators (frame (if t.feature ~action:1 i = 0.5 then 1 else 2));
+            learn = ignore;
+          });
     }
   in
   let wrong, _ = ablate t probe pair (run probe ~learn:false pair) (fun _ -> true) in
   require "useful input costs mistakes when held" (wrong = sensors);
+
+  let t = fresh 1 in
+  let i = example h in
+  t.items <- [ i ];
+  i.models.(0).theta.(0) <- 0.2;
+  i.models.(0).theta.(1) <- 0.5;
+  i.models.(1).theta.(0) <- 0.6;
+  i.models.(2).theta.(0) <- 0.4;
+  let model = arm "test means" t in
+  let test =
+    Array.map (Array.map frame) [| [| 0; 2; 0; 2 |]; [| 2; 0; 2 |]; [| 0; 2 |] |]
+  in
+  (* The boundary transition belongs to the next half. Each scored transition
+     counts once even when the utterances have different lengths. *)
+  let live, test_mean = collect_test_means t model test in
+  require "test means use scored transitions within each target action"
+    (near (test_mean ~action:0 i) ((0.45 +. 0.6) /. 2.)
+    && near (test_mean ~action:1 i) ((0.6 +. 0.4 +. 0.5 +. 0.45) /. 4.));
+  require "collecting test means leaves live scores and training evidence intact"
+    (live = run model ~learn:false test && t.steps = 0 && i.seen = 0);
   finish ()

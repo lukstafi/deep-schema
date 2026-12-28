@@ -6,8 +6,10 @@ places in the first table, integer mistakes/calls in the second and
 log losses to five places. The third lists item counts and the signed
 all-held difference in the order below. Check the cell count paragraph
 ending the first subsection, the first three paragraphs after the
-second table, and the admission and mistake counts in the two paragraphs
-after the third table. Accept only the literal forms below, allowing
+second table, and the admission, mistake and frozen diagnostic counts in
+the first three paragraphs after the third table. The diagnostic reads
+only the stress-120 test mistakes, all-held delta and test-mean score.
+Accept only the literal forms below, allowing
 prose line wrapping. Use the named manifest arms, the baseline training
 windows at 0–999 and 3,000–3,999, and the saved steps, wrong, log_loss and
 outside columns for each growth arm versus current-copy. Compare whole
@@ -220,7 +222,9 @@ def check_prose(section, overall, grouped, arms, blocks):
 
 
 def check_growth_prose(section, growth, arms):
-    admissions, comparison, *_ = section.split(growth, 1)[1].strip().split("\n\n") + ["", ""]
+    admissions, comparison, diagnostic, *_ = (
+        section.split(growth, 1)[1].strip().split("\n\n") + ["", "", ""]
+    )
     stress = arms["stress-120"]
     g = stress["growth"]
     last_check = g["checks"][-1]["step"]
@@ -263,6 +267,28 @@ def check_growth_prose(section, growth, arms):
     require("E4 only stress 16 reduced frozen mistakes",
             [arm for arm in ITEMS.values() if arm != "items" and extra(arm, "test") < 0]
             == ["stress-16"])
+
+    live = mistakes(arms, "stress-120", "test")
+    saved = -g["all_held_extra_mistakes"]
+    test_means = stress["all_test_means_mistakes"]
+    train_means = live - saved
+    variation = live - test_means
+    mean_swap = test_means - train_means
+    prose_counts(diagnostic,
+                 rf"On the same test transitions, the live inputs made {NUMBER} mistakes, "
+                 rf"the test means made {NUMBER}, and the training means made {NUMBER}\. "
+                 rf"Holding all 100 inputs at their training means \*\*saved {NUMBER} mistakes\*\*\. "
+                 rf"Removing frame-to-frame variation at the test means saved {NUMBER} mistakes\. "
+                 rf"Swapping in the training means saved {NUMBER} more\. "
+                 r"Variation within actions accounts for most of the improvement\.$",
+                 ("stress live test mistakes", live),
+                 ("stress test-mean mistakes", test_means),
+                 ("stress training-mean mistakes", train_means),
+                 ("stress total mistakes saved", saved),
+                 ("stress mistakes saved by removing variation", variation),
+                 ("stress mistakes saved by swapping means", mean_swap))
+    require("E4 stress variation accounts for most of the improvement",
+            2 * variation > saved > 0)
 
 
 section = e4_section((ROOT / "docs/experiments.md").read_text(encoding="utf-8"))

@@ -193,7 +193,7 @@ and at exact repeat in `current-copy`. For each arm, `stay` and
 `change` count calls and mistakes per sensor and average binary log
 loss over the five indicators per call. Speed counts a transition
 through all twelve arms as one step, including the time for frozen
-comparisons. The float64 OCaml run was on macbook-pro. Different
+comparisons. The manifest names the host of the float64 OCaml run. Different
 math libraries can change the cell results slightly.
 
 The six extra arms start at repeat. In `growth`, each check
@@ -211,6 +211,10 @@ mean over training predictions since admission. Extra mistakes and
 extra loss subtract the ordinary frozen score from the score with
 that input held at its mean. Positive extra mistakes count toward
 useful. The all-held fields apply the same comparison jointly.
+For `stress-120`, `all_test_means_mistakes` gives the absolute frozen
+mistake count with each input held at its mean over scored test
+transitions within the target action. The live score and the all-held
+difference give the two other counts on the same transitions.
 
 ## What a seed's folder holds for the small worlds
 
