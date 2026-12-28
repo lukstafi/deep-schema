@@ -10,6 +10,7 @@ continuous integration.
 | Folder | Experiment | Regenerate |
 |---|---|---|
 | [minimal-float-reset](minimal-float-reset/table-100-seeds.txt) | The [minimal run](../docs/experiments.md#minimal-run-to-schedule-first): tabular one-step heads on float/reset, 100,000 steps a seed | `sh runs/minimal-float-reset/regenerate.sh` |
+| [e0-td-net](e0-td-net/table.txt) | [E0 item 4](../docs/experiments.md#e0--numbers-to-reproduce-first), two sigmoid predictions on Float-Reset | `nice -n 15 sh runs/e0-td-net/regenerate.sh` |
 | [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, with paired two-step arms that omit the GQ correction, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
 | [e1-given/settling](e1-given/settling/table.txt) | [Settling with a visit-count step](../docs/experiments.md#settling-with-a-visit-count-step) on the paired two-step heads | [Record and table commands](#regenerate-the-e1-settling-series) |
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
@@ -21,6 +22,24 @@ continuous integration.
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 | [e3-lag](e3-lag/table.txt) | [Rare right pulls](../docs/experiments.md#which-step-is-slow), four matched logs per seed | `nice -n 15 sh runs/e3-lag/regenerate.sh` |
+
+## Two predictions on Float-Reset
+
+The [settings](e0-td-net/settings.json) separate three development seeds
+from 30 confirmation seeds. Each [seed file](e0-td-net/55001.json) holds
+all three starts on one stream. Pairs are in float, reset order. Read
+the 16 weights by preceding action, then predicted action, then bit,
+complement, previous F and previous R. Snapshots give the pair used
+on that step and the weights after its update.
+
+`block_columns` names the means in each block and the float count.
+`chosen` scores the action taken. `D` scores both actions. At 1.4 million
+steps, `history` groups the last block by floats since reset, up to six.
+`probes` holds the frozen pairs after either reset bit and zero to six
+floats. The two terms give the contributions of F and R to the change
+in the next reset sigmoid's input after two floats versus one.
+Use `--resume` after interruption at the same commit with unchanged
+inputs. The script reruns incomplete seeds and rebuilds the table.
 
 ## Workshop growth
 
@@ -175,7 +194,7 @@ and at exact repeat in `current-copy`. For each arm, `stay` and
 `change` count calls and mistakes per sensor and average binary log
 loss over the five indicators per call. Speed counts a transition
 through all twelve arms as one step, including the time for frozen
-comparisons. The float64 OCaml run was on macbook-pro. Different
+comparisons. The manifest names the host of the float64 OCaml run. Different
 math libraries can change the cell results slightly.
 
 The six extra arms start at repeat. In `growth`, each check
@@ -193,6 +212,10 @@ mean over training predictions since admission. Extra mistakes and
 extra loss subtract the ordinary frozen score from the score with
 that input held at its mean. Positive extra mistakes count toward
 useful. The all-held fields apply the same comparison jointly.
+For `stress-120`, `all_test_means_mistakes` gives the absolute frozen
+mistake count with each input held at its mean over scored test
+transitions within the target action. The live score and the all-held
+difference give the two other counts on the same transitions.
 
 ## What a seed's folder holds for the small worlds
 

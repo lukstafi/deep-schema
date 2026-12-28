@@ -123,7 +123,7 @@ let linear ?(initial = Zero) name ~extra ~cell_parameters source =
     let step = source () in
     fun ~previous ~action frame ->
       let current = indicators frame in
-      let features, backward = step ~previous frame current in
+      let features, backward = step ~previous ~action frame current in
       let x = Array.concat [ [| 1. |]; current; features ] in
       let weights = heads.(action) in
       let values = Array.map (Gq.dot x) weights in
@@ -145,21 +145,21 @@ let linear ?(initial = Zero) name ~extra ~cell_parameters source =
 let recurrent name cell_parameters init =
   linear name ~extra:width ~cell_parameters (fun () ->
       let step = init () in
-      fun ~previous _ current ->
+      fun ~previous ~action:_ _ current ->
         let a = Array.init 2 (fun i -> if i = previous then 1. else 0.) in
         step (Array.append current a))
 
 let current initial =
   let name = match initial with Zero -> "current" | Copy -> "current-copy" in
-  linear ~initial name ~extra:0 ~cell_parameters:0 (fun () ~previous:_ _ _ ->
+  linear ~initial name ~extra:0 ~cell_parameters:0 (fun () ~previous:_ ~action:_ _ _ ->
       ([||], ignore))
 
 let arms seed =
   [
     repeat;
     current Zero;
-    linear "pairs" ~extra:pair_count ~cell_parameters:0 (fun () ~previous:_ frame _ ->
-        (pairs frame, ignore));
+    linear "pairs" ~extra:pair_count ~cell_parameters:0
+      (fun () ~previous:_ ~action:_ frame _ -> (pairs frame, ignore));
     recurrent "trace" (2 * width * (inputs + 1)) (trace ~seed);
     recurrent "gru" (3 * width * (inputs + 1 + width)) (gru ~seed);
     current Copy;

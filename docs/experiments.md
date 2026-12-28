@@ -140,9 +140,70 @@ The OCaml tests check items 1 and 3 through 7 under `dune runtest`.
    Each next action gets half that weight. The omitted tail costs at
    most its mass since each squared error is at most one.
 
-   This shows what the network can represent. How the online rule
-   reached the plotted error remains open. The paper gives no fitted
-   weights for Fig. 3c.
+   **Does the pair learn this solution?** Neither start reached the
+   plotted error in [30 fresh runs](../runs/e0-td-net/table.txt).
+   At the last labelled tick of Fig. 3c (14 × 100,000 steps), the
+   no-expansion curve lies near the 10⁻⁶ line on the log scale.
+   We read it by eye to the nearest power of ten. We compared the
+   median error in the 10,000 steps ending there with that order
+   of magnitude or better (at most √10 × 10⁻⁶).
+
+   | Start | Median | Range | Seeds below 10⁻⁶ |
+   |---|---:|---:|---:|
+   | Small random weights | 0.000634 | 0.000591–0.000690 | 0/30 |
+   | Zero weights | 0.000634 | 0.000591–0.000690 | 0/30 |
+   | Fixed example above | 0.000000133 | 0.000000124–0.000000149 | 30/30 |
+
+   The selected learner started at a median of 0.0130 in the first
+   block and ended at 0.000633 at 1.5 million steps. At the comparison
+   point its mean error on reset was 0.00125. That is close to the
+   0.0012 of one linear item and below the 0.0021 of reading only
+   the previous action. On float alone its error was 0.0000245.
+   All three rows saw the same streams. Only the first two learned.
+
+   **What survived in the pair?** After one and two floats the
+   selected learner gave different answers where both reset answers
+   should be ½. Its mean R fell from 0.505 to 0.431, then to 0.419
+   after a third float. By the sixth float R had barely moved, to
+   0.417, while the exact answer fell from 0.375 to 0.3125. F rose
+   from 0.00170 to 0.00519 between the first two floats. The pair
+   distinguished these histories but made too little use of the
+   difference in F.
+
+   To see why, freeze each network at the comparison point. From
+   the same pair try either reset observation, then successive floats.
+   Compare the input to the reset sigmoid on the third float with
+   that on the second. Each prediction contributes its change times
+   its weight. For either reset observation the mean contributions
+   were about −0.002 from F and −0.046 from R. The learned weight
+   from F averaged −0.57. In the fixed example F alone contributed
+   about −0.509, close to the change needed to go from ½ to ⅜.
+   So the small network can store the distinction cheaply in F.
+   This learning rule did not find that use of it in these runs.
+
+   **Rule and choices.** Our [implementation](../td_net/td_net.ml)
+   uses the two observation questions without expansion (§3).
+   Save the inputs x and the prediction y for the action taken.
+   After observing bit o, compute the next pair with the old weights.
+   Then add α(o − y)y(1 − y)x to the row that gave y (§2, eq. 9).
+   We take the condition in eq. 6 to refer to the action that
+   produced o, following the order on p. 3 and
+   [Tanner and Sutton, Fig. 3](https://icml.cc/Conferences/2005/proceedings/papers/112_TDLambdaNetworks_TannerSutton.pdf).
+   Both questions end here, so the trace has just one term of
+   weight 1 even with λ = 0.9. We start α at 0.1 and halve it
+   after 800,000 steps and each further 100,000 (§4, p. 5 and the
+   vertical lines in Fig. 3c). We run to the right edge of the plot.
+
+   These are our results under [recorded choices](../runs/e0-td-net/settings.json).
+   Sections 2–4 give no starting weights or predictions, initial
+   history, seeds, trial count or averaging rule for Fig. 3c.
+   We use the filter above, start in its stationary distribution
+   and take one unscored step with both incoming predictions at ½.
+   On three development seeds, independent uniform weights from
+   −0.1 to 0.1 gave mean error 0.00062085 at the comparison point,
+   against 0.00062125 for zeros. We chose the random start before
+   the 30 runs and kept zeros for comparison. Fig. 3c gives no
+   fitted weights. The difference from the plot remains unexplained.
 5. **The workshop.** With the [default settings](#e2--the-workshop) at
    16 drawers, the three kinds of drawer have reliability 0.50, 0.52
    and 0.50. The exact filter's squared error on the outcome is 0.035
@@ -1627,14 +1688,28 @@ frozen mistakes, by 50.
 Every stress run raised frozen log loss. There is no clear size at
 which harm begins. Keep the reference threshold on this evidence.
 
-Holding all 100 inputs at their means **saved 1,042 mistakes**
-on test. The training means worked better for these heads than
-the live inputs. Holding an input removes its variation and can
-also shift its average on test. We cannot separate those effects.
-Adding inputs also changes the size of a learning step. This
-comparison cannot say what would happen if the heads learned with
-constant inputs from the start. These
-[comparisons](../runs/e4/manifest.json) describe one ordered split.
+On the same test transitions, the live inputs made 19,165 mistakes,
+the test means made 18,171, and the training means made 18,123.
+Holding all 100 inputs at their training means **saved 1,042 mistakes**.
+Removing frame-to-frame variation at the test means saved 994 mistakes.
+Swapping in the training means saved 48 more.
+Variation within actions accounts for most of the improvement.
+
+For each item, average its live value over all scored test transitions
+within each target action. The target action is the half of the utterance
+containing the frame being predicted. Give each transition equal weight.
+On replay, pass that action's mean to the head in place of the live value.
+The item still advances with its final weights. The training mean
+pools both actions and includes predictions made while the item was
+still learning. The remaining difference combines any shift between
+recordings with those changes in pooling and weights. This comparison
+leaves the contribution of a shift between recordings undetermined.
+
+These [comparisons](../runs/e4/manifest.json) use the same frozen heads
+and items from one ordered split. Only the inputs passed to the heads
+change on replay. The test means read the test recordings, so they serve
+as a retrospective diagnostic. The comparison leaves open what would
+happen if the heads learned with constant inputs from the start.
 
 #### How a question gets an item
 

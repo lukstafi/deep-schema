@@ -170,7 +170,14 @@ let () =
   let steps = ref 0 in
   let evaluate ?growth arm =
     let online = run arm ~learn:true train in
-    let frozen = run arm ~learn:false test in
+    let frozen, test_mean_mistakes =
+      match growth with
+      | Some t when arm.name = "stress-120" ->
+          let live, test_mean = I.collect_test_means t arm test in
+          let held = I.with_feature t test_mean (fun () -> run arm ~learn:false test) in
+          (live, Some (I.mistakes held))
+      | _ -> (run arm ~learn:false test, None)
+    in
     steps := online.tally.steps + frozen.tally.steps;
     let percent t = 100. *. Tally.whole t.tally "wrong" in
     Printf.bprintf table "%-19s %8.2f %8.2f\n" arm.name (percent online) (percent frozen);
@@ -183,6 +190,11 @@ let () =
           let n, result = report t arm test frozen in
           (n, [ ("growth", result) ])
     in
+    let diagnostic =
+      match test_mean_mistakes with
+      | None -> []
+      | Some n -> [ ("all_test_means_mistakes", Int n) ]
+    in
     Object
       ([
          ("arm", String arm.name);
@@ -191,7 +203,7 @@ let () =
          ("train", training);
          ("test", testing);
        ]
-      @ extra)
+      @ extra @ diagnostic)
   in
   let original = List.map (fun a -> evaluate a) (arms seed) in
   let results =
@@ -209,6 +221,7 @@ let () =
         ("command", String "sh runs/e4/regenerate.sh");
         ("commit", String commit);
         ("ocaml", String Sys.ocaml_version);
+        ("host", String (Unix.gethostname ()));
         ("dataset", String "https://doi.org/10.24432/C5NS47");
         ( "sha256",
           Object [ ("ae.train", String Sys.argv.(3)); ("ae.test", String Sys.argv.(4)) ]

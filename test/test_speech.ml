@@ -71,7 +71,7 @@ let () =
      each reaching the feature through weight 0.2 * 2 / 17. *)
   let seen = ref [] in
   let probe =
-    linear "probe" ~extra:1 ~cell_parameters:1 (fun () ~previous:_ _ _ ->
+    linear "probe" ~extra:1 ~cell_parameters:1 (fun () ~previous:_ ~action:_ _ _ ->
         ([| 2. |], fun dh -> seen := dh.(0) :: !seen))
   in
   ignore (run probe ~learn:true [| one.(0); one.(0) |]);
