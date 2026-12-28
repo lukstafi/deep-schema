@@ -1327,6 +1327,16 @@ the separate step choices, counts, item errors, coins and ranges.
 | Start | 0.01224 | 0.06128 | 0.02155 | 0.11605 | 0.07937 | 0.07798 |
 | Exact | 0.00006 | 0.00030 | 0.00021 | 0.00131 | 0.00214 | 0.00131 |
 
+At 64 drawers the heads learn 3,200 weights in every arm. The
+items learn 12,288 in Pair, Thin and Start, 432 in Shared, 384
+in Idle, 48 in Touch and none in Exact.
+
+For comparison, always predicting each kind's long-run opening
+rate gives [no-history D](../reference/workshop.py) of 0.2153
+for conventions and 0.0820 for sticking drawers at 64. Pair is
+close to both. Shared and Touch still do about as well as a
+constant on sticking drawers.
+
 **Conventions.** On the same four budgets, giving the items all
 their labels instead of a quarter helped on every seed. At 16
 drawers the gain in convention error ranged from 0.00526 to
@@ -1356,6 +1366,12 @@ fell from 0.07693 to 0.00102. Head error fell by 0.07655 to
 0.08043 across the five seeds. The two arms used different selected
 steps. The item itself already shows the failure before a head
 tries to use it.
+
+During training at 64, the previous item value varied little
+when the recovery update got a label. Its variance within each
+learned recovery map, averaged by label count, was 0.0049 in
+Touch and 0.0588 in Start. Little variation makes a slope hard
+to learn. It can also follow from a poor slope.
 
 Each unrelated pull must close just 1/64 of the remaining distance
 to one. Even starting all pairs at the exact solution and training

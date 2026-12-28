@@ -184,6 +184,16 @@ Only the heads given exact beliefs reach the target there, on
 30/30 seeds with a median of 512,000 steps. Neither size lets us
 judge finding because the supplied items miss at both.
 
+On [five fresh development seeds](runs/e2-supplied/table.csv)
+at 64 drawers, pooling updates between pulls of a convention
+cut its error from 0.20715 to 0.00401. For sticking drawers,
+giving the item the exact reset left error at 0.08176, while
+giving it the exact recovery between pulls brought it to 0.00338.
+[E2](docs/experiments.md#why-do-supplied-items-miss) therefore
+recommends waiting for recovery without the answer key at 64
+before running the unchanged comparison at 256. The decision
+to drop items still requires that last size.
+
 The [growth results](docs/experiments.md#stage-1-results) show
 what the test does find. At 64 drawers, reducing the number of
 causes from 32 to 18 leaves parallel residual discovery at about

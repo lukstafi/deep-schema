@@ -209,6 +209,10 @@ for N in (64, 256):
     for kind in ("convention", "sticking", "overall"):
         show(f"N = {N}: filter squared error, {kind}", cN[kind]["err"],
              c[kind]["err"], tol=0.005, ref="within 0.005 of 16 drawers,")
+    if N == 64:
+        for kind in ("convention", "sticking"):
+            check_with_pin(f"N = {N}: D with no history, {kind}", cN[kind]["d_const"],
+                           f"workshop.{kind}.distance.{N}")
     check_with_pin(f"N = {N}: reliability, sticking", cN["sticking"]["rel"],
                    f"workshop.sticking.reliability.{N}")
 # A convention revealed k steps ago still holds with probability
