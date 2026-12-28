@@ -1,6 +1,6 @@
 """Check pairing and completeness on hand-built E1 records.
 
-Read the three table modules and their fixed settings. The fixtures use
+Read the table and comparison modules and their fixed settings. The fixtures use
 only in-memory seed dictionaries and CSV rows. The table runners, saved
 scores and learner binaries stay outside these checks.
 """
@@ -17,6 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TableChecks(unittest.TestCase):
+    def test_cell_hosts(self):
+        hosts = runpy.run_path(str(ROOT / "runs/e1-cells/table.py"))["hosts"]
+        runs = [{"host": "b"}, {}, {"host": "a"}, {"host": "b"}]
+        self.assertEqual(hosts(runs), "Seeds by host: a 1, b 2, archived (no host) 1",
+                         "MISMATCH pooled or archived seeds")
+
     def test_startup_truncated_arm(self):
         startup = runpy.run_path(str(ROOT / "runs/e1-startup/table.py"))
         design = startup["design"]
@@ -85,7 +91,71 @@ class TableChecks(unittest.TestCase):
             checkpoint_arms(dict(run, arms=arms[:-1]))
 
 
+class ChainChecks(unittest.TestCase):
+    def setUp(self):
+        from compare import Comparison
+        self.check = Comparison(same_host=False)
+
+    def test_decisions(self):
+        event = dict(at=1000, path="r", share=0.25, requests=2)
+        arm = dict(name="growth", failed=None, T=2000, events=[event])
+        for change in (dict(failed=0), dict(T=3000), dict(events=[]),
+                       dict(events=[event, event]), dict(events=[dict(event, path="l")]),
+                       dict(events=[dict(event, at=2000)]), dict(events=[dict(event, requests=1)])):
+            with self.subTest(change=change):
+                self.check.errors.clear()
+                self.check.manifest("flip", {"arms": [arm]}, {"arms": [dict(arm, **change)]})
+                self.assertTrue(self.check.errors, f"MISMATCH accepted decision {change}")
+
+    def test_scores(self):
+        def arm(winner, candidate):
+            return dict(events=[dict(path="r", share=winner)],
+                        candidates=[dict(path="lr", share=candidate)])
+
+        self.check.manifest("flip", arm(0.25, -1e20), arm(0.25 + 1e-15, -2e20))
+        self.assertFalse(self.check.errors)
+        self.assertEqual(len(self.check.changes["ordinary scores"]), 1)
+        self.assertEqual(self.check.changes["unstable candidates"][0][0], 1e20)
+        self.check.manifest("flip", arm(0.25, 0.1), arm(0.25 + 1e-10, -2e20))
+        self.assertEqual(len(self.check.errors), 2, "MISMATCH accepted changed scores")
+
+    def test_failed_blocks(self):
+        old = "seed,source,metric,1,2\n12,given,mean,1e170,\n"
+        new = "seed,source,metric,1,2\n12,given,mean,2e170,\n"
+        self.check.rows("long-blocks.csv", old, new, {("12", "given")})
+        self.assertFalse(self.check.errors)
+        self.assertEqual(self.check.changes["failed runs"][0][0], 1e170)
+        self.check.rows("long-blocks.csv", old, new, {("12", "other")})
+        self.assertTrue(self.check.errors, "MISMATCH exempted a healthy arm")
+
+    def test_exact_fields(self):
+        for name, column, old, new in (("verdicts", "local", "", "1"),
+                                        ("seeds", "failed", "331", "332"),
+                                        ("events", "support", "512", "511"),
+                                        ("seeds", "item0", "", "0")):
+            with self.subTest(column=column):
+                self.check.errors.clear()
+                header = f"seed,source,{column}\n1,growth,"
+                self.check.rows(f"flip-{name}.csv", header + old, header + new, set())
+                self.assertTrue(self.check.errors, f"MISMATCH accepted change to {column}")
+
+    def test_row_count(self):
+        rows = "seed,local\n1,1000\n"
+        for other in ("seed,local\n", rows + "1,1000\n"):
+            with self.assertRaisesRegex(ValueError, "extra or missing row",
+                                        msg="MISMATCH accepted different row counts"):
+                self.check.rows("flip-verdicts.csv", rows, other, set())
+
+    def test_same_host(self):
+        self.check.same_host = True
+        self.check.score("ordinary", 0, 1e-15)
+        self.check.score("candidate", -100, -101, candidate=True)
+        self.check.score("failed", 1e170, 2e170, failed=True)
+        self.assertEqual(len(self.check.errors), 3, "MISMATCH accepted same-host drift")
+
+
 if __name__ == "__main__":
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT / "runs/e1-given"))
+    sys.path.insert(0, str(ROOT / "runs/e1-chain"))
     unittest.main()
