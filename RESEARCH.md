@@ -198,8 +198,22 @@ In a control with the true grouping given from the start, also
 giving the fit the exact previous value cut sticking head error
 from 0.02073 to 0.01066. Without either hint, overall error was
 0.00680 and only one seed finished below the target.
-[E2](docs/experiments.md#can-an-item-learn-the-recovery)
-still recommends waiting before the unchanged comparison at 256.
+
+The limit on the fitted line caused the rest of the miss. It kept an
+item's value from running away but also cut the size of each step up.
+Bounding the value itself instead brought overall error to 0.00262
+without the key on [ten further streams](runs/e2-climb/table.csv).
+All ten finished below the target of about 0.0064. So at 64 drawers
+an item can learn when a sticking drawer reopens from its own
+predictions. The recorded verdicts above used the old update. Judging
+keeping again at 64 would take new confirmation seeds.
+
+The rule that learns which pulls matter does not yet carry over to
+other sizes. At 16 drawers it missed 67 of 80 sticking handles that matter,
+and no seed reached the target. With the grouping given all ten did.
+At 256 it would see too few examples. The unchanged comparison there
+therefore still waits, now for that rule and no longer for the
+[climb](docs/experiments.md#can-an-item-learn-the-late-climb).
 Dropping items still requires that last size.
 
 The [growth results](docs/experiments.md#stage-1-results) show
