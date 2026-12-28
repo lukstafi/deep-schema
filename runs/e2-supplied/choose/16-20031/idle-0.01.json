@@ -1,0 +1,20 @@
+{
+  "commit": "3d4057aa94e45b5c5a928f951f897d6bdd14c906",
+  "command": ["_build/default/bin/e2.exe","--supplied","16","20031","1048576","idle","0.01"],
+  "inputs": "42c0b54cd7b6f146bcac7bd6eba13a6dde3d92b596071348ff563bc9e96ecfd1",
+  "sha256": "f870312c62ae491b80ed3e11d8e436c278c7ac2af8ca887613310af93689b8e7",
+  "checksum": "4bb544c7f59bf51af601c2d7c59557a316116dbb694597a3db4094d8619d3981",
+  "result": {
+    "stream_digest": "523d882426a43375b6f6c05b68b79a81",
+    "processor_seconds": 0.36008500000000004,
+    "steps_per_second": 2912023.5499951397,
+    "peak_heap_bytes": 2424864,
+    "failed": null,
+    "head_updates": 1048576,
+    "source_updates": 24729,
+    "head_weights": 224,
+    "source_weights": 96,
+    "fixed_weights": 12,
+    "blocks": [{"steps":1048576,"selection":0.0010107548575502869,"samples":5243,"D":0.0008540861319384493,"convention":{"head":0.0009583930637039351,"item":0.0008743863545848294,"touch":{"pairs":32,"maps":32,"learned":32,"offered":16512,"used":16512,"variance":0.033156198134866983},"idle":{"pairs":96,"maps":2,"learned":0,"offered":48878,"used":0,"variance":null}},"sticking":{"head":0.0011841260740952325,"item":0.0007076134065940607,"touch":{"pairs":16,"maps":16,"learned":16,"offered":8217,"used":8217,"variance":0.049983198609495016},"idle":{"pairs":240,"maps":4,"learned":0,"offered":123087,"used":0,"variance":null}},"coin":0.00031543232625071046,"gaps":[[0,null],[2466,0.002040615545782788],[6573,0.001592462403297751],[16732,0.0006955215748236522],[14229,8.206170223041835e-05]]}]
+  }
+}

@@ -17,6 +17,7 @@ continuous integration.
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
+| [e2-supplied](e2-supplied/) | [Supplied item diagnosis](../docs/experiments.md#why-do-supplied-items-miss), development only | `nice -n 15 sh runs/e2-supplied/regenerate.sh --resume` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -128,6 +129,50 @@ drawers with at least one live item. A duplicate is each further
 item on that part. D by kind averages the final block over parts
 of that kind. Overall D, doubling T, fits and test weights refer
 to the whole arm. A blank T means no arrival.
+
+## Supplied workshop items
+
+Run the table command above under `opam exec --` at the checkout
+root. Use `--phase pilot` for seed 20031 alone and `--phase choose`
+to stop after step selection. The default runs selection and the
+five fresh seeds, two jobs at a time. Keep the checkout exclusive
+and the records unedited. With `--resume` the runner regenerates
+the stream and reuses complete records with matching inputs and
+checksums. Its code key includes all of lib, so even unrelated
+changes there can cause a rerun. Read tables only after success.
+
+The [selection at 16](e2-supplied/selection-16.json) and
+[at 64](e2-supplied/selection-64.json) give sampled mean D by
+step. A missing score means a non-finite run before that budget
+ended. The run records give the first failed step from zero.
+Each folder gives the generator command and digest. Use the
+requested prefix including the initial pair for each arm.
+[Per-seed results](e2-supplied/seeds.csv) and
+[means](e2-supplied/table.csv) come from those prefix blocks.
+Rebuild just the tables with `python3 -B runs/e2-supplied/tables.py`.
+
+* A pair is an action and outcome. Offered labels count pulls of
+  the item's host by previous pair. Used labels exclude those
+  skipped or assigned to fixed maps. Per-map counts divide by
+  learned maps only. Variance measures the previous item value
+  within each map, weighted by used labels. Blanks mean undefined.
+* The source and head columns count learned prediction weights.
+  Fixed weights count supplied coefficients. No unused slots are
+  reserved. Each learned weight also has one auxiliary weight.
+  Update counts in the JSON cover the full run. For a prefix use
+  its step count for the heads and sum its used labels for items.
+* Sticking gaps count steps since either handle was pulled.
+  First, quarter, one and later cover step 1, steps 2 through N/4,
+  the rest through N and longer gaps. JSON also counts draws
+  before the first pull. Each gap gives a count and mean item error.
+
+Use `--phase replay` with OCaml 5.5.1 to check seed 20101
+on the saved streams, all arms at 16 and item arms at 64. Use
+`--phase items` for just the item arms at both sizes. The runner
+checks every command against the frozen settings and verifies the
+compiler version before running the first job. It compares result
+checksums without the host change, time or heap.
+Run the hand checks with `python3 -B runs/e2-supplied/test_study.py`.
 
 ## Drawer decisions
 

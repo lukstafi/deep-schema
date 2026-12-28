@@ -1,0 +1,15 @@
+{
+  "commit": "3d4057aa94e45b5c5a928f951f897d6bdd14c906",
+  "inputs": "5bb6cf0a7650a493f1e353b2b485374508029fdb622daa9f73ef6dbde8434b39",
+  "result": {
+    "command": ["_build/default/bin/e2.exe","--generate","16","4","20041","16777216"],
+    "sha256": "e6cf45374284d8f8a481c4d32764cabcf69155b6809a5552aaac132b6903bf6b",
+    "code": "d9bb2cc3bcb7f9153cf8956eca9bc5efc556a689ecb62ff90f4e35d36d8e7a75",
+    "machine": "arm64",
+    "system": "Darwin",
+    "host": "0ea0e7daff7e09ef",
+    "precision": "float64",
+    "processor_seconds": 1.3637549999998555
+  },
+  "checksum": "5bb6cf0a7650a493f1e353b2b485374508029fdb622daa9f73ef6dbde8434b39"
+}

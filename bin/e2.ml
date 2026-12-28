@@ -326,6 +326,14 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
 
 let () =
   match Array.to_list Sys.argv with
+  | [ _; "--supplied"; n; seed; length; name; step ] ->
+      let drawers = int_of_string n in
+      if drawers <> 16 && drawers <> 64 then invalid_arg "size";
+      let w = Workshop.make ~drawers () in
+      let stream = really_input_string stdin (int_of_string length + 1) in
+      Supplied.run w (int_of_string seed) (Supplied.arm name) (float_of_string step)
+        stream
+      |> to_string |> print_endline
   | [ _; "--generate"; n; g; seed; steps ] ->
       let drawers = int_of_string n in
       if drawers <> 16 && drawers <> 64 then invalid_arg "size";

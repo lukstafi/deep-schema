@@ -65,6 +65,12 @@ let statistics n =
   let error = mean (fun (_, e, _) -> e) and constant = mean (fun (_, _, c) -> c) in
   let distance = Q.sub constant error in
   pin ("threshold" ^ suffix) (Q.div distance (Q.of_int 20));
+  if n = 64 then
+    List.iter
+      (fun k ->
+        let _, err, c = of_kind k in
+        pin (name k ^ ".distance" ^ suffix) (Q.sub c err))
+      [ Convention; Sticking ];
   (if n = 16 then (
      List.iter
        (fun k ->

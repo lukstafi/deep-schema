@@ -1270,6 +1270,125 @@ On seed 20031 the last convention handle entered at step 2,615,000
 frozen and 3,871,000 with age alone. This comparison leaves the
 stage 1 verdict and its frozen settings in place.
 
+### Why do supplied items miss?
+
+This [development comparison](../runs/e2-supplied/) tests keeping at
+16 and 64 drawers. It leaves creation and the stage 1 verdict alone.
+Use groups of four, one item per cause and the same head and item
+clocks as in stage 1. Compare the last 10,000 steps of each budget.
+Report squared error for the items against their own handle's exact
+probability and for the heads against all handles, by kind. Only
+overall D has a target.
+
+* **Pair** learns a separate offset and slope for each preceding
+  action and outcome. Read the same stream at one, four and sixteen
+  times the stage 1 budget. Longer runs only test the cost of learning.
+* **Thin** runs four budgets. Train every head as before but keep
+  a random quarter of item labels. Only these advance the item's
+  label clock. Compare with Pair at the same step as well as with
+  separate step choices.
+* **Shared** pools all pulls outside each item's cause into one
+  update with its own clock. Keep the pairs inside the cause separate.
+  **Idle** supplies the exact update for outside pulls and learns
+  the rest. **Touch** supplies the updates for pulls of the cause
+  and learns the shared outside update. These three start at one
+  half. **Exact** supplies both updates and the prior. **Start**
+  begins with the exact prior and coefficients but trains separate
+  pairs as in Pair. All five use the answer key at the ordinary
+  budget. None is a proposed repair.
+
+Use seeds 20031 to 20033 to choose among initial steps 0.003,
+0.01, 0.03, 0.06, 0.1, 0.15, 0.2 and 0.3 for each size, arm and
+budget. Use the stage 1 second-half sampling and bracket rule on
+that arm alone. Without a bracket use the frozen step and flag the
+choice. Also report Pair and Thin at the frozen step. Use that
+step alone for Start. Exact has no item training. Report on seeds
+20041 to 20045, paired across arms.
+
+#### More labels help, but which update needs them?
+
+The table gives mean final head error on the five
+[paired seeds](../runs/e2-supplied/seeds.csv). Pair and Thin use
+the frozen steps, 0.15 and 0.1 respectively at 16 and 64 drawers.
+The other arms use the choices above. For Shared at 64 the three
+largest steps failed on every choosing seed. Its 0.1 is the frozen
+fallback. The [full table](../runs/e2-supplied/table.csv) includes
+the separate step choices, counts, item errors, coins and ranges.
+
+| Arm | 16 conventions | 16 sticking | 16 overall | 64 conventions | 64 sticking | 64 overall |
+|---|---:|---:|---:|---:|---:|---:|
+| Pair | 0.01235 | 0.06652 | 0.02291 | 0.20715 | 0.08210 | 0.12421 |
+| Thin ×4 | 0.01320 | 0.06551 | 0.02301 | 0.20576 | 0.08162 | 0.12331 |
+| Pair ×4 | 0.00529 | 0.04046 | 0.01279 | 0.19704 | 0.08140 | 0.11890 |
+| Pair ×16 | 0.00172 | 0.01100 | 0.00362 | 0.02064 | 0.08014 | 0.03037 |
+| Shared | 0.00123 | 0.00456 | 0.00187 | 0.00401 | 0.08250 | 0.02273 |
+| Idle | 0.00068 | 0.00086 | 0.00067 | 0.00206 | 0.00338 | 0.00199 |
+| Touch | 0.00051 | 0.00328 | 0.00119 | 0.00160 | 0.08176 | 0.02134 |
+| Start | 0.01224 | 0.06128 | 0.02155 | 0.11605 | 0.07937 | 0.07798 |
+| Exact | 0.00006 | 0.00030 | 0.00021 | 0.00131 | 0.00214 | 0.00131 |
+
+At 64 drawers the heads learn 3,200 weights in every arm. The
+items learn 12,288 in Pair, Thin and Start, 432 in Shared, 384
+in Idle, 48 in Touch and none in Exact.
+
+For comparison, always predicting each kind's long-run opening
+rate gives [no-history D](../reference/workshop.py) of 0.2153
+for conventions and 0.0820 for sticking drawers at 64. Pair is
+close to both. Shared and Touch still do about as well as a
+constant on sticking drawers.
+
+**Conventions.** On the same four budgets, giving the items all
+their labels instead of a quarter helped on every seed. At 16
+drawers the gain in convention error ranged from 0.00526 to
+0.01073. At 64 it ranged from 0.00812 to 0.00942. The heads saw
+the same pulls in both cases. Yet about 512 labels per pair bought
+0.01235 at 16 and only 0.19704 at 64. The label count alone
+cannot explain the difference between sizes.
+
+A convention group is pulled once in four steps on average at 16
+and once in sixteen at 64. Between pulls the item must keep the
+same bit through more updates. Pooling those updates gave each
+one about 30,768 labels at 64, against 128 for separate pairs.
+Convention error fell to 0.00401 with the same stream and step.
+Pooling also tells the item which pulls it can treat alike and
+changes how fast the step decays. This gain cannot all be assigned
+to extra labels.
+
+**Sticking drawers.** At 16, extra labels helped here too. At 64,
+even with 16 budgets the heads still missed by 0.08014. Pooling
+gave each recovery update about 32,209 labels and hardly helped.
+What failed was the rise in opening probability between pulls.
+With an exact reset on either handle, item error at 64 was zero
+on the first step after a pull. It averaged 0.14622 on steps 2
+through 16 and 0.10385 beyond step 64. Give the item the exact
+rise instead and let it learn the reset. Its error over all gaps
+fell from 0.07693 to 0.00102. Head error fell by 0.07655 to
+0.08043 across the five seeds. The two arms used different selected
+steps. The item itself already shows the failure before a head
+tries to use it.
+
+During training at 64, the previous item value varied little
+when the recovery update got a label. Its variance within each
+learned recovery map, averaged by label count, was 0.0049 in
+Touch and 0.0588 in Start. Little variation makes a slope hard
+to learn. It can also follow from a poor slope.
+
+Each unrelated pull must close just 1/64 of the remaining distance
+to one. Even starting all pairs at the exact solution and training
+at the frozen step left sticking item error at 0.09538. Holding
+the exact maps fixed reproduced the filter. So the item can
+represent this rise but the tested updates do not reliably keep it.
+How much comes from noisy labels, the step schedule or learning
+from the item's own imperfect past values stays open. These tests
+do not diagnose the trace cell.
+
+**At 256** the same budget would give about 32 labels per pair
+and the rise would be slower still. Defer the unchanged comparison
+until an item can learn the recovery without the answer key at
+64, or run it expressly to judge the original rule at the last
+size. These development results cannot replace that verdict or
+settle whether to drop items.
+
 ### Q3 · A change of structure
 
 At the midpoint, reassign the convention drawers to new groups, redraw
