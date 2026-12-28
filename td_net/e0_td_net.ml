@@ -54,6 +54,7 @@ type arm = {
   mutable updates : int;
   mutable current : answer option;
   tally : Tally.t;
+  early : Tally.t;  (** scores a retention run makes before its first reset *)
   history : Tally.t;
   mutable snapshots : json list;
   mutable probes : json list;
@@ -69,6 +70,7 @@ let arm name schedule w =
     updates = 0;
     current = None;
     tally = Tally.create ~columns ~steps ~block;
+    early = Tally.create ~columns ~steps ~block:steps;
     history = Tally.create ~columns:[| "F"; "R" |] ~steps:7 ~block:1;
     snapshots = [];
     probes = [];
@@ -101,7 +103,10 @@ let learn ~retention (c : Run.context) (o : Run.outcome) k arm a =
   let wrong, loss = Score.call pair.(action) ~obs:o.obs in
   let chosen = chosen_error a ~action ~exact:c.exact in
   let f = if action = 0 then 1. else 0. in
-  Tally.add arm.tally ~step
+  (* The neutral pair stands for no history, and only a reset clears it from the hand-set
+     pair. A retention run scores what that costs apart from what training costs. *)
+  let scores = if retention && Option.is_none k then arm.early else arm.tally in
+  Tally.add scores ~step
     [|
       pair.(0);
       pair.(1);
@@ -144,7 +149,10 @@ let report arm =
       let conditional sum p = if p = 0. then Null else Float (sum /. p) in
       blocks :=
         List
-          ([ Int (start + n); Float (Option.value ~default:0. (step_size arm start)) ]
+          ([
+             Int (min steps (start + block));
+             Float (Option.value ~default:0. (step_size arm start));
+           ]
           @ List.init 9 (fun i -> Float v.(i))
           @ [
               Int (int_of_float (Float.round (float n *. share)));
@@ -176,7 +184,13 @@ let report arm =
     @
     match arm.retention_probes with
     | [] -> []
-    | probes -> [ ("retention_probes", List (List.rev probes)) ])
+    | probes ->
+        let n = arm.early.whole.n in
+        let chosen = if n = 0 then Null else Float (Tally.whole arm.early "chosen") in
+        [
+          ("before_first_reset", Object [ ("steps", Int n); ("chosen", chosen) ]);
+          ("retention_probes", List (List.rev probes));
+        ])
 
 let check_frozen () =
   let control = fixed "renamed-control" in
@@ -198,6 +212,30 @@ let check_frozen () =
     failwith "MISMATCH renamed control must remain frozen";
   if training.updates <> 1 || weights training.w = training.initial then
     failwith "MISMATCH published schedule must update an arm named fixed"
+
+let check_first_reset () =
+  let scored ~retention =
+    let arm = arm "published" Published (hand ()) in
+    let take step k previous_action observation action obs =
+      let exact = [| 0.; 0.5 |] and belief = Filter.prior Float_reset.world in
+      let c : Run.context = { step; previous_action; observation; exact; belief } in
+      learn ~retention c { action; obs } k arm (answer c arm)
+    in
+    take 0 None Float_reset.float 0 Float_reset.reset 1;
+    take 1 (Some 0) Float_reset.reset 1 Float_reset.float 0;
+    if arm.updates <> 2 then failwith "MISMATCH unscored steps must still train";
+    arm
+  in
+  let count (t : Tally.t) = t.whole.n in
+  let after = scored ~retention:true and all = scored ~retention:false in
+  if (count after.early, count after.tally) <> (1, 1) then
+    failwith "MISMATCH retention scores must start after the first reset";
+  if (count all.early, count all.tally) <> (0, 2) then
+    failwith "MISMATCH the learned starts must score every step";
+  (* Bit 1 after a reset gives F = sigmoid(-8.885), whatever the pair before it. *)
+  let f = 1. /. (1. +. exp 8.885) in
+  if Float.abs (Tally.whole after.tally "chosen" -. (f *. f)) > 1e-12 then
+    failwith "MISMATCH the first score must come from the reset pair"
 
 let run seed ~retention ~late =
   let rng = Cell.generator ~seed ~inputs:4 ~width:2 in
@@ -239,7 +277,9 @@ let run seed ~retention ~late =
 
 let () =
   match Array.to_list Sys.argv with
-  | [ _; "--check-frozen" ] -> check_frozen ()
+  | [ _; "--check" ] ->
+      check_frozen ();
+      check_first_reset ()
   | [ _; seed ] -> run (int_of_string seed) ~retention:false ~late:false
   | [ _; seed; "--retention" ] -> run (int_of_string seed) ~retention:true ~late:false
   | [ _; seed; "--retention-late" ] -> run (int_of_string seed) ~retention:true ~late:true

@@ -5,6 +5,9 @@ Reject symlinks, FIFOs, devices and all other kinds. No descriptor paths
 or user paths. After interruption --resume reuses complete seed JSON from
 the same HEAD and command with unchanged inputs. Rerun without --resume
 if files may have been edited. Rebuild the table after all seeds finish.
+--offline runs no learner and calls neither Dune nor Git. It rebuilds the
+table from the committed seed files and settings, and rejects a missing or
+incomplete seed or files from more than one commit.
 The published starts and the retention series use disjoint seed files.
 The retention pilot alone decides which arms the fresh confirmation runs.
 """
@@ -36,20 +39,23 @@ def complete(record, seed, names):
 
 
 def run(seed, commit, resume, names=arms, mode=None):
+    """Return one seed's record. Without a commit, only a saved one will do."""
     path = root / f"{seed}.json"
     cmd = ["dune", "exec", "--no-build", "td_net/e0_td_net.exe", "--", str(seed)]
     if mode is not None:
         cmd.append(mode)
     label = shlex.join(cmd)
-    if resume and not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1:
+    if (resume or commit is None) and not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1:
         try:
             record = json.loads(path.read_text())
         except json.JSONDecodeError:
             pass  # Interrupted write.
         else:
-            if (record["commit"] == commit and record["command"] == label
+            if (commit in (None, record["commit"]) and record["command"] == label
                     and complete(record, seed, names)):
                 return record
+    if commit is None:
+        raise SystemExit(f"MISMATCH missing or incomplete record {path}")
     print("Running seed", seed, flush=True)
     record = json.loads(subprocess.check_output(cmd))
     if not complete(record, seed, names):
@@ -68,6 +74,12 @@ def run(seed, commit, resume, names=arms, mode=None):
             stream.write("\n    ]}" + ("," if i + 1 < len(results) else "") + "\n")
         stream.write("  ]\n}\n")
     return record
+
+
+def one_commit(records):
+    commits = {r["commit"] for r in records}
+    if len(commits) != 1:
+        raise SystemExit(f"MISMATCH records from several commits {sorted(commits)}")
 
 
 def scores(records, name, end=point, column="chosen"):
@@ -112,10 +124,10 @@ def summary(records, table):
             line(f"At {end:7} float matrix, R row:", *(f"{mean(x):.8g}" for x in zip(*[w[4:8] for w in rows])))
 
 
-def peak(record, name, skip=0):
+def peak(record, name):
     index = record["block_columns"].index("chosen")
     arm = next(a for a in record["arms"] if a["name"] == name)
-    return max(b[index] for b in arm["blocks"][skip:])
+    return max(b[index] for b in arm["blocks"])
 
 
 def retention_summary(pilot, records, names, limit, table):
@@ -128,23 +140,26 @@ def retention_summary(pilot, records, names, limit, table):
          f"Add late arm: {worst >= limit}.")
     line(f"Pilot published error in block two: {second:.5e}.")
     line("Confirmation seeds", len(records))
-    fixed = [a for r in records for a in r["arms"] if a["name"] == "fixed"]
-    starts_at_reset = sum(
-        any(a["snapshots"][0]["answered"] == p["pairs"][0]
-            for p in a["retention_probes"][0]["probes"])
-        for a in fixed
-    )
-    line(f"First frozen prediction equals the reset pair on {starts_at_reset}/{len(records)} seeds.")
-    line("Chosen-action MSE by block end (median, min, max across seeds)")
+    line("\nEarly error, before the first reset. The blocks below leave these steps out.")
+    line("Chosen-action MSE over the steps of each seed that has any (median, min, max across seeds)")
+    line("arm       seeds  steps      median         min         max")
+    for name in names:
+        early = [a["before_first_reset"] for r in records for a in r["arms"] if a["name"] == name]
+        early = [e for e in early if e["steps"]]
+        xs = [e["chosen"] for e in early]
+        line(f"{name:9} {len(early):5} {sum(e['steps'] for e in early):6}",
+             *(f"{x:.5e}" for x in (median(xs), min(xs), max(xs))))
+    line("\nLater drift. Chosen-action MSE by block end, from the first reset on"
+         " (median, min, max across seeds)")
     line("arm             end      median         min         max")
     ends = (settings["block"], 800_000, point, settings["steps"])
     for name in names:
         for end in ends:
             xs = scores(records, name, end)
             line(f"{name:9} {end:9}", *(f"{x:.5e}" for x in (median(xs), min(xs), max(xs))))
-        peaks = [peak(record, name, skip=1) for record in records]
+        peaks = [peak(record, name) for record in records]
         line(f"{name}: {sum(p < limit for p in peaks)}/{len(peaks)} seeds below {limit:g} "
-             f"in every block after the first. Worst such block {max(peaks):.5e}.")
+             f"in every block. Worst block {max(peaks):.5e}.")
 
     line("\nMedian paired ratio to frozen at the final block")
     frozen_scores = scores(records, "fixed", end=settings["steps"])
@@ -155,6 +170,8 @@ def retention_summary(pilot, records, names, limit, table):
 
     line("\nFrozen probes from a neutral pair, reset bit 0, then successive floats.")
     line("Per-seed maximum absolute change among all weights, summarized across seeds.")
+    line("R(k) is the prediction for a reset after k floats. The exact R(3) is 0.375, R(6) 0.3125.")
+    line("F term is what the change in F from one float to two adds to the reset logit.")
     line("F term and R(3) are medians across seeds.")
     line("arm             end   weight change (median / max)    F term         R(3)"
          "        R(6) median / min / max")
@@ -191,19 +208,25 @@ def retention(commit, resume, pilot_only):
         names = (*names, "late")
         mode = "--retention-late"
     records = [run(seed, commit, resume, names, mode) for seed in plan["confirmation"]]
+    one_commit([pilot, *records])
     with output(root / "retention.txt") as table:
         retention_summary(pilot, records, names, plan["limit"], table)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--resume", action="store_true")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--resume", action="store_true",
+                        help="reuse complete seeds of this commit after an interruption")
+    source.add_argument("--offline", action="store_true",
+                        help="rebuild the table from the saved seeds and run nothing")
     series = parser.add_mutually_exclusive_group()
     series.add_argument("--develop", action="store_true")
     series.add_argument("--retention", action="store_true")
     series.add_argument("--retention-pilot", action="store_true")
     args = parser.parse_args()
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    commit = None if args.offline else subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], text=True).strip()
     if args.retention or args.retention_pilot:
         retention(commit, args.resume, args.retention_pilot)
         return
@@ -216,6 +239,7 @@ def main():
     if selected != settings["selected"]:
         raise SystemExit("MISMATCH development selection")
     records = [run(s, commit, args.resume) for s in settings["confirmation"]]
+    one_commit([*dev, *records])
     with output(root / "table.txt") as table:
         summary(records, table)
 

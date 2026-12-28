@@ -3,12 +3,9 @@
 Read only the series settings and generated manifests, or their saved
 JSON Lines records. A cache belongs to one clean code revision and one
 host. New seed records are published only after all three lengths
-finish. A rerun with the same cache reuses those records.
-
-The runner accepts a dedicated scratch directory, absent or a real
-directory. Each seed destination must be absent or an existing regular
-file with matching revision, host, world, seed and lengths. Other kinds
-are refused. The runner writes the combined records to stdout.
+finish. A rerun with the same cache reuses those records if revision,
+host, world, seed and lengths match. runs/seed_cache.py says which files
+it accepts. The runner writes the combined records to stdout.
 """
 
 import argparse
@@ -16,10 +13,9 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import json
 import math
-import os
 from pathlib import Path
 import platform
-import stat
+import runpy
 from statistics import mean, median, quantiles, stdev
 import subprocess
 import tempfile
@@ -27,6 +23,7 @@ import tempfile
 from paired import print_pairs
 
 
+seed_cache = runpy.run_path(str(Path(__file__).parents[1] / "seed_cache.py"))
 SETTINGS = json.loads(Path(__file__).with_name("settling").joinpath("settings.json").read_text())
 LENGTHS = SETTINGS["steps"]
 FIRST, LAST = SETTINGS["confirmation_seeds"]
@@ -36,47 +33,33 @@ HEADS = [(reads, correction) for reads in SETTINGS["reads"] for correction in (T
 
 def run_seed(cache, revision, host, case):
     world, seed = case
-    path = cache / f"{world.replace('/', '-')}-{seed}.json"
-    try:
-        kind = path.lstat().st_mode
-    except FileNotFoundError:
-        kind = None
-    if kind is not None:
-        if not stat.S_ISREG(kind):
-            raise ValueError(f"expected a regular cache file at {path}")
-        record = json.loads(path.read_text())
-        keys = [(r["commit"], r["world"], r["seed"], r["steps"]) for r in record["runs"]]
-        if record["host"] != host or keys != [(revision, world, seed, n) for n in LENGTHS]:
-            raise ValueError(f"cache record at {path} belongs to another run")
-        return record
 
-    with tempfile.TemporaryDirectory(dir=cache) as scratch:
+    def belongs(record):
+        keys = [(r["commit"], r["world"], r["seed"], r["steps"]) for r in record["runs"]]
+        return record["host"] == host and keys == [(revision, world, seed, n) for n in LENGTHS]
+
+    def produce():
         runs = []
-        for steps in LENGTHS:
-            out = Path(scratch) / str(steps)
-            subprocess.run(
-                ["opam", "exec", "--", "nice", "-n", "15", "_build/default/bin/e1_given.exe",
-                 "--settling", "--world", world, "--seed", str(seed), "--steps", str(steps),
-                 "--block", str(steps // 2), "--commit", revision, "--out", str(out)],
-                check=True, stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-            )
-            manifest = json.loads((out / "manifest.json").read_text())
-            manifest["blocks_csv"] = (out / "blocks.csv").read_text()
-            runs.append(manifest)
-        record = {"host": host, "runs": runs}
-        ready = Path(scratch) / "seed.json"
-        ready.write_text(json.dumps(record, separators=(",", ":")) + "\n")
-        os.link(ready, path)
-    return record
+        with tempfile.TemporaryDirectory(dir=cache) as scratch:
+            for steps in LENGTHS:
+                out = Path(scratch) / str(steps)
+                subprocess.run(
+                    ["opam", "exec", "--", "nice", "-n", "15", "_build/default/bin/e1_given.exe",
+                     "--settling", "--world", world, "--seed", str(seed), "--steps", str(steps),
+                     "--block", str(steps // 2), "--commit", revision, "--out", str(out)],
+                    check=True, stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                )
+                manifest = json.loads((out / "manifest.json").read_text())
+                manifest["blocks_csv"] = (out / "blocks.csv").read_text()
+                runs.append(manifest)
+        return {"host": host, "runs": runs}
+
+    return seed_cache["cached"](cache / f"{world.replace('/', '-')}-{seed}.json", belongs, produce)
 
 
 def run_series(cache):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    if subprocess.check_output(["git", "status", "--porcelain"]):
-        raise ValueError("run the study from a clean checkout")
-    cache.mkdir(exist_ok=True)
-    if not stat.S_ISDIR(cache.lstat().st_mode):
-        raise ValueError(f"expected a real directory at {cache}")
+    seed_cache["prepare"](cache)
     subprocess.run(["opam", "exec", "--", "dune", "build", "--build-dir", "_build",
                     "bin/e1_given.exe"], check=True, stdin=subprocess.DEVNULL)
     host = platform.node()
