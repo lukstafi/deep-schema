@@ -510,6 +510,9 @@ JSON and CSV records, including which chains beat 0.0012.
 The report counts exact mismatches first and score mismatches separately.
 It shows up to eight examples of each. A change in row count fails the
 comparison and still leaves the other files in the report.
+An event CSV stops at the first different seed, source, step or path.
+Each manifest checks events up to the first different step or path in
+that arm and continues with the remaining arms and their scores.
 
 On another computer the command shows the pilot Python versions and
 reports the largest absolute change in each of three groups. A score
