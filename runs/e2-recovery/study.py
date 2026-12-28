@@ -128,7 +128,7 @@ def choose(pilot, resume):
               for t in settings["threshold"]}
     jobs = {k: model("squares", *fit["parameters"], delay=d, threshold=t)
             for k, (d, t) in groups.items()}
-    group = best(groups, [batch("choose", s, jobs, True) for s in seeds])
+    group = best(groups, [batch("choose", s, jobs, resume) for s in seeds])
     save(selection, dict(code=code, seeds=seeds, fit=fit, constant=constant, group=group))
 
 

@@ -42,6 +42,15 @@ class Study(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "MISMATCH shared"):
             s.anchor(20031, "plain", "wrong", {})
 
+    def test_fresh_groups(self):
+        def fake(phase, seed, jobs, resume):
+            self.assertFalse(resume, "MISMATCH fresh grouping")
+            return {k: dict(blocks=[dict(selection=0.1)]) for k in jobs}
+
+        with patch.object(s, "batch", fake), patch.object(s, "save"), patch.object(
+                s, "code", "test", create=True):
+            s.choose(False, False)
+
     def test_resume(self):
         path = Mock()
         path.is_symlink.return_value = False

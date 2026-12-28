@@ -217,7 +217,9 @@ Run hand checks with `python3 -B runs/e2-recovery/test_study.py`.
 * [Seed rows](e2-recovery/seeds.csv) report paired differences from
   immediate keyed least squares. Gap columns give sticking item
   errors in the four intervals above. `gap_closed` compares sticking
-  head error with the constant and that seed's Idle. The summary
+  head error with the constant predictor (0.0820) and that seed's
+  Idle. The arm labelled `constant` learns with a constant step
+  of 0.01. The summary
   averages indicators and counts except that arrivals and failures
   are totals. Existing Pair, Shared and Idle lack a doubling grid.
   Blank arrival times on a measured grid mean no sustained pass.
