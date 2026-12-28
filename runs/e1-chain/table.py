@@ -29,7 +29,6 @@ pilot = runpy.run_path("reference/pilot_chain.py")["run"]
 worlds = ("flip", "float-reset")
 seeds = range(1, 31)
 development = range(31, 34)
-workers = 2 if platform.system() == "Darwin" else 5
 
 
 def write(name, content):
@@ -76,7 +75,7 @@ def se(xs):
     return stdev(xs) / sqrt(len(xs)) if len(xs) > 1 else None
 
 
-def reproduce():
+def reproduce(workers):
     write("pilot.txt", subprocess.check_output(
         ["python3", "reference/pilot_chain.py"], text=True))
     with ProcessPoolExecutor(workers) as pool:
@@ -228,14 +227,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("commit")
     parser.add_argument("--confirm", action="store_true")
+    parser.add_argument("--workers", type=int, default=2 if platform.system() == "Darwin" else 5,
+                        help="maximum concurrent learners (default: 2 on macOS, 5 elsewhere)")
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be a positive integer")
     settings = json.loads((root/"settings.json").read_text())
     # Even --no-build takes the build directory lock. Ask Dune once before
     # launching the seeds in parallel.
     executable = subprocess.check_output(
         ["dune", "exec", "--no-build", "bin/e1_chain.exe", "--", "--print-path"],
         text=True).rstrip("\n")
-    with ThreadPoolExecutor(workers) as pool:
+    with ThreadPoolExecutor(args.workers) as pool:
         step = develop(pool, args.commit)
         if args.confirm:
             if step != settings["gru_step"]:
@@ -243,7 +246,7 @@ if __name__ == "__main__":
             for mode in (*worlds, "long"):
                 record(pool, mode, step, args.commit)
     if args.confirm:
-        reproduce()
+        reproduce(args.workers)
         save(root/"pilot-manifest.json", dict(commit=args.commit, python=platform.python_version(),
              command="python3 runs/e1-chain/table.py <commit> --confirm",
              digest="MD5 of one byte per step, 2*reset + observation",

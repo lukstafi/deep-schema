@@ -6,6 +6,8 @@ row counts for the four summaries derived from structured data. Treat the
 standalone pilot text as an exact record. Trust the exclusive
 checkout and a successful local regenerate.sh with unchanged HEAD. This is
 not a check of provenance for copied files or interrupted runs. Read only.
+Compare shares only up to the first different identity in each event CSV
+or each arm's manifest event or candidate list. Continue checking other records.
 """
 
 import csv
@@ -28,6 +30,7 @@ RESOURCES = {"processor_seconds", "steps_per_second", "peak_heap_bytes", "proces
 SCORES = {"host", "mean", "wrong", "loss", "outside", "d_l", "d_r", "d_u", "d_f",
           "item0", "item1", "item2", "item3", "last_item"}
 SUMMARIES = {"flip.txt", "float-reset.txt", "long.txt", "pilot-summary.txt"}
+MANIFEST_IDENTITIES = {"events": ("at", "path"), "candidates": ("path",)}
 
 
 def command(text):
@@ -91,7 +94,17 @@ class Comparison:
                 self.errors.append(f"{where}: {len(old)} records -> {len(new)}")
             if field == "events":
                 self.events += len(old)
+            keys = MANIFEST_IDENTITIES.get(field)
             for i, (a, b) in enumerate(zip(old, new)):
+                if keys:
+                    old_id, new_id = (
+                        tuple(row.get(key) for key in keys) if isinstance(row, dict) else ()
+                        for row in (a, b)
+                    )
+                    if old_id != new_id or not old_id or None in old_id:
+                        self.errors.append(
+                            f"{where}[{i}]: different or missing identity {keys}: {old_id} -> {new_id}")
+                        break
                 self.manifest(f"{where}[{i}]", a, b, field=field, failed=failed)
         elif type(old) != type(new) or old != new:
             self.errors.append(f"{where}: {old} -> {new}")
@@ -106,6 +119,9 @@ class Comparison:
                   "blocks.csv": set(fields[3:]), "wrong.csv": set(fields[1:]),
                   "pilot.csv": {f"block{i}" for i in range(1, 6)},
                   "verdicts.csv": set()}[kind]
+        identity = ("seed", "source", "at", "path")
+        event_columns = [fields.index(key) for key in identity] if kind == "events.csv" else []
+        aligned = True
         for line, (a, b) in enumerate(zip_longest(left, right), 2):
             where = f"{name}:{line}"
             if a is None or b is None:
@@ -113,6 +129,16 @@ class Comparison:
                 break
             if len(a) != len(fields) or len(b) != len(fields):
                 raise ValueError(f"{where}: wrong column count")
+            if not aligned:
+                continue
+            if event_columns:
+                old_event = tuple(a[i] for i in event_columns)
+                new_event = tuple(b[i] for i in event_columns)
+                if old_event != new_event:
+                    self.errors.append(
+                        f"{where}: different creation {identity}: {old_event} -> {new_event}")
+                    aligned = False
+                    continue
             failed = kind in ("seeds.csv", "blocks.csv") and tuple(a[:2]) in failures
             for key, x, y in zip(fields, a, b):
                 if x == y or (kind == "pilot.csv" and key in RESOURCES):
@@ -172,8 +198,7 @@ def compare(host):
     expected = {n for n in expected if Path(n).suffix in (".json", ".csv", ".txt")}
     if names != expected:
         raise ValueError(f"missing {sorted(expected - names)}, extra {sorted(names - expected)}")
-    # Show the seed and arm from the manifest before any CSV rows shifted
-    # by a missing creation can fill the sample of exact mismatches.
+    # The manifests locate a creation change by world, seed and arm.
     for name in sorted(names, key=lambda n: (not n.endswith(".json"), n)):
         before, after = committed(name), (ROOT / name).read_text()
         if name.endswith(".json") and name != "settings.json":

@@ -485,11 +485,15 @@ different major version of OCaml changes the stream.
 
 From a clean checkout, run the study to completion. Then compare its
 files with the records in `HEAD` on the same machine that ran it.
+Pass `--workers N` to set the worker count for both the learner runs
+and Python pilot. The default is two on macOS and five elsewhere.
 
 ```bash
 opam exec -- sh runs/e1-chain/regenerate.sh
 python3 runs/e1-chain/compare.py
 ```
+
+For one worker, run `opam exec -- nice -n 15 sh runs/e1-chain/regenerate.sh --workers 1`.
 
 The comparison reads the minix-amd-linux archive (record commit
 `df2e801`) and prints the local hostname. It assumes a full local run.
@@ -510,6 +514,11 @@ JSON and CSV records, including which chains beat 0.0012.
 The report counts exact mismatches first and score mismatches separately.
 It shows up to eight examples of each. A change in row count fails the
 comparison and still leaves the other files in the report.
+An event CSV stops pairing scores at the first different seed, source,
+step or path and still checks for extra or missing rows.
+Each manifest stops pairing events at the first different step or path
+and stops pairing remaining candidates at the first different path.
+The other scores and arms are still checked.
 
 On another computer the command shows the pilot Python versions and
 reports the largest absolute change in each of three groups. A score

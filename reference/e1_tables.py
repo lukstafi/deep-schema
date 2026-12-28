@@ -110,7 +110,7 @@ class ChainChecks(unittest.TestCase):
 
     def test_scores(self):
         def arm(winner, candidate):
-            return dict(events=[dict(path="r", share=winner)],
+            return dict(events=[dict(at=1000, path="r", share=winner)],
                         candidates=[dict(path="lr", share=candidate)])
 
         self.check.manifest("flip", arm(0.25, -1e20), arm(0.25 + 1e-15, -2e20))
@@ -137,6 +137,8 @@ class ChainChecks(unittest.TestCase):
             with self.subTest(column=column):
                 self.check.errors.clear()
                 header = f"seed,source,{column}\n1,growth,"
+                if name == "events":
+                    header = f"seed,source,at,path,{column}\n1,growth,1000,r,"
                 self.check.rows(f"flip-{name}.csv", header + old, header + new, set())
                 self.assertTrue(self.check.errors, f"MISMATCH accepted change to {column}")
 
@@ -146,6 +148,46 @@ class ChainChecks(unittest.TestCase):
             self.check.errors.clear()
             self.check.rows("flip-verdicts.csv", rows, other, set())
             self.assertTrue(self.check.errors, "MISMATCH accepted different row counts")
+
+    def test_deleted_csv_creation(self):
+        header = "seed,source,at,path,share\n"
+        later = "1,growth,2000,l,0.2\n2,growth,1000,r,0.6\n"
+        old = header + "1,growth,1000,r,0.9\n" + later
+        self.check.rows("flip-events.csv", old, header + later, set())
+        self.assertFalse(self.check.changes["ordinary scores"],
+                         "MISMATCH scored misaligned CSV creations")
+        self.assertIn("flip-events.csv:2: different creation", " ".join(self.check.errors))
+        self.assertIn("flip-events.csv:4: extra or missing row", self.check.errors,
+                      "MISMATCH lost row count after a creation mismatch")
+
+    def test_deleted_manifest_creation(self):
+        first = dict(at=1000, path="r", share=0.9)
+        later = [dict(at=2000, path="l", share=0.2), dict(at=3000, path="u", share=0.6)]
+        self.check.manifest("flip", {"events": [first, *later]}, {"events": later})
+        self.assertIn("flip.events: 3 records -> 2", self.check.errors)
+        self.assertFalse(self.check.changes["ordinary scores"],
+                         "MISMATCH scored misaligned manifest creations")
+
+    def test_manifest_creation_missing_identity(self):
+        old = dict(events=[dict(at=1000, path="r", share=0.9)], T=2000)
+        new = dict(events=[dict(at=1000, share=0.2)], T=3000)
+        self.check.manifest("flip", old, new)
+        self.assertIn("flip.events[0]: different or missing identity ('at', 'path'): "
+                      "(1000, 'r') -> (1000, None)", self.check.errors)
+        self.assertIn("flip.T: 2000 -> 3000", self.check.errors)
+
+    def test_missing_creation_shifts_candidates(self):
+        winner = dict(at=1000, path="ul", share=0.1)
+        first = dict(path="lr", share=-2)
+        child = dict(path="lur", share=-8e12)
+        later = dict(path="rur", share=0.2)
+        old = dict(events=[winner], candidates=[first, child, later])
+        new = dict(events=[], candidates=[first, dict(path="ul", share=0.1), child, later])
+        self.check.manifest("flip", old, new)
+        self.assertFalse(self.check.changes["ordinary scores"],
+                         "MISMATCH scored different candidate paths")
+        self.assertIn("flip.candidates[1]: different or missing identity ('path',): "
+                      "('lur',) -> ('ul',)", self.check.errors)
 
     def test_changed_run_report(self):
         for i in range(9):
