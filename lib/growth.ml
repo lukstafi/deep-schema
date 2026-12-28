@@ -1,7 +1,11 @@
 open Workshop_heads
 (** E2 single-handle growth. No layout, belief or cause enters a test. Every check ranks
     one snapshot. Old items can be displaced only after a full window of training labels.
-    Slot histories never pass to replacements. *)
+    Slot histories never pass to replacements.
+
+    [create] keeps the E1 history. For the reach comparison only, [create_with_history]
+    can stretch age to N drawers or add action and pair traces at retention 1 - 1/N. Both
+    settings use the handle count alone. *)
 
 type rule = Supplied | Delayed | Residual | Local | Exhausted | Random_hosts | Prune
 
@@ -76,6 +80,8 @@ type t = {
   initial : float;
   rng : Random.State.t;
   history : float array;
+  age_limit : float;
+  slow : float array;
   candidates : Discovery.candidate option array;
   counts : Discovery.counts array;
   last_success : int array;
@@ -91,11 +97,17 @@ type t = {
   mutable labels : int;
 }
 
-let create ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
+type history = Standard | Long_age | Slow | Both
+
+let create_with_history history ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
+  let age_limit =
+    match history with Long_age | Both -> float (actions / 2) | _ -> 16.
+  in
+  let extra = match history with Slow | Both -> 3 * actions | _ -> 0 in
   let candidates =
     Array.init actions (fun a ->
         if rule = Residual then
-          Some (Discovery.candidate ~protocol:(Carry 128) ~actions ~dim:1 [ a ])
+          Some (Discovery.candidate ~extra ~protocol:(Carry 128) ~actions ~dim:1 [ a ])
         else None)
   in
   {
@@ -107,6 +119,8 @@ let create ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
     initial;
     rng = Random.State.make [| seed; 2 |];
     history = Discovery.traces actions;
+    age_limit;
+    slow = Array.make extra 0.;
     candidates;
     counts = Array.init actions Discovery.counts;
     last_success = Array.make actions (-actions - 1);
@@ -121,6 +135,19 @@ let create ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
     fits = 0;
     labels = 0;
   }
+
+let create = create_with_history Standard
+
+let remember t ~action ~obs =
+  Discovery.observe t.history ~action ~obs;
+  if Array.length t.slow > 0 then
+    let alpha = 2. /. float t.actions in
+    let pair = t.actions + Items.pair_index ~action ~obs in
+    Array.iteri
+      (fun i v ->
+        t.slow.(i) <-
+          (((1. -. alpha) *. v) +. if i = action || i = pair then alpha else 0.))
+      t.slow
 
 (* The unscored pull supplies history, never evidence or a label. *)
 let prime t ~action ~obs =
@@ -145,8 +172,8 @@ let observe t ~time ~last ~pair ~x =
       Option.iter
         (fun c ->
           let x = Array.sub x 0 (1 + Array.length t.rows) in
-          Discovery.update c ~step:time ~x ~history:t.history ~previous:(last / 2) ~action
-            ~obs;
+          Discovery.update ~age_limit:t.age_limit ~extra:t.slow c ~step:time ~x
+            ~history:t.history ~previous:(last / 2) ~action ~obs;
           t.fits <- t.fits + 1)
         t.candidates.(action)
   | Supplied | Delayed -> ()

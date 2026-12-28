@@ -123,18 +123,24 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
           },
           None )
     | _ ->
-        let rule =
+        let rule, history =
           match name with
-          | "supplied" -> R.Supplied
-          | "late" -> Delayed
-          | "local" -> Local
-          | "exhausted" -> Exhausted
-          | "residual" -> Residual
-          | "random" -> Random_hosts
-          | "prune" -> Prune
+          | "supplied" -> (R.Supplied, R.Standard)
+          | "late" -> (Delayed, Standard)
+          | "local" -> (Local, Standard)
+          | "exhausted" -> (Exhausted, Standard)
+          | "residual" -> (Residual, Standard)
+          | "residual-long" -> (Residual, Both)
+          | "residual-age" -> (Residual, Long_age)
+          | "residual-slow" -> (Residual, Slow)
+          | "random" -> (Random_hosts, Standard)
+          | "prune" -> (Prune, Standard)
           | _ -> invalid_arg "source"
         in
-        let t = R.create ~rule ~parallel ~cap ~clock:item_clock ~initial ~actions ~seed in
+        let t =
+          R.create_with_history history ~rule ~parallel ~cap ~clock:item_clock ~initial
+            ~actions ~seed
+        in
         ( passive cap (fun x ->
               Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.rows),
           Some t )
@@ -149,7 +155,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
     Option.iter
       (fun (t : R.t) ->
         if i = 0 then R.prime t ~action ~obs;
-        if t.rule = Residual then Discovery.observe t.history ~action ~obs)
+        if t.rule = Residual then R.remember t ~action ~obs)
       growth
   in
   let blocks = List.map (tally parts actions) (checkpoints steps) in
@@ -270,6 +276,12 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
               (fun b -> if fine || b.doubling then Some (b.at, mean b) else None)
               blocks))
   in
+  let test_weights n =
+    match growth with
+    | Some t when t.rule = Residual ->
+        (actions - n) * ((7 * actions) + Array.length t.slow + 3 + n)
+    | _ -> 0
+  in
   let dim, items, updates, fits, test, reserved =
     match growth with
     | None ->
@@ -281,12 +293,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
           source.parameters )
     | Some t ->
         let n = Array.length t.rows in
-        ( n,
-          n * 4 * actions,
-          t.labels,
-          t.fits,
-          (if name = "residual" then (actions - n) * ((7 * actions) + 3 + n) else 0),
-          cap * 4 * actions )
+        (n, n * 4 * actions, t.labels, t.fits, test_weights n, cap * 4 * actions)
   in
   Object
     [
@@ -306,8 +313,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
       ("source_weights", Int items);
       ("source_reserved", Int reserved);
       ("test_weights", Int test);
-      ( "test_initial",
-        Int (if name = "residual" then actions * ((7 * actions) + 3) else 0) );
+      ("test_initial", Int (test_weights 0));
       ("head_auxiliary", Int ((1 + dim) * actions));
       ("source_auxiliary", Int (if Option.is_some growth then items else 0));
       ("selection_samples", Int !samples);

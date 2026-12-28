@@ -141,6 +141,37 @@ let carry () =
   c.cells.(0).k <- 256;
   require "observation context" (not (Discovery.exhausted c ~refine:false))
 
+let reach () =
+  let run history age extra =
+    let t =
+      R.create_with_history history ~actions:128 ~cap:128 ~clock:Pair ~initial:0.1
+        ~rule:Residual ~parallel:true ~seed:0
+    in
+    R.prime t ~action:3 ~obs:1;
+    R.remember t ~action:3 ~obs:1;
+    for _ = 1 to 31 do
+      R.remember t ~action:2 ~obs:0
+    done;
+    let c = Option.get t.candidates.(3) in
+    require "history weights" (Array.length c.u = 898 + extra);
+    R.observe t ~time:32 ~last:4 ~pair:7 ~x:[| 1. |];
+    (* On the first fit each update is proportional to that input. The
+       previous outcome is one, so its update supplies the common factor. *)
+    let scale = c.u.(0) in
+    require "history age" (scale > 0. && close (c.u.(1) /. scale) age);
+    require "frozen average" (close (c.u.(130 + 384 + 3) /. scale) (0.1 *. (0.9 ** 31.)));
+    if extra > 0 && Array.length c.u = 898 + extra then
+      let expected = ((63. /. 64.) ** 31.) /. 64. in
+      require "rearming average"
+        (close (c.u.(898 + 3) /. scale) expected
+        && close (c.u.(898 + 128 + 7) /. scale) expected
+        && c.u.(898 + 128 + 6) = 0.)
+  in
+  run Standard 1. 0;
+  run Long_age 0.5 0;
+  run Slow 1. 384;
+  run Both 0.5 384
+
 let first_pull () =
   let t, _ = setup Residual true 2 in
   R.prime t ~action:0 ~obs:1;
@@ -197,6 +228,7 @@ let () =
   heads ();
   diagonal ();
   carry ();
+  reach ();
   first_pull ();
   prune ();
   require "strict relapse"
