@@ -1,0 +1,13 @@
+{
+  "choose": [20031,20032,20033],
+  "report": {"64": [20061,20062,20063,20064,20065,20066,20067,20068,20069,20070],
+             "16": [20071,20072,20073,20074,20075,20076,20077,20078,20079,20080]},
+  "limits": ["false","true","value","slope-store","store","best","best-store"],
+  "c": [0,200],
+  "prefix_denominator": 32,
+  "threshold": 0.2,
+  "climb_miss": 0.1,
+  "item_cutoff": 0.005,
+  "choice": "Lowest mean overall D sampled every 100 pulls in the second half, grouping given. A failed run excludes a setting. Ties go to grid order, all limits at each c in turn.",
+  "decision": "Yes at 64 drawers if the arm new, with the grouping learned, has mean final D below the pinned threshold, more than half its seeds below it and a sustained arrival on more than half. The 16-drawer runs do not decide."
+}

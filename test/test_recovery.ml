@@ -16,7 +16,7 @@ let () =
   let p = prior () in
   squares p [| 0.; 0. |] ~c:1.5 ~n:1 ~x:0. ~y:1.;
   require "forgetting" (close p.d 20.);
-  let r = create (Squares (0., true)) 0 [| false; true |] in
+  let r = create (Squares (0., limit "true")) 0 [| false; true |] in
   let t = r.pooled.model.theta in
   require "sticking endpoint" (project 0.015625 0.984375 = (0.015625, 0.984375));
   t.(0) <- 0.25;
@@ -27,6 +27,54 @@ let () =
   advance r ~last:0 ~pair:1 (Input 1.);
   require "raw residual taught input"
     (close t.(0) (0.25 -. (1.25 /. 21.)) && r.pooled.sum = 1.);
+  let near (a, b) (c, d) = close a c && close b d in
+  let p = prior () in
+  require "best line keeps an inside line" (best p 0.25 0.5 = (0.25, 0.5));
+  (* The four edges, then a corner. *)
+  List.iter
+    (fun ((a, b), nearest) -> require "best line on the box" (near (best p a b) nearest))
+    [
+      ((-0.3, 0.5), (0., 0.5));
+      ((1.5, -0.2), (1., -0.2));
+      ((0.4, -0.8), (0.6, -0.6));
+      ((1.2, 0.4), (0.9, 0.1));
+      ((3., 0.), (1., 0.));
+    ];
+  require "slope limit leaves the offset" (apply Slope p 0.3 1.2 = (0.3, 0.9999));
+  (* A miss of 0.21 at input 1 adds a tenth to both coefficients and leaves an inverse
+     covariance proportional to 11, -10, 11. The new line passes one at input 1. *)
+  let taught name ~value =
+    let r = create (Squares (0., limit name)) 0 [| false; true |] in
+    let t = r.pooled.model.theta in
+    t.(0) <- 0.3;
+    t.(1) <- 0.8;
+    r.previous <- 1.;
+    r.value <- value;
+    advance r ~last:0 ~pair:1 (Target 1.31);
+    r
+  in
+  let raw = (0.4, 0.9) and cut = (0.1, 0.9) and nearest = (0.25, 0.75) in
+  List.iter
+    (fun (name, used, kept, top) ->
+      let r = taught name ~value:0.5 in
+      let t = r.pooled.model.theta in
+      require (name ^ " line in use") (near (pooled_line r) used);
+      require (name ^ " line kept") (near (t.(0), t.(1)) kept);
+      require (name ^ " prediction") (close r.value (fst used +. (snd used /. 2.)));
+      let r = taught name ~value:1. in
+      require (name ^ " bound") (close r.value top);
+      require (name ^ " largest") (close r.largest top);
+      advance r ~last:(-1) ~pair:0 Observed;
+      require (name ^ " next input") (close r.previous top))
+    [
+      ("false", raw, raw, 1.3);
+      ("true", cut, raw, 1.);
+      ("value", raw, raw, 1.);
+      ("slope-store", raw, raw, 1.);
+      ("store", cut, cut, 1.);
+      ("best", nearest, raw, 1.);
+      ("best-store", nearest, nearest, 1.);
+    ];
   let h = history 2 and e = evidence 2 in
   remember h 0 0;
   remember h 1 1;
