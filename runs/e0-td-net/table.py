@@ -45,7 +45,8 @@ def run(seed, commit, resume, names=arms, mode=None):
     if mode is not None:
         cmd.append(mode)
     label = shlex.join(cmd)
-    if (resume or commit is None) and not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1:
+    reuse = resume or commit is None
+    if reuse and not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1:
         try:
             record = json.loads(path.read_text())
         except json.JSONDecodeError:

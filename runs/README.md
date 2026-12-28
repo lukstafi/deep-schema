@@ -51,7 +51,28 @@ the late-step arm and seeds 69002–69031 for confirmation. Use
 start, 10,000, 800,000, 1,400,000 and 1,500,000 steps. Each probe
 starts with both incoming predictions at ½ and applies a reset with
 either bit followed by successive floats. The weight snapshots and
-block scores use the same format as the earlier series.
+block scores use the same format as the earlier series, with one
+difference. The block scores start with the first prediction made after
+a reset, so the first block can hold fewer than 10,000 of them.
+`before_first_reset` counts the predictions made earlier and gives their
+mean chosen error. Learning starts at the first step either way.
+
+In the [retention table](e0-td-net/retention.txt), R(3) and R(6) are the
+probe's predictions for a reset after three and six floats. The exact
+values are 0.375 and 0.3125. The F term is the contribution of F to the
+change in the next reset sigmoid's input after two floats versus one.
+
+Both tables can be rebuilt from the committed seed files alone. From the
+checkout root, with Python and nothing else:
+
+```bash
+python3 runs/e0-td-net/table.py --offline              # table.txt
+python3 runs/e0-td-net/table.py --retention --offline  # retention.txt
+```
+
+This runs no learner and needs neither Dune nor the commit that made the
+records. It stops if a seed file is missing or incomplete, or if the
+files come from more than one commit.
 
 ## Workshop growth
 
@@ -495,9 +516,23 @@ python3 runs/e1-chain/compare.py
 
 For one worker, run `opam exec -- nice -n 15 sh runs/e1-chain/regenerate.sh --workers 1`.
 
+With one worker the study takes about 21 minutes. To be able to
+interrupt it, add `--cache` with a dedicated scratch directory outside the
+checkout. After an interruption repeat the same command:
+
+```bash
+opam exec -- nice -n 15 sh runs/e1-chain/regenerate.sh --workers 1 --cache /absolute/path/to/scratch/chain
+```
+
+Each finished seed is kept there. The restart runs the missing seeds and
+then rebuilds every record and table. The cache belongs to one commit,
+one version of the settings, one host and one Python version. A record
+from any other is refused with an error, so use a new directory after a
+change. Apart from the study's own output files the checkout must be clean.
+
 The comparison reads the minix-amd-linux archive (record commit
-`df2e801`) and prints the local hostname. It assumes a full local run.
-After interruption start again. The records have no machine field, so
+`df2e801`) and prints the local hostname. It assumes that the local run
+finished, in one go or from its cache. The records have no machine field, so
 the command cannot identify a rerun copied from elsewhere.
 
 Missing or extra records, changed streams, creation decisions, verdicts,
