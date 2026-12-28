@@ -1,0 +1,11 @@
+{
+  "command": ["_build/default/bin/e2.exe","--generate","64","2","20127","4194304"],
+  "code": "ed818d85e14489c54c7acb05d3b7a89173039c9c63f9c8c2c25b943747a2ce5f",
+  "host_id": "0ea0e7daff7e09ef",
+  "sha256": "5206080a264eacc4fd822f3e4a8c734ec0f4f3083a62151ef1d9cf1f3368a829",
+  "machine": "arm64",
+  "system": "Darwin",
+  "precision": "float64",
+  "commit": "6b339e55b48771d823096ce5affb069379e6c9c0",
+  "processor_seconds": 1.4681589999966356
+}
