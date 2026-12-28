@@ -189,8 +189,11 @@ what the test does find. At 64 drawers, reducing the number of
 causes from 32 to 18 leaves parallel residual discovery at about
 64 items. It makes copies for the handles of a shared convention
 and covers only five of 1,920 sticking drawers across layouts and
-seeds. This leaves open how many items it would keep if it could
-recognise those causes too.
+seeds. With groups of four, counting the time since the last
+pull up to 64 steps instead of 16 recovered all 16 sticking drawers
+on each of [three development seeds](runs/e2-reach/table.csv).
+The test kept 96 items for 24 causes on each seed. Overall error
+rose slightly. How the count scales across layouts remains open.
 
 ## The learner
 

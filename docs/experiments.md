@@ -1196,7 +1196,8 @@ convention groups across layouts and seeds. Of 1,920 sticking
 drawers, parallel covers five and serial two. As the group grows
 from two to sixteen, parallel keeps 48 to 62 extra copies of
 convention items. The count follows the convention handles here.
-The short history might explain the missing sticking drawers.
+A [longer history](#does-the-creation-test-look-back-far-enough)
+recovers the missing sticking drawers with groups of four.
 These runs cannot say how the count would scale if the test
 found those drawers reliably.
 
@@ -1212,6 +1213,62 @@ weights used to test candidates. Residual discovery starts with
 for the items themselves. The table gives active and reserved
 weights, updates, fits, processor time, speed and peak heap for
 every arm and seed.
+
+#### Does the creation test look back far enough?
+
+At 64 drawers, **stretching the age alone found all 48 sticking
+drawers across three seeds**. The frozen test found none. Age measures
+the time since the last pull of the same handle.
+A sticking drawer takes 64 steps on average to become ready again.
+
+Use [paired development streams](../runs/e2-reach/table.csv) on
+seeds 20031 to 20033 with groups of four. Keep parallel Q2 unchanged
+apart from the history. In the longer history divide the elapsed
+steps by the drawer count N instead of 16, still stopping at one.
+Keep both old averages and add one for each handle and each
+handle–outcome pair that retains 1 − 1/N per step. Since this found
+more sticking drawers, try each change alone on the same streams.
+
+Counts sum over seeds. An extra copy is a live item beyond the first
+for the same cause. D is the mean squared error of the heads against
+the filter over the last 10,000 pulls, averaged over seeds.
+
+| History | Sticking found | Extra sticking copies | Convention D | Sticking D | Coin D | Overall D |
+|---|---:|---:|---:|---:|---:|---:|
+| Frozen | 0/48 | 0 | 0.20125 | 0.08234 | 0.00046 | 0.12133 |
+| Both changes | 48/48 | 48 | 0.20242 | 0.08219 | 0.00046 | 0.12187 |
+| Age alone | 48/48 | 48 | 0.20224 | 0.08222 | 0.00046 | 0.12179 |
+| Slow average alone | 1/48 | 0 | 0.20126 | 0.08234 | 0.00046 | 0.12133 |
+
+All four found all 24 convention groups with 168 extra copies and
+picked no coins. Neither longer age arm missed a sticking handle.
+Each kept 96 items for 24 causes per seed. None reached the target.
+
+The slow average adds 384 weights per candidate. The test starts
+with 164,224 weights instead of 115,072, with the same 128 warm-up
+matches and 512 per window. Compare the 95 sticking handles still
+under test in both the frozen and slow-average runs. The share of
+error explained by history rose for every one. Final shares ranged
+from 0.036 to 0.091 against 0.029 to 0.086 frozen. Fitting more
+weights may have limited the gain. Even the best fell short of 0.1.
+
+Age alone costs no extra weights. The short age explains the
+coverage gap here, though stretching it also changes the scale of
+short waits. With age alone the test admitted sticking handles
+at shares of 0.101 to 0.151, from step 671,000 to 4,143,000.
+It found the last drawer at steps 3,009,000, 3,023,000 and
+3,380,000 in seed order. Coverage took most of the 4,194,304
+steps. Sticking error barely changed, but the last item on
+seed 20031 had only 51,304 steps left to learn.
+
+Overall D rose on every seed with either longer age history.
+The increase came mainly from conventions. Their mean D rose
+from 0.20125 to 0.20224 with age alone and 0.20242 with both
+changes. Later admissions may help explain it. Each new batch
+of items clears the evidence windows of all remaining candidates.
+On seed 20031 the last convention handle entered at step 2,615,000
+frozen and 3,871,000 with age alone. This comparison leaves the
+stage 1 verdict and its frozen settings in place.
 
 ### Q3 · A change of structure
 
