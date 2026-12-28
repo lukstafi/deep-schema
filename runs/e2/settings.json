@@ -5,7 +5,21 @@
   "confirmation": [20101, 20130],
   "q2_seeds": 30,
   "groups": [2, 4, 8, 16],
-  "rule": null,
+  "rule": {
+    "source": "https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8119139971",
+    "maintainer": {
+      "scope": "Judge keeping and finding separately at 16 and 64 drawers. Dropping items altogether waits for 256.",
+      "keeping": "Supply one item per cause. If most seeds of either trained cell arrive and most supplied seeds miss, keeping fails. If most seeds of each cell and most supplied seeds miss, there is no verdict.",
+      "finding": "Judge only where supplied items succeed. Otherwise undecided regardless of discovery."
+    },
+    "coordinator": {
+      "arrival": "Sustained arrival on the doubling grid. Most means more than 15 of 30 seeds.",
+      "medians": "Use T among arrivals only. Report both arrival counts alongside each comparison.",
+      "keeping": "Where most supplied seeds arrive, keeping fails if either trace cell or GRU arrives on most seeds with median T at most twice the supplied median. Keeping holds if neither cell arrives on most seeds.",
+      "finding": "Where most supplied seeds arrive, finding fails if most parallel residual seeds miss or their median T exceeds twice the supplied median.",
+      "report": "Compare discovered items with both cells. This comparison alone decides nothing."
+    }
+  },
   "schedules": [
     ["global", "global"], ["visits", "visits"], ["visits", "pair"],
     ["constant", "visits"], ["constant", "pair"], ["constant", "constant"]

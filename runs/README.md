@@ -16,7 +16,7 @@ continuous integration.
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
-| [e2](e2/development/table.csv) | [Workshop growth](#workshop-growth), development at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh` |
+| [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 | [e3-lag](e3-lag/table.txt) | [Rare right pulls](../docs/experiments.md#which-step-is-slow), four matched logs per seed | `nice -n 15 sh runs/e3-lag/regenerate.sh` |
@@ -27,8 +27,25 @@ Run from the checkout root under `opam exec --`, with Python 3.10
 or newer. Run `python3 -B runs/e2/test_study.py` for the runner hand checks.
 The default command runs schedule selection, item and cell brackets
 and the full development series. Use `--phase pilot` separately for
-the 65,536-step timing pilot. The [frozen protocol](../docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers)
-reserves confirmation until the maintainer supplies a rule.
+the 65,536-step timing pilot. For confirmation use the command in
+the [frozen protocol](../docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers).
+The [settings](e2/settings.json) record the rule for judging each size.
+
+All 30 confirmation seeds finished on macbook-pro at `6b339e5`.
+The coordinator stopped the first attempt after seed 20101 for
+scheduling only. Four single-worker copies then took every fourth
+seed through 20130 starting at 20102, 20103, 20104 and 20105.
+The full command above resumed over all seeds to write the tables.
+No code, seed, setting or rule changed. The 150 streams and 1,920
+arm records account for 52.88 processor hours. This sum excludes
+discarded work and time spent checking the cache.
+
+The [confirmation tables](e2/confirmation/) cover
+[arrivals and growth](e2/confirmation/table.csv),
+[paired times](e2/confirmation/ratios.csv),
+[causes](e2/confirmation/causes.csv) and
+[costs](e2/confirmation/resources.csv). Their columns match the
+development tables below.
 
 Add `--resume` after interruption. The runner regenerates the stream
 and reuses complete matching jobs. Its key includes the command,
