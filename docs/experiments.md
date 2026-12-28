@@ -1070,6 +1070,83 @@ fraction of its time reading all the heads for scoring.
 | Q2 at 64, all four groups | 1,925.87 | 16.05 |
 | Stream generation | 4.82 | 0.04 |
 
+#### Stage 1 results
+
+All 30 seeds finished every arm. After seed 20101 the coordinator
+stopped the first run to keep four processes busy while the slower
+cells trained. Four copies took every fourth seed up to 20130,
+starting at 20102, 20103, 20104 and 20105, with one worker each.
+The frozen command then resumed over all seeds and wrote the tables.
+Only the schedule of jobs changed. The code, seeds, settings and
+decision rule stayed fixed.
+
+**Q1.** Each entry gives arrivals out of 30 and median T in steps
+among arrivals on the doubling grid. A dash means no median.
+
+| Drawers | Supplied | Trace cell | GRU | Parallel discovery | Keeping | Finding |
+|---|---|---|---|---|---|---|
+| 16 | 0/30, — | 30/30, 256,000 | 23/30, 1,024,000 | 0/30, — | Fails | Undecided |
+| 64 | 0/30, — | 0/30, — | 0/30, — | 0/30, — | No verdict | Undecided |
+
+At 16 drawers either trained cell suffices to show that keeping
+fails. At 64 neither cell reaches the target on any seed. Finding
+stays undecided at both sizes because even the supplied items
+miss. The rule draws no conclusion across all sizes.
+
+The [arrival and growth table](../runs/e2/confirmation/table.csv)
+gives both grids, the spread of T and log T, and mean final D.
+The finer grid leaves the counts unchanged. At 16 the trace cell
+and GRU then have medians of 181,019 and 608,874 steps. Serial
+discovery and fixed traces never arrive at either size. With no
+item arrivals, all [cell to item comparisons](../runs/e2/confirmation/ratios.csv)
+have zero joint arrivals and no time ratio on either grid.
+
+With exact beliefs the heads reach the target on 30/30 seeds at
+each size. Their doubling medians are 32,000 and 512,000 steps.
+At 64 their final D averages 0.00126. The trace cell gives 0.01475,
+the GRU 0.04113 and supplied items 0.12429, close to the constant
+answer's 0.12830.
+
+**Q2.** No creation rule arrives on either grid. Raising the cap
+at 16 drawers lets parallel residual discovery cover all six
+causes on every seed. It keeps 24 items, including both handles of
+every sticking drawer. At the Q1 cap of eight it covers only 28
+of the 120 sticking drawers across seeds.
+
+At 64 drawers the 128 handles stay fixed. Here are mean final
+item counts at the raised cap and mean final D for both residual
+variants. Each row uses 30 seeds.
+
+| Group | Causes | Parallel items | Serial items | Parallel D | Serial D |
+|---:|---:|---:|---:|---:|---:|
+| 2 | 32 | 64.03 | 64.03 | 0.12598 | 0.12613 |
+| 4 | 24 | 64.03 | 64.00 | 0.12174 | 0.12227 |
+| 8 | 20 | 64.07 | 64.00 | 0.10752 | 0.10808 |
+| 16 | 18 | 64.03 | 63.93 | 0.07262 | 0.07309 |
+
+The [per-cause records](../runs/e2/confirmation/causes.csv) show
+why the residual count hardly moves. Each variant covers all 900
+convention groups across layouts and seeds. Of 1,920 sticking
+drawers, parallel covers five and serial two. As the group grows
+from two to sixteen, parallel keeps 48 to 62 extra copies of
+convention items. The count follows the convention handles here.
+The short history might explain the missing sticking drawers.
+These runs cannot say how the count would scale if the test
+found those drawers reliably.
+
+In both modes at 64, local consistency keeps 64 items and admits
+no sticking handles. Exhausted context and unpruned random creation
+keep all 128 handles, including 32 on coins. Pruning keeps 32 by
+design. Neither a full pool nor a fixed cap shows that the rule
+has found the number of causes.
+
+The [costs](../runs/e2/confirmation/resources.csv) include the
+weights used to test candidates. Residual discovery starts with
+7,264 such weights at 16 drawers and 115,072 at 64, before paying
+for the items themselves. The table gives active and reserved
+weights, updates, fits, processor time, speed and peak heap for
+every arm and seed.
+
 ### Q3 · A change of structure
 
 At the midpoint, reassign the convention drawers to new groups, redraw

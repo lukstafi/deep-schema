@@ -155,7 +155,7 @@ change.
 
 | Quantity | Comparison | What would change the plan |
 |---|---|---|
-| Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, at equal state width, on the workshop at 16, 64 and 256 drawers | If trained state arrives within a factor of two at every size, drop item construction and keep schemas as a source of auxiliary questions |
+| Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, with the item cap equal to the recurrent width, on the workshop at 16, 64 and 256 drawers | [Judge keeping and finding separately](docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers). The factor of two applies to median arrival times where both sources arrive on most seeds. A decision to drop item construction and keep schemas for auxiliary questions waits for 256 drawers |
 | Q2. Items made per hidden cause, online | Three creation tests, random hosts, and random hosts with pruning by use, with the number of hosts per cause varied | If the count follows the number of hosts under every test, report the size at which construction stops paying. Holmes and Isbell reached that point on speech |
 | Q3. Recovery when structure changes | Regroup the drawers at the midpoint. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else |
 | Q4. One real stream | Speech frames, against a published table learner and a persistence baseline | If items must be switched off here too, the mechanism stays a small-world result. **The rule did not fire.** Creation could stay on, but the [reference test](docs/experiments.md#can-items-stay-switched-on) made no items. A [stress run](runs/e4/manifest.json) kept 100 without a refusal and made 118 more frozen mistakes than the matched heads without items. A benefit from the reference rule on speech remains unproven. |
@@ -163,6 +163,34 @@ change.
 Decision quality after a change of goal is a fifth readout. With
 one-step questions it follows from prediction quality, so it is reported
 and not counted among the open quantities.
+
+### What the first two workshop sizes settle
+
+Give the learner one item for each hidden cause. It still has to
+keep the item's prediction up to date. Compare it with two trained
+memories. Count a seed as arriving once its error stays below the
+target at every remaining check. The [30-seed results](runs/e2/confirmation/table.csv)
+give counts and median steps among arrivals on the doubling grid. A dash
+means no seed arrived, so there is no median.
+
+| Drawers | Supplied items | Trace cell | GRU | Parallel discovery | Keeping | Finding |
+|---|---|---|---|---|---|---|
+| 16 | 0/30, — | 30/30, 256,000 | 23/30, 1,024,000 | 0/30, — | Fails | Undecided |
+| 64 | 0/30, — | 0/30, — | 0/30, — | 0/30, — | No verdict | Undecided |
+
+At 16 drawers both trained memories reach the target on most seeds
+even though supplied items never do. At 64 neither memory does.
+Only the heads given exact beliefs reach the target there, on
+30/30 seeds with a median of 512,000 steps. Neither size lets us
+judge finding because the supplied items miss at both.
+
+The [growth results](docs/experiments.md#stage-1-results) show
+what the test does find. At 64 drawers, reducing the number of
+causes from 32 to 18 leaves parallel residual discovery at about
+64 items. It makes copies for the handles of a shared convention
+and covers only five of 1,920 sticking drawers across layouts and
+seeds. This leaves open how many items it would keep if it could
+recognise those causes too.
 
 ## The learner
 
