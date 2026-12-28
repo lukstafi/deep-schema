@@ -25,7 +25,7 @@ root = directory(Path("runs/e2-supplied"))
 exe = e2["exe"]
 choose = (20031, 20032, 20033)
 report = (20041, 20042, 20043, 20044, 20045)
-grid = (0.01, 0.06, 0.1, 0.15, 0.2)
+grid = (0.003, 0.01, 0.03, 0.06, 0.1, 0.15, 0.2, 0.3)
 horizons = dict(pair=(1, 4, 16), thin=(4,), shared=(1,), idle=(1,), touch=(1,))
 kinds = ("convention", "sticking")
 
@@ -131,14 +131,18 @@ def comparisons(n, choices):
     yield "exact", 1, 0
 
 
+def check_replay(record, result):
+    result["host_id"] = record["result"]["host_id"]
+    if e2["checksum"](result) != record["checksum"]:
+        raise ValueError("MISMATCH replay")
+
+
 def replay(items, pool):
     def check(path):
         r = json.loads(path.read_text())
         result = json.loads(subprocess.check_output(r["command"],
                             input=(path.parent / "stream.pairs").read_bytes()))
-        result["host_id"] = r["result"]["host_id"]
-        if e2["checksum"](result) != r["checksum"]:
-            raise ValueError(f"MISMATCH replay {path}")
+        check_replay(r, result)
         print(path, result["processor_seconds"], flush=True)
 
     paths = []
@@ -153,11 +157,15 @@ def replay(items, pool):
     list(pool.map(check, paths))
 
 
+def check_seeds(choose, report):
+    if set(report) & set(choose) or any(20101 <= s <= 20130 for s in (*choose, *report)):
+        raise ValueError("MISMATCH seed separation")
+
+
 def study(args, pool):
     if args.phase in ("replay", "items"):
         return replay(args.phase == "items", pool)
-    if set(report) & set(choose) or any(20101 <= s <= 20130 for s in (*choose, *report)):
-        raise ValueError("MISMATCH seed separation")
+    check_seeds(choose, report)
     choices = {}
     for n in e2["sizes"]:
         if args.phase == "pilot":
