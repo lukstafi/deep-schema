@@ -8,6 +8,7 @@ rerun in full if records may have been edited. Rebuild tables each time.
 """
 
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 import platform
@@ -22,6 +23,14 @@ directory, output = writers["directory"], writers["output"]
 root = directory(directory(Path("runs")) / "e1-cells")
 settings = json.loads((root / "settings.json").read_text())
 cells = ("trace", "gru")
+
+
+def hosts(records):
+    counts = Counter(r.get("host") for r in records)
+    labels = [f"{host} {counts[host]}" for host in sorted(h for h in counts if h is not None)]
+    if None in counts:
+        labels.append(f"archived (no host) {counts[None]}")
+    return "Seeds by host: " + ", ".join(labels)
 
 
 def run(args, world, seed, steps):
@@ -94,6 +103,8 @@ def develop(args):
             for target, values in (("pooled", scores), ("reset", reset)):
                 chosen[target][cell] = select(cell, values)
                 print(cell, target, "selected", chosen[target][cell], file=table)
+        for world, records in runs.items():
+            print(world, hosts(records), file=table)
     print("Selected", chosen, flush=True)
     return chosen
 
@@ -126,6 +137,7 @@ def confirm(args, chosen):
             print(f"{group[0]['source']:6} {group[0]['initial']:5g} {len(completed):4}{scores}"
                   f" {len(times):3} {spread(times):24} {ratio:>7} {len(paired):5}  {spread(paired)}",
                   file=table)
+        print(hosts(runs), file=table)
 
 
 if __name__ == "__main__":

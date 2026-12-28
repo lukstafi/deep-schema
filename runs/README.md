@@ -416,7 +416,9 @@ inputs to reuse completed seeds. Otherwise regenerate in full.
 The float64 runs used one process on macbook-pro.
 
 Each world and seed has one JSON manifest with all arms. New records
-include the producing machine's hostname in `host`. Blocks
+include the producing machine's hostname in `host`. Each table lists
+seed counts by host, separately for the two development worlds.
+Older seeds without the field appear as `archived (no host)`. Blocks
 run from the first through the hundredth, each with 1,000 steps.
 The item predicts the host outcome. Host and mean D score the
 head on the host action and over all actions. Wrong calls and log
@@ -436,6 +438,55 @@ peak heap. Across machines, math library differences can also change
 cell scores. Manifests name the host where noted above. The stream
 depends on OCaml's random number generator. The digest will show if a
 different major version of OCaml changes the stream.
+
+## Compare an E1 chain rerun
+
+From a clean checkout, run the study to completion. Then compare its
+files with the records in `HEAD` on the same machine that ran it.
+
+```bash
+opam exec -- sh runs/e1-chain/regenerate.sh
+python3 runs/e1-chain/compare.py
+```
+
+The comparison reads the minix-amd-linux archive (record commit
+`df2e801`) and prints the local hostname. It assumes a full local run.
+After interruption start again. The records have no machine field, so
+the command cannot identify a rerun copied from elsewhere.
+
+Missing or extra records, changed streams, creation decisions, verdicts,
+arrival and failure steps all fail. The command checks settings and the
+standalone pilot output exactly. It ignores resource usage and checks
+each manifest against its own commit. On minix-amd-linux all scores and
+printed tables must match exactly.
+
+Across hosts the build directory may differ. The executable target and
+arguments must agree. For the four derived summaries the command checks
+line counts and reports changes in print. It judges results from the
+JSON and CSV records, including which chains beat 0.0012.
+
+The report counts exact mismatches first and score mismatches separately.
+It shows up to eight examples of each. A change in row count fails the
+comparison and still leaves the other files in the report.
+
+On another computer the command shows the pilot Python versions and
+reports the largest absolute change in each of three groups. A score
+can occur in both a manifest and a CSV file. Each copy counts.
+
+* Ordinary scores, including winning shares, may move by at most
+  10⁻¹². This leaves room for rounding in sums while staying well
+  below the last decimal place of the eight-place D means.
+* An unselected candidate is counted as unstable if its share is below
+  −1 in both runs. Its unexplained error then exceeds twice the head
+  error. Dividing by a nearly zero head error can magnify small changes.
+* Scores from an arm that already failed on that seed are listed apart.
+  The last two groups have no numerical limit across computers. Each
+  also shows the largest relative change. For each score, divide the
+  absolute change by the magnitude of the archived value. A change
+  from zero gives an infinite ratio.
+
+To discard just the rerun after inspection, use
+`git restore -- runs/e1-chain` if you have no other edits there.
 
 ## Regenerate the E1 settling series
 
