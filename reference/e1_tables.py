@@ -157,6 +157,8 @@ class ChainChecks(unittest.TestCase):
         self.assertFalse(self.check.changes["ordinary scores"],
                          "MISMATCH scored misaligned CSV creations")
         self.assertIn("flip-events.csv:2: different creation", " ".join(self.check.errors))
+        self.assertIn("flip-events.csv:4: extra or missing row", self.check.errors,
+                      "MISMATCH lost row count after a creation mismatch")
 
     def test_deleted_manifest_creation(self):
         first = dict(at=1000, path="r", share=0.9)
@@ -165,6 +167,13 @@ class ChainChecks(unittest.TestCase):
         self.assertIn("flip.events: 3 records -> 2", self.check.errors)
         self.assertFalse(self.check.changes["ordinary scores"],
                          "MISMATCH scored misaligned manifest creations")
+
+    def test_manifest_creation_missing_identity(self):
+        old = dict(events=[dict(at=1000, path="r", share=0.9)], T=2000)
+        new = dict(events=[dict(at=1000, share=0.2)], T=3000)
+        self.check.manifest("flip", old, new)
+        self.assertIn("flip.events[0]: missing creation identity (at, path)", self.check.errors)
+        self.assertIn("flip.T: 2000 -> 3000", self.check.errors)
 
     def test_changed_run_report(self):
         for i in range(9):

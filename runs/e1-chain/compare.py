@@ -95,6 +95,10 @@ class Comparison:
                 self.events += len(old)
             for i, (a, b) in enumerate(zip(old, new)):
                 if field == "events":
+                    if not all(isinstance(event, dict) and {"at", "path"} <= event.keys()
+                               for event in (a, b)):
+                        self.errors.append(f"{where}[{i}]: missing creation identity (at, path)")
+                        break
                     old_event = (a["at"], a["path"])
                     new_event = (b["at"], b["path"])
                     if old_event != new_event:
@@ -117,6 +121,7 @@ class Comparison:
                   "verdicts.csv": set()}[kind]
         identity = ("seed", "source", "at", "path")
         event_columns = [fields.index(key) for key in identity] if kind == "events.csv" else []
+        aligned = True
         for line, (a, b) in enumerate(zip_longest(left, right), 2):
             where = f"{name}:{line}"
             if a is None or b is None:
@@ -124,13 +129,16 @@ class Comparison:
                 break
             if len(a) != len(fields) or len(b) != len(fields):
                 raise ValueError(f"{where}: wrong column count")
+            if not aligned:
+                continue
             if event_columns:
                 old_event = tuple(a[i] for i in event_columns)
                 new_event = tuple(b[i] for i in event_columns)
                 if old_event != new_event:
                     self.errors.append(
                         f"{where}: different creation {identity}: {old_event} -> {new_event}")
-                    break
+                    aligned = False
+                    continue
             failed = kind in ("seeds.csv", "blocks.csv") and tuple(a[:2]) in failures
             for key, x, y in zip(fields, a, b):
                 if x == y or (kind == "pilot.csv" and key in RESOURCES):
