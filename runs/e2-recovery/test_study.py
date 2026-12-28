@@ -1,4 +1,5 @@
 """Exact fixtures only. No learner jobs or output files."""
+import json
 import unittest
 from unittest.mock import Mock, patch
 
@@ -22,14 +23,28 @@ class Study(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MISMATCH commit", msg="MISMATCH gate"):
                 s.committed(dict(code="new"), code, clean)
 
+    def test_support(self):
+        for n, total, half in ((64, 121, 60), (256, 32, 16)):
+            labels = (65536*n//32)/(2*n)
+            support = labels * (1 - (1 - 1/(2*n))**16)
+            self.assertEqual((labels, round(support), round(support/2)),
+                             (1024, total, half), "MISMATCH window support")
+
     def test_failure(self):
         failed = dict(failed=17, blocks=[])
-        runs = [(1, dict(idle=failed, key=failed))]
+        kind = dict(head=0.25, item=0.25, idle=dict(variance=0))
+        block = dict(D=0.25, coin=0.25, convention=kind, sticking=kind,
+                     gaps=[[1, 0.25]]*5)
+        complete = dict(failed=None, blocks=[block])
+        runs = [(1, dict(idle=complete, key=complete, partial=complete)),
+                (2, dict(idle=complete, key=complete, partial=failed))]
         with patch.object(s, "write") as write:
             s.tables(runs)
         rows, summary = [call.args[1] for call in write.call_args_list]
-        self.assertEqual(rows[0], dict(seed=1, arm="idle", failed_at=17))
-        self.assertEqual(summary[0], dict(arm="idle", failed=1), "MISMATCH failure")
+        self.assertEqual(rows[-1], dict(seed=2, arm="partial", failed_at=17))
+        self.assertEqual(summary[0]["D"], 0.25)
+        self.assertNotIn("D", summary[-1], "MISMATCH survivor mean")
+        self.assertEqual(summary[-1], dict(arm="partial", failed=1), "MISMATCH failure")
 
     def test_score(self):
         b = dict(steps=s.steps, samples=20972, convention=dict(head=0.25),
@@ -39,8 +54,21 @@ class Study(unittest.TestCase):
             s.supplied["validate"](64, "plain", dict(b, D=0.125))
 
     def test_anchor(self):
-        with self.assertRaisesRegex(ValueError, "MISMATCH shared"):
-            s.anchor(20031, "plain", "wrong", {})
+        folder = s.supplied["root"] / "choose" / "64-20031"
+        for arm, name in (("shared", "plain"), ("pair", "pair")):
+            record = json.loads((folder / f"{arm}-0.1.json").read_text())
+            block = record["result"]["blocks"][0]
+            sha = record["sha256"]
+            s.anchor(20031, name, sha, block)
+            with self.assertRaisesRegex(ValueError, "MISMATCH "+arm,
+                                        msg="MISMATCH "+arm+" block"):
+                s.anchor(20031, name, sha, dict(block, D=-1))
+            if arm == "shared":
+                with self.assertRaisesRegex(ValueError, "MISMATCH shared",
+                                            msg="MISMATCH shared digest"):
+                    s.anchor(20031, name, "wrong", block)
+            else:
+                s.anchor(20031, name, "one-budget digest", block)
 
     def test_fresh_groups(self):
         def fake(phase, seed, jobs, resume):

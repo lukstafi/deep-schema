@@ -50,7 +50,7 @@ let () =
     gap ~touch:(pair / 2 = 0) age
   in
   require "true gap" (pull 2 0 = 0 && pull 0 9 = 1 && pull 2 2 = 3);
-  require "no label at handoff" (mistaken.pooled.used = 0);
+  require "no update without a preceding pair" (mistaken.pooled.used = 0);
   advance mistaken ~last:2 ~pair:1 (Target 0.);
   require "touch ignores teacher" (mistaken.by_pair.(2).model.theta.(0) > 0.5);
   advance mistaken ~last:1 ~pair:1 (Target 0.);

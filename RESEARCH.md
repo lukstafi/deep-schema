@@ -193,10 +193,12 @@ giving it the exact recovery between pulls brought it to 0.00338.
 On [five further streams](runs/e2-recovery/table.csv), the items
 learned which pulls mattered and fitted the rise by least squares.
 Sticking head error fell to 0.02162 without the key. The items
-themselves still missed much of the rise after long waits. Giving
-the fit the exact previous value cut sticking head error to 0.01066.
-With learned values, overall error was 0.00680 and only one seed
-finished below the target. [E2](docs/experiments.md#can-an-item-learn-the-recovery)
+themselves still missed much of the rise after long waits.
+In a control with the true grouping given from the start, also
+giving the fit the exact previous value cut sticking head error
+from 0.02073 to 0.01066. Without either hint, overall error was
+0.00680 and only one seed finished below the target.
+[E2](docs/experiments.md#can-an-item-learn-the-recovery)
 still recommends waiting before the unchanged comparison at 256.
 Dropping items still requires that last size.
 

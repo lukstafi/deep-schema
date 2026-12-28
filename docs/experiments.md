@@ -1530,11 +1530,16 @@ The input control uses the answer key.
 learned run finished below the pinned target and two arrived on
 the doubling grid. These are related checks on late performance.
 Even with the grouping given from the start, mean D missed.
-The 16-pull window is hand-set. For each host label a given
-action occurs in it with probability 1 − (1 − 1/(2N))^16. The
-same budget fraction gives the same expected number of host
-labels at 256, but fewer chances per action to meet the support
-floor. These development results leave the stage 1 verdict intact.
+
+There is a second reason to wait. The first 1/32 of the budget
+gives 1,024 host labels in expectation at either size. A given
+action occurs in a full 16-pull window with probability
+1 − (1 − 1/(2N))^16. That gives about 121 examples per action
+at 64 drawers and 32 at 256. With an even split that is about
+60 and 16 per outcome. The rule needs 24 of **each** outcome.
+These are estimates from the sampling rule. We have no run at
+256. Revisit the prefix, the hand-set window or the support floor
+before taking this rule there. The stage 1 verdict stands.
 Dropping items still requires the last size.
 
 ### Q3 · A change of structure
