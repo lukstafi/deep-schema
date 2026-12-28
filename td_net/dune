@@ -1,0 +1,18 @@
+(library
+ (name td_net)
+ (modules td_net)
+ (libraries deep_schema))
+
+(executable
+ (name e0_td_net)
+ (modules e0_td_net)
+ (libraries td_net deep_schema zarith))
+
+(copy_files# ../test/check.ml)
+
+(copy_files# ../test/expected.ml)
+
+(test
+ (name test_td_net)
+ (modules test_td_net check expected)
+ (libraries td_net deep_schema zarith))
