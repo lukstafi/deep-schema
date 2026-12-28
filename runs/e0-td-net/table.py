@@ -112,17 +112,29 @@ def summary(records, table):
             line(f"At {end:7} float matrix, R row:", *(f"{mean(x):.8g}" for x in zip(*[w[4:8] for w in rows])))
 
 
-def peak(record, name):
+def peak(record, name, skip=0):
     index = record["block_columns"].index("chosen")
     arm = next(a for a in record["arms"] if a["name"] == name)
-    return max(b[index] for b in arm["blocks"])
+    return max(b[index] for b in arm["blocks"][skip:])
 
 
-def retention_summary(records, names, limit, table):
+def retention_summary(pilot, records, names, limit, table):
     def line(*args):
         print(*args, file=table)
 
+    worst = peak(pilot, "published")
+    second = scores([pilot], "published", end=2 * settings["block"])[0]
+    line(f"Pilot seed {pilot['seed']}: worst published block {worst:.5e}. "
+         f"Add late arm: {worst >= limit}.")
+    line(f"Pilot published error in block two: {second:.5e}.")
     line("Confirmation seeds", len(records))
+    fixed = [a for r in records for a in r["arms"] if a["name"] == "fixed"]
+    starts_at_reset = sum(
+        any(a["snapshots"][0]["answered"] == p["pairs"][0]
+            for p in a["retention_probes"][0]["probes"])
+        for a in fixed
+    )
+    line(f"First frozen prediction equals the reset pair on {starts_at_reset}/{len(records)} seeds.")
     line("Chosen-action MSE by block end (median, min, max across seeds)")
     line("arm             end      median         min         max")
     ends = (settings["block"], 800_000, point, settings["steps"])
@@ -130,14 +142,22 @@ def retention_summary(records, names, limit, table):
         for end in ends:
             xs = scores(records, name, end)
             line(f"{name:9} {end:9}", *(f"{x:.5e}" for x in (median(xs), min(xs), max(xs))))
-        peaks = [peak(record, name) for record in records]
+        peaks = [peak(record, name, skip=1) for record in records]
         line(f"{name}: {sum(p < limit for p in peaks)}/{len(peaks)} seeds below {limit:g} "
-             f"in every block. Worst block {max(peaks):.5e}.")
+             f"in every block after the first. Worst such block {max(peaks):.5e}.")
+
+    line("\nMedian paired ratio to frozen at the final block")
+    frozen_scores = scores(records, "fixed", end=settings["steps"])
+    for name in names:
+        if name != "fixed":
+            paired = zip(scores(records, name, end=settings["steps"]), frozen_scores)
+            line(f"{name:9} {median(x / y for x, y in paired):.5g}")
 
     line("\nFrozen probes from a neutral pair, reset bit 0, then successive floats.")
     line("Per-seed maximum absolute change among all weights, summarized across seeds.")
-    line("Other columns are medians across seeds.")
-    line("arm             end   weight change (median / max)    F term       R(3)       R(6)")
+    line("F term and R(3) are medians across seeds.")
+    line("arm             end   weight change (median / max)    F term         R(3)"
+         "        R(6) median / min / max")
     for name in names:
         runs = [a for r in records for a in r["arms"] if a["name"] == name]
         for end in (0, *ends):
@@ -153,7 +173,7 @@ def retention_summary(records, names, limit, table):
                 r6.append(probe["pairs"][6][1])
             line(f"{name:9} {end:9}",
                  *(f"{x:12.5g}" for x in (median(changes), max(changes), median(terms),
-                                          median(r3), median(r6))))
+                                          median(r3), median(r6), min(r6), max(r6))))
 
 
 def retention(commit, resume, pilot_only):
@@ -172,9 +192,7 @@ def retention(commit, resume, pilot_only):
         mode = "--retention-late"
     records = [run(seed, commit, resume, names, mode) for seed in plan["confirmation"]]
     with output(root / "retention.txt") as table:
-        print(f"Pilot seed {plan['pilot']}: worst published block {worst:.5e}. "
-              f"Add late arm: {late}.", file=table)
-        retention_summary(records, names, plan["limit"], table)
+        retention_summary(pilot, records, names, plan["limit"], table)
 
 
 def main():
