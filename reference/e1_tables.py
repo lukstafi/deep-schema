@@ -5,6 +5,7 @@ only in-memory seed dictionaries and CSV rows. The table runners, saved
 scores and learner binaries stay outside these checks.
 """
 
+from contextlib import redirect_stdout
 import io
 import os
 from pathlib import Path
@@ -113,20 +114,20 @@ class ChainChecks(unittest.TestCase):
                         candidates=[dict(path="lr", share=candidate)])
 
         self.check.manifest("flip", arm(0.25, -1e20), arm(0.25 + 1e-15, -2e20))
-        self.assertFalse(self.check.errors)
+        self.assertFalse(self.check.score_errors)
         self.assertEqual(len(self.check.changes["ordinary scores"]), 1)
         self.assertEqual(self.check.changes["unstable candidates"][0][0], 1e20)
         self.check.manifest("flip", arm(0.25, 0.1), arm(0.25 + 1e-10, -2e20))
-        self.assertEqual(len(self.check.errors), 2, "MISMATCH accepted changed scores")
+        self.assertEqual(len(self.check.score_errors), 2, "MISMATCH accepted changed scores")
 
     def test_failed_blocks(self):
         old = "seed,source,metric,1,2\n12,given,mean,1e170,\n"
         new = "seed,source,metric,1,2\n12,given,mean,2e170,\n"
         self.check.rows("long-blocks.csv", old, new, {("12", "given")})
-        self.assertFalse(self.check.errors)
+        self.assertFalse(self.check.score_errors)
         self.assertEqual(self.check.changes["failed runs"][0][0], 1e170)
         self.check.rows("long-blocks.csv", old, new, {("12", "other")})
-        self.assertTrue(self.check.errors, "MISMATCH exempted a healthy arm")
+        self.assertTrue(self.check.score_errors, "MISMATCH exempted a healthy arm")
 
     def test_exact_fields(self):
         for name, column, old, new in (("verdicts", "local", "", "1"),
@@ -142,16 +143,41 @@ class ChainChecks(unittest.TestCase):
     def test_row_count(self):
         rows = "seed,local\n1,1000\n"
         for other in ("seed,local\n", rows + "1,1000\n"):
-            with self.assertRaisesRegex(ValueError, "extra or missing row",
-                                        msg="MISMATCH accepted different row counts"):
-                self.check.rows("flip-verdicts.csv", rows, other, set())
+            self.check.errors.clear()
+            self.check.rows("flip-verdicts.csv", rows, other, set())
+            self.assertTrue(self.check.errors, "MISMATCH accepted different row counts")
+
+    def test_changed_run_report(self):
+        for i in range(9):
+            self.check.score(f"score {i}", 0, 1e-9)
+        rows = "seed,source,at,path,share\n"
+        self.check.rows("flip-events.csv", rows + "1,growth,1000,r,0.5\n", rows, set())
+        self.check.manifest("flip", {"T": 1000}, {"T": 2000})
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(self.check.report(), 1)
+        report = output.getvalue()
+        for detail in ("Exact mismatches: 2", "extra or missing row", "flip.T: 1000 -> 2000",
+                       "Score mismatches: 9", "score 0", "ordinary scores: 9",
+                       "unstable candidates: 0", "failed runs: 0"):
+            self.assertIn(detail, report, f"MISMATCH incomplete report, missing {detail}")
+
+    def test_relative_change(self):
+        self.check.score("large", -1e20, -2e20, candidate=True)
+        self.check.score("moderate", -2, -50, candidate=True)
+        self.check.score("block", 4, 6, failed=True)
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(self.check.report(), 0)
+        report = output.getvalue()
+        for detail in ("largest |change| 1e+20 at large", "relative change 24 at moderate",
+                       "relative change 0.5 at block"):
+            self.assertIn(detail, report, f"MISMATCH missing diagnostic {detail}")
 
     def test_same_host(self):
         self.check.same_host = True
         self.check.score("ordinary", 0, 1e-15)
         self.check.score("candidate", -100, -101, candidate=True)
         self.check.score("failed", 1e170, 2e170, failed=True)
-        self.assertEqual(len(self.check.errors), 3, "MISMATCH accepted same-host drift")
+        self.assertEqual(len(self.check.score_errors), 3, "MISMATCH accepted same-host drift")
 
     def test_commands(self):
         def run(prefix, seed):

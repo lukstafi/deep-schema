@@ -465,6 +465,10 @@ arguments must agree. For the four derived summaries the command checks
 line counts and reports changes in print. It judges results from the
 JSON and CSV records, including which chains beat 0.0012.
 
+The report counts exact mismatches first and score mismatches separately.
+It shows up to eight examples of each. A change in row count fails the
+comparison and still leaves the other files in the report.
+
 On another computer the command shows the pilot Python versions and
 reports the largest absolute change in each of three groups. A score
 can occur in both a manifest and a CSV file. Each copy counts.
@@ -476,7 +480,10 @@ can occur in both a manifest and a CSV file. Each copy counts.
   −1 in both runs. Its unexplained error then exceeds twice the head
   error. Dividing by a nearly zero head error can magnify small changes.
 * Scores from an arm that already failed on that seed are listed apart.
-  The last two groups have no numerical limit across computers.
+  The last two groups have no numerical limit across computers. Each
+  also shows the largest relative change. For each score, divide the
+  absolute change by the magnitude of the archived value. A change
+  from zero gives an infinite ratio.
 
 To discard just the rerun after inspection, use
 `git restore -- runs/e1-chain` if you have no other edits there.

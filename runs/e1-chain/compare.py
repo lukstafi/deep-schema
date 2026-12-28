@@ -41,6 +41,7 @@ class Comparison:
         self.changes = {k: [] for k in ("ordinary scores", "unstable candidates", "failed runs")}
         self.events = 0
         self.errors = []
+        self.score_errors = []
 
     def score(self, where, old, new, *, failed=False, candidate=False):
         if not (math.isfinite(old) and math.isfinite(new)):
@@ -57,7 +58,7 @@ class Comparison:
         delta = abs(old - new)
         self.changes[group].append((delta, where, old, new))
         if self.same_host or (group == "ordinary scores" and delta > LIMIT):
-            self.errors.append(f"{where}: {old} -> {new}")
+            self.score_errors.append(f"{where}: {old} -> {new}")
 
     def manifest(self, where, old, new, *, field="", failed=False):
         if isinstance(old, dict) and isinstance(new, dict):
@@ -108,7 +109,8 @@ class Comparison:
         for line, (a, b) in enumerate(zip_longest(left, right), 2):
             where = f"{name}:{line}"
             if a is None or b is None:
-                raise ValueError(f"{where}: extra or missing row")
+                self.errors.append(f"{where}: extra or missing row")
+                break
             if len(a) != len(fields) or len(b) != len(fields):
                 raise ValueError(f"{where}: wrong column count")
             failed = kind in ("seeds.csv", "blocks.csv") and tuple(a[:2]) in failures
@@ -133,16 +135,23 @@ class Comparison:
             self.errors.append(f"{name}: contents changed")
 
     def report(self):
+        for label, errors in (("Exact mismatches", self.errors),
+                              ("Score mismatches", self.score_errors)):
+            print(f"{label}: {len(errors)}")
+            for error in errors[:8]:
+                print("MISMATCH", error)
         for group, changes in self.changes.items():
             detail = ""
             if changes:
                 delta, where, old, new = max(changes)
                 detail = f", largest |change| {delta:.6g} at {where} ({old} -> {new})"
             print(f"{group}: {len(changes)} differences{detail}")
-        if self.errors:
-            for error in self.errors[:8]:
-                print("MISMATCH", error)
-            print(f"{len(self.errors)} mismatches")
+            if changes and group != "ordinary scores":
+                ratio, where, old, new = max(
+                    (delta / abs(old) if old else math.inf, where, old, new)
+                    for delta, where, old, new in changes)
+                print(f"  largest relative change {ratio:.6g} at {where} ({old} -> {new})")
+        if self.errors or self.score_errors:
             return 1
         print(f"Matched {self.events} creation events, verdicts and failure steps.")
         return 0
@@ -163,7 +172,9 @@ def compare(host):
     expected = {n for n in expected if Path(n).suffix in (".json", ".csv", ".txt")}
     if names != expected:
         raise ValueError(f"missing {sorted(expected - names)}, extra {sorted(names - expected)}")
-    for name in sorted(names):
+    # Show the seed and arm from the manifest before any CSV rows shifted
+    # by a missing creation can fill the sample of exact mismatches.
+    for name in sorted(names, key=lambda n: (not n.endswith(".json"), n)):
         before, after = committed(name), (ROOT / name).read_text()
         if name.endswith(".json") and name != "settings.json":
             a, b = json.loads(before), json.loads(after)
