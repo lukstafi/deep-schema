@@ -153,6 +153,26 @@ class ChainChecks(unittest.TestCase):
         self.check.score("failed", 1e170, 2e170, failed=True)
         self.assertEqual(len(self.check.errors), 3, "MISMATCH accepted same-host drift")
 
+    def test_commands(self):
+        def run(prefix, seed):
+            return dict(runs=[dict(world="flip", seed=1,
+                                   command=f"'{prefix}/default/bin/e1_chain.exe' --seed {seed}")])
+        old = run("_build", 1)
+        self.check.manifest("flip", old, run("my build", 1))
+        self.assertFalse(self.check.errors)
+        self.check.manifest("flip", old, run("my build", 2))
+        self.assertTrue(self.check.errors, "MISMATCH ignored seed argument")
+
+    def test_rounded_summary(self):
+        self.check.text("flip.txt", "6.8e-31", "6.9e-31")
+        self.assertFalse(self.check.errors)
+        self.check.text("flip.txt", "6.8e-31", "")
+        self.check.text("pilot.txt", "0.2", "0.3")
+        self.assertEqual(len(self.check.errors), 2, "MISMATCH missing summary or pilot")
+        header = "seed,source,item0\n1,given/4/0/decay,"
+        self.check.rows("long-seeds.csv", header + "0.00119999999999", header + "0.0012", set())
+        self.assertEqual(len(self.check.errors), 3, "MISMATCH lost threshold crossing")
+
 
 if __name__ == "__main__":
     os.chdir(ROOT)

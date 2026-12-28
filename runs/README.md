@@ -455,9 +455,15 @@ After interruption start again. The records have no machine field, so
 the command cannot identify a rerun copied from elsewhere.
 
 Missing or extra records, changed streams, creation decisions, verdicts,
-arrival and failure steps all fail. The command also checks the settings
-and printed tables. It ignores resource usage and checks each manifest
-against its own commit. On minix-amd-linux all scores must match exactly.
+arrival and failure steps all fail. The command checks settings and the
+standalone pilot output exactly. It ignores resource usage and checks
+each manifest against its own commit. On minix-amd-linux all scores and
+printed tables must match exactly.
+
+Across hosts the build directory may differ. The executable target and
+arguments must agree. For the four derived summaries the command checks
+line counts and reports changes in print. It judges results from the
+JSON and CSV records, including which chains beat 0.0012.
 
 On another computer the command shows the pilot Python versions and
 reports the largest absolute change in each of three groups. A score

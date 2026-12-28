@@ -1,7 +1,9 @@
 """Compare a complete local E1 chain rerun with the minix archive in HEAD.
 
 Read only table.py's JSON and CSV records, settings and plain text outputs
-in runs/e1-chain. Compare the latter as opaque files. Trust the exclusive
+in runs/e1-chain. Never parse the printed tables. Across hosts, only check
+row counts for the four summaries derived from structured data. Treat the
+standalone pilot text as an exact record. Trust the exclusive
 checkout and a successful local regenerate.sh with unchanged HEAD. This is
 not a check of provenance for copied files or interrupted runs. Read only.
 """
@@ -13,6 +15,7 @@ import json
 import math
 from pathlib import Path
 import platform
+import shlex
 import subprocess
 import sys
 
@@ -24,6 +27,12 @@ LIMIT = 1e-12
 RESOURCES = {"processor_seconds", "steps_per_second", "peak_heap_bytes", "process_peak_rss"}
 SCORES = {"host", "mean", "wrong", "loss", "outside", "d_l", "d_r", "d_u", "d_f",
           "item0", "item1", "item2", "item3", "last_item"}
+SUMMARIES = {"flip.txt", "float-reset.txt", "long.txt", "pilot-summary.txt"}
+
+
+def command(text):
+    executable, *args = shlex.split(text)
+    return Path(executable).parts[-3:], args
 
 
 class Comparison:
@@ -66,6 +75,9 @@ class Comparison:
                     continue
                 a, b = old[key], new[key]
                 label = f"{where}.{key}"
+                if field == "runs" and key == "command" and not self.same_host:
+                    if isinstance(b, str) and command(a) == command(b):
+                        continue
                 numeric = (field in ("means", "whole", "half") or
                            (field in ("events", "candidates") and key == "share") or
                            (field == "designated_tests" and key in ("last_share", "previous_last_share")))
@@ -105,8 +117,20 @@ class Comparison:
                     continue
                 if key in scores and x and y:
                     self.score(f"{where} {key}", float(x), float(y), failed=failed)
+                    if (name == "long-seeds.csv" and "/4/" in a[1] and key == "item0"
+                            and (float(x) < .0012) != (float(y) < .0012)):
+                        self.errors.append(f"{where}: crossed the 0.0012 threshold")
                 else:
                     self.errors.append(f"{where} {key}: {x} -> {y}")
+
+    def text(self, name, before, after):
+        if before == after:
+            return
+        if (not self.same_host and name in SUMMARIES
+                and len(before.splitlines()) == len(after.splitlines())):
+            print(f"{name} differs in print. Using the structured scores.")
+        else:
+            self.errors.append(f"{name}: contents changed")
 
     def report(self):
         for group, changes in self.changes.items():
@@ -155,8 +179,8 @@ def compare(host):
                 seeds = csv.DictReader(io.StringIO(committed(f"{mode}-seeds.csv")))
                 failures = {(r["seed"], r["source"]) for r in seeds if r["failed"]}
             check.rows(name, before, after, failures)
-        elif before != after:
-            check.errors.append(f"{name}: contents changed")
+        else:
+            check.text(name, before, after)
     return check.report()
 
 
