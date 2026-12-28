@@ -1,0 +1,23 @@
+{
+  "commit": "2fafaf0b9bfb9c4c642c36bba42f180f46603eb6",
+  "command": ["_build/default/bin/e2_recovery.exe","squares","0","false","observed","0","0","16"],
+  "inputs": "f26576fcd3ecc11985d372c7b6fe796b4681850a92dce33a7e1b3d183f85363e",
+  "sha256": "0e09d254eaabe69d07292699132bd753e821ab445735668d0f8d38c8e5094e58",
+  "checksum": "ee500746a3efd54cdd70eb63c5c1f3fc9d905fc45d6dc3e1ec3edaacae84b261",
+  "result": {
+    "stream_digest": "369d4ebe8b5e5fc3442ab9cb5c603244",
+    "processor_seconds": 0.076182,
+    "steps_per_second": 622049.8280433698,
+    "peak_heap_bytes": 1966112,
+    "failed": 47389,
+    "head_updates": 47389,
+    "source_updates": 8860,
+    "head_weights": 224,
+    "source_weights": 108,
+    "source_auxiliary": 114,
+    "grouping_counters": 0,
+    "blocks": [],
+    "grid": [[1000,6.169849482889331e+43],[2000,6.169849482889331e+43],[4000,6.169849482889331e+43],[8000,1.0290768063876958e+44],[16000,1.5512626528760782e+44],[32000,1.3712801489683235e+137]],
+    "items": [{"host":0,"kind":"convention","selected":[0,1,2,3,4,5,6,7],"true":[0,1,2,3,4,5,6,7],"item":null,"offset":-0.0030715876831206223,"slope":0.9932332522285596,"labels":1105,"projected":0,"outside":6845,"line":[-0.0030715876831206223,0.9932332522285596],"largest":6.663482947107962,"variance":0.1541864268074047},{"host":8,"kind":"convention","selected":[8,9,10,11,12,13,14,15],"true":[8,9,10,11,12,13,14,15],"item":null,"offset":-0.009118470690383271,"slope":1.0071552543728486,"labels":1118,"projected":0,"outside":4318,"line":[-0.009118470690383271,1.0071552543728486],"largest":4.141447987820187,"variance":0.1407306960349675},{"host":16,"kind":"sticking","selected":[16,17],"true":[16,17],"item":null,"offset":1.1820829870067477,"slope":2.42406337356082e-36,"labels":1376,"projected":0,"outside":16366,"line":[1.1820829870067477,2.42406337356082e-36],"largest":3.029624691245916e+173,"variance":6.537371487586572e+69},{"host":18,"kind":"sticking","selected":[18,19],"true":[18,19],"item":null,"offset":0.05144273535365107,"slope":0.9484064762561026,"labels":1400,"projected":0,"outside":827,"line":[0.05144273535365107,0.9484064762561026],"largest":3.4964553100499556,"variance":0.04733034493650974},{"host":20,"kind":"sticking","selected":[20,21],"true":[20,21],"item":null,"offset":0.06361273869192584,"slope":0.9363436243864388,"labels":1374,"projected":0,"outside":1116,"line":[0.06361273869192584,0.9363436243864388],"largest":1.9078270556222787,"variance":0.04722989660611133},{"host":22,"kind":"sticking","selected":[22,23],"true":[22,23],"item":null,"offset":0.04837964102723524,"slope":0.9604696105412549,"labels":1387,"projected":0,"outside":668,"line":[0.04837964102723524,0.9604696105412549],"largest":1.173130643102685,"variance":0.046448771877105006}]
+  }
+}
