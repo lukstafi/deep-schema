@@ -1,13 +1,13 @@
 {
-  "commit": "658235b49b9e379e948323a7d31a45c3defb46e2",
+  "commit": "3d4057aa94e45b5c5a928f951f897d6bdd14c906",
   "command": ["_build/default/bin/e2.exe","--supplied","64","20033","4194304","idle","0.2"],
-  "inputs": "76c5527de9dc1b1304a7208f5e2ee4a83315f610bb91a89d7388f2e407dc3dac",
+  "inputs": "c08c5b433df15d5acf73ac41a0c8c5ef2b47f89d124c0b394f7bff0f4c80372b",
   "sha256": "77ea09a30b269eb98696ea718152cf789110cb0e039bd0937faf5c6ba005c64f",
   "checksum": "7b42b322f38976f0159d442e68447849708e50b2ecb02e98c63d8c78c21fee0b",
   "result": {
     "stream_digest": "c2addcddf84c50b5c2a5360470045403",
-    "processor_seconds": 4.924093,
-    "steps_per_second": 851792.198075869,
+    "processor_seconds": 4.9035519999999995,
+    "steps_per_second": 855360.3591845259,
     "peak_heap_bytes": 10465344,
     "failed": null,
     "head_updates": 4194304,
