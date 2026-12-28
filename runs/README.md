@@ -19,6 +19,7 @@ continuous integration.
 | [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
 | [e2-supplied](e2-supplied/) | [Supplied item diagnosis](../docs/experiments.md#why-do-supplied-items-miss), development only | `nice -n 15 sh runs/e2-supplied/regenerate.sh --resume` |
+| [e2-recovery](e2-recovery/table.csv) | [Learning recovery](../docs/experiments.md#can-an-item-learn-the-recovery) at 64 drawers | `nice -n 15 sh runs/e2-recovery/regenerate.sh --phase report --resume` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -165,7 +166,10 @@ Rebuild just the tables with `python3 -B runs/e2-supplied/tables.py`.
   the item's host by previous pair. Used labels exclude those
   skipped or assigned to fixed maps. Per-map counts divide by
   learned maps only. Variance measures the previous item value
-  within each map, weighted by used labels. Blanks mean undefined.
+  within each map, weighted by used labels. In particular,
+  `sticking_idle_variance` covers all used recovery labels from
+  the start through the prefix. Gap errors cover only the last
+  10,000 steps of that prefix. Blanks mean undefined.
 * The source and head columns count learned prediction weights.
   Fixed weights count supplied coefficients. No unused slots are
   reserved. Each learned weight also has one auxiliary weight.
@@ -183,6 +187,44 @@ checks every command against the frozen settings and verifies the
 compiler version before running the first job. It compares result
 checksums without the host change, time or heap.
 Run the hand checks with `python3 -B runs/e2-supplied/test_study.py`.
+
+## Learning recovery
+
+Under `opam exec --` at the checkout root use the command above
+with `--phase choose` first. The pilot runs the first seed's fit
+and constant grids. Keep the checkout exclusive and records
+unedited. Commit [selection](e2-recovery/selection.json) before
+reporting. The code key covers all of lib and the compiler version.
+Resume regenerates streams from each seed's command and checks
+the digest and completed jobs. Use tables only after success.
+Run hand checks with `python3 -B runs/e2-recovery/test_study.py`.
+
+* The [grid](e2-recovery/settings.json) uses zero for no forgetting.
+  Otherwise at label n the previous information gets weight
+  1 − 1/(c + n/2). Start the inverse covariance at ten times the
+  identity. All lines start at one half with zero slope.
+  `project` limits the line used to advance the item. The
+  coefficients saved per host are the raw fit.
+* `key` gets the action grouping immediately and `delayed` gets it
+  after the same prefix as `learned`. Only the last learns it.
+  `support` counts prefix examples by action then bit. In these
+  records touch means selected. Hits, misses, extras and gap ages
+  use the true layout. Variance covers all used pooled inputs.
+  Source weights count line coefficients. Auxiliary counts include
+  two gradient weights per separate line and three covariance
+  entries per least-squares line. Grouping counters include the
+  shared history. Head weights count prediction coefficients.
+* [Seed rows](e2-recovery/seeds.csv) report paired differences from
+  immediate keyed least squares. Gap columns give sticking item
+  errors in the four intervals above. `gap_closed` compares sticking
+  head error with the constant predictor (0.0820) and that seed's
+  Idle. The arm labelled `constant` learns with a constant step
+  of 0.01. The summary
+  averages indicators and counts except that arrivals and failures
+  are totals. Existing Pair, Shared and Idle lack a doubling grid.
+  Blank arrival times on a measured grid mean no sustained pass.
+  A non-finite run records its first failed step from zero and
+  leaves the arm's means blank.
 
 ## Drawer decisions
 
