@@ -28,7 +28,7 @@ python3 reference/check_all.py --simulate
 | `float_reset.py` | E0 item 4, the float/reset row of item 7, and E1 settling distances | exact fractions, sums cut below 2^-300 |
 | `workshop.py` | E0 item 5, the constant and observation shares in item 7, and the counts in E2; with `--simulate`, the drawer verdicts | closed forms; a simulation at 16 drawers when asked |
 | `drawer_game.py` | E0 item 6 and the oracle values of E3 | exact enumeration |
-| `e1_tables.py` | E1 table pairing and completeness | hand fixtures for a truncated arm, different stream digests and a missing checkpoint arm |
+| `e1_tables.py` | E1 table pairing, completeness and chain replay | hand fixtures for a truncated arm, different stream digests, a missing checkpoint arm, mixed hosts and replay differences |
 | `e2_steps.py` | E2 item steps in full development and confirmation | compare each saved item command with the selected clock and initial step for its size and reject zero-step and constant-clock examples |
 | `e4.py` | The E4 score tables, stays and changes, item counts, and selected mistake counts in the prose | comparison with the saved manifest and blocks, including growth arms against `current-copy` |
 | `pilot_chain.py` | the pilot figure of 0.0018 in the research plan | one seeded run, not checked |
