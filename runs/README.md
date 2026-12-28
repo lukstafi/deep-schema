@@ -485,9 +485,11 @@ different major version of OCaml changes the stream.
 
 From a clean checkout, run the study to completion. Then compare its
 files with the records in `HEAD` on the same machine that ran it.
+Pass `--workers N` to set the worker count for both the learner runs
+and Python pilot. The default is two on macOS and five elsewhere.
 
 ```bash
-opam exec -- sh runs/e1-chain/regenerate.sh
+opam exec -- nice -n 15 sh runs/e1-chain/regenerate.sh --workers 1
 python3 runs/e1-chain/compare.py
 ```
 
