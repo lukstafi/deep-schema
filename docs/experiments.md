@@ -204,6 +204,48 @@ The OCaml tests check items 1 and 3 through 7 under `dune runtest`.
    against 0.00062125 for zeros. We chose the random start before
    the 30 runs and kept zeros for comparison. Fig. 3c gives no
    fitted weights. The difference from the plot remains unexplained.
+
+   **Does the update keep the hand-set solution?** Give every arm the
+   hand-set weights and keep the same warm-up and scoring. Use
+   1.5 million steps on each stream. Compare the published schedule
+   from its beginning with the frozen pair. The
+   [pilot](../runs/e0-td-net/69001.json) crossed 10⁻⁶ in a 10,000-step
+   block, so the [30 fresh streams](../runs/e0-td-net/retention.txt) also
+   include an arm with a constant step of 0.00078125, the published
+   rate at 1.4 million steps. Every arm sees the same stream for a
+   given seed.
+
+   | Step schedule | Median error at 800,000 | At 1,400,000 | At 1,500,000 |
+   |---|---:|---:|---:|
+   | Published | 0.000320 | 0.00000456 | 0.00000163 |
+   | Constant late step | 0.00000247 | 0.00000194 | 0.00000130 |
+   | Frozen | 0.000000134 | 0.000000136 | 0.000000136 |
+
+   The frozen arm's first block exceeded 10⁻⁶ on the 17 streams that
+   began with an unscored float. From the second block onward it
+   stayed below 10⁻⁶ on all streams. Both trained arms crossed that
+   limit after the first block on every stream. At 800,000 steps
+   the published arm's median error was about 2,400 times the
+   frozen arm's. The error largely recovered as the step shrank.
+   On the final block the median paired errors were still about
+   12 times the frozen error for the published schedule and 10 times
+   for the constant late step.
+
+   The strongest weight movement was much smaller by the end. For the
+   published schedule, the median across seeds of the largest change
+   among the 16 weights was 0.122 at 800,000 steps and 0.0159 at the
+   end. In a frozen probe after reset bit 0 and six floats, R at
+   800,000 steps ranged from 0.235 to 0.452 across seeds. It ended
+   between 0.307 and 0.325, around the exact 0.3125. At the end the
+   median contribution of F to the change in the reset logit
+   was −0.507 for the published schedule and −0.510 for the
+   constant late step, close to the fixed pair's −0.509.
+   The published update loses much of the supplied accuracy for a
+   time, then largely recovers it and still uses F to remember
+   earlier floats. The late step reduces the drift, but some loss
+   persists on this horizon. Starting near the solution therefore
+   makes a large difference to the final error compared with the
+   starts above.
 5. **The workshop.** With the [default settings](#e2--the-workshop) at
    16 drawers, the three kinds of drawer have reliability 0.50, 0.52
    and 0.50. The exact filter's squared error on the outcome is 0.035

@@ -366,7 +366,10 @@ residual however poor the item is.
 
 On float/reset the graded recursion needs a chain of four for the
 exact filter. [E0](docs/experiments.md#e0--numbers-to-reproduce-first)
-shows how two sigmoid predictions can come close. After the
+shows that two hand-set sigmoid predictions can come close. With
+zero or small random weights the learner's median error was 0.000634.
+Given the hand-set weights it lost accuracy during training and
+largely recovered it as the steps shrank. After the
 first item, history explains about 1% of the error on the longer
 question "float, then reset", so the reference threshold stops at
 one. Whether a longer chain is ever worth its items
