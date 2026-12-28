@@ -1135,7 +1135,8 @@ convention groups across layouts and seeds. Of 1,920 sticking
 drawers, parallel covers five and serial two. As the group grows
 from two to sixteen, parallel keeps 48 to 62 extra copies of
 convention items. The count follows the convention handles here.
-The short history might explain the missing sticking drawers.
+A [longer history](#does-the-creation-test-look-back-far-enough)
+recovers the missing sticking drawers with groups of four.
 These runs cannot say how the count would scale if the test
 found those drawers reliably.
 
@@ -1184,11 +1185,28 @@ Each kept 96 items for 24 causes per seed. None reached the target.
 
 The slow average adds 384 weights per candidate. The test starts
 with 164,224 weights instead of 115,072, with the same 128 warm-up
-matches and 512 per window. A miss with that average could reflect
-the cost of fitting more weights. Age alone costs no extra weights.
-The short age explains the coverage gap here, though stretching it
-also changes the scale of short waits. Finding both handles barely
-changed sticking error. This development comparison leaves the
+matches and 512 per window. Compare the 95 sticking handles still
+under test in both the frozen and slow-average runs. The share of
+error explained by history rose for every one. Final shares ranged
+from 0.036 to 0.091 against 0.029 to 0.086 frozen. Fitting more
+weights may have limited the gain. Even the best fell short of 0.1.
+
+Age alone costs no extra weights. The short age explains the
+coverage gap here, though stretching it also changes the scale of
+short waits. With age alone the test admitted sticking handles
+at shares of 0.101 to 0.151, from step 671,000 to 4,143,000.
+It found the last drawer at steps 3,009,000, 3,023,000 and
+3,380,000 in seed order. Coverage took most of the 4,194,304
+steps. Sticking error barely changed, but the last item on
+seed 20031 had only 51,304 steps left to learn.
+
+Overall D rose on every seed with either longer age history.
+The increase came mainly from conventions. Their mean D rose
+from 0.20125 to 0.20224 with age alone and 0.20242 with both
+changes. Later admissions may help explain it. Each new batch
+of items clears the evidence windows of all remaining candidates.
+On seed 20031 the last convention handle entered at step 2,615,000
+frozen and 3,871,000 with age alone. This comparison leaves the
 stage 1 verdict and its frozen settings in place.
 
 ### Q3 · A change of structure
