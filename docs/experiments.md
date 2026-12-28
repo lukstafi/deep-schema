@@ -1152,6 +1152,45 @@ for the items themselves. The table gives active and reserved
 weights, updates, fits, processor time, speed and peak heap for
 every arm and seed.
 
+#### Does the creation test look back far enough?
+
+At 64 drawers, **stretching the age alone found all 48 sticking
+drawers across three seeds**. The frozen test found none. Age measures
+the time since the last pull of the same handle.
+A sticking drawer takes 64 steps on average to become ready again.
+
+Use [paired development streams](../runs/e2-reach/table.csv) on
+seeds 20031 to 20033 with groups of four. Keep parallel Q2 unchanged
+apart from the history. In the longer history divide the elapsed
+steps by the drawer count N instead of 16, still stopping at one.
+Keep both old averages and add one for each handle and each
+handle–outcome pair that retains 1 − 1/N per step. Since this found
+more sticking drawers, try each change alone on the same streams.
+
+Counts sum over seeds. An extra copy is a live item beyond the first
+for the same cause. D is the mean squared error of the heads against
+the filter over the last 10,000 pulls, averaged over seeds.
+
+| History | Sticking found | Extra sticking copies | Convention D | Sticking D | Coin D | Overall D |
+|---|---:|---:|---:|---:|---:|---:|
+| Frozen | 0/48 | 0 | 0.20125 | 0.08234 | 0.00046 | 0.12133 |
+| Both changes | 48/48 | 48 | 0.20242 | 0.08219 | 0.00046 | 0.12187 |
+| Age alone | 48/48 | 48 | 0.20224 | 0.08222 | 0.00046 | 0.12179 |
+| Slow average alone | 1/48 | 0 | 0.20126 | 0.08234 | 0.00046 | 0.12133 |
+
+All four found all 24 convention groups with 168 extra copies and
+picked no coins. Neither longer age arm missed a sticking handle.
+Each kept 96 items for 24 causes per seed. None reached the target.
+
+The slow average adds 384 weights per candidate. The test starts
+with 164,224 weights instead of 115,072, with the same 128 warm-up
+matches and 512 per window. A miss with that average could reflect
+the cost of fitting more weights. Age alone costs no extra weights.
+The short age explains the coverage gap here, though stretching it
+also changes the scale of short waits. Finding both handles barely
+changed sticking error. This development comparison leaves the
+stage 1 verdict and its frozen settings in place.
+
 ### Q3 · A change of structure
 
 At the midpoint, reassign the convention drawers to new groups, redraw

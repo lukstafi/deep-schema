@@ -17,6 +17,7 @@ continuous integration.
 | [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
+| [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 | [e3-lag](e3-lag/table.txt) | [Rare right pulls](../docs/experiments.md#which-step-is-slow), four matched logs per seed | `nice -n 15 sh runs/e3-lag/regenerate.sh` |
@@ -87,6 +88,22 @@ macbook-pro. Scores use float64.
   fit at the start and end. Test fits count labelled matches, each
   updating both rows. Arm times include scoring and exclude generating
   the shared stream.
+
+### Longer histories
+
+Run under `opam exec --` as above. The float64 runs used one worker
+on macbook-pro. Add `--seed 20031` to run just the first pair.
+Resume on the same commit with `--resume` and no seed to finish
+all pairs and write the table. The two separate changes run only
+if the combined history finds more sticking drawers in total.
+
+Each seed keeps the generator command and SHA-256 in `stream.json`.
+The arms share those bytes in memory. Arm records follow the E2
+format above. In the table, parts are the indices of the groups or
+drawers with at least one live item. A duplicate is each further
+item on that part. D by kind averages the final block over parts
+of that kind. Overall D, doubling T, fits and test weights refer
+to the whole arm. A blank T means no arrival.
 
 ## Drawer decisions
 
