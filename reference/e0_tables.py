@@ -46,6 +46,7 @@ class OfflineChecks(unittest.TestCase):
         path = self.copy / RECORDS / "69002.json"
         text = path.read_text()
         for reason, change in (("missing or incomplete", text[:-100]),
+                               ("KeyError", text.replace("before_first_reset", "early")),
                                ("several commits", text.replace('"commit": "', '"commit": "0'))):
             with self.subTest(reason=reason):
                 path.write_text(change)

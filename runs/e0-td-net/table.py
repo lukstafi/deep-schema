@@ -13,6 +13,7 @@ The retention pilot alone decides which arms the fresh confirmation runs.
 """
 
 import argparse
+import io
 import json
 import math
 from pathlib import Path
@@ -83,6 +84,14 @@ def one_commit(records):
         raise SystemExit(f"MISMATCH records from several commits {sorted(commits)}")
 
 
+def write_table(name, summarize):
+    """Finish the summary before opening the table, so a bad record leaves the old one."""
+    text = io.StringIO()
+    summarize(text)
+    with output(root / name) as stream:
+        stream.write(text.getvalue())
+
+
 def scores(records, name, end=point, column="chosen"):
     return [a["blocks"][end // r["block"] - 1][r["block_columns"].index(column)]
             for r in records for a in r["arms"] if a["name"] == name]
@@ -111,7 +120,7 @@ def summary(records, table):
     for name in arms:
         runs = [a for r in records for a in r["arms"] if a["name"] == name]
         line(name, "   k   oracle R       F          R")
-        for k, rows in enumerate(zip(*(a["history"] for a in runs))):
+        for k, rows in enumerate(zip(*(a["history"] for a in runs), strict=True)):
             line(f"{k:10}   {rows[0]['p']:.6f}",
                  *(f"{mean(row['mean'][i] for row in rows):.8f}" for i in (0, 1)))
         line("Frozen probe. Change in next R logit (k=2 minus k=1) from F and R")
@@ -214,8 +223,8 @@ def retention(commit, resume, pilot_only):
         mode = "--retention-late"
     records = [run(seed, commit, resume, names, mode) for seed in plan["confirmation"]]
     one_commit([pilot, *records])
-    with output(root / "retention.txt") as table:
-        retention_summary(pilot, records, names, plan["limit"], table)
+    write_table("retention.txt", lambda table: retention_summary(
+        pilot, records, names, plan["limit"], table))
 
 
 def main():
@@ -245,8 +254,7 @@ def main():
         raise SystemExit("MISMATCH development selection")
     records = [run(s, commit, args.resume) for s in settings["confirmation"]]
     one_commit([*dev, *records])
-    with output(root / "table.txt") as table:
-        summary(records, table)
+    write_table("table.txt", lambda table: summary(records, table))
 
 
 if __name__ == "__main__":
