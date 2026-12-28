@@ -156,16 +156,19 @@ The OCaml tests check items 1 and 3 through 7 under `dune runtest`.
 
    The selected learner started at a median of 0.0130 in the first
    block and ended at 0.000633 at 1.5 million steps. At the comparison
-   point its mean error on reset was 0.00125. Even on float alone it
-   was 0.0000245. All three rows saw the same streams. Only the first
-   two learned.
+   point its mean error on reset was 0.00125. That is close to the
+   0.0012 of one linear item and below the 0.0021 of reading only
+   the previous action. On float alone its error was 0.0000245.
+   All three rows saw the same streams. Only the first two learned.
 
    **What survived in the pair?** After one and two floats the
    selected learner gave different answers where both reset answers
    should be ½. Its mean R fell from 0.505 to 0.431, then to 0.419
-   after a third float, where it should be 0.375. F rose from 0.00170
-   to 0.00519 between the first two floats. The pair distinguished
-   these histories but made too little use of the difference in F.
+   after a third float. By the sixth float R had barely moved, to
+   0.417, while the exact answer fell from 0.375 to 0.3125. F rose
+   from 0.00170 to 0.00519 between the first two floats. The pair
+   distinguished these histories but made too little use of the
+   difference in F.
 
    To see why, freeze each network at the comparison point. From
    the same pair try either reset observation, then successive floats.
@@ -197,10 +200,10 @@ The OCaml tests check items 1 and 3 through 7 under `dune runtest`.
    We use the filter above, start in its stationary distribution
    and take one unscored step with both incoming predictions at ½.
    On three development seeds, independent uniform weights from
-   −0.1 to 0.1 gave slightly lower mean error at the comparison
-   point than zeros. We chose them before the 30 runs and kept
-   zeros for comparison. Fig. 3c gives no fitted weights. The
-   difference from the plot remains unexplained.
+   −0.1 to 0.1 gave mean error 0.00062085 at the comparison point,
+   against 0.00062125 for zeros. We chose the random start before
+   the 30 runs and kept zeros for comparison. Fig. 3c gives no
+   fitted weights. The difference from the plot remains unexplained.
 5. **The workshop.** With the [default settings](#e2--the-workshop) at
    16 drawers, the three kinds of drawer have reliability 0.50, 0.52
    and 0.50. The exact filter's squared error on the outcome is 0.035
