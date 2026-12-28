@@ -108,6 +108,48 @@ macbook-pro. Scores use float64.
   updating both rows. Arm times include scoring and exclude generating
   the shared stream.
 
+## Supplied workshop items
+
+Run the table command above under `opam exec --` at the checkout
+root. Use `--phase pilot` for seed 20031 alone and `--phase choose`
+to stop after step selection. The default runs selection and the
+five fresh seeds, two jobs at a time. Keep the checkout exclusive
+and the records unedited. With `--resume` the runner regenerates
+the stream and reuses complete records with matching inputs and
+checksums. Its code key includes all of lib, so even unrelated
+changes there can cause a rerun. Read tables only after success.
+
+The [selection at 16](e2-supplied/selection-16.json) and
+[at 64](e2-supplied/selection-64.json) give sampled mean D by
+step. A missing score means a non-finite run before that budget
+ended. The run records give the first failed step from zero.
+Each folder gives the generator command and digest. Use the
+requested prefix including the initial pair for each arm.
+[Per-seed results](e2-supplied/seeds.csv) and
+[means](e2-supplied/table.csv) come from those prefix blocks.
+Rebuild just the tables with `python3 -B runs/e2-supplied/tables.py`.
+
+* A pair is an action and outcome. Offered labels count pulls of
+  the item's host by previous pair. Used labels exclude those
+  skipped or assigned to fixed maps. Per-map counts divide by
+  learned maps only. Variance measures the previous item value
+  within each map, weighted by used labels. Blanks mean undefined.
+* The source and head columns count learned prediction weights.
+  Fixed weights count supplied coefficients. No unused slots are
+  reserved. Each learned weight also has one auxiliary weight.
+  Update counts in the JSON cover the full run. For a prefix use
+  its step count for the heads and sum its used labels for items.
+* Sticking gaps count steps since either handle was pulled.
+  First, quarter, one and later cover step 1, steps 2 through N/4,
+  the rest through N and longer gaps. JSON also counts draws
+  before the first pull. Each gap gives a count and mean item error.
+
+Use `--phase replay` to check the recorded commands for seed 20101
+on the saved streams, all arms at 16 and item arms at 64. Use
+`--phase items` for just the item arms at both sizes. These checks
+compare result checksums without the host change, time or heap.
+Run the hand checks with `python3 -B runs/e2-supplied/test_study.py`.
+
 ## Drawer decisions
 
 Run under `opam exec --` with Python 3.10 or newer. The
