@@ -1,0 +1,39 @@
+Pilot seed 69001: worst published block 7.14095e-04. Add late arm: True.
+Confirmation seeds 30
+Chosen-action MSE by block end (median, min, max across seeds)
+arm             end      median         min         max
+published     10000 3.30845e-04 2.40594e-04 8.38282e-04
+published    800000 3.19955e-04 1.96469e-04 6.62663e-04
+published   1400000 4.56459e-06 8.03327e-07 2.89915e-05
+published   1500000 1.62864e-06 4.50474e-07 1.03707e-05
+published: 0/30 seeds below 1e-06 in every block. Worst block 8.38282e-04.
+fixed         10000 2.16726e-05 1.25762e-07 5.08006e-04
+fixed        800000 1.34072e-07 1.23025e-07 1.44592e-07
+fixed       1400000 1.35742e-07 1.23418e-07 1.44636e-07
+fixed       1500000 1.36090e-07 1.24022e-07 1.51956e-07
+fixed: 13/30 seeds below 1e-06 in every block. Worst block 5.08006e-04.
+late          10000 2.18138e-05 1.57096e-07 5.08416e-04
+late         800000 2.47295e-06 2.48613e-07 1.51678e-05
+late        1400000 1.93544e-06 2.87859e-07 1.39218e-05
+late        1500000 1.30173e-06 2.62162e-07 1.04671e-05
+late: 0/30 seeds below 1e-06 in every block. Worst block 5.08416e-04.
+
+Frozen probes from a neutral pair, reset bit 0, then successive floats.
+Per-seed maximum absolute change among all weights, summarized across seeds.
+Other columns are medians across seeds.
+arm             end   weight change (median / max)    F term       R(3)       R(6)
+published         0            0            0     -0.50897      0.37559       0.3129
+published     10000      0.10551      0.33393     -0.50043      0.37936      0.31591
+published    800000      0.12164      0.24269     -0.52139      0.36529      0.30938
+published   1400000     0.018382     0.048376     -0.50667      0.37566      0.31478
+published   1500000     0.015943     0.037061     -0.50689        0.376      0.31351
+fixed             0            0            0     -0.50897      0.37559       0.3129
+fixed         10000            0            0     -0.50897      0.37559       0.3129
+fixed        800000            0            0     -0.50897      0.37559       0.3129
+fixed       1400000            0            0     -0.50897      0.37559       0.3129
+fixed       1500000            0            0     -0.50897      0.37559       0.3129
+late              0            0            0     -0.50897      0.37559       0.3129
+late          10000    0.0033183     0.008641     -0.50845      0.37592      0.31327
+late         800000     0.011903     0.024899     -0.51265      0.37401      0.31141
+late        1400000     0.010806     0.019066     -0.51005      0.37432      0.31229
+late        1500000     0.011011     0.022412     -0.50955      0.37502      0.31157
