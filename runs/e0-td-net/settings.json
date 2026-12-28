@@ -12,7 +12,7 @@
   "block": 10000,
   "compare_at": 1400000,
   "selection": "Lower development mean chosen-action oracle MSE in the block ending at compare_at. Zero wins ties. Retain the other learner for sensitivity.",
-  "selected": null,
+  "selected": "random",
   "comparison": "Visual log-axis reading near 1e-6 at tick 14. Compare confirmation median to 1e-6 times sqrt(10) or better. Separately count strict errors below 1e-6.",
   "precision": "OCaml float64 CPU",
   "rejected": []
