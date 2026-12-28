@@ -96,6 +96,11 @@ on macbook-pro. Add `--seed 20031` to run just the first pair.
 Resume on the same commit with `--resume` and no seed to finish
 all pairs and write the table. The two separate changes run only
 if the combined history finds more sticking drawers in total.
+Only the arms listed in a successful full run's table belong to
+that comparison. Ignore any older arm files outside that list.
+An interrupted job can resume. A recorded numerical failure stops
+the comparison and stays in the cache. To repeat it from scratch
+omit `--resume`.
 
 Each seed keeps the generator command and SHA-256 in `stream.json`.
 The arms share those bytes in memory. Arm records follow the E2
