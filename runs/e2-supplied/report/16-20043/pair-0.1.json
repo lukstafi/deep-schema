@@ -1,0 +1,20 @@
+{
+  "commit": "658235b49b9e379e948323a7d31a45c3defb46e2",
+  "command": ["_build/default/bin/e2.exe","--supplied","16","20043","4194304","pair","0.1"],
+  "inputs": "d98c2e1af21ca792fb86ef9e79bc62308478f191a8a3daffab5874695c344e76",
+  "sha256": "70abfde7e99819beca0c0c6b56a9f090d35916d2cef1060f319b0c5c9615ce94",
+  "checksum": "1e00402e054d2192619e141a3743e63d996fc9ea247e5e1f91c02e8d04a16532",
+  "result": {
+    "stream_digest": "30903c24ad883271f86e4e041d785b02",
+    "processor_seconds": 1.5155340000000002,
+    "steps_per_second": 2767542.0016970914,
+    "peak_heap_bytes": 8585248,
+    "failed": null,
+    "head_updates": 4194304,
+    "source_updates": 785654,
+    "head_weights": 224,
+    "source_weights": 768,
+    "fixed_weights": 0,
+    "blocks": [{"steps":1048576,"selection":0.02296123684123339,"samples":5243,"D":0.02022691147065208,"convention":{"head":0.007690283854844454,"item":0.0073784004481898605,"touch":{"pairs":32,"maps":32,"learned":32,"offered":16103,"used":16103,"variance":0.05475601272300965},"idle":{"pairs":96,"maps":96,"learned":96,"offered":48905,"used":48905,"variance":0.1434656011686685}},"sticking":{"head":0.0649743923263733,"item":0.06532799350716846,"touch":{"pairs":16,"maps":16,"learned":16,"offered":8106,"used":8106,"variance":0.026146268837390633},"idle":{"pairs":240,"maps":240,"learned":240,"offered":123025,"used":123025,"variance":0.027640675366906654}},"coin":0.0005526858465466222,"gaps":[[0,null],[2476,0.0027958899317293553],[6485,0.10636054001905197],[16460,0.0383178972702082],[14579,0.08819098880064642]]},{"steps":4194304,"selection":0.01344179265392297,"samples":20972,"D":0.009575527967890294,"convention":{"head":0.0030166099184260418,"item":0.0029428137367154094,"touch":{"pairs":32,"maps":32,"learned":32,"offered":65281,"used":65281,"variance":0.042032227643220156},"idle":{"pairs":96,"maps":96,"learned":96,"offered":196238,"used":196238,"variance":0.19502031410296375}},"sticking":{"head":0.032120581190402044,"item":0.030595533709260825,"touch":{"pairs":16,"maps":16,"learned":16,"offered":32790,"used":32790,"variance":0.028835146781771136},"idle":{"pairs":240,"maps":240,"learned":240,"offered":491345,"used":491345,"variance":0.03204955549244503}},"coin":0.00014831084430650367,"gaps":[[0,null],[2523,0.0011548710962320094],[6646,0.016412018498891543],[16608,0.02632184761512363],[14223,0.04743584957175258]]}]
+  }
+}
