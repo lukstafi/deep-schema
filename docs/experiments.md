@@ -1653,14 +1653,25 @@ frozen mistakes, by 50.
 Every stress run raised frozen log loss. There is no clear size at
 which harm begins. Keep the reference threshold on this evidence.
 
-Holding all 100 inputs at their means **saved 1,042 mistakes**
-on test. The training means worked better for these heads than
-the live inputs. Holding an input removes its variation and can
-also shift its average on test. We cannot separate those effects.
-Adding inputs also changes the size of a learning step. This
-comparison cannot say what would happen if the heads learned with
-constant inputs from the start. These
-[comparisons](../runs/e4/manifest.json) describe one ordered split.
+On the same test transitions, the live inputs made 19,165 mistakes,
+the test means made 18,171, and the training means made 18,123.
+Holding all 100 inputs at their training means **saved 1,042 mistakes**.
+Removing frame-to-frame variation at the test means saved 994 mistakes.
+Swapping in the training means saved 48 more, leaving 0 unaccounted for.
+
+For each item, average its live value over all scored test transitions
+within each target action. The target action is the half of the utterance
+containing the frame being predicted. Give each transition equal weight.
+On replay, pass that action's mean to the head in place of the live value.
+The item still advances as before. The training mean pools all scored
+training transitions since the item joined, across both actions. The
+48 therefore measure the swap between these two sets of constants.
+
+These [comparisons](../runs/e4/manifest.json) use the same frozen heads
+and items from one ordered split. Only the inputs passed to the heads
+change on replay. The test means read the test recordings, so they serve
+as a retrospective diagnostic. The comparison leaves open what would
+happen if the heads learned with constant inputs from the start.
 
 #### How a question gets an item
 
