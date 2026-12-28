@@ -1,0 +1,131 @@
+"""Read only this experiment's structured settings and driver JSON.
+In an exclusive checkout use real directories and fixed filenames under
+runs/e0-td-net. Create absent files or overwrite single-link regular files.
+Reject symlinks, FIFOs, devices and all other kinds. No descriptor paths
+or user paths. After interruption --resume reuses complete seed JSON from
+the same HEAD and command with unchanged inputs. Rerun without --resume
+if files may have been edited. Rebuild the table after all seeds finish.
+"""
+
+import argparse
+import json
+import math
+from pathlib import Path
+import platform
+import runpy
+import shlex
+from statistics import mean, median
+import subprocess
+
+
+writers = runpy.run_path("runs/e1-items/table.py")
+directory, output = writers["directory"], writers["output"]
+root = directory(directory(Path("runs")) / "e0-td-net")
+settings = json.loads((root / "settings.json").read_text())
+arms = ("zero", "random", "fixed")
+point = settings["compare_at"]
+
+
+def complete(record, seed):
+    ends = list(range(settings["block"], settings["steps"] + 1, settings["block"]))
+    return (record["seed"] == seed and record["compare_at"] == point
+            and [a["name"] for a in record["arms"]] == list(arms)
+            and all([b[0] for b in a["blocks"]] == ends for a in record["arms"]))
+
+
+def run(seed, commit, resume):
+    path = root / f"{seed}.json"
+    cmd = ["dune", "exec", "--no-build", "td_net/e0_td_net.exe", "--", str(seed)]
+    label = shlex.join(cmd)
+    if resume and not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1:
+        try:
+            record = json.loads(path.read_text())
+        except json.JSONDecodeError:
+            pass  # Interrupted write.
+        else:
+            if (record["commit"] == commit and record["command"] == label
+                    and complete(record, seed)):
+                return record
+    print("Running seed", seed, flush=True)
+    record = json.loads(subprocess.check_output(cmd))
+    if not complete(record, seed):
+        raise SystemExit(f"MISMATCH incomplete seed {seed}")
+    record.update(commit=commit, command=label, host=platform.node())
+    with output(path) as stream:
+        # One block per line. Keep the OCaml column order in block_columns.
+        results = record["arms"]
+        metadata = {k: v for k, v in record.items() if k != "arms"}
+        stream.write(json.dumps(metadata, indent=2)[:-2] + ',\n  "arms": [\n')
+        for i, arm in enumerate(results):
+            blocks = arm["blocks"]
+            details = {k: v for k, v in arm.items() if k != "blocks"}
+            stream.write("    " + json.dumps(details)[:-1] + ', "blocks": [\n')
+            stream.write(",\n".join("      " + json.dumps(b) for b in blocks))
+            stream.write("\n    ]}" + ("," if i + 1 < len(results) else "") + "\n")
+        stream.write("  ]\n}\n")
+    return record
+
+
+def scores(records, name, end=point, column="chosen"):
+    return [a["blocks"][end // r["block"] - 1][r["block_columns"].index(column)]
+            for r in records for a in r["arms"] if a["name"] == name]
+
+
+def summary(records, table):
+    def line(*args):
+        print(*args, file=table)
+
+    line("Confirmation seeds", len(records), "  Selected start", settings["selected"])
+    line("Chosen-action MSE in the block ending at", point)
+    line("arm     mean        median      min         max         <1e-6   mean float  mean reset")
+    for name in arms:
+        xs = scores(records, name)
+        numbers = [mean(xs), median(xs), min(xs), max(xs)]
+        split = [mean(scores(records, name, column="chosen_" + c)) for c in ("float", "reset")]
+        line(f"{name:7}", *(f"{x:.5e}" for x in numbers), f"{sum(x < 1e-6 for x in xs):5}",
+             *(f"{x:.5e}" for x in split))
+    ratio = median(scores(records, settings["selected"])) / 1e-6
+    line(f"Median / 1e-6 = {ratio:.3f}. Reaches plotted order or better: {ratio <= math.sqrt(10)}")
+    line("\nMedian chosen-action MSE by block end")
+    line("    end        zero      random       fixed")
+    for end in (10000, 200000, 400000, 600000, 800000, 1000000, 1200000, point, settings["steps"]):
+        line(f"{end:7}", *(f"{median(scores(records, name, end)):.5e}" for name in arms))
+    line("\nMeans across seeds at comparison. Online pairs by floats since reset.")
+    for name in arms:
+        runs = [a for r in records for a in r["arms"] if a["name"] == name]
+        line(name, "   k   oracle R       F          R")
+        for k, rows in enumerate(zip(*(a["history"] for a in runs))):
+            line(f"{k:10}   {rows[0]['p']:.6f}",
+                 *(f"{mean(row['mean'][i] for row in rows):.8f}" for i in (0, 1)))
+        line("Frozen probe. Change in next R logit (k=2 minus k=1) from F and R")
+        for bit in (0, 1):
+            terms = [a["probes"][bit]["logit_terms"] for a in runs]
+            line("reset bit", bit, *(f"{mean(x):.8g}" for x in zip(*terms)))
+        for end in (0, point, settings["steps"]):
+            rows = [a["initial_weights"] if not end else
+                    next(s["after_weights"] for s in a["snapshots"] if s["update"] == end)
+                    for a in runs]
+            line(f"At {end:7} float matrix, R row:", *(f"{mean(x):.8g}" for x in zip(*[w[4:8] for w in rows])))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--develop", action="store_true")
+    args = parser.parse_args()
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    dev = [run(s, commit, args.resume) for s in settings["development"]]
+    means = {n: mean(scores(dev, n)) for n in arms[:2]}
+    selected = min(means, key=means.get)
+    print("Development", means, "selected", selected, flush=True)
+    if args.develop:
+        return
+    if selected != settings["selected"]:
+        raise SystemExit("MISMATCH development selection")
+    records = [run(s, commit, args.resume) for s in settings["confirmation"]]
+    with output(root / "table.txt") as table:
+        summary(records, table)
+
+
+if __name__ == "__main__":
+    main()
