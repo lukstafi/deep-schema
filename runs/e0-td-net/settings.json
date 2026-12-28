@@ -1,0 +1,19 @@
+{
+  "source": "Makino and Takagi (2008), sections 2-4, Fig. 3c without expansion",
+  "pilot": {"seed": 55031, "processor_seconds": 6.043, "host": "minix-amd-linux", "commit": "363e1d0a44823174ef6a1e64e1e4c06aaedb678b"},
+  "estimated_seconds_33_seeds": 200,
+  "development": [55031, 55032, 55033],
+  "confirmation": [55001, 55002, 55003, 55004, 55005, 55006, 55007, 55008, 55009, 55010,
+                   55011, 55012, 55013, 55014, 55015, 55016, 55017, 55018, 55019, 55020,
+                   55021, 55022, 55023, 55024, 55025, 55026, 55027, 55028, 55029, 55030],
+  "starts": "Stationary E0, one unscored step with incoming (F,R)=(0.5,0.5). Zero weights or uniform [-0.1,0.1) with RNG [seed;1]. Fixed is the E0 hand-set control.",
+  "schedule": "Uniform actions. Lambda 0.9 with terminal targets. Alpha 0.1 halved after 800000 updates and every 100000 thereafter. Fixed has alpha zero.",
+  "steps": 1500000,
+  "block": 10000,
+  "compare_at": 1400000,
+  "selection": "Lower development mean chosen-action oracle MSE in the block ending at compare_at. Zero wins ties. Retain the other learner for sensitivity.",
+  "selected": "random",
+  "comparison": "Visual log-axis reading near 1e-6 at tick 14. Compare confirmation median to 1e-6 times sqrt(10) or better. Separately count strict errors below 1e-6.",
+  "precision": "OCaml float64 CPU",
+  "rejected": []
+}
