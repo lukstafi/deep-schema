@@ -16,3 +16,8 @@
  (name test_td_net)
  (modules test_td_net check expected)
  (libraries td_net deep_schema zarith))
+
+(rule
+ (alias runtest)
+ (action
+  (run %{exe:e0_td_net.exe} --check-frozen)))

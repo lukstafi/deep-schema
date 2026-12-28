@@ -11,6 +11,7 @@ continuous integration.
 |---|---|---|
 | [minimal-float-reset](minimal-float-reset/table-100-seeds.txt) | The [minimal run](../docs/experiments.md#minimal-run-to-schedule-first): tabular one-step heads on float/reset, 100,000 steps a seed | `sh runs/minimal-float-reset/regenerate.sh` |
 | [e0-td-net](e0-td-net/table.txt) | [E0 item 4](../docs/experiments.md#e0--numbers-to-reproduce-first), two sigmoid predictions on Float-Reset | `nice -n 15 sh runs/e0-td-net/regenerate.sh` |
+| [e0-td-net retention](e0-td-net/retention.txt) | [E0 item 4](../docs/experiments.md#e0--numbers-to-reproduce-first), online updates from the hand-set weights | `nice -n 15 sh runs/e0-td-net/regenerate.sh --retention` |
 | [e1-given](e1-given/float-reset/table.txt) | [E1 with the questions given](../docs/experiments.md#e1--two-benchmarks-with-published-answers): GQ(λ) heads on [flip](e1-given/flip/table.txt) and [float/reset](e1-given/float-reset/table.txt), one-step and two-step questions, with paired two-step arms that omit the GQ correction, 100,000 steps on each of 30 seeds | `sh runs/e1-given/regenerate.sh` |
 | [e1-given/settling](e1-given/settling/table.txt) | [Settling with a visit-count step](../docs/experiments.md#settling-with-a-visit-count-step) on the paired two-step heads | [Record and table commands](#regenerate-the-e1-settling-series) |
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
@@ -41,6 +42,15 @@ floats. The two terms give the contributions of F and R to the change
 in the next reset sigmoid's input after two floats versus one.
 Use `--resume` after interruption at the same commit with unchanged
 inputs. The script reruns incomplete seeds and rebuilds the table.
+
+The retention series uses pilot seed 69001 to choose whether to add
+the late-step arm and seeds 69002–69031 for confirmation. Use
+`--retention-pilot` for just the pilot. The
+[seed records](e0-td-net/69002.json) add `retention_probes` at the
+start, 10,000, 800,000, 1,400,000 and 1,500,000 steps. Each probe
+starts with both incoming predictions at ½ and applies a reset with
+either bit followed by successive floats. The weight snapshots and
+block scores use the same format as the earlier series.
 
 ## Workshop growth
 
