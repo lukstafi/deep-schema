@@ -811,9 +811,8 @@ recursion with the trace cell and the GRU. The oracle source measures
 how long the heads alone take. Fixed traces show what a hand-chosen
 history buys.
 
-The rule from the plan: if a trained source arrives within a factor of
-two of the items at every size, construction has not earned its
-machinery here.
+Use the [stage 1 rule](#stage-1--frozen-comparison-at-16-and-64-drawers)
+to judge keeping and finding items separately at each size.
 
 ### Q2 · Items per cause
 
@@ -1096,10 +1095,16 @@ miss. The rule draws no conclusion across all sizes.
 The [arrival and growth table](../runs/e2/confirmation/table.csv)
 gives both grids, the spread of T and log T, and mean final D.
 The finer grid leaves the counts unchanged. At 16 the trace cell
-and GRU then have medians of 181,019 and 608,874 steps. Serial
+and GRU then have medians of 181,019 and 608,874 steps. On the
+doubling grid 13 of the GRU's 23 arrivals come at the last check,
+1,024,000 steps, so each rests on a single passing block. Serial
 discovery and fixed traces never arrive at either size. With no
 item arrivals, all [cell to item comparisons](../runs/e2/confirmation/ratios.csv)
 have zero joint arrivals and no time ratio on either grid.
+
+At 16 drawers mean final D is 0.02309 for supplied items, about
+3.6 times the target of 0.00634, against 0.00084 for the trace cell
+and 0.00431 for the GRU.
 
 With exact beliefs the heads reach the target on 30/30 seeds at
 each size. Their doubling medians are 32,000 and 512,000 steps.
