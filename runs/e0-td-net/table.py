@@ -161,6 +161,10 @@ def retention_summary(pilot, records, names, limit, table):
         peaks = [peak(record, name) for record in records]
         line(f"{name}: {sum(p < limit for p in peaks)}/{len(peaks)} seeds below {limit:g} "
              f"in every block. Worst block {max(peaks):.5e}.")
+        medians = [(median(scores(records, name, end)), end)
+                   for end in range(settings["block"], settings["steps"] + 1, settings["block"])]
+        (low, first), (high, last) = min(medians), max(medians)
+        line(f"{name}: block medians from {low:.5e} at {first} to {high:.5e} at {last}.")
 
     line("\nMedian paired ratio to frozen at the final block")
     frozen_scores = scores(records, "fixed", end=settings["steps"])
