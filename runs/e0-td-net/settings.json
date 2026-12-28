@@ -14,6 +14,15 @@
   "selection": "Lower development mean chosen-action oracle MSE in the block ending at compare_at. Zero wins ties. Retain the other learner for sensitivity.",
   "selected": "random",
   "comparison": "Visual log-axis reading near 1e-6 at tick 14. Compare confirmation median to 1e-6 times sqrt(10) or better. Separately count strict errors below 1e-6.",
+  "retention": {
+    "pilot": 69001,
+    "confirmation": [69002, 69003, 69004, 69005, 69006, 69007, 69008, 69009, 69010, 69011,
+                     69012, 69013, 69014, 69015, 69016, 69017, 69018, 69019, 69020, 69021,
+                     69022, 69023, 69024, 69025, 69026, 69027, 69028, 69029, 69030, 69031],
+    "starts": "The hand-set weights in every arm. Same world, scoring, warm-up and run length as the earlier E0 comparison.",
+    "limit": 1e-6,
+    "decision": "If any pilot block of the published arm reaches the error limit, add a third arm to confirmation with a constant step of 0.00078125, the published rate at compare_at. Judge retention by block errors and report changes in the frozen history probes and weights."
+  },
   "precision": "OCaml float64 CPU",
   "rejected": []
 }

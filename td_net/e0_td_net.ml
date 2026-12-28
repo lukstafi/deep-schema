@@ -9,6 +9,7 @@ open Record
 let block = 10_000
 let compare_at = 1_400_000
 let steps = 1_500_000
+let retention_points = [ 0; block; 800_000; compare_at; steps ]
 let vector x = List (Array.to_list (Array.map (fun v -> Float v) x))
 let weights w = vector (Array.concat (Array.to_list (Array.concat (Array.to_list w))))
 
@@ -43,37 +44,57 @@ let columns =
     "reset_sum_per_step";
   |]
 
+type schedule = Frozen | Published | Late
+
 type arm = {
   name : string;
+  schedule : schedule;
   w : float array array array;
   initial : json;
+  mutable updates : int;
   mutable current : answer option;
   tally : Tally.t;
   history : Tally.t;
   mutable snapshots : json list;
   mutable probes : json list;
+  mutable retention_probes : json list;
 }
 
-let arm name w =
+let arm name schedule w =
   {
     name;
+    schedule;
     w;
     initial = weights w;
+    updates = 0;
     current = None;
     tally = Tally.create ~columns ~steps ~block;
     history = Tally.create ~columns:[| "F"; "R" |] ~steps:7 ~block:1;
     snapshots = [];
     probes = [];
+    retention_probes = [];
   }
+
+let fixed name = arm name Frozen (hand ())
 
 let answer (c : Run.context) arm =
   match arm.current with
   | Some a -> a
   | None -> forward arm.w ~action:c.previous_action ~obs:c.observation neutral
 
-let alpha arm step = if arm.name = "fixed" then 0. else rate step
+let step_size arm step =
+  match arm.schedule with
+  | Frozen -> None
+  | Published -> Some (rate step)
+  | Late -> Some (rate compare_at)
 
-let learn (c : Run.context) (o : Run.outcome) k arm a =
+let retain_probe n arm =
+  (* Use the same incoming pair so a probe changes only when the weights change. *)
+  arm.retention_probes <-
+    Object [ ("end", Int n); ("probes", List (List.map (probe arm.w neutral) [ 0; 1 ])) ]
+    :: arm.retention_probes
+
+let learn ~retention (c : Run.context) (o : Run.outcome) k arm a =
   let step = c.step and action = o.action in
   let pair = values a in
   let d = Score.actions pair ~truth:c.exact in
@@ -99,9 +120,16 @@ let learn (c : Run.context) (o : Run.outcome) k arm a =
   | Some k when step >= compare_at - block && step < compare_at && k <= 6 ->
       Tally.add arm.history ~step:k pair
   | _ -> ());
-  let next = advance arm.w a ~alpha:(alpha arm step) ~action ~obs:o.obs in
+  let next =
+    match step_size arm step with
+    | None -> forward arm.w ~action ~obs:o.obs pair
+    | Some alpha ->
+        arm.updates <- arm.updates + 1;
+        advance arm.w a ~alpha ~action ~obs:o.obs
+  in
   arm.current <- Some next;
   let n = step + 1 in
+  if retention && List.mem n retention_points then retain_probe n arm;
   if n = compare_at then arm.probes <- List.map (probe arm.w (values next)) [ 0; 1 ];
   if List.mem n [ 1; block; 800_000; compare_at; steps ] then
     arm.snapshots <-
@@ -116,7 +144,7 @@ let report arm =
       let conditional sum p = if p = 0. then Null else Float (sum /. p) in
       blocks :=
         List
-          ([ Int (start + n); Float (alpha arm start) ]
+          ([ Int (start + n); Float (Option.value ~default:0. (step_size arm start)) ]
           @ List.init 9 (fun i -> Float v.(i))
           @ [
               Int (int_of_float (Float.round (float n *. share)));
@@ -135,34 +163,63 @@ let report arm =
           ]
         :: !history);
   Object
-    [
-      ("name", String arm.name);
-      ("parameters", Int 16);
-      ("updates", Int (if arm.name = "fixed" then 0 else steps));
-      ("initial_weights", arm.initial);
-      ("snapshots", List (List.rev arm.snapshots));
-      ("history", List (List.rev !history));
-      ("probes", List arm.probes);
-      ("blocks", List (List.rev !blocks));
-    ]
+    ([
+       ("name", String arm.name);
+       ("parameters", Int 16);
+       ("updates", Int arm.updates);
+       ("initial_weights", arm.initial);
+       ("snapshots", List (List.rev arm.snapshots));
+       ("history", List (List.rev !history));
+       ("probes", List arm.probes);
+       ("blocks", List (List.rev !blocks));
+     ]
+    @
+    match arm.retention_probes with
+    | [] -> []
+    | probes -> [ ("retention_probes", List (List.rev probes)) ])
 
-let () =
-  let seed = int_of_string Sys.argv.(1) in
+let check_frozen () =
+  let control = fixed "renamed-control" in
+  let training = arm "fixed" Published (hand ()) in
+  let previous_action = Float_reset.reset and action = Float_reset.float in
+  let c : Run.context =
+    {
+      step = 0;
+      previous_action;
+      observation = 0;
+      exact = [| 0.; 1. |];
+      belief = Filter.prior Float_reset.world;
+    }
+  in
+  let run arm = learn ~retention:false c { action; obs = 0 } None arm (answer c arm) in
+  run control;
+  run training;
+  if control.updates <> 0 || weights control.w <> control.initial then
+    failwith "MISMATCH renamed control must remain frozen";
+  if training.updates <> 1 || weights training.w = training.initial then
+    failwith "MISMATCH published schedule must update an arm named fixed"
+
+let run seed ~retention ~late =
   let rng = Cell.generator ~seed ~inputs:4 ~width:2 in
   let arms =
-    [
-      arm "zero" (init (fun () -> 0.));
-      arm "random" (init (fun () -> Random.State.float rng 0.2 -. 0.1));
-      arm "fixed" (hand ());
-    ]
+    if retention then
+      [ arm "published" Published (hand ()); fixed "fixed" ]
+      @ if late then [ arm "late" Late (hand ()) ] else []
+    else
+      [
+        arm "zero" Published (init (fun () -> 0.));
+        arm "random" Published (init (fun () -> Random.State.float rng 0.2 -. 0.1));
+        fixed "fixed";
+      ]
   in
+  if retention then List.iter (retain_probe 0) arms;
   let k = ref Float_reset.since_reset.init in
   let run =
     Run.run Float_reset.world ~seed ~steps
       ~answer:(fun c ->
         k := Float_reset.since_reset.next !k ~action:c.previous_action ~obs:c.observation;
         List.map (answer c) arms)
-      ~learn:(fun c answers o -> List.iter2 (learn c o !k) arms answers)
+      ~learn:(fun c answers o -> List.iter2 (learn ~retention c o !k) arms answers)
   in
   let names =
     [ "end"; "alpha" ]
@@ -179,3 +236,11 @@ let () =
               ("block_columns", List (List.map (fun s -> String s) names));
               ("arms", List (List.map report arms));
             ])))
+
+let () =
+  match Array.to_list Sys.argv with
+  | [ _; "--check-frozen" ] -> check_frozen ()
+  | [ _; seed ] -> run (int_of_string seed) ~retention:false ~late:false
+  | [ _; seed; "--retention" ] -> run (int_of_string seed) ~retention:true ~late:false
+  | [ _; seed; "--retention-late" ] -> run (int_of_string seed) ~retention:true ~late:true
+  | _ -> failwith "usage: e0_td_net SEED [--retention|--retention-late]"
