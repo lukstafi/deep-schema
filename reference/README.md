@@ -31,7 +31,8 @@ python3 reference/check_all.py --simulate
 | `e0_tables.py` | The tables of E0's learned starts and retention study | rebuild from the saved seed files alone, without Dune or Git, and reject an incomplete set |
 | `e1_tables.py` | E1 table pairing, completeness, chain replay and the chain's seed cache | hand fixtures for a truncated arm, different stream digests, a missing checkpoint arm, mixed hosts and replay differences. Two of those delete a creation, which shifts the later events or the remaining candidates. A third stops a cached study and restarts it, then changes its commit, settings and host |
 | `e2_steps.py` | E2 item steps in full development and confirmation | compare each saved item command with the selected clock and initial step for its size and reject zero-step and constant-clock examples |
-| `e4.py` | The E4 score tables, stays and changes, item counts, and selected mistake counts in the prose | comparison with the saved manifest and blocks, including growth arms against `current-copy` |
+| `e2_reach.py` | When and at what shares the longer histories of E2 admitted sticking drawers, and the paired shares of the handles left waiting | print a summary of the saved arm records and compare it with the sentences that quote it |
+| `e4.py` | The E4 score tables, stays and changes, item counts, and selected mistake counts in the prose. For the variation diagnostic, the test mistakes with live inputs, test means and training means, the mistakes saved in total and by each of the two steps, and the claim that variation within actions accounts for most of the improvement | comparison with the saved manifest and blocks, including growth arms against `current-copy`. The claim holds when removing the variation saves more than half of the total |
 | `pilot_chain.py` | the pilot figure of 0.0018 in the research plan | one seeded run, not checked |
 
 `check_all.py` runs all but the last script. `pilot_chain.py` reproduces

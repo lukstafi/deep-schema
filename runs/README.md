@@ -157,10 +157,17 @@ omit `--resume`.
 Each seed keeps the generator command and SHA-256 in `stream.json`.
 The arms share those bytes in memory. Arm records follow the E2
 format above. In the table, parts are the indices of the groups or
-drawers with at least one live item. A duplicate is each further
-item on that part. D by kind averages the final block over parts
-of that kind. Overall D, doubling T, fits and test weights refer
-to the whole arm. A blank T means no arrival.
+drawers with at least one live item. They start at zero as in the
+main [E2 layout](#workshop-growth): 0 to 7 are the convention
+groups, 8 to 23 the sticking drawers and 24 to 39 the coins. A
+duplicate is each further item on that part. D by kind averages
+the final block over parts of that kind. Overall D, doubling T,
+fits and test weights refer to the whole arm. A blank T means no
+arrival.
+
+The table leaves out admission steps and shares. From the checkout
+root, `python3 reference/e2_reach.py` summarizes them from the saved
+arm records and compares them with the text. It changes no record.
 
 ## Supplied workshop items
 
