@@ -2025,10 +2025,12 @@ target of 0.0064 at worst. It fell between two checks.
 **What this means next.**
 
 - **For the test's own clock.** Use `heads=restart` in both arms. The
-  creation test never sees the heads, but the heads see its admissions. A
-  clock that admits more copies also restarts the heads more often. So
-  compare the admissions and the items first, and the error on coins beside
-  the arrival times.
+  creation test never sees the heads, but the heads see its admissions. They
+  restart once at each step with an admission, however many items come at
+  that step. So the number of copies does not say how often they restart. If
+  a clock changes the number or the timing of those steps, it also changes
+  the heads' noise. Report both beside the copies, the error on coins and the
+  arrival times.
 - **For a fresh confirmation series.** Nothing about the heads stands in
   the way now. Give every source that admits items the restart. Supplied
   items keep today's results to the last digit. The trained cells admit no

@@ -474,7 +474,8 @@ committed or that other code made.
   [items.csv](e2-heads/items.csv) lists them once, under `today`.
 * **Checks.** After a build, `python3 -B runs/e2-heads/check.py` rebuilds
   every look from the streams and computes the arrivals and verdicts again
-  from the saved blocks. With `--phase choose` it does the same for the
+  from the saved blocks. It refuses an arm that differs from `today` in any
+  block that ends before its rule can act. With `--phase choose` it does the same for the
   choice. Hand checks are in `python3 -B runs/e2-heads/test_study.py`.
 
 ## Drawer decisions

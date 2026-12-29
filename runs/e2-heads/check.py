@@ -54,6 +54,19 @@ def read(name, n, r, pin):
     return r["final"][1], r["selection"], *(never if t is None else t for t in times)
 
 
+def quiet(name, rule, r, today):
+    """Before a rule can first act, its arm scores every block as today's step does, those
+    after a change included."""
+    if rule == "restart":
+        acts = [e[0] for e in r["growth"]["events"] if e[0]]
+    else:
+        acts = [v["looked"] for v in r["items"] if v["looked"] is not None]
+    first = min(acts, default=never)
+    early = [[b for k in ("blocks", "after") for b in x[k] if b[0] + 10000 <= first] for x in (r, today)]
+    if early[0] != early[1]:
+        raise ValueError(f"MISMATCH early change of {name}")
+
+
 def meets(runs, pin):
     if None in runs:
         return dict(conditions=False, all_met=False)
@@ -131,9 +144,17 @@ def main(phase):
     choice = json.loads((root / "selection.json").read_text())
     rules = ["today", *order] if phase == "choose" else choice["rules"]
     folders = [root / phase / f"{n}-{seed}" for n in seeds for seed in seeds[n]]
-    data = {(n, s, rule): [read(f"{n}-{seed} {s}-{rule}", n, json.loads(
-                (root / phase / f"{n}-{seed}" / f"{s}-{rule}.json").read_text())["result"], pin[n]) for seed in seeds[n]]
-            for n in seeds for s in ("found", "supplied") for rule in rules}
+    data = {}
+    for n in seeds:
+        for s in ("found", "supplied"):
+            raw = {rule: [json.loads((root / phase / f"{n}-{seed}" / f"{s}-{rule}.json").read_text())["result"]
+                          for seed in seeds[n]] for rule in rules}
+            for rule, runs in raw.items():
+                names = [f"{n}-{seed} {s}-{rule}" for seed in seeds[n]]
+                data[n, s, rule] = [read(name, n, r, pin[n]) for name, r in zip(names, runs)]
+                for name, r, today in zip(names, runs, raw["today"]):
+                    if rule != "today" and r["failed"] is None and today["failed"] is None:
+                        quiet(name, rule, r, today)
     # Without every run of today's step there is no arrival to compare with.
     if any(None in data[n, "supplied", "today"] for n in seeds):
         raise ValueError("MISMATCH failed baseline")

@@ -78,7 +78,8 @@ class Driver(unittest.TestCase):
         self.assertNotEqual(early["restart"], early["today"], "MISMATCH fixture without a head that changes early")
         for rule in LOOKS:
             self.assertEqual(early[rule], early["today"], f"MISMATCH early {rule}")
-        self.assertEqual(len({s.plain(r) for r in runs.values()}), 5, "MISMATCH two rules alike")
+        # Only what the heads answered counts, not what they store.
+        self.assertEqual(len({json.dumps([r["blocks"], r["final"]]) for r in runs.values()}), 5, "MISMATCH two rules alike")
         for r in runs.values():
             self.assertEqual(r["items"], runs["today"]["items"], "MISMATCH items")
         # Its own clocks double what a head keeps beside its weights.
@@ -254,6 +255,18 @@ class Check(unittest.TestCase):
         for change in (dict(T=2000), dict(fine=None), dict(after=[[3000]])):
             with self.assertRaisesRegex(ValueError, "MISMATCH", msg=f"MISMATCH check accepted {change}"):
                 check.read("a", 16, {**r, **change}, self.pin)
+
+    def test_quiet(self):
+        def arm(ordinary, after):
+            return dict(growth=dict(events=[[0], [12000]]), items=[dict(looked=30000), dict(looked=None)],
+                        blocks=[[1000, ordinary], [25000, .5]], after=[[12000, after], [25000, .5]])
+        today = arm(.1, .2)
+        check.quiet("a", "look", arm(.1, .2), today)
+        # After the admission at 12,000 the restart may differ, and a look rule may not yet.
+        check.quiet("a", "restart", arm(.1, .3), today)
+        for rule, bad in (("look", arm(.1, .3)), ("look", arm(.3, .2)), ("restart", arm(.3, .2))):
+            with self.assertRaisesRegex(ValueError, "MISMATCH early", msg=f"MISMATCH check accepted early {rule}"):
+                check.quiet("a", rule, bad, today)
 
     def test_choice(self):
         # The same cases as the study's own rule: error, second half, both arrivals.
