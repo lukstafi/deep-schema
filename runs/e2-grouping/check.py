@@ -127,14 +127,14 @@ def recount(job):
 
 
 def replay(study):
+    checksum = runpy.run_path("runs/e2/study.py")["checksum"]
+
     def run(job):
         path, record, pairs = job
         result = json.loads(subprocess.check_output(record["command"], input=pairs))
-        # The checksum leaves out what a rerun may change.
-        volatile = ("processor_seconds", "steps_per_second", "peak_heap_bytes")
-        old, new = ({k: v for k, v in r.items() if k not in volatile} for r in (record["result"], result))
-        print(path, result["processor_seconds"], old == new, flush=True)
-        return None if old == new else str(path)
+        same = checksum(result) == record["checksum"]
+        print(path, result["processor_seconds"], same, flush=True)
+        return None if same else str(path)
 
     count, wrong = 0, []
     for path in sorted(Path("runs", study).glob("**/stream.json")):

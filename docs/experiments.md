@@ -1710,9 +1710,10 @@ and a change of more than 0.20 in the item's opening rate.
 
 A learner knows how many actions it has. The first part still assumes
 that causes last for a number of pulls in proportion to that number.
-This world is built that way, since a drawer refills and a convention
-flips at rates of 1/N. A world where they do not would need another way
-to set the window.
+This world is built that way. After each step an empty drawer refills
+with probability 1/N, and the bit of a convention of four drawers flips
+with probability 0.16/N. Both are proportional to 1/N. A world where they
+are not would need another way to set the window.
 
 **Protocol.** Keep the update, heads, wait and budget of the late climb.
 On seeds 20031 to 20033 at both sizes, cross the old test and three
