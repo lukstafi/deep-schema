@@ -17,6 +17,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 import csv
+import hashlib
 import json
 from math import isclose, log
 from pathlib import Path
@@ -169,10 +170,11 @@ def listed(n, r):
     """The rows of items.csv and causes.csv for one run, by host and by cause."""
     errors, owned = {v[0]: v[3] for v in r["final"][7]}, {}
     for v in sorted(r["items"], key=lambda v: v["born"]):
-        owned.setdefault(cause(n, v["host"]), []).append(v)
-    items = {v["host"]: dict(admitted=v["born"], looked=v["looked"], watched=v["watched"], trained=v["trained"],
-                             error=errors[v["host"]], copy=int(i > 0)) for part, own in owned.items() if part is not None
-             for i, v in enumerate(own)}
+        # A coin's two handles count as one part too, numbered after the causes.
+        part = cause(n, v["host"])
+        owned.setdefault(n//8 + v["host"]//2 - n//2 if part is None else part, []).append(v)
+    items = {v["host"]: dict(admitted=v["born"], looked=v["looked"], watched=v["watched"], trained=v["trained"], part=part,
+                             error=errors[v["host"]], copy=int(i > 0)) for part, own in owned.items() for i, v in enumerate(own)}
     causes = {}
     for part in range(n//8 + n//4):
         own = owned.get(part, [])
@@ -233,6 +235,24 @@ def rows(name, *keys):
     return by
 
 
+def take(table, run, own):
+    """Compare the rows of one run and remove them. Whatever is left at the end is no run's."""
+    for key, row in own.items():
+        name = (*run, str(key))
+        if name not in table:
+            raise ValueError(f"MISMATCH no row for {name}")
+        compare(table.pop(name), row, name)
+
+
+def prefix_run(path, words, data):
+    """A trial run of a cell on the first pulls only."""
+    record, steps = json.loads(path.read_text()), 524288
+    if (record["command"] != [generator, "64", "4", "20031", str(steps), *words]
+            or record["sha256"] != hashlib.sha256(data[:steps+1]).hexdigest()
+            or record["result"]["stream_digest"] != hashlib.md5(data[:steps+1]).hexdigest()):
+        raise ValueError(f"MISMATCH shortened run {path}")
+
+
 def frozen(commits):
     """The rule, arms and seeds were what they are now when each run started."""
     now = (root / "settings.json").read_bytes()
@@ -252,11 +272,13 @@ def main(phase):
             folder = root / phase / f"{n}-{seed}"
             folders.append(folder)
             stream = json.loads((folder / "stream.json").read_text())
-            pulls(n, seed, stream)
+            stream_of = pulls(n, seed, stream)
             full = [generator, str(n), "4", str(seed), str(65536*n)]
             runs = {}
             for arm in arms:
                 if not series and n == 64 and arm in cells:
+                    if seed == seeds[0]:
+                        prefix_run(folder / f"{arm}.json", words(n, arm, settings["commands"]["64"]), stream_of)
                     continue
                 record = json.loads((folder / f"{arm}.json").read_text())
                 if record["command"] != [*full, *words(n, arm, settings["commands"][str(n)])] or record["sha256"] != stream["sha256"]:
@@ -267,13 +289,14 @@ def main(phase):
                 data.setdefault((n, arm), []).append(read(n, arm, record["result"], pin[n]))
                 if arm in limits and record["result"]["failed"] is None:
                     for table, own in zip(tables, listed(n, record["result"]), strict=True):
-                        for key, row in own.items():
-                            compare(table[str(n), arm, str(seed), str(key)], row, f"{arm} on {n}-{seed}, {key}")
+                        take(table, (str(n), arm, str(seed)), own)
             cut[n].append(cut_short(runs["found-half"], runs["found-wide"], n//2))
     if len(programs) != 1:
         raise ValueError("MISMATCH programs")
     if series:
         frozen(commits)
+    if any(tables):
+        raise ValueError("MISMATCH rows of no run")
     by_seed, by_arm = rows(f"{prefix}seeds.csv", "drawers", "arm", "seed"), rows(f"{prefix}table.csv", "drawers", "arm")
     if len(by_seed) != sum(map(len, data.values())) or len(by_arm) != len(data):
         raise ValueError("MISMATCH rows")

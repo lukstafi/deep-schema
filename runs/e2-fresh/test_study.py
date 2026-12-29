@@ -132,6 +132,24 @@ class Tables(unittest.TestCase):
         for own in (dict(T=1), dict(D=.2), dict(D=None)):
             refuses(self, "", check.compare, dict(T="", D="0.1"), own, "x")
 
+    def test_take(self):
+        table = {("16", "gru", "1", "2"): dict(D="0.1"), ("16", "gru", "1", "3"): dict(D="0.1")}
+        check.take(table, ("16", "gru", "1"), {2: dict(D=.1)})
+        self.assertEqual(list(table), [("16", "gru", "1", "3")], "MISMATCH left over")
+        refuses(self, "no row", check.take, table, ("16", "gru", "1"), {4: dict(D=.1)})
+
+    def test_prefix(self):
+        data, words = bytes(range(256))*2100, ["gru"]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "gru.json"
+            for seen, command, good in ((data[:524289], "524288", True), (data[1:524290], "524288", False), (data[:524289], "524289", False)):
+                path.write_text(json.dumps(dict(command=[check.generator, "64", "4", "20031", command, *words], sha256=hashlib.sha256(seen).hexdigest(),
+                                                result=dict(stream_digest=hashlib.md5(seen).hexdigest()))))
+                if good:
+                    check.prefix_run(path, words, data)
+                else:
+                    refuses(self, "shortened run", check.prefix_run, path, words, data)
+
 
 class Commands(unittest.TestCase):
     def test_seeds(self):
@@ -232,6 +250,20 @@ class Runner(unittest.TestCase):
         refuses(self, "2 of 12 jobs broke", self.work, "a", 2, breaks)
         self.assertEqual(self.work()[1].count(1), 2, "MISMATCH others stopped")
 
+    def test_unsaved(self):
+        """A result that is refused leaves no record for the next run to keep."""
+        def other(command, data):
+            return dict(invented(command, data), stream_digest="0")
+        refuses(self, "12 of 12 jobs broke", self.work, "a", 1, other)
+        self.assertEqual(self.work()[1], [1]*12, "MISMATCH saved a refused result")
+
+        def differs(job, result):
+            raise ValueError("MISMATCH record")
+        with patch.object(s, "repeats", differs):
+            refuses(self, "12 of 12 jobs broke", self.work, "b", 1, invented, "trial")
+        with patch.object(s, "repeats", lambda *_: None):
+            self.assertEqual(self.work("b", phase="trial")[1], [1]*12, "MISMATCH saved a refused trial")
+
     def test_changed_program(self):
         seen = iter("p"*4 + "q"*99)
         with patch.object(s, "program", lambda: next(seen)):
@@ -267,7 +299,27 @@ class Collect(unittest.TestCase):
             self.addCleanup(patched.stop)
 
     def test_whole(self):
-        self.assertEqual(set(t.collect("series")), {job[:3] for job in self.jobs}, "MISMATCH collected")
+        runs, commits = t.collect("series")
+        self.assertEqual((set(runs), commits), ({job[:3] for job in self.jobs}, {"1"}), "MISMATCH collected")
+
+    def test_frozen(self):
+        """No rule may be written after its runs, in the tables or in the check."""
+        folder, commits = self.root / "repository", []
+        (folder / "own").mkdir(parents=True)
+        with contextlib.chdir(folder):
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.name=x", "-c", "user.email=x", *args], text=True).strip()
+            git("init", "-q")
+            for text in ("one", "two"):
+                Path("own/settings.json").write_text(text)
+                git("add", ".")
+                git("commit", "-qm", text)
+                commits.append(git("rev-parse", "HEAD"))
+            for f, module in ((t.frozen, s), (check.frozen, check)):
+                with patch.object(module, "root", Path("own")):
+                    f(commits[1:])
+                    refuses(self, "settings at", f, commits)
+                    refuses(self, "settings at", f, ["0"*40])
 
     def test_missing(self):
         (self.folder / "gru.json").unlink()
@@ -337,6 +389,7 @@ class Learners(unittest.TestCase):
             self.assertEqual({k: row[k] for k in own}, own, f"MISMATCH counts of {arm}")
             for table, key, mine in zip((items, causes), ("host", "part"), check.listed(16, r), strict=True):
                 by = {v[key]: v for v in table}
+                self.assertEqual(set(by), set(mine), f"MISMATCH rows of {arm}")
                 for k, v in mine.items():
                     self.assertEqual({f: by[k][f] for f in v}, v, f"MISMATCH row of {arm}")
 

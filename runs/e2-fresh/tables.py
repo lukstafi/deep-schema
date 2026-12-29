@@ -3,14 +3,16 @@
 Read the fixed records of one phase, the settings and the E2 pins. Write fixed paths in
 runs/e2-fresh only, under the rules at the head of study.py. The only argument is the phase.
 Nothing is written unless every run of the phase is there, whole, with the command that
-settings.json gives it, on one stream a seed and from one program. The trial seeds get a table
-and no verdict.
+settings.json gives it, on one stream a seed and from one program. For the series settings.json
+must also have been the same at every record's commit as it is now, so that no rule is written
+after its runs. The trial seeds get a table and no verdict.
 """
 import argparse
 from collections import defaultdict
 import csv
 from math import log
 from statistics import mean
+import subprocess
 
 import study
 
@@ -27,9 +29,20 @@ comparisons = [("found-half", "supplied"), ("found-wide", "supplied"),
                *((cell, other) for cell in study.cells for other in item_arms)]
 
 
+def frozen(commits):
+    """Refuse a rule, arm or seed that was not in force when a run was made."""
+    path = study.root / "settings.json"
+    for commit in commits:
+        then = subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True).stdout
+        if then != path.read_bytes():
+            raise ValueError(f"MISMATCH settings at {commit}")
+
+
 def collect(phase):
-    """The result of every full-length run by size, seed and arm, after checking them all."""
-    expected, programs, out = study.jobs(phase), set(), {}
+    """The result of every full-length run by size, seed and arm, after checking them all, and
+    the commits they ran at. The check makes the streams again. Here a shortened trial run is
+    only held against its own digest."""
+    expected, programs, commits, out = study.jobs(phase), set(), set(), {}
     names = defaultdict(lambda: {"stream.json"})
     for n, seed, arm, _ in expected:
         names[n, seed].add(f"{arm}.json")
@@ -53,11 +66,12 @@ def collect(phase):
                                                streams[n, seed] if whole else record["sha256"]):
             raise ValueError(f"MISMATCH record {n}-{seed} {arm}")
         programs.add(record["program"])
+        commits.add(record["commit"])
         if whole:
             out[n, seed, arm] = record["result"]
     if len(programs) != 1:
         raise ValueError("MISMATCH programs")
-    return out
+    return out, commits
 
 
 def seed_row(n, seed, arm, r, items, causes):
@@ -201,7 +215,10 @@ def main():
     phase = parser.parse_args().phase
     study.check_commands()
     study.seeds(phase)
-    out = build(collect(phase))
+    runs, commits = collect(phase)
+    if phase == "series":
+        frozen(commits)
+    out = build(runs)
     judged = verdict(out["table"]) if phase == "series" else None
     for name, rows in out.items():
         write(f"{'trial-' if phase == 'trial' else ''}{name}.csv", rows)

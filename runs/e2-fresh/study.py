@@ -108,16 +108,19 @@ def program():
     return hashlib.sha256(exe.read_bytes()).hexdigest()
 
 
-def keep(phase, path, made_by, command, sha, produce):
-    """The saved result if it matches, else a new one."""
+def keep(phase, path, made_by, command, sha, produce, valid=lambda result: None):
+    """The saved result if it matches, else a new one. Neither is used or saved unless valid
+    accepts it."""
     record = load(path)
     if record is not None and matches(record, made_by, command, sha):
+        valid(record["result"])
         return record["result"], False
     if record is not None and phase == "series":
         raise ValueError(f"MISMATCH {path} is a whole record of something else")
     result = produce()
     if program() != made_by:
         raise ValueError("MISMATCH the program changed during the run")
+    valid(result)
     save(path, dict(commit=commit, program=made_by, command=command, inputs=digest([made_by, command, sha]), sha256=sha,
                     checksum=checksum(result), result=result))
     return result, True
@@ -143,12 +146,15 @@ def stream(phase, n, seed, made_by):
 def run(phase, job, data, made_by):
     n, seed, arm, steps = job
     data = data[:steps+1]
+
+    def valid(result):
+        if result["stream_digest"] != hashlib.md5(data).hexdigest():
+            raise ValueError("MISMATCH stream digest")
+        if phase == "trial":
+            repeats(job, result)
+
     result, new = keep(phase, folder(phase, n, seed) / f"{arm}.json", made_by, command(*job),
-                       hashlib.sha256(data).hexdigest(), lambda: learn(command(*job), data))
-    if result["stream_digest"] != hashlib.md5(data).hexdigest():
-        raise ValueError("MISMATCH stream digest")
-    if phase == "trial":
-        repeats(job, result)
+                       hashlib.sha256(data).hexdigest(), lambda: learn(command(*job), data), valid)
     print(n, seed, arm, result["processor_seconds"], result["failed"], "new" if new else "kept", flush=True)
     return result["processor_seconds"] if new else 0
 
