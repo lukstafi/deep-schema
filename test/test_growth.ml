@@ -80,7 +80,16 @@ let restarts () =
     (same [| all old; all fresh |] (train (fun h -> H.restart_head h 1) false));
   let input = [| fresh; old; fresh |] in
   require "one input starts again with the bias"
-    (same [| input; input |] (train (fun h -> H.restart_input h 1) true))
+    (same [| input; input |] (train (fun h -> H.restart_input h 1) true));
+  (* An input's clock that started at a count since taken back to zero would run negative. *)
+  let after restart h =
+    H.restart_input h 1;
+    restart h
+  in
+  require "every head and its weights start again"
+    (same [| all fresh; all fresh |] (train (after H.restart) true));
+  require "one head and its weights start again"
+    (same [| input; all fresh |] (train (after (fun h -> H.restart_head h 1)) true))
 
 let diagonal () =
   let r = R.item 2 0 and old = Items.graded ~host:0 ~actions:2 in
@@ -168,6 +177,73 @@ let carry () =
   c.cells.(0).n <- 256;
   c.cells.(0).k <- 256;
   require "observation context" (not (Discovery.exhausted c ~refine:false))
+
+(* The next label moves both fits by the bare step, since each error is one and each input
+   a single one. Both copies of the rule must agree, on 3,000 fits and one admission. *)
+let clocks () =
+  let label c =
+    let dim = Array.length c.Discovery.head and hidden = Array.length c.u in
+    let unit n = Array.init n (fun i -> if i = 0 then 1. else 0.) in
+    let head = c.head.(0) and u = c.u.(0) in
+    Discovery.label c
+      { ready = true; x = unit dim; psi = unit hidden; y = 0.; r = 0. }
+      ~step:1 ~obs:1;
+    (c.head.(0) -. head, c.u.(0) -. u)
+  in
+  let moves name step (c : Discovery.candidate) =
+    let head, u = label c in
+    require name (close head step && close u step)
+  in
+  let old = 0.1 /. 4.001 and fresh = 0.1 /. 1.001 in
+  let age (c : Discovery.candidate) =
+    c.fits <- 3000;
+    c.updates <- 3000;
+    c.matches <- 3000;
+    c.filled <- 600;
+    c.head.(0) <- 0.4;
+    c.u.(0) <- 0.2
+  in
+  let kept (c : Discovery.candidate) =
+    c.fits = 3000 && c.updates = 3000 && c.matches = 0 && c.filled = 0
+    && c.head.(0) = 0.4
+    && c.u.(0) = 0.2
+  in
+  List.iter
+    (fun (name, restart, protocol, after) ->
+      let grown () =
+        let t =
+          R.create_with_history ~restart Standard ~actions:4 ~cap:2 ~clock:Visits
+            ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
+        in
+        Option.iter age t.candidates.(3);
+        t
+      in
+      moves (name ^ " before an admission") old (Option.get (grown ()).candidates.(3));
+      let t = grown () and h = H.create 4 2 Visits in
+      R.decide t h 1000 [];
+      moves (name ^ " at a check without one") old (Option.get t.candidates.(3));
+      let t = grown () in
+      R.decide t h 1000 [ (0, 0.9) ];
+      let c = Option.get t.candidates.(3) in
+      require (name ^ " keeps the rest") (kept c && c.head = [| 0.4; 0. |]);
+      moves (name ^ " after an admission") after c;
+      require (name ^ " counts every fit") (c.fits = 3001);
+      let d =
+        Discovery.create_with protocol ~policy:[| 0.5; 0.5 |] ~cap:1 ~threshold:0.1
+      in
+      let winner = List.hd d.candidates and other = List.nth d.candidates 1 in
+      winner.filled <- 512;
+      winner.successes <- 256;
+      winner.ring.(0) <- (1, 1., 0.);
+      age other;
+      Discovery.decide d 1000;
+      let c = List.hd d.candidates in
+      require (name ^ " keeps the rest in E1") (c.path = other.path && kept c);
+      moves (name ^ " after an admission in E1") after c)
+    [
+      ("the kept clock", false, Discovery.Carry 128, old);
+      ("the restarted clock", true, Carry_restart 128, fresh);
+    ]
 
 let reach () =
   let run history age extra =
@@ -346,6 +422,7 @@ let () =
   restarts ();
   diagonal ();
   carry ();
+  clocks ();
   reach ();
   lines ();
   first_pull ();

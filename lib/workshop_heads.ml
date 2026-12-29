@@ -35,8 +35,12 @@ let create ?(each = false) actions dim clock =
     since = (if each then Array.init actions (fun _ -> Array.make (dim + 1) 0) else [||]);
   }
 
-let restart h = Array.fill h.visits 0 (Array.length h.visits) 0
-let restart_head h a = h.visits.(a) <- 0
+(* A weight's clock counts from a number of visits, so it has to go back with them. *)
+let restart_head h a =
+  h.visits.(a) <- 0;
+  if h.since <> [||] then Array.fill h.since.(a) 0 (Array.length h.since.(a)) 0
+
+let restart h = Array.iteri (fun a _ -> restart_head h a) h.visits
 
 (** Start the clocks of input [i] and of the bias again, in every head. The bias goes with
     it because items are not centred: a head that takes up an item has to move both. *)

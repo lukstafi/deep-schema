@@ -5,7 +5,8 @@ open Workshop_heads
 
     [create] keeps the E1 history. For the reach comparison only, [create_with_history]
     can stretch age to N drawers or add action and pair traces at retention 1 - 1/N. Both
-    settings use the handle count alone.
+    settings use the handle count alone. With [restart], the fits of the waiting
+    candidates start their step again at every admission step.
 
     An item learns by one of two updates. [Pairs] is the recorded one, a line for each
     preceding pair. [Lines] first watches the item's next [look] labels, looks once at
@@ -169,17 +170,18 @@ type t = {
 
 type history = Standard | Long_age | Slow | Both
 
-let create_with_history ?(update = Pairs) history ~actions ~cap ~clock ~initial ~rule
-    ~parallel ~seed =
+let create_with_history ?(update = Pairs) ?(restart = false) history ~actions ~cap ~clock
+    ~initial ~rule ~parallel ~seed =
   if rule = Prune && update <> Pairs then invalid_arg "pruning needs the pairs update";
   let age_limit =
     match history with Long_age | Both -> float (actions / 2) | _ -> 16.
   in
   let extra = match history with Slow | Both -> 3 * actions | _ -> 0 in
+  let protocol = if restart then Discovery.Carry_restart 128 else Carry 128 in
   let candidates =
     Array.init actions (fun a ->
         if rule = Residual then
-          Some (Discovery.candidate ~extra ~protocol:(Carry 128) ~actions ~dim:1 [ a ])
+          Some (Discovery.candidate ~extra ~protocol ~actions ~dim:1 [ a ])
         else None)
   in
   {

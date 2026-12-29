@@ -25,7 +25,7 @@ type arm = {
 }
 
 let () =
-  let startup = ref false in
+  let startup = ref false and clock = ref false in
   let seed = ref 0 and flip = ref false and long = ref false and gru_step = ref 0. in
   Arg.parse
     [
@@ -38,16 +38,20 @@ let () =
       ("--seed", Arg.Set_int seed, "stream seed");
       ("--flip", Arg.Set flip, "flip");
       ("--startup", Arg.Set startup, "paired creation protocols");
+      ("--clock", Arg.Set clock, "paired clocks of the carried fits");
       ("--long", Arg.Set long, "supplied only");
       ("--gru", Arg.Set_float gru_step, "chosen GRU step");
     ]
     (fun s -> raise (Arg.Bad s))
     "e1_chain";
   let seed = !seed and flip = !flip and long = !long in
-  let startup = !startup in
+  (* The clock study records what the start-up study does, on these seeds and more. *)
+  let clock = !clock in
+  let startup = !startup || clock in
   let develop = seed >= 31 && seed <= 33 in
   if
-    if startup then long || not (develop || (seed >= 101 && seed <= 130))
+    if startup then
+      long || not (develop || (seed >= 101 && seed <= if clock then 160 else 130))
     else ((not develop) && (seed < 1 || seed > 30 || !gru_step <= 0.)) || (flip && long)
   then invalid_arg "seed or mode";
   let world, host, threshold =
@@ -189,6 +193,7 @@ let () =
       match protocol with
       | Frozen -> "share"
       | Carry w -> "carry" ^ string_of_int w
+      | Carry_restart w -> "restart" ^ string_of_int w
       | Discard w -> "discard" ^ string_of_int w
       | Delayed w -> "delayed" ^ string_of_int w
     in
@@ -288,16 +293,18 @@ let () =
     if startup then
       List.concat_map
         (fun protocol -> List.map (grow ~protocol D.capacity) [ 0.1; 0.01; 0.001; -0.1 ])
-        D.
-          [
-            Frozen;
-            Discard 128;
-            Delayed 128;
-            Carry 128;
-            Discard 512;
-            Delayed 512;
-            Carry 512;
-          ]
+        (if clock then D.[ Discard 128; Carry 128; Carry_restart 128 ]
+         else
+           D.
+             [
+               Frozen;
+               Discard 128;
+               Delayed 128;
+               Carry 128;
+               Discard 512;
+               Delayed 512;
+               Carry 512;
+             ])
     else if long then supplied
     else
       let grus =
