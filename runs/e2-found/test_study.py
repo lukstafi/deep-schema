@@ -83,6 +83,19 @@ class Driver(unittest.TestCase):
         self.assertEqual([len(v["true"]) for v in r["items"]], [8, 2, 8, 0], "MISMATCH true pulls")
 
 
+class Check(unittest.TestCase):
+    def test_window(self):
+        # Pair 3 lies four pulls before the label, inside a window of 4 and outside one of 3.
+        data = bytes([3, 4, 4, 5, 1])
+        self.assertEqual(check.look(data, 0, 0, 1, 4), ([1], {3: [1], 5: [1]}, 4), "MISMATCH check window")
+        self.assertEqual(check.look(data, 0, 0, 1, 3), ([1], {5: [1]}, 4), "MISMATCH check window")
+
+    def test_admission(self):
+        # The pull of the admission is no label but is history. The second label is missing.
+        self.assertEqual(check.look(bytes([1, 1, 3, 0]), 0, 1, 2, 4), ([0], {1: [0], 3: [0]}, None),
+                         "MISMATCH check admission")
+
+
 class Study(unittest.TestCase):
     def test_seeds(self):
         s.check_seeds(s.settings["pilot"], s.report)
