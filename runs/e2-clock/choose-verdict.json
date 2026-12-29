@@ -1,5 +1,5 @@
 {
-  "winner": "keep",
+  "winner": "restart",
   "checks": {
     "runs": true,
     "conditions": true,
@@ -8,11 +8,11 @@
     "arrivals": true,
     "no_later": true,
     "error": true,
-    "gain": false
+    "gain": true
   },
   "clear": {
-    "arrival": false,
-    "copies": false
+    "arrival": true,
+    "copies": true
   },
   "error": {
     "16": 1.007589120878362,
