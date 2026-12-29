@@ -10,6 +10,7 @@ import argparse
 from concurrent.futures import ProcessPoolExecutor
 from fractions import Fraction
 import json
+from math import isclose, prod, sqrt
 from pathlib import Path
 import runpy
 from statistics import mean, median
@@ -75,29 +76,51 @@ def judge(data, n, rule, pin):
     return out
 
 
+def second_half(data, rule):
+    """The geometric mean of the two sizes, None if a run failed."""
+    runs = [data[n, "found", rule] for n in (16, 64)]
+    return None if any(None in r for r in runs) else sqrt(prod(mean(x[1] for x in r) for r in runs))
+
+
 def winner(data, verdicts, margin):
+    """The rule that stays, and every comparison on the way."""
     able = [r for r in order if all(verdicts[n][r]["passes"] for n in (16, 64))]
-    best = able[0] if able else "restart"
+    best, steps = able[0] if able else "restart", []
     for rule in able[1:]:
-        product, good = 1, True
+        final, second, arrived = {}, {}, True
         for n in (16, 64):
             new, old = data[n, "found", rule], data[n, "found", best]
-            final, second = (mean(r[k] for r in new) / mean(r[k] for r in old) for k in (0, 1))
-            product *= second
-            arrived = [[sum(r[k] < never for r in runs) for k in (2, 3)] for runs in (new, old)]
-            good &= (max(final, second) <= 1 + margin and middle(new, 3) <= middle(old, 3)
-                     and all(a >= b for a, b in zip(*arrived)))
-        if good and product**0.5 <= 1 - margin:
+            final[n], second[n] = (mean(r[k] for r in new) / mean(r[k] for r in old) for k in (0, 1))
+            counts = [[sum(r[k] < never for r in runs) for k in (2, 3)] for runs in (new, old)]
+            arrived &= middle(new, 3) <= middle(old, 3) and all(a >= b for a, b in zip(*counts))
+        overall = sqrt(second[16]*second[64])
+        checks = dict(lower=overall <= 1 - margin, no_later=arrived,
+                      no_worse=max(*final.values(), *second.values()) <= 1 + margin)
+        steps.append(dict(rule=rule, against=best, second_half=second, final=final, overall=overall, checks=checks,
+                          replaces=all(checks.values())))
+        if steps[-1]["replaces"]:
             best = rule
-    return best
+    return best, steps
+
+
+def agrees(value, saved):
+    """The same structure, with numbers apart by no more than rounding. JSON names keys by text."""
+    if isinstance(value, dict):
+        return (isinstance(saved, dict) and {str(k) for k in value} == saved.keys()
+                and all(agrees(v, saved[str(k)]) for k, v in value.items()))
+    if isinstance(value, list):
+        return isinstance(saved, list) and len(value) == len(saved) and all(map(agrees, value, saved))
+    if type(value) is float and type(saved) is float:
+        return isclose(value, saved, rel_tol=1e-12)
+    return type(value) is type(saved) and value == saved
 
 
 def reported(data, best):
     """The rules a report shows: today's, the restart and the winner or its nearest rival."""
     if best != "restart":
         return ["today", "restart", best]
-    ran = [r for r in order[1:] if all(None not in data[n, "found", r] for n in (16, 64))]
-    second = {r: mean(x[1] for x in data[16, "found", r]) * mean(x[1] for x in data[64, "found", r]) for r in ran}
+    second = {r: second_half(data, r) for r in order[1:]}
+    ran = [r for r in second if second[r] is not None]
     return ["today", "restart", *sorted(ran, key=second.get)[:1]]
 
 
@@ -111,13 +134,19 @@ def main(phase):
     data = {(n, s, rule): [read(f"{n}-{seed} {s}-{rule}", n, json.loads(
                 (root / phase / f"{n}-{seed}" / f"{s}-{rule}.json").read_text())["result"], pin[n]) for seed in seeds[n]]
             for n in seeds for s in ("found", "supplied") for rule in rules}
+    # Without every run of today's step there is no arrival to compare with.
+    if any(None in data[n, "supplied", "today"] for n in seeds):
+        raise ValueError("MISMATCH failed baseline")
     verdicts = {n: {rule: judge(data, n, rule, pin[n]) for rule in rules} for n in seeds}
     if phase == "choose":
         saved = {n: {r: choice["verdicts"][r][str(n)] for r in order} for n in seeds}
         if any(verdicts[n][r] != saved[n][r] for n in seeds for r in order):
             raise ValueError("MISMATCH verdicts of the choice")
-        best = winner(data, verdicts, settings["margin"])
-        if (best, reported(data, best)) != (choice["winner"], choice["rules"]):
+        best, steps = winner(data, verdicts, settings["margin"])
+        scores = {r: second_half(data, r) for r in order}
+        again = dict(winner=best, rules=reported(data, best), comparisons=steps,
+                     second_half={r: v for r, v in scores.items() if v is not None})
+        if not agrees(again, {k: choice[k] for k in again}):
             raise ValueError("MISMATCH choice")
     elif json.loads((root / "verdict.json").read_text()) != {str(n): v for n, v in verdicts.items()}:
         raise ValueError("MISMATCH verdict")

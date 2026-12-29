@@ -2019,8 +2019,8 @@ the restart stays within twice the supplied time on ten streams at 16 and
 on eight at 64.
 
 An item that comes after a stream has arrived can lift its error again.
-This happened on one of the ten streams at 64 drawers, to 0.0065 against a
-target of 0.0064 at worst, and no check caught it.
+This happened on one of the ten streams at 64 drawers, to 0.0068 against a
+target of 0.0064 at worst. It fell between two checks.
 
 **What this means next.**
 

@@ -223,6 +223,15 @@ class Check(unittest.TestCase):
     def test_pins(self):
         self.assertEqual(check.pins(Path("reference/expected.txt").read_text()), s.climb.pins, "MISMATCH check pins")
 
+    def test_agrees(self):
+        step = dict(rule="look", overall=1.02, second_half={16: 1.0, 64: 1.04}, checks=dict(lower=False))
+        saved = json.loads(json.dumps(step))
+        self.assertTrue(check.agrees([step], [saved]), "MISMATCH check agrees")
+        for change in (dict(overall=1.03), dict(second_half={"16": 1.0, "64": 1.05}), dict(checks=dict(lower=True)),
+                       dict(second_half={"16": 1.0}), dict(rule="touched")):
+            self.assertFalse(check.agrees([step], [{**saved, **change}]), f"MISMATCH check accepted {change}")
+        self.assertFalse(check.agrees([step], []), "MISMATCH check accepted a lost comparison")
+
     def test_reported(self):
         data = {(n, "found", rule): [(.001, second, 1, 1)]*2 for n in (16, 64)
                 for rule, second in zip(check.order, (.001, .004, .002, .003))}
@@ -254,7 +263,7 @@ class Check(unittest.TestCase):
         def pick(**changes):
             d = data(**changes)
             verdicts = {n: {r: check.judge(d, n, r, self.pin) for r in check.order} for n in (16, 64)}
-            return check.winner(d, verdicts, .1)
+            return check.winner(d, verdicts, .1)[0]
         self.assertEqual(pick(), "restart", "MISMATCH check default")
         self.assertEqual(pick(found_touched=(.001, .0035, 2000, 1500)), "touched", "MISMATCH check better")
         for bad in ((.001, .0037, 2000, 1500), (.00111, .0035, 2000, 1500), (.001, .0035, 2000, 1501), (.02, .0035, 2000, 1500), None):
