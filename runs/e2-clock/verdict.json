@@ -1,0 +1,36 @@
+{
+  "winner": "restart",
+  "checks": {
+    "runs": true,
+    "conditions": true,
+    "causes": true,
+    "coins": true,
+    "arrivals": true,
+    "no_later": true,
+    "error": true,
+    "gain": true
+  },
+  "clear": {
+    "arrival": true,
+    "copies": true
+  },
+  "error": {
+    "16": 1.0225156507587012,
+    "64": 0.7247256040037201
+  },
+  "gains": {
+    "arrival": {
+      "16": 1.0000004685981634,
+      "64": 0.7982984514530244
+    },
+    "copies": {
+      "16": 0.95625,
+      "64": 0.6025236593059937
+    }
+  },
+  "overall": {
+    "error": 0.8608387030096618,
+    "arrival": 0.8934756994648554,
+    "copies": 0.7590541806823519
+  }
+}

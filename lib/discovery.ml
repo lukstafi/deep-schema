@@ -9,7 +9,9 @@
     only at birth. Survivors retain both fits, decay clock and last result, with zero
     weights for added features. They finish any remaining warm-up and refill the window. A
     prediction begun before warm-up ends cannot enter evidence, even if its label arrives
-    later.
+    later. Carry_restart w differs from Carry w in the decay clock alone. Its steps shrink
+    with the matches since the last feature change, not with all fits. The two counts are
+    equal until the first change.
 
     By default age saturates at 16 steps. A longer history can set its own limit and
     append extra averages. Reserve one residual weight per extra input. *)
@@ -76,9 +78,14 @@ let observe a ~action ~obs =
       a.(i) <- ((rate *. v) +. if j = action || j = n + pair then 1. -. rate else 0.))
     a
 
-type protocol = Frozen | Discard of int | Carry of int | Delayed of int
+type protocol =
+  | Frozen
+  | Discard of int
+  | Carry of int
+  | Carry_restart of int
+  | Delayed of int
 
-let warm = function Frozen -> 0 | Discard w | Carry w | Delayed w -> w
+let warm = function Frozen -> 0 | Discard w | Carry w | Carry_restart w | Delayed w -> w
 
 type sample = { ready : bool; x : float array; psi : float array; y : float; r : float }
 
@@ -151,7 +158,8 @@ let label c s ~step ~obs =
   | Delayed _ when not s.ready -> ()
   | _ ->
       c.fits <- c.fits + 1;
-      let rate = Items.rate 0.1 c.fits in
+      let clock = match c.protocol with Carry_restart _ -> c.matches | _ -> c.fits in
+      let rate = Items.rate 0.1 clock in
       fit c.head s.x d (rate /. max 1. (Gq.dot s.x s.x));
       fit c.u s.psi e (rate /. max 1. (Gq.dot s.psi s.psi))
 
@@ -249,7 +257,7 @@ let decide t at =
           None)
         else
           match c.protocol with
-          | Carry _ ->
+          | Carry _ | Carry_restart _ ->
               let head =
                 Array.init dim (fun i ->
                     if i < Array.length c.head then c.head.(i) else 0.)

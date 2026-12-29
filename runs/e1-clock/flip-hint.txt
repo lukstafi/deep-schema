@@ -1,0 +1,23 @@
+flip, seeds 101 to 130, 100000 steps.
+Δ is restart less carry, mean ± SE per seed. ΔT is over joint arrivals.
+arm useful redundant arrivals median_T winner_matches fits D
+Share 0.1, complete seeds 30/30
+discard128/0.1 30 88 30 12000 753.6 99997.2 0.00000000
+carry128/0.1 30 90 30 12000 613.1 99997.1 0.00000000
+restart128/0.1 30 90 30 12000 611.4 99997.1 0.00000000
+  Δ redundant +0.00±0.00, on 0 seeds fewer and 0 more. Δ useful +0.00±0.00. ΔT +0.00±0.00 on 30
+Share 0.01, complete seeds 30/30
+discard128/0.01 30 90 30 12000 705.3 99997.2 0.00000000
+carry128/0.01 30 90 30 12000 611.4 99997.1 0.00000000
+restart128/0.01 30 90 30 12000 611.4 99997.1 0.00000000
+  Δ redundant +0.00±0.00, on 0 seeds fewer and 0 more. Δ useful +0.00±0.00. ΔT +0.00±0.00 on 30
+Share 0.001, complete seeds 30/30
+discard128/0.001 30 90 30 12000 703.3 99997.2 0.00000000
+carry128/0.001 30 90 30 12000 611.4 99997.1 0.00000000
+restart128/0.001 30 90 30 12000 611.4 99997.1 0.00000000
+  Δ redundant +0.00±0.00, on 0 seeds fewer and 0 more. Δ useful +0.00±0.00. ΔT +0.00±0.00 on 30
+Share -0.1, complete seeds 30/30
+discard128/-0.1 30 90 30 12000 691.2 99997.1 0.00000000
+carry128/-0.1 30 90 30 12000 611.4 99997.1 0.00000000
+restart128/-0.1 30 90 30 12000 611.4 99997.1 0.00000000
+  Δ redundant +0.00±0.00, on 0 seeds fewer and 0 more. Δ useful +0.00±0.00. ΔT +0.00±0.00 on 30

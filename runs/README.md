@@ -17,6 +17,7 @@ continuous integration.
 | [e1-items](e1-items/float-reset/table.txt) | [E1 with one item](../docs/experiments.md#e1-with-one-item) on [flip](e1-items/flip/table.txt) and [float/reset](e1-items/float-reset/table.txt), 100,000 steps on each of 30 seeds | `sh runs/e1-items/regenerate.sh` |
 | [e1-chain](e1-chain/long.txt) | [E1 with chains](../docs/experiments.md#e1-with-chains), [flip](e1-chain/flip.txt), [float/reset](e1-chain/float-reset.txt) and [pilot](e1-chain/pilot-summary.txt) | `sh runs/e1-chain/regenerate.sh` |
 | [e1-startup](e1-startup/settings.json) | [Creation after warm-up](../docs/experiments.md#how-much-of-creation-is-start-up) on [flip](e1-startup/flip-confirmation.txt) and [float/reset](e1-startup/float-reset-confirmation.txt) | `sh runs/e1-startup/regenerate.sh` |
+| [e1-clock](e1-clock/settings.json) | [The same step on E1's streams](../docs/experiments.md#how-much-of-creation-is-start-up), [flip](e1-clock/flip-fresh.txt) and [float/reset](e1-clock/float-reset-fresh.txt) | `nice -n 15 sh runs/e1-clock/regenerate.sh --resume` |
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
 | [e2-supplied](e2-supplied/) | [Supplied item diagnosis](../docs/experiments.md#why-do-supplied-items-miss), development only | `nice -n 15 sh runs/e2-supplied/regenerate.sh --resume` |
 | [e2-recovery](e2-recovery/table.csv) | [Learning recovery](../docs/experiments.md#can-an-item-learn-the-recovery) at 64 drawers | `nice -n 15 sh runs/e2-recovery/regenerate.sh --phase report --resume` |
@@ -24,6 +25,7 @@ continuous integration.
 | [e2-grouping](e2-grouping/table.csv) | [Which pulls matter](../docs/experiments.md#can-one-test-find-the-pulls-that-matter-at-every-size) at 16 and 64 drawers, with a count at 256 | `nice -n 15 sh runs/e2-grouping/regenerate.sh --phase report --resume` |
 | [e2-found](e2-found/table.csv) | [Items the learner finds](../docs/experiments.md#do-items-the-learner-finds-reach-the-target) beside supplied ones at 16 and 64 drawers | `nice -n 15 sh runs/e2-found/regenerate.sh --phase report` |
 | [e2-heads](e2-heads/table.csv) | [How the heads learn when an item comes late](../docs/experiments.md#how-should-the-heads-learn-when-an-item-comes-late) at 16 and 64 drawers | `nice -n 15 sh runs/e2-heads/regenerate.sh --phase report --resume` |
+| [e2-clock](e2-clock/table.csv) | [The step of a waiting candidate](../docs/experiments.md#should-a-waiting-candidates-step-start-again), kept or started again, at 16 and 64 drawers | `nice -n 15 sh runs/e2-clock/regenerate.sh --phase report --resume` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -492,6 +494,46 @@ report from a checkout of that commit. Test the records on later code with
   block that ends before its rule can act, the final block and those after a
   change included. Where a rule never acts, `second_half` must agree too. With `--phase choose` it does the same for the
   choice. Hand checks are in `python3 -B runs/e2-heads/test_study.py`.
+
+## The step of a waiting candidate
+
+Run the commands above under `opam exec --`, two learners at a time. In the
+workshop `--phase choose` and `--phase report` take about 0.17 and 0.55
+core-hours, and E1 takes about 0.16. The rules above for a clean checkout,
+pieces and unedited records hold here too.
+
+* **Which program.** Each record names the SHA-256 of the program that made
+  it as `program`. With `--resume` a record is kept if the program, its
+  command and the stream are the same, whatever commit built the program. So
+  a run counts for any commit whose program has that checksum.
+* **Arms in the workshop.** `keep` and `restart` find their items and differ
+  in `fits=restart` alone. `supplied` has one item per cause from the start.
+  The [settings](e2-clock/settings.json) hold the test and its one
+  correction. Files that start with `choose-` come from the choosing seeds. On
+  those `keep` and `supplied` must repeat the records of `e2-heads`.
+* **Seeds and totals.** The columns are those of the two studies before, with
+  these added. `all_found` is the step by which every cause has an item and
+  `all_looked` the step by which every cause has one that has looked. Both are
+  blank if a cause has none. `looked_by_half` counts the causes that have one
+  at the last but one doubling check. `steps`, `first_step`, `last_step` and
+  `gap` describe the steps at which items arrive, `gap` being the median
+  between them. `matches` counts the labels of all candidates and `since`
+  averages a winner's labels since the step before. `split` is the first step
+  at which the two clocks admit different items.
+* **Pairs.** [differences.csv](e2-clock/differences.csv) gives restart less
+  keep on the same streams, the standard error of that mean and the streams
+  where it is lower, equal and higher.
+* **Checks.** The runner refuses two clocks that differ at the first admission
+  or in any block that ends before the split. After a build,
+  `python3 -B runs/e2-clock/check.py` does so again without the study's code.
+  It also rebuilds every look, the matches, the arrivals and the verdict from
+  the streams and saved blocks. Hand checks are in
+  `python3 -B runs/e2-clock/test_study.py`.
+* **E1.** `discard128`, `carry128` and `restart128` run on seeds 31 to 33, on
+  101 to 130, where the question came from, and on the fresh 131 to 160. On
+  the first two sets the older rules must repeat `e1-startup`. The columns
+  have the meaning they have there. Hand checks are in
+  `python3 -B runs/e1-clock/test_study.py`.
 
 ## Drawer decisions
 

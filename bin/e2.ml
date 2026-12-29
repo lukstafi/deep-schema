@@ -15,6 +15,8 @@
                                found to matter
      heads=weights             then in every head, but only for the bias and the weight
                                that reads the item
+     fits=restart              the creation test's fits start their step again when
+                               items arrive, for the residual sources alone
      after=EVERY               also score a block after each admission and each look,
                                reading the heads at one pull in EVERY *)
 open Deep_schema
@@ -139,6 +141,7 @@ type settings = {
   update : R.update;
   schedule : (int * int) list;
   heads_rule : heads_rule;
+  restart_fits : bool;
   after : int option;
   detailed : bool;
 }
@@ -162,7 +165,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   if
     List.exists
       (fun k ->
-        not (List.mem k [ "update"; "group"; "look"; "schedule"; "heads"; "after" ]))
+        not
+          (List.mem k [ "update"; "group"; "look"; "schedule"; "heads"; "fits"; "after" ]))
       keys
     || List.length (List.sort_uniq compare keys) <> List.length keys
   then invalid_arg "setting: unknown or repeated";
@@ -217,13 +221,21 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   (match (heads_rule, update) with
   | At_look _, Pairs -> invalid_arg "setting: items that learn by pairs never look"
   | _ -> ());
+  let restart_fits =
+    match find "fits" with
+    | None -> false
+    | Some "restart" -> true
+    | Some _ -> invalid_arg "setting: fits"
+  in
+  if restart_fits && not (String.starts_with ~prefix:"residual" name) then
+    invalid_arg "setting: only the residual test fits predictions";
   let after =
     match Option.map number (find "after") with
     | Some every when every = 0 || block mod every <> 0 ->
         invalid_arg "setting: after needs a divisor of the block"
     | after -> after
   in
-  { update; schedule; heads_rule; after; detailed = words <> [] }
+  { update; schedule; heads_rule; restart_fits; after; detailed = words <> [] }
 
 let selected (m : Recovery.t) a = m.by_pair.(2 * a).touch
 
@@ -264,7 +276,7 @@ let item_record w (r : R.item) =
     @ learned)
 
 let run w seed steps name parallel cap head_clock item_clock initial threshold
-    { update; schedule; heads_rule; after; detailed } stream =
+    { update; schedule; heads_rule; restart_fits; after; detailed } stream =
   let actions = Workshop.n_actions w and filter = tracker w in
   let causes = hosts w in
   let parts = Array.length w.parts in
@@ -304,8 +316,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           | _ -> invalid_arg "source"
         in
         let t =
-          R.create_with_history ~update history ~rule ~parallel ~cap ~clock:item_clock
-            ~initial ~actions ~seed
+          R.create_with_history ~update ~restart:restart_fits history ~rule ~parallel ~cap
+            ~clock:item_clock ~initial ~actions ~seed
         in
         ( passive cap (fun x ->
               Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.rows),
