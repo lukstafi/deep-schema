@@ -181,6 +181,14 @@ class Study(unittest.TestCase):
                 self.assertFalse(passes(**{f"{source}_look": change}), f"MISMATCH verdict {source} {change}")
         self.assertFalse(passes(supplied_look=dict(median_arrival=2001)), "MISMATCH later supplied")
         self.assertTrue(passes(supplied_today=dict(median_arrival=None)), "MISMATCH supplied without today's arrival")
+        # A summary with a failed run has no medians.
+        failed = table(supplied_today=dict(failed=1))
+        for row in failed:
+            if row["failed"]:
+                del row["median_arrival"], row["median_fine"]
+        for refused in (lambda: s.verdict(16, failed, "look"), lambda: s.choose(failed)):
+            with self.assertRaisesRegex(ValueError, "MISMATCH failed baseline", msg="MISMATCH accepted a failed baseline"):
+                refused()
 
     def test_choice(self):
         def winner(**changes):

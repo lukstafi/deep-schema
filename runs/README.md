@@ -391,7 +391,16 @@ the choice. The checker of later code can still test the records, with
   rebuilds every reporting selection from the streams, independently of
   the OCaml code. With `--replay` and the name of a study it reruns every
   recorded arm of that study instead and compares the results. It knows
-  `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach` and `e2-found`.
+  `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found` and
+  `e2-heads`.
+* **Replays in pieces.** `--quick` reruns only the first seed of each phase
+  and size. `--seeds 20031 20081` reruns only the seeds given. A piece ends
+  by counting the arms it skipped and naming their seeds, which `--seeds`
+  takes for the next piece. Records repeat only when every seed has run, in
+  one replay or in pieces, all with the same build. The comparison is
+  exact, and these records were made on a Mac with Apple silicon. An x86
+  Linux machine rounds differently, and nearly every arm differs there in
+  its last digits.
 
 ## Items the learner finds
 
@@ -446,6 +455,11 @@ under `opam exec --`, two learners at a time. They take about 0.45 and 0.9
 core-hours. The rules above for a clean checkout, resuming, pieces and
 unedited records hold here too. The report refuses a choice that is not
 committed or that other code made.
+
+The saved choice belongs to the code at commit `c6de72b`. Regenerate the
+report from a checkout of that commit. Test the records on later code with
+`python3 -B runs/e2-grouping/check.py --replay e2-heads`, whole or
+[in pieces](#which-pulls-matter).
 
 * **Arms.** `found` creates its items and `supplied` has one per cause from
   the start, as in [the study before](#items-the-learner-finds). After the
