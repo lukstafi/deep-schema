@@ -5,8 +5,7 @@ kinds. No descriptor paths. Trust the exclusive checkout.
 No parsing of human-readable tables.
 Without --cache an interrupted study starts again. With --cache each finished
 seed also goes to that scratch directory, under the rules in runs/seed_cache.py,
-and a restart runs the missing seeds and rebuilds every record. The one
-short run behind pilot.txt always runs again.
+and a restart runs the missing seeds and rebuilds every record.
 """
 
 import argparse
@@ -110,9 +109,13 @@ def se(xs):
     return stdev(xs) / sqrt(len(xs)) if len(xs) > 1 else None
 
 
+def single_pilot(cache):
+    cmd = ["python3", "reference/pilot_chain.py"]
+    return keep(cache, "pilot", cmd, lambda: subprocess.check_output(cmd, text=True))
+
+
 def reproduce(workers, cache):
-    write("pilot.txt", subprocess.check_output(
-        ["python3", "reference/pilot_chain.py"], text=True))
+    write("pilot.txt", single_pilot(cache))
     with ProcessPoolExecutor(workers) as pool:
         rows = [r for group in pool.map(partial(replicate, cache), seeds) for r in group]
     csv_file("pilot.csv", rows)

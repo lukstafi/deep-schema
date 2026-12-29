@@ -227,8 +227,9 @@ The OCaml tests check items 1 and 3 through 7 under `dune runtest`.
    such count. On 17 of the 30 streams the unscored step was a float.
    There one to six predictions came before the first reset had been
    seen, 31 in all. Their mean error on a stream ran from 0.215 to 0.846
-   and was the same in all three arms. The first reset clears the
-   neutral start, so this error says nothing about learning.
+   and agreed across the three arms to the six digits in the table.
+   The first reset clears the neutral start, so this error says
+   nothing about learning.
 
    From the first reset on, the frozen arm stayed below 10⁻⁶ in every
    block on all 30 streams. Both trained arms crossed that limit on

@@ -55,7 +55,7 @@ block scores use the same format as the earlier series, with one
 difference. The block scores start with the first prediction made after
 a reset, so the first block can hold fewer than 10,000 of them.
 `before_first_reset` counts the predictions made earlier and gives their
-mean chosen error. Learning starts at the first step either way.
+mean chosen error. The trained arms learn from the first step either way.
 
 In the [retention table](e0-td-net/retention.txt), R(3) and R(6) are the
 probe's predictions for a reset after three and six floats. The exact

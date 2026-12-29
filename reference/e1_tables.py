@@ -120,6 +120,13 @@ class CacheChecks(unittest.TestCase):
             self.assertEqual(made, [1, 2, 3], "MISMATCH restart repeated or lost a seed")
             self.assertEqual(records, [dict(seed=s, score=s / 3) for s in (1, 2, 3)],
                              "MISMATCH cached record changed")
+            # The one-seed pilot is a finished seed like the others.
+            commands = []
+            chain["single_pilot"].__globals__["subprocess"] = SimpleNamespace(
+                check_output=lambda cmd, text: commands.append(cmd) or "block means")
+            cache = Path(folder), chain["identity"]("a", settings)
+            self.assertEqual([chain["single_pilot"](cache) for _ in range(2)], ["block means"] * 2)
+            self.assertEqual(len(commands), 1, "MISMATCH restart repeated the one-seed pilot")
             for change in (dict(commit="b"), dict(settings=dict(settings, gru_step=0.1)),
                            dict(job="--other")):
                 with (self.subTest(change=change),

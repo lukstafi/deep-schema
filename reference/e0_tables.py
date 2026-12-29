@@ -55,6 +55,14 @@ class OfflineChecks(unittest.TestCase):
                 self.assertIn(reason, result.stderr, "MISMATCH wrong refusal")
                 self.assertFalse((self.copy / RECORDS / "retention.txt").exists())
 
+    def test_mixed_development(self):
+        path = self.copy / RECORDS / "55031.json"
+        path.write_text(path.read_text().replace('"commit": "', '"commit": "0'))
+        result = self.rebuild("--develop")
+        self.assertNotEqual(result.returncode, 0, "MISMATCH pooled two development commits")
+        self.assertIn("several commits", result.stderr, "MISMATCH wrong refusal")
+        self.assertEqual(result.stdout, "", "MISMATCH printed a selection from two commits")
+
 
 if __name__ == "__main__":
     unittest.main()

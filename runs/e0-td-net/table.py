@@ -245,6 +245,7 @@ def main():
         retention(commit, args.resume, args.retention_pilot)
         return
     dev = [run(s, commit, args.resume) for s in settings["development"]]
+    one_commit(dev)
     means = {n: mean(scores(dev, n)) for n in arms[:2]}
     selected = min(means, key=means.get)
     print("Development", means, "selected", selected, flush=True)

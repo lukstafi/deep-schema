@@ -7,7 +7,9 @@ leaves no record, at most a stray temporary directory.
 
 The cache is a dedicated scratch directory outside the checkout, absent
 or a real directory. Each seed destination must be absent or a regular
-file. Links and all other kinds are refused. No record is overwritten.
+file. Symbolic links and all other kinds are refused. A regular file with
+several hard links is read like any other, since a run killed just after
+publishing a record leaves one. No record is overwritten.
 """
 
 import json
