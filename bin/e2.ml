@@ -15,7 +15,8 @@
                                found to matter
      heads=weights             then in every head, but only for the bias and the weight
                                that reads the item
-     after=blocks              also score a block after each admission and each look *)
+     after=EVERY               also score a block after each admission and each look,
+                               reading the heads at one pull in EVERY *)
 open Deep_schema
 open Workshop_stream
 open Workshop_heads
@@ -42,11 +43,11 @@ type tally = {
   mutable loss : float;
   mutable baseline : float;
   parts : float array;
-  by_item : bool;
+  every : int;
   items : (int * int, int * float) Hashtbl.t;
 }
 
-let tally ?(by_item = true) n actions (at, doubling) =
+let tally ?(every = 1) n actions (at, doubling) =
   {
     at;
     doubling;
@@ -56,7 +57,7 @@ let tally ?(by_item = true) n actions (at, doubling) =
     loss = 0.;
     baseline = 0.;
     parts = Array.make n 0.;
-    by_item;
+    every;
     items = Hashtbl.create actions;
   }
 
@@ -84,6 +85,7 @@ let describe w b =
 
 (* Overall error, then that of the convention, sticking and coin handles. *)
 let describe_kinds w b =
+  let reads = block / b.every in
   let error kind =
     let sum = ref 0. and handles = ref 0 in
     Array.iteri
@@ -92,9 +94,10 @@ let describe_kinds w b =
           sum := !sum +. b.parts.(i);
           handles := !handles + Workshop.elsewhere p))
       w.Workshop.parts;
-    Float (!sum /. float (block * !handles))
+    Float (!sum /. float (reads * !handles))
   in
-  List [ Int b.at; Float (mean b); error Convention; error Sticking; error Coin ]
+  List
+    [ Int b.at; Float (b.d /. float reads); error Convention; error Sticking; error Coin ]
 
 let growth_record (t : R.t) =
   let sum a = Array.fold_left ( + ) 0 a in
@@ -136,7 +139,7 @@ type settings = {
   update : R.update;
   schedule : (int * int) list;
   heads_rule : heads_rule;
-  after : bool;
+  after : int option;
   detailed : bool;
 }
 
@@ -215,10 +218,10 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   | At_look _, Pairs -> invalid_arg "setting: items that learn by pairs never look"
   | _ -> ());
   let after =
-    match find "after" with
-    | None -> false
-    | Some "blocks" -> true
-    | Some _ -> invalid_arg "setting: after"
+    match Option.map number (find "after") with
+    | Some every when every = 0 || block mod every <> 0 ->
+        invalid_arg "setting: after needs a divisor of the block"
+    | after -> after
   in
   { update; schedule; heads_rule; after; detailed = words <> [] }
 
@@ -372,7 +375,9 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     start ();
     if !current <> [] then current := List.filter (fun b -> step < b.at + block) !current;
     let select = selection steps step in
-    if select || !current <> [] then (
+    (* A sparse block reads the heads at one pull in [every] and leaves the items out. *)
+    let due = List.filter (fun b -> (step - b.at) mod b.every = 0) !current in
+    if select || due <> [] then (
       let truth = Array.init actions (answer filter) in
       let ys = Array.map (fun row -> Gq.answer row x) heads.rows in
       let d = Score.actions ys ~truth in
@@ -397,7 +402,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
               in
               b.baseline <- b.baseline +. (Score.squared base truth.(a) /. float actions))
             w.routes;
-          if b.by_item then
+          if b.every = 1 then
             Option.iter
               (fun (t : R.t) ->
                 Array.iter
@@ -411,9 +416,9 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
                       (n + 1, total +. Score.squared r.value truth.(r.host)))
                   t.rows)
               growth)
-        !current)
+        due)
   in
-  let looks = after || match heads_rule with At_look _ -> true | _ -> false in
+  let looks = after <> None || match heads_rule with At_look _ -> true | _ -> false in
   let finished_watching slot (r : R.item) =
     match (heads_rule, r.stage) with
     | At_look Every, _ -> restart heads
@@ -462,10 +467,12 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
                    changed := true;
                    finished_watching slot r))
                t.rows;
-           if after && !changed && time + block <= steps then (
-             let b = tally ~by_item:false parts actions (time, false) in
-             current := b :: !current;
-             extra := b :: !extra))
+           match after with
+           | Some every when !changed && time + block <= steps ->
+               let b = tally ~every parts actions (time, false) in
+               current := b :: !current;
+               extra := b :: !extra
+           | _ -> ())
          growth;
        completed := time
      done
@@ -542,7 +549,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     | Some t when detailed ->
         ("items", List (Array.to_list (Array.map (item_record w) t.rows)))
         ::
-        (if after then
+        (if after <> None then
            [ ("after", list (describe_kinds w) (List.filter complete (List.rev !extra))) ]
          else [])
     | _ -> [])

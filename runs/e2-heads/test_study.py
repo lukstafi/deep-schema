@@ -39,7 +39,7 @@ def blocks_until(r, step):
 class Driver(unittest.TestCase):
     def test_refusals(self):
         for words in ([*SQUARES, "heads=today"], [*SQUARES, "heads="], [*SQUARES, "heads=look", "heads=look"],
-                      [*SQUARES, "after=block"], [*SQUARES, "after=blocks", "after=blocks"]):
+                      [*SQUARES, "after=0"], [*SQUARES, "after=7"], [*SQUARES, "after=5", "after=5"]):
             self.assertIn(b"Invalid_argument", learn("supplied", *words).stderr, f"MISMATCH accepted {words}")
         for rule in LOOKS:
             self.assertIn(b"never look", learn("supplied", "update=pairs", f"heads={rule}").stderr,
@@ -48,7 +48,7 @@ class Driver(unittest.TestCase):
     def test_blocks(self):
         # 13,454 is a checkpoint, so its block is scored twice. The last admission has no whole block.
         words = [*SQUARES, "schedule=0@0,16@8001,17@13454,20@13454,18@20000"]
-        plain, scored = result("scheduled", *words), result("scheduled", *words, "after=blocks")
+        plain, scored = result("scheduled", *words), result("scheduled", *words, "after=1")
         after = scored.pop("after")
         self.assertEqual(plain, scored, "MISMATCH scoring changes the learner")
         looked = [v["looked"] for v in plain["items"] if v["looked"]]
@@ -62,10 +62,15 @@ class Driver(unittest.TestCase):
         for value, kind in zip(both[2:], s.found.kinds):
             own = [d for d, k in zip(usual[6], kinds) if k == kind]
             self.assertAlmostEqual(value, sum(own)/len(own), 14, f"MISMATCH error of {kind}")
+        sparse = result("scheduled", *words, "after=10").pop("after")
+        self.assertEqual([b[0] for b in sparse], whole, "MISMATCH starts of sparse blocks")
+        for full, few in zip(after, sparse):
+            for a, b in zip(full[1:], few[1:]):
+                self.assertTrue(a != b and abs(a-b) < .05*a, "MISMATCH sparse errors")
 
     def test_rules(self):
         # The second item is admitted after 1,000 pulls, before either looks.
-        words = [*SQUARES, "schedule=16@0,0@1000", "after=blocks"]
+        words = [*SQUARES, "schedule=16@0,0@1000", "after=1"]
         runs = {rule: result("scheduled", *words, *([] if rule == "today" else [f"heads={rule}"]), look=400)
                 for rule in s.settings["rules"]}
         first = min(v["looked"] for v in runs["today"]["items"])
@@ -126,7 +131,7 @@ class Study(unittest.TestCase):
         self.assertEqual(list(jobs), ["found-today", "found-touched", "supplied-today", "supplied-touched"], "MISMATCH arms")
         self.assertEqual(jobs["found-today"][:-1], s.found.arms(64, 1)["found-new"], "MISMATCH today")
         self.assertEqual(jobs["supplied-today"][:-1], s.found.arms(64, 1)["supplied-new"], "MISMATCH supplied")
-        self.assertEqual(jobs["found-touched"][-2:], ["heads=touched", "after=blocks"], "MISMATCH rule")
+        self.assertEqual(jobs["found-touched"][-2:], ["heads=touched", "after=10"], "MISMATCH rule")
 
     def test_same(self):
         good = {"found-today": run(events=(15000,), looked=(20000,)), "found-restart": run(events=(15000,), looked=(20000,))}

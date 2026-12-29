@@ -40,7 +40,7 @@ def check_seeds(choose, report):
 def arms(n, seed, rules):
     """Every rule on both sources, the long arms side by side for the two workers."""
     return {f"{name}-{rule}": found.arm(n, seed, source, 2*n if name == "found" else n//2,
-                                        *([] if rule == "today" else [f"heads={rule}"]), "after=blocks")
+                                        *([] if rule == "today" else [f"heads={rule}"]), f"after={settings['after']}")
             for name, source in sources.items() for rule in rules}
 
 
