@@ -208,13 +208,23 @@ an item can learn when a sticking drawer reopens from its own
 predictions. The recorded verdicts above used the old update. Judging
 keeping again at 64 would take new confirmation seeds.
 
-The rule that learns which pulls matter does not yet carry over to
-other sizes. At 16 drawers it missed 67 of 80 sticking handles that matter,
-and no seed reached the target. With the grouping given all ten did.
-At 256 it would see too few examples. The unchanged comparison there
-therefore still waits, now for that rule and no longer for the
-[climb](docs/experiments.md#can-an-item-learn-the-late-climb).
-Dropping items still requires that last size.
+That rule's test for which pulls matter was set by hand at 64 drawers.
+At 16 it missed 67 of 80 sticking handles that matter and no seed
+reached the target. A [new test](docs/experiments.md#can-one-test-find-the-pulls-that-matter-at-every-size)
+looks back in proportion to the number of actions and asks how sure a
+change is, not how large. With nothing set per size, all
+[ten fresh streams](runs/e2-grouping/table.csv) at 16 drawers and all
+ten at 64 reached the target without the key. Overall error was 0.00075
+and 0.00254. It missed none of the 1,200 pulls that matter and added two.
+
+So one rule now keeps supplied items accurate at both sizes, and a fresh
+confirmation series there no longer waits for it. It can also serve a
+new item in the growth study, where it has not been tried. In a count
+without training it found all 1,920 pulls that matter on five streams
+at 256 drawers and added three. Whether items learn the slower climb there
+is still open. The window relies on causes that last in proportion to the
+number of actions, as this world's do. Dropping items still requires that
+last size.
 
 The [growth results](docs/experiments.md#stage-1-results) show
 what the test does find. At 64 drawers, reducing the number of
