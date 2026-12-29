@@ -56,14 +56,18 @@ def read(name, n, r, pin):
 
 def quiet(name, rule, r, today):
     """Before a rule can first act, its arm scores every block as today's step does, those
-    after a change included."""
+    after a change and the final one included. If it never acts, the second half agrees too."""
     if rule == "restart":
         acts = [e[0] for e in r["growth"]["events"] if e[0]]
     else:
         acts = [v["looked"] for v in r["items"] if v["looked"] is not None]
     first = min(acts, default=never)
-    early = [[b for k in ("blocks", "after") for b in x[k] if b[0] + 10000 <= first] for x in (r, today)]
-    if early[0] != early[1]:
+
+    def early(x):
+        blocks = [b for b in [*x["blocks"], *x["after"], x["final"]] if b[0] + 10000 <= first]
+        return blocks, x["selection"] if first == never else None
+
+    if early(r) != early(today):
         raise ValueError(f"MISMATCH early change of {name}")
 
 

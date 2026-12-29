@@ -257,13 +257,19 @@ class Check(unittest.TestCase):
                 check.read("a", 16, {**r, **change}, self.pin)
 
     def test_quiet(self):
-        def arm(ordinary, after):
-            return dict(growth=dict(events=[[0], [12000]]), items=[dict(looked=30000), dict(looked=None)],
-                        blocks=[[1000, ordinary], [25000, .5]], after=[[12000, after], [25000, .5]])
+        def arm(ordinary, after, final=.4, second=.6, events=((0,), (12000,))):
+            return dict(growth=dict(events=events), items=[dict(looked=30000), dict(looked=None)], selection=second,
+                        blocks=[[1000, ordinary], [25000, .5]], after=[[12000, after], [25000, .5]], final=[40000, final])
         today = arm(.1, .2)
         check.quiet("a", "look", arm(.1, .2), today)
         # After the admission at 12,000 the restart may differ, and a look rule may not yet.
         check.quiet("a", "restart", arm(.1, .3), today)
+        check.quiet("a", "restart", arm(.1, .2, .3, .5), today)
+        # Items supplied at the start never restart a head, so nothing may differ.
+        supplied = arm(.1, .2, events=((0,),))
+        for bad in (arm(.1, .2, final=.3, events=((0,),)), arm(.1, .2, second=.5, events=((0,),))):
+            with self.assertRaisesRegex(ValueError, "MISMATCH early", msg="MISMATCH check accepted an idle rule that acts"):
+                check.quiet("a", "restart", bad, supplied)
         for rule, bad in (("look", arm(.1, .3)), ("look", arm(.3, .2)), ("restart", arm(.3, .2))):
             with self.assertRaisesRegex(ValueError, "MISMATCH early", msg=f"MISMATCH check accepted early {rule}"):
                 check.quiet("a", rule, bad, today)

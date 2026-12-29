@@ -475,7 +475,8 @@ committed or that other code made.
 * **Checks.** After a build, `python3 -B runs/e2-heads/check.py` rebuilds
   every look from the streams and computes the arrivals and verdicts again
   from the saved blocks. It refuses an arm that differs from `today` in any
-  block that ends before its rule can act. With `--phase choose` it does the same for the
+  block that ends before its rule can act, the final block and those after a
+  change included. Where a rule never acts, `second_half` must agree too. With `--phase choose` it does the same for the
   choice. Hand checks are in `python3 -B runs/e2-heads/test_study.py`.
 
 ## Drawer decisions
