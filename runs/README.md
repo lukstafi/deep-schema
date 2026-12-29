@@ -26,6 +26,7 @@ continuous integration.
 | [e2-found](e2-found/table.csv) | [Items the learner finds](../docs/experiments.md#do-items-the-learner-finds-reach-the-target) beside supplied ones at 16 and 64 drawers | `nice -n 15 sh runs/e2-found/regenerate.sh --phase report` |
 | [e2-heads](e2-heads/table.csv) | [How the heads learn when an item comes late](../docs/experiments.md#how-should-the-heads-learn-when-an-item-comes-late) at 16 and 64 drawers | `nice -n 15 sh runs/e2-heads/regenerate.sh --phase report --resume` |
 | [e2-clock](e2-clock/table.csv) | [The step of a waiting candidate](../docs/experiments.md#should-a-waiting-candidates-step-start-again), kept or started again, at 16 and 64 drawers | `nice -n 15 sh runs/e2-clock/regenerate.sh --phase report --resume` |
+| [e2-fresh](e2-fresh/table.csv) | [The fresh series](../docs/experiments.md#do-the-verdicts-change-on-fresh-streams), 30 seeds at 16 and 64 drawers with the learner of `e2-clock` and the rule of `e2` | `nice -n 15 sh runs/e2-fresh/regenerate.sh --phase series` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -534,6 +535,57 @@ pieces and unedited records hold here too.
   the first two sets the older rules must repeat `e1-startup`. The columns
   have the meaning they have there. Hand checks are in
   `python3 -B runs/e1-clock/test_study.py`.
+
+## The fresh series
+
+Run the command above under `opam exec --`, then
+`python3 -B runs/e2-fresh/tables.py` to write the tables from the records.
+The whole series takes about 36 core-hours. The two cells at 64 drawers are
+34 of them. `--phase trial` takes about 0.35 core-hours.
+
+* **Pieces.** `--drawers`, `--arms` and `--seeds` choose the runs of a piece
+  and `--workers` the number of processes, from one to four. None of these
+  enters a record. All runs of a piece wait in one queue, the longest first.
+  A run that is already recorded is kept, so a piece that was interrupted can
+  simply start again.
+* **Which program.** Each record names the checksum of the program, its command
+  and its stream, as in the section above. A series has to come from one
+  program. The runner refuses to replace a whole record made by another one.
+  To repeat the series with another compiler, delete `e2-fresh/series` first.
+* **Settings.** [settings.json](e2-fresh/settings.json) holds the seeds, every
+  command and the rule. The runner refuses commands that differ from what
+  the settings of the earlier studies would give. The tables refuse a series
+  whose settings were not the same at each record's commit.
+* **Arms.** `supplied` has one item per cause from the start. `found-half`
+  makes its own, at most N/2, and `found-wide` at most 2N. `trace` and `gru`
+  are the trained cells and `oracle` has the exact beliefs.
+* **Totals.** In [table.csv](e2-fresh/table.csv) `T` is the doubling grid and
+  `fine` the finer one. `low` and `high` are the quartiles. A failed run counts
+  in `seeds` and `failed`, and leaves the means of its arm blank. Other figures
+  are means per seed, except `below` and those that start with `seeds_`,
+  which count seeds. `asked` counts requests for an item and `refused` those
+  turned away by the limit. The same handle asks again at every check, so
+  `asking_hosts` and `refused_hosts` count each handle once.
+* **Seeds, items and causes.** [seeds.csv](e2-fresh/seeds.csv) has a row for
+  each run with its weights, updates and cost. `source_weights` are those in
+  use at the end and `source_reserved` those a full limit would need.
+  `test_initial` and `test_weights` belong to the creation test, at the start
+  and at the end. `all_covered_at` is the step by which every cause has an item,
+  blank if one never has. [items.csv](e2-fresh/items.csv) and
+  [causes.csv](e2-fresh/causes.csv) have the columns of `e2-found`.
+* **Times.** [ratios.csv](e2-fresh/ratios.csv) divides the arrival of `arm` by
+  that of `against`. `ratio_of_medians` takes each arm's own arrivals, and `low`, `median` and
+  `high` are quartiles over the `joint` seeds where both arrive.
+* **Verdict.** [verdict.json](e2-fresh/verdict.json) applies the rule at each
+  size, with the arrivals and medians it rests on.
+* **Trial.** Files that start with `trial-` come from seeds 20031 to 20033 and
+  decide nothing. There every arm but `found-half` must repeat an older
+  record. The cells at 64 drawers do so on the first 524,288 pulls of one seed.
+* **Checks.** After a build, `python3 -B runs/e2-fresh/check.py` makes every
+  stream again and computes all tables and verdicts anew without the study's
+  code. It also refuses found arms that differ in any item or scored block
+  before the smaller limit first turns an item away. Hand checks are in
+  `python3 -B runs/e2-fresh/test_study.py`.
 
 ## Drawer decisions
 
