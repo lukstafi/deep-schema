@@ -5,13 +5,34 @@ open Workshop_heads
 
     [create] keeps the E1 history. For the reach comparison only, [create_with_history]
     can stretch age to N drawers or add action and pair traces at retention 1 - 1/N. Both
-    settings use the handle count alone. *)
+    settings use the handle count alone.
 
+    An item learns by one of two updates. [Pairs] is the recorded one, a line for each
+    preceding pair. [Lines] first watches the item's next [look] labels, looks once at
+    which actions matter, and hands the item to [Recovery]. Until then its value stays at
+    one half. What it watches starts at its admission, but the last outcome of each action
+    is kept for all items from the first pull on. The creation test never sees which
+    update is in use. [Prune] is refused with [Lines], because its full window counts
+    training labels and an item that watches has none. *)
+
+type update = Pairs | Lines of { fit : Recovery.fit; rule : Recovery.rule; look : int }
 type rule = Supplied | Delayed | Residual | Local | Exhausted | Random_hosts | Prune
+
+type watch = {
+  evidence : Recovery.evidence;
+  recent : Recovery.history;
+  rule : Recovery.rule;
+  fit : Recovery.fit;
+  look : int;
+}
+
+type stage = Table | Watching of watch | Learning of Recovery.t
 
 type item = {
   host : int;
   born : int;
+  mutable stage : stage;
+  mutable looked : int option;
   models : Gq.t array;
   counts : int array;
   mutable value : float;
@@ -20,10 +41,13 @@ type item = {
   mutable age : int;
   mutable total : float;
 }
+(** Only a [Table] item has [models] and [counts]. [labels] counts the host's pulls since
+    admission, those watched included. [looked] is the step of the look. *)
 
-let item ?(born = 0) actions host =
+let item ?(born = 0) ?(stage = Table) actions host =
+  let pairs = if stage = Table then 2 * actions else 0 in
   let models =
-    Array.init (2 * actions) (fun _ ->
+    Array.init pairs (fun _ ->
         let g = Gq.create 2 in
         g.theta.(0) <- 0.5;
         g)
@@ -31,8 +55,10 @@ let item ?(born = 0) actions host =
   {
     host;
     born;
+    stage;
+    looked = None;
     models;
-    counts = Array.make (2 * actions) 0;
+    counts = Array.make pairs 0;
     value = 0.5;
     previous = 0.;
     labels = 0;
@@ -40,7 +66,7 @@ let item ?(born = 0) actions host =
     total = 0.;
   }
 
-let advance r clock ~initial ~time ~pair ~last =
+let advance_table (r : item) clock ~initial ~time ~pair ~last =
   let y = r.value in
   if pair / 2 = r.host && r.age > 0 then (
     r.labels <- r.labels + 1;
@@ -55,8 +81,50 @@ let advance r clock ~initial ~time ~pair ~last =
   let w = r.models.(pair).theta in
   r.value <- w.(0) +. (w.(1) *. y)
 
-let contribute r magnitude = r.total <- r.total +. (magnitude *. abs_float r.value)
-let utility actions r = r.total /. (float actions *. float r.age)
+(* The label of the look decides the grouping. The next one is the first to train. *)
+let watch (r : item) w ~time ~pair =
+  let actions = Array.length w.recent.times in
+  let window = Recovery.window w.rule ~actions in
+  Recovery.observe ~window w.evidence w.recent time (pair mod 2);
+  if w.evidence.labels = w.look then (
+    let mask = Array.init actions (Recovery.relevant w.rule w.evidence) in
+    let learner = Recovery.create w.fit r.host mask in
+    Recovery.advance learner ~last:(-1) ~pair Observed;
+    r.stage <- Learning learner;
+    r.looked <- Some time;
+    r.value <- learner.value)
+
+let advance (r : item) clock ~initial ~time ~pair ~last =
+  match r.stage with
+  | Table -> advance_table r clock ~initial ~time ~pair ~last
+  | stage -> (
+      let own = pair / 2 = r.host && time > r.born in
+      if own then r.labels <- r.labels + 1;
+      r.age <- r.age + 1;
+      match stage with
+      | Watching w -> if own then watch r w ~time ~pair
+      | Learning learner ->
+          Recovery.advance learner ~last ~pair Observed;
+          r.value <- learner.value
+      | Table -> ())
+
+(** Prediction weights, and the further numbers the item keeps to learn them. A watching
+    item has counters only. *)
+let weights (r : item) =
+  match r.stage with
+  | Table ->
+      let n = 2 * Array.length r.models in
+      (n, n)
+  | Watching w -> (0, (2 * Array.length w.evidence.counts) + 2)
+  | Learning learner ->
+      let n = 2 * List.length learner.cells in
+      (* The pooled line keeps three covariances in place of two gradient weights. *)
+      (n, n + 1)
+
+let contribute (r : item) magnitude =
+  r.total <- r.total +. (magnitude *. abs_float r.value)
+
+let utility actions (r : item) = r.total /. (float actions *. float r.age)
 
 let carry added (c : Discovery.candidate) =
   {
@@ -73,6 +141,8 @@ type event = { at : int; host : int; slot : int; score : float; removed : int op
 
 type t = {
   rule : rule;
+  update : update;
+  recent : Recovery.history;
   parallel : bool;
   actions : int;
   cap : int;
@@ -99,7 +169,9 @@ type t = {
 
 type history = Standard | Long_age | Slow | Both
 
-let create_with_history history ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
+let create_with_history ?(update = Pairs) history ~actions ~cap ~clock ~initial ~rule
+    ~parallel ~seed =
+  if rule = Prune && update <> Pairs then invalid_arg "pruning needs the pairs update";
   let age_limit =
     match history with Long_age | Both -> float (actions / 2) | _ -> 16.
   in
@@ -112,6 +184,8 @@ let create_with_history history ~actions ~cap ~clock ~initial ~rule ~parallel ~s
   in
   {
     rule;
+    update;
+    recent = Recovery.history actions;
     parallel;
     actions;
     cap;
@@ -136,7 +210,7 @@ let create_with_history history ~actions ~cap ~clock ~initial ~rule ~parallel ~s
     labels = 0;
   }
 
-let create = create_with_history Standard
+let create = create_with_history ~update:Pairs Standard
 
 let remember t ~action ~obs =
   Discovery.observe t.history ~action ~obs;
@@ -151,6 +225,7 @@ let remember t ~action ~obs =
 
 (* The unscored pull supplies history, never evidence or a label. *)
 let prime t ~action ~obs =
+  Recovery.remember t.recent 0 (Items.pair_index ~action ~obs);
   if obs = 1 then t.last_success.(action) <- 0;
   Option.iter
     (fun (c : Discovery.candidate) ->
@@ -181,9 +256,11 @@ let observe t ~time ~last ~pair ~x =
   Array.iter
     (fun (r : item) ->
       let before = r.labels in
+      let trains = match r.stage with Watching _ -> false | _ -> true in
       advance r t.clock ~initial:t.initial ~time ~pair ~last;
-      t.labels <- t.labels + r.labels - before)
-    t.rows
+      if trains then t.labels <- t.labels + r.labels - before)
+    t.rows;
+  Recovery.remember t.recent time pair
 
 let proposals t =
   let active = Array.make t.actions false in
@@ -239,7 +316,14 @@ let victims t =
     |> List.sort compare
 
 let admit t heads at slot (host, score) =
-  let r = item ~born:at t.actions host in
+  let stage =
+    match t.update with
+    | Pairs -> Table
+    | Lines { fit; rule; look } ->
+        let evidence = Recovery.evidence t.actions in
+        Watching { evidence; recent = t.recent; rule; fit; look }
+  in
+  let r = item ~born:at ~stage t.actions host in
   let removed =
     if slot = Array.length t.rows then (
       t.rows <- Array.append t.rows [| r |];

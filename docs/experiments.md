@@ -1677,7 +1677,8 @@ stands.
 For a study of whether creation tests ask twice for the same item, an
 item that climbs too slowly is a second cause of repeated requests. It
 leaves an error that a new item could still explain. This update would
-remove that cause. We did not run creation with it.
+remove that cause. [Later runs](#do-items-the-learner-finds-reach-the-target)
+use it with creation.
 
 ### Can one test find the pulls that matter at every size?
 
@@ -1782,7 +1783,8 @@ the next pull. So chance produces more evidence than the formula allows.
 
 **What this means next.**
 
-- **The growth study** can use this rule for a new item. It has been
+- **The growth study** can use this rule for a new item, and
+  [now does](#do-items-the-learner-finds-reach-the-target). It has been
   tested with one look after about 1,024 labels, and only with groups of
   four. Looking again and again as evidence grows would add more pulls by
   chance and needs its own allowance.
@@ -1791,6 +1793,137 @@ the next pull. So chance produces more evidence than the formula allows.
   verdicts stand until such a series runs.
 - **At 256** the test can be tried. Whether an item learns the climb
   there, four times slower than at 64, is still unknown.
+
+### Do items the learner finds reach the target?
+
+**Yes at 16 drawers, no at 64.** With nothing supplied, the learner
+creates its own items and learns to predict with them. On [ten fresh
+development streams](../runs/e2-found/seeds.csv) at each size, overall
+error is **0.00060** at 16 and **0.00794** at 64, against targets of about
+0.0063 and 0.0064. All ten streams arrive at 16 and none at 64.
+
+The miss at 64 is not in the items. The learner found every cause, chose
+the right pulls for it and learned an accurate item. The heads had not yet
+learned to read the late ones. A head's step shrinks with every pull of
+its handle, so an item that comes late is taken up slowly. Starting the
+heads' steps again whenever items arrive brings all ten streams at 64 to
+the target, at an error of **0.00121**.
+
+**An item's life.** The creation test admits it. It answers one half while
+it watches its next 1,024 labels, the wait of the
+[grouping test](#can-one-test-find-the-pulls-that-matter-at-every-size).
+Then it looks once at which pulls matter, and from the next label on it
+learns with the [bounded value](#can-an-item-learn-the-late-climb).
+Supplied items live the same way from the start of the stream.
+
+**Protocol.** Use the residual test in parallel mode, with
+[age counted up to N steps](#does-the-creation-test-look-back-far-enough)
+and at most 2N items. Leave the test itself as it was. Nothing is tuned.
+Seeds 20031 to 20033 were a pilot. The arm that restarts the heads was
+added after the first pilot stream at 64 drawers. Then all arms ran on
+seeds 20141 to 20150 at 64 drawers and 20151 to 20160 at 16. Each size
+asks for the three conditions used above: mean final D below the exact
+threshold, most seeds below it, and a sustained arrival on most seeds.
+
+[Errors](../runs/e2-found/table.csv) are means over the last 10,000 pulls
+and score the heads. The last two columns count the seeds below the target
+and the sustained arrivals, and give the first check from which every
+arriving seed stays below it. All ten seeds of an arm agree on that check.
+
+| Drawers | Items, update | Conventions | Sticking | Overall | Below, arrived | From |
+|---|---|---:|---:|---:|---:|---:|
+| 16 | Supplied, old | 0.01368 | 0.06603 | 0.02345 | 0, 0 | — |
+| 16 | Found, old | 0.00490 | 0.06471 | 0.01873 | 0, 0 | — |
+| 16 | Supplied, new | 0.00068 | 0.00123 | 0.00075 | 10, 10 | 128,000 |
+| 16 | **Found, new** | 0.00035 | 0.00133 | 0.00060 | 10, 10 | 256,000 |
+| 16 | Same, heads restarted | 0.00042 | 0.00099 | 0.00057 | 10, 10 | 256,000 |
+| 64 | Supplied, old | 0.20689 | 0.08147 | 0.12392 | 0, 0 | — |
+| 64 | Found, old | 0.20276 | 0.08187 | 0.12195 | 0, 0 | — |
+| 64 | Supplied, new | 0.00225 | 0.00541 | 0.00259 | 10, 10 | 2,048,000 |
+| 64 | **Found, new** | 0.00060 | 0.03016 | 0.00794 | 0, 0 | — |
+| 64 | Same, heads restarted | 0.00070 | 0.00223 | 0.00121 | 10, 10 | 4,096,000 |
+
+**When items came.** The table takes the first item of each cause in the
+new found arm. Labels left are its host's pulls after the look, which are
+all it can learn from. An item supplied at the start has at least 31,230.
+
+| Drawers | Kind | Causes found | Admitted: first, median, last | Fewest labels left |
+|---|---|---:|---|---:|
+| 16 | Convention | 20 of 20 | 19,000, 20,000, 35,000 | 30,420 |
+| 16 | Sticking | 40 of 40 | 19,000, 51,000, 112,000 | 28,450 |
+| 64 | Convention | 80 of 80 | 74,000, 254,500, 1,035,000 | 23,419 |
+| 64 | Sticking | 160 of 160 | 314,000, 1,339,500, 2,443,000 | 12,761 |
+
+Watching took 118,675 to 145,652 pulls at 64 drawers. [Each
+item](../runs/e2-found/items.csv) has its admission, its look and its
+labels on record.
+
+**What does not stand in the way at 64.**
+
+- *A cause never found.* None. The frozen history, which counts age to
+  16 steps, finds none of the 160 sticking drawers even with the new
+  update. Its overall error is 0.02085.
+- *Watching too long.* Every item finished watching, and even the latest
+  copy had 8,781 labels left.
+- *A wrong grouping.* The 555 items missed no pull that matters and added
+  one that does not.
+- *Too few labels for the item.* No item's error exceeds 0.0044. The mean
+  over sticking items is 0.00092.
+- *A full limit.* It never filled and nothing was refused.
+
+**What does: late items meet slow heads.** On the sticking drawers the
+items are off by 0.00092 and the heads that read them by 0.03016. After n
+pulls of its handle a head's step has shrunk by a factor of 1 + n/1,000.
+At the median admission of a sticking drawer that is already more than 11.
+Head error grows with the time of admission, from 0.016 for drawers found
+before step 500,000 to 0.045 for those found after 2,000,000.
+
+Two controls replay the hosts of the found arm on the same streams with no
+creation test. They use hindsight and are not learners to propose. Both
+compare with the found arm at 64 drawers.
+
+| Hosts replayed | Admitted | Overall error | Arrived |
+|---|---|---:|---:|
+| All of them, as found | As found | 0.00794 | 0 |
+| All of them | From the start | 0.00211 | 10 |
+| The first of each cause | As found | 0.00646 | 4 |
+
+The first two rows have the same items and differ only in when these
+start. So timing alone accounts for the miss. The first and last rows
+differ only in the later copies, which add to the error a little. A likely
+reason is that a head divides its step by the squared length of its input.
+
+The supplied arm is no matched partner for the last row. It takes the
+first handle of each cause, and for 139 of the 240 causes the creation
+test found another handle first.
+
+**Restarting the heads** needs no answer key. It changes nothing about the
+items, since the creation test never sees the heads. All ten streams at 64
+stay below the target from 2,896,309 pulls at the latest on the finer
+grid. The restart is crude. It resets every head at every admission, and
+we tried nothing gentler.
+
+**Fewer copies.** The new update also leaves less for the creation test to
+find. At 64 drawers the test keeps 24 convention items per stream instead
+of 63, for eight groups. It still makes an item for nearly every sticking
+handle, 315 of 320. The last sticking drawer is found at step 2,443,000 at
+the latest, against 3,673,000 with the old update.
+
+**What this means next.**
+
+- **For the test's own clock.** Before deciding on an item, the creation
+  test fits a prediction of its own for each handle. That fit is carried
+  over when an item arrives, and its step has shrunk like that of a
+  head. The heads show that this can matter a great deal at 64 drawers.
+  Whether it delays or repeats admissions there is still to be compared,
+  and the arms above can be run again with one more setting.
+- **For a fresh confirmation series.** Supplied items are ready at both
+  sizes, found items at 16. At 64 with the present head steps, such a
+  series would most likely record that finding fails, because of the
+  heads. Settle the heads' steps before spending its seeds. Restarted
+  heads arrive at twice the supplied items' time on the doubling grid at
+  both sizes, which is the most that the stage 1 rule allows.
+- **The stage 1 verdicts stand.** These are development streams.
 
 ### Q3 · A change of structure
 

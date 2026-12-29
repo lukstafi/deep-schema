@@ -1,0 +1,12 @@
+{
+  "pilot": [20031,20032,20033],
+  "report": {"64": [20141,20142,20143,20144,20145,20146,20147,20148,20149,20150],
+             "16": [20151,20152,20153,20154,20155,20156,20157,20158,20159,20160]},
+  "look": 1024,
+  "climb_miss": 0.1,
+  "item_cutoff": 0.005,
+  "head_cutoff": 0.01,
+  "choice": "Nothing is tuned. The item update is the one chosen in runs/e2-climb, the grouping rule the one chosen in runs/e2-grouping, and the old update keeps the clock and steps of runs/e2. The pilot seeds check the runs and settle which diagnostic arms to report. The arm restart was added after the pilot's first seed at 64 drawers and before any reporting seed ran.",
+  "decision": "Yes at a size if an arm has mean final D below the pinned threshold, more than half its seeds below it and a sustained arrival on more than half. supplied-new answers for supplied items and found-new for found ones. restart is judged beside them and changes neither answer.",
+  "states": "Each cause gets the first of these that holds at the end. missing: no item. watching: no item has looked. wrong: its most accurate item has a pull missed or added. inaccurate: that item's error is not below item_cutoff. unread: the heads' error on the cause's pulls is not below head_cutoff. read: none of these."
+}

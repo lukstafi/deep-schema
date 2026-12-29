@@ -1,0 +1,86 @@
+{
+  "16": {
+    "found-new": {
+      "conditions": {
+        "mean": true,
+        "seeds": true,
+        "arrivals": true
+      },
+      "all_met": true
+    },
+    "found-old": {
+      "conditions": {
+        "mean": false,
+        "seeds": false,
+        "arrivals": false
+      },
+      "all_met": false
+    },
+    "restart": {
+      "conditions": {
+        "mean": true,
+        "seeds": true,
+        "arrivals": true
+      },
+      "all_met": true
+    },
+    "supplied-new": {
+      "conditions": {
+        "mean": true,
+        "seeds": true,
+        "arrivals": true
+      },
+      "all_met": true
+    },
+    "supplied-old": {
+      "conditions": {
+        "mean": false,
+        "seeds": false,
+        "arrivals": false
+      },
+      "all_met": false
+    }
+  },
+  "64": {
+    "found-new": {
+      "conditions": {
+        "mean": false,
+        "seeds": false,
+        "arrivals": false
+      },
+      "all_met": false
+    },
+    "found-old": {
+      "conditions": {
+        "mean": false,
+        "seeds": false,
+        "arrivals": false
+      },
+      "all_met": false
+    },
+    "restart": {
+      "conditions": {
+        "mean": true,
+        "seeds": true,
+        "arrivals": true
+      },
+      "all_met": true
+    },
+    "supplied-new": {
+      "conditions": {
+        "mean": true,
+        "seeds": true,
+        "arrivals": true
+      },
+      "all_met": true
+    },
+    "supplied-old": {
+      "conditions": {
+        "mean": false,
+        "seeds": false,
+        "arrivals": false
+      },
+      "all_met": false
+    }
+  }
+}

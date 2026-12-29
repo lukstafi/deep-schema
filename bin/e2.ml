@@ -1,7 +1,15 @@
 (* One arm on a packed E2 stream. With --generate, write the stream to
    stdout instead. Input is exactly one initial pair plus the requested
    transitions on stdin. Scoring runs before updates and shares work
-   between the overlapping early blocks. *)
+   between the overlapping early blocks.
+
+   Settings may follow the arguments of an item arm, each written key=value.
+   Any of them adds one record per item to the output. The output without
+   settings is that of the records in runs/e2 and runs/e2-reach.
+     update=pairs, or update=squares:C:LIMIT for the least squares of Recovery
+     group=RULE, look=LABELS   both needed by squares: the rule of its one look
+     schedule=HOST@STEP,...    needed by the source "scheduled" alone
+     heads=restart             every head's step starts again when items arrive *)
 open Deep_schema
 open Workshop_stream
 open Workshop_heads
@@ -98,7 +106,118 @@ let growth_record (t : R.t) =
       ("remaining", List remaining);
     ]
 
-let run w seed steps name parallel cap head_clock item_clock initial threshold stream =
+type settings = {
+  update : R.update;
+  schedule : (int * int) list;
+  restart : bool;
+  detailed : bool;
+}
+
+let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
+  let number text =
+    match int_of_string_opt text with
+    | Some n when n >= 0 -> n
+    | _ -> invalid_arg "setting: number"
+  in
+  let given =
+    List.map
+      (fun word ->
+        match String.index_opt word '=' with
+        | None -> invalid_arg "setting: key=value"
+        | Some i ->
+            (String.sub word 0 i, String.sub word (i + 1) (String.length word - i - 1)))
+      words
+  in
+  let keys = List.map fst given in
+  if
+    List.exists
+      (fun k -> not (List.mem k [ "update"; "group"; "look"; "schedule"; "heads" ]))
+      keys
+    || List.length (List.sort_uniq compare keys) <> List.length keys
+  then invalid_arg "setting: unknown or repeated";
+  let find key = List.assoc_opt key given in
+  let update =
+    match
+      (Option.map (String.split_on_char ':') (find "update"), find "group", find "look")
+    with
+    | (None | Some [ "pairs" ]), None, None -> R.Pairs
+    | Some [ "squares"; c; limit ], Some rule, Some look ->
+        (* Recovery fixes these for the separate lines, so a command must not claim others. *)
+        if clock <> Pair || initial <> 0.1 then invalid_arg "squares: pair clock from 0.1";
+        let look = number look and c = float_of_string c in
+        (* The first label weighs the prior by 1 - 1 / (c + 1/2). Zero forgets nothing. *)
+        let first = 1. -. (1. /. (c +. 0.5)) in
+        if look = 0 || not (c = 0. || (c > 0. && Float.is_finite c && first > 0.)) then
+          invalid_arg "squares";
+        Lines { fit = Squares (c, Recovery.limit limit); rule = Recovery.rule rule; look }
+    | _ -> invalid_arg "setting: squares needs group and look, pairs takes neither"
+  in
+  let entry text =
+    match String.split_on_char '@' text with
+    | [ host; at ] ->
+        let host = number host and at = number at in
+        if host >= actions || at > steps then invalid_arg "schedule range";
+        (host, at)
+    | _ -> invalid_arg "schedule entry"
+  in
+  let schedule =
+    match find "schedule" with
+    | None -> []
+    | Some text -> List.map entry (String.split_on_char ',' text)
+  in
+  if name = "scheduled" <> (schedule <> []) then invalid_arg "schedule source";
+  if
+    List.stable_sort (fun (_, a) (_, b) -> compare a b) schedule <> schedule
+    || List.length (List.sort_uniq compare (List.map fst schedule))
+       <> List.length schedule
+    || List.length schedule > cap
+  then invalid_arg "schedule order or length";
+  let restart =
+    match find "heads" with
+    | None -> false
+    | Some "restart" when clock_of_heads = Visits -> true
+    | Some _ -> invalid_arg "setting: heads=restart needs the visits clock"
+  in
+  { update; schedule; restart; detailed = words <> [] }
+
+(* What each item had to learn from and what it made of it. The layout adds the
+   pulls that touch its cause. A coin has none. *)
+let item_record w (r : R.item) =
+  let actions = Workshop.n_actions w in
+  let members f =
+    List (List.init actions Fun.id |> List.filter f |> List.map (fun a -> Int a))
+  in
+  let part a = fst w.Workshop.routes.(a) in
+  let coin = w.parts.(part r.host).kind = Coin in
+  let watched, learned =
+    match r.stage with
+    | Table -> (0, [])
+    | Watching e -> (e.evidence.labels, [])
+    | Learning m ->
+        let trained =
+          List.fold_left (fun n (c : Supplied.cell) -> n + c.used) 0 m.cells
+        in
+        let a, b = Recovery.pooled_line m in
+        ( r.labels - trained,
+          [
+            ("selected", members (fun a -> m.by_pair.(2 * a).touch));
+            ("line", List [ Float a; Float b ]);
+            ("largest", Float m.largest);
+          ] )
+  in
+  Object
+    ([
+       ("host", Int r.host);
+       ("born", Int r.born);
+       ("looked", option r.looked);
+       ("watched", Int watched);
+       ("trained", Int (r.labels - watched));
+       ("true", members (fun a -> part a = part r.host && not coin));
+     ]
+    @ learned)
+
+let run w seed steps name parallel cap head_clock item_clock initial threshold
+    { update; schedule; restart; detailed } stream =
   let actions = Workshop.n_actions w and filter = tracker w in
   let causes = hosts w in
   let parts = Array.length w.parts in
@@ -126,7 +245,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
         let rule, history =
           match name with
           | "supplied" -> (R.Supplied, R.Standard)
-          | "late" -> (Delayed, Standard)
+          | "late" | "scheduled" -> (Delayed, Standard)
           | "local" -> (Local, Standard)
           | "exhausted" -> (Exhausted, Standard)
           | "residual" -> (Residual, Standard)
@@ -138,12 +257,22 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
           | _ -> invalid_arg "source"
         in
         let t =
-          R.create_with_history history ~rule ~parallel ~cap ~clock:item_clock ~initial
-            ~actions ~seed
+          R.create_with_history ~update history ~rule ~parallel ~cap ~clock:item_clock
+            ~initial ~actions ~seed
         in
         ( passive cap (fun x ->
               Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.rows),
           Some t )
+  in
+  if detailed && growth = None then invalid_arg "settings without items";
+  let schedule =
+    ref
+      (match name with
+      | "supplied" -> List.map (fun a -> (a, 0)) causes
+      | "late" ->
+          List.mapi (fun i a -> (a, (1 + (i mod 2)) * steps / 4)) causes
+          |> List.stable_sort (fun (_, a) (_, b) -> compare a b)
+      | _ -> schedule)
   in
   let heads = create actions source.dim head_clock in
   let x = Array.make (source.dim + 1) 0. in
@@ -164,12 +293,20 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
   let selection_sum = ref 0. and samples = ref 0 and failed = ref None in
   let recurrent = name = "trace" || name = "gru" in
   let started = Sys.time () in
+  let rec supply t time =
+    match !schedule with
+    | (a, at) :: rest when at = time ->
+        schedule := rest;
+        R.supply t heads time [ a ];
+        supply t time
+    | _ -> ()
+  in
   consume 0;
   source.advance 0 (pair 0) [||];
   Option.iter
     (fun (t : R.t) ->
-      if t.rule = Supplied then (
-        R.supply t heads 0 causes;
+      if t.rule = Supplied || t.rule = Delayed then (
+        supply t 0;
         (* The initial pair supplies the input for the first scored label. *)
         Array.iter
           (fun r -> R.advance r t.clock ~initial ~time:0 ~pair:(pair 0) ~last:0)
@@ -251,16 +388,13 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
        consume time;
        Option.iter
          (fun (t : R.t) ->
-           match t.rule with
-           | Supplied -> ()
-           | Delayed ->
-               List.iteri
-                 (fun i a ->
-                   if time = (1 + (i mod 2)) * steps / 4 then R.supply t heads time [ a ])
-                 causes
+           let before = t.events in
+           (match t.rule with
+           | Supplied | Delayed -> supply t time
            | _ ->
                if time mod Discovery.cadence = 0 then
-                 R.decide t heads time (R.proposals t))
+                 R.decide t heads time (R.proposals t));
+           if restart && t.events != before then Array.fill heads.visits 0 actions 0)
          growth;
        completed := time
      done
@@ -282,20 +416,26 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
         (actions - n) * ((7 * actions) + Array.length t.slow + 3 + n)
     | _ -> 0
   in
-  let dim, items, updates, fits, test, reserved =
+  let dim, items, auxiliary, updates, fits, test, reserved =
     match growth with
     | None ->
         ( source.dim,
           source.parameters,
+          0,
           (if recurrent then !completed else 0),
           0,
           0,
           source.parameters )
     | Some t ->
         let n = Array.length t.rows in
-        (n, n * 4 * actions, t.labels, t.fits, test_weights n, cap * 4 * actions)
+        let sum f = Array.fold_left (fun total r -> total + f (R.weights r)) 0 t.rows in
+        (* An item with every pull separate still keeps its unused pooled line. *)
+        let most =
+          match update with Pairs -> 4 * actions | Lines _ -> (4 * actions) + 2
+        in
+        (n, sum fst, sum snd, t.labels, t.fits, test_weights n, cap * most)
   in
-  Object
+  let fields =
     [
       ("ocaml", String Sys.ocaml_version);
       ("stream_digest", String (Digest.to_hex (Digest.string stream)));
@@ -315,7 +455,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
       ("test_weights", Int test);
       ("test_initial", Int (test_weights 0));
       ("head_auxiliary", Int ((1 + dim) * actions));
-      ("source_auxiliary", Int (if Option.is_some growth then items else 0));
+      ("source_auxiliary", Int auxiliary);
       ("selection_samples", Int !samples);
       ( "selection",
         if !failed = None then Float (!selection_sum /. float !samples) else Null );
@@ -323,6 +463,14 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold s
       ("final", if complete final then describe w final else Null);
       ("growth", match growth with None -> Null | Some t -> growth_record t);
     ]
+  in
+  Object
+    (fields
+    @
+    match growth with
+    | Some t when detailed ->
+        [ ("items", List (Array.to_list (Array.map (item_record w) t.rows))) ]
+    | _ -> [])
 
 let () =
   match Array.to_list Sys.argv with
@@ -339,13 +487,20 @@ let () =
       if drawers <> 16 && drawers <> 64 then invalid_arg "size";
       let w = Workshop.make ~drawers ~group:(int_of_string g) () in
       print_string (generate w (int_of_string seed) (1 + int_of_string steps))
-  | [ _; n; g; seed; length; name; mode; cap; h; i; initial; delta ] ->
+  | _ :: n :: g :: seed :: length :: name :: mode :: cap :: h :: i :: initial :: delta
+    :: words ->
       let w = Workshop.make ~drawers:(int_of_string n) ~group:(int_of_string g) () in
       let steps = int_of_string length in
+      let item_clock = clock i and initial = float_of_string initial in
+      let actions = Workshop.n_actions w and cap = int_of_string cap in
+      let settings =
+        settings ~name ~clock_of_heads:(clock h) ~clock:item_clock ~initial ~steps
+          ~actions ~cap words
+      in
       let stream = really_input_string stdin (steps + 1) in
       let result =
-        run w (int_of_string seed) steps name (mode = "parallel") (int_of_string cap)
-          (clock h) (clock i) (float_of_string initial) (Q.of_string delta) stream
+        run w (int_of_string seed) steps name (mode = "parallel") cap (clock h) item_clock
+          initial (Q.of_string delta) settings stream
       in
       print_endline (to_string result)
   | _ -> invalid_arg "e2: use runs/e2/regenerate.sh"

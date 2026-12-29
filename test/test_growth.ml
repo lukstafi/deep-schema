@@ -222,6 +222,95 @@ let prune () =
   let serial = { t with parallel = false } in
   require "evicted host returns" (List.map fst (R.proposals serial) = [ 1 ])
 
+(* An item with the least-squares update, against the same steps taken by hand with
+   Recovery. Whatever the stream, both must agree to the last digit. *)
+let lines () =
+  let actions = 32 and look = 60 and born = 1000 and host = 3 in
+  let rule = Recovery.rule "evidence:3:A/8" in
+  let fit = Recovery.(Squares (0., limit "value")) in
+  let stream = S.generate (Workshop.make ~drawers:16 ()) 7 6001 in
+  let pair i = Char.code stream.[i] in
+  let grow hosts =
+    let t =
+      R.create_with_history
+        ~update:(Lines { fit; rule; look })
+        Standard ~actions ~cap:4 ~clock:Pair ~initial:0.1 ~rule:Delayed ~parallel:true
+        ~seed:0
+    in
+    let h = H.create actions 4 Visits in
+    R.prime t ~action:(pair 0 / 2) ~obs:(pair 0 mod 2);
+    let step time =
+      R.observe t ~time ~last:(pair (time - 1)) ~pair:(pair time) ~x:[||];
+      List.iter (fun (a, at) -> if at = time then R.supply t h time [ a ]) hosts
+    in
+    (t, step)
+  in
+  let t, step = grow [ (host, born); (host + 1, 0); (host + 2, 5900) ] in
+  R.supply t (H.create actions 4 Visits) 0 [ host + 1 ];
+  Array.iter
+    (fun r -> R.advance r Pair ~initial:0.1 ~time:0 ~pair:(2 * (host + 1)) ~last:0)
+    t.rows;
+  require "the unscored pull is no label" (t.rows.(0).labels = 0);
+  let first = pair 0 / 2 in
+  require "the unscored pull is history"
+    (t.recent.times.(first) = 0 && t.recent.pairs.(first) = pair 0);
+  let evidence = Recovery.evidence actions and recent = Recovery.history actions in
+  Recovery.remember recent 0 (pair 0);
+  let hand = ref None and looked = ref None and seen = ref 0 and trained = ref 0 in
+  let same = ref true and silent = ref true in
+  for time = 1 to 6000 do
+    step time;
+    let p = pair time in
+    if time > born then (
+      let own = p / 2 = host in
+      if own then incr seen;
+      (match !hand with
+      | Some m ->
+          if own then incr trained;
+          Recovery.advance m ~last:(pair (time - 1)) ~pair:p Observed
+      | None ->
+          if own then Recovery.observe ~window:4 evidence recent time (p mod 2);
+          if !seen = look then (
+            let mask = Array.init actions (Recovery.relevant rule evidence) in
+            let m = Recovery.create fit host mask in
+            Recovery.advance m ~last:(-1) ~pair:p Observed;
+            looked := Some time;
+            hand := Some m));
+      let item = t.rows.(1) in
+      match !hand with
+      | None -> if item.value <> 0.5 || item.looked <> None then silent := false
+      | Some m -> if item.value <> m.value then same := false);
+    Recovery.remember recent time p
+  done;
+  let item = t.rows.(1) and hand = Option.get !hand in
+  require "one half while watching" !silent;
+  require "one look, at its own label" (item.looked = !looked && item.labels = !seen);
+  require "the same recursion as Recovery" (!same && hand.pooled.used > 0);
+  (match item.stage with
+  | Learning m ->
+      let mask (m : Recovery.t) =
+        Array.map (fun (c : Supplied.cell) -> c.touch) m.by_pair
+      in
+      let own = mask m in
+      require "the grouping of that look"
+        (own = mask hand && Array.mem true own && Array.mem false own);
+      require "every later label trains"
+        (List.fold_left (fun n (c : Supplied.cell) -> n + c.used) 0 m.cells = !trained);
+      let cells = List.length m.cells in
+      require "learned weights" (R.weights item = (2 * cells, (2 * cells) + 1))
+  | _ -> require "learning" false);
+  let late = t.rows.(2) in
+  require "out of labels before its look"
+    (late.born = 5900 && late.looked = None && late.value = 0.5 && late.labels < look
+    && R.weights late = (0, (4 * actions) + 2));
+  let updates =
+    Array.fold_left
+      (fun n (r : R.item) ->
+        match r.stage with Learning _ -> n + r.labels - look | _ -> n)
+      0 t.rows
+  in
+  require "watching is no update" (t.labels = updates)
+
 let () =
   List.iter (filter 64) [ 2; 4; 8; 16 ];
   filter 16 4;
@@ -229,6 +318,7 @@ let () =
   diagonal ();
   carry ();
   reach ();
+  lines ();
   first_pull ();
   prune ();
   require "strict relapse"

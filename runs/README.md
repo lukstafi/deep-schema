@@ -22,6 +22,7 @@ continuous integration.
 | [e2-recovery](e2-recovery/table.csv) | [Learning recovery](../docs/experiments.md#can-an-item-learn-the-recovery) at 64 drawers | `nice -n 15 sh runs/e2-recovery/regenerate.sh --phase report --resume` |
 | [e2-climb](e2-climb/table.csv) | [The late climb](../docs/experiments.md#can-an-item-learn-the-late-climb) at 64 and 16 drawers | `nice -n 15 sh runs/e2-climb/regenerate.sh --phase report --resume` |
 | [e2-grouping](e2-grouping/table.csv) | [Which pulls matter](../docs/experiments.md#can-one-test-find-the-pulls-that-matter-at-every-size) at 16 and 64 drawers, with a count at 256 | `nice -n 15 sh runs/e2-grouping/regenerate.sh --phase report --resume` |
+| [e2-found](e2-found/table.csv) | [Items the learner finds](../docs/experiments.md#do-items-the-learner-finds-reach-the-target) beside supplied ones at 16 and 64 drawers | `nice -n 15 sh runs/e2-found/regenerate.sh --phase report` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -359,6 +360,11 @@ then run `--phase report`, all under `opam exec --`. The rules of the two
 sections above for a clean checkout, resuming and unedited records hold
 here too. Run hand checks with `python3 -B runs/e2-grouping/test_study.py`.
 
+The saved choice belongs to the code at commit `e35c57e`. Regenerate the
+report from a checkout of that commit. On later code the runner refuses
+the choice. The checker of later code can still test the records, with
+`python3 -B runs/e2-grouping/check.py --replay e2-grouping`.
+
 * **A rule's name** is its test, level and window. `change:0.2:16` is the
   earlier test: a change above 0.2 in the opening rate within 16 pulls.
   `evidence:0.001:A/8` asks the evidence to pass log(A/0.001) within A/8
@@ -382,8 +388,54 @@ here too. Run hand checks with `python3 -B runs/e2-grouping/test_study.py`.
   each size. `both` is true only if both sizes pass.
 * **Checks.** After a build, `python3 -B runs/e2-grouping/check.py`
   rebuilds every reporting selection from the streams, independently of
-  the OCaml code. With `--replay e2-recovery` or `--replay e2-climb` it
-  reruns every recorded arm of that study instead and compares the results.
+  the OCaml code. With `--replay` and the name of a study it reruns every
+  recorded arm of that study instead and compares the results. It knows
+  `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach` and `e2-found`.
+
+## Items the learner finds
+
+Run `--phase pilot` or `--phase report` under `opam exec --`, two
+learners at a time. A full report takes about 1.1 core-hours. The rules
+above for a clean checkout, resuming and unedited records hold here too.
+To run it in pieces, give `--drawers` or `--seeds`. A piece writes
+records and no table, so finish with a full run and `--resume`. Nothing
+was chosen on the pilot seeds, so there is no selection file.
+
+* **Settings.** The arms are those of the [growth study](#workshop-growth)
+  with settings after the usual arguments, each written key=value.
+  `bin/e2.ml` lists them. `update` names an item's update, `group` and
+  `look` its grouping rule and the labels it watches, `schedule` the
+  hosts to add and when, and `heads=restart` starts every head's step
+  again when items arrive. To repeat the study with one more setting, add
+  an entry to `arms` in `study.py`.
+* **Arms.** `supplied` has one item per cause from the start and `found`
+  creates them. `-old` is the recorded update and `-new` the later one.
+  `restart` is `found-new` with the heads restarted. `frozen-new` counts
+  age to 16 steps, at 64 drawers only. `early` replays every host of
+  `found-new` from the start. `first` replays the first host of each cause
+  at the step it was found. In the pilot `again` replays them all at their
+  own steps and must repeat `found-new` exactly.
+* **Items.** [items.csv](e2-found/items.csv) has a row for each item. A
+  `copy` came after another item for the same cause. `watched` counts
+  labels up to the look and `trained` those after it. An old item does not
+  watch, so all its labels train. `missed` and `extra` compare the chosen
+  pulls with those that touch the cause. `climbed` is `climbed_bounded` of
+  [the late climb](#the-late-climb). `error` covers the last 10,000 pulls.
+* **Causes.** [causes.csv](e2-found/causes.csv) has a row for each cause,
+  also when it has no item. Admission, look and labels are those of its
+  first item, `item` is the error of its best one and `head` that of the
+  heads on its pulls. `state` is the first thing that stands in the way,
+  as defined in [settings.json](e2-found/settings.json).
+  `known_at_last_check` says whether an item had looked by the last
+  doubling check. For an old item, whether it was admitted by then.
+* **Seeds and totals.** Per seed, `last_cause` is the step at which the
+  last cause got its first item. `least_trained` is the fewest labels any
+  first item had left. `batches` counts the steps with an admission. In
+  [table.csv](e2-found/table.csv) counts are totals over seeds, these two
+  are the extremes and the rest are means.
+* **Checks.** After a build, `python3 -B runs/e2-found/check.py` rebuilds
+  every item's look from the streams, independently of the OCaml code.
+  Run hand checks with `python3 -B runs/e2-found/test_study.py`.
 
 ## Drawer decisions
 
