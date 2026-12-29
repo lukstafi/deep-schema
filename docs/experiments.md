@@ -1571,10 +1571,10 @@ Then report on seeds 20061 to 20070 with the grouping learned. Ask for
 the three conditions set there: mean final D below the exact
 threshold, most seeds below it, and a sustained arrival on most seeds.
 
-An item **finds the climb** if its line, started at 1/N, stays within
-0.1 of the truth for 4N steps. These are the [choosing
-runs](../runs/e2-climb/choose.csv) without forgetting, with 48
-sticking items in all.
+An item **finds the climb** if its line, started at 1/N and followed
+without any bound on the value, stays within 0.1 of the truth for 4N
+steps. These are the [choosing runs](../runs/e2-climb/choose.csv)
+without forgetting, with 48 sticking items in all.
 
 | Limit | Find the climb | Sticking item error | Overall D |
 |---|---:|---:|---:|
@@ -1612,12 +1612,13 @@ Only the second and third rows use no answer key.
 
 The next table scores the sticking items themselves by steps since the
 drawer was last pulled. The last column counts items with error below
-0.005. By the stricter test of the line, 156 of the 160 items under
-the new rule find the climb, against 40 before.
+0.005. Under the new rule 156 of the 160 items find the climb, against
+40 before. That test follows the bare line. With the value kept from 0
+to 1 at each step, as the rule keeps it, all 160 do.
 
 | Update | 1 | 2 to 16 | 17 to 64 | Over 64 | Accurate items |
 |---|---:|---:|---:|---:|---:|
-| Exact climb supplied | 0.00211 | 0.00167 | 0.00073 | 0.00010 | — |
+| Exact climb supplied | 0.00211 | 0.00167 | 0.00073 | 0.00010 | 156 of 160 |
 | Earlier rule, grouping learned | 0.00134 | 0.00835 | 0.04877 | 0.11268 | 42 of 160 |
 | **Bounded value, grouping learned** | 0.00108 | 0.00081 | 0.00052 | 0.00041 | 160 of 160 |
 | Same, given grouping and exact previous value | 0.00108 | 0.00178 | 0.00733 | 0.01499 | 72 of 160 |
@@ -1629,10 +1630,11 @@ likely reason is that the fit then no longer sees the effect of its
 own line. A small error in the slope goes uncorrected and adds up over
 many steps. We did not test that reason alone.
 
-**Without a limit** one of the ten runs failed outright, so that arm
-has no mean. Under the chosen rule no value can pass one, and the
-largest variance of an item's fit inputs over all sticking items was
-0.080.
+**Running away.** Without a limit one of the ten runs failed outright,
+so that arm has no mean. Under the chosen rule no value can pass one,
+and the largest variance of an item's fit inputs over all sticking
+items was 0.080. With the exact climb supplied, some conventions still
+reached 1.14, because the item learns what a pull of its cause does.
 
 **What is left** is small. Learning the grouping costs 0.00035 of
 overall error, nearly all of it from the wait. Next to the exact climb
