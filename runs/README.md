@@ -20,6 +20,7 @@ continuous integration.
 | [e1-cells](e1-cells/table.txt) | [E1 with bracketed cell steps](../docs/experiments.md#e1-with-bracketed-cell-steps), six development streams and 30 fresh float/reset streams | `sh runs/e1-cells/regenerate.sh` |
 | [e2-supplied](e2-supplied/) | [Supplied item diagnosis](../docs/experiments.md#why-do-supplied-items-miss), development only | `nice -n 15 sh runs/e2-supplied/regenerate.sh --resume` |
 | [e2-recovery](e2-recovery/table.csv) | [Learning recovery](../docs/experiments.md#can-an-item-learn-the-recovery) at 64 drawers | `nice -n 15 sh runs/e2-recovery/regenerate.sh --phase report --resume` |
+| [e2-climb](e2-climb/table.csv) | [The late climb](../docs/experiments.md#can-an-item-learn-the-late-climb) at 64 and 16 drawers | `nice -n 15 sh runs/e2-climb/regenerate.sh --phase report --resume` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -255,6 +256,27 @@ Resume regenerates streams from each seed's command and checks
 the digest and completed jobs. Use tables only after success.
 Run hand checks with `python3 -B runs/e2-recovery/test_study.py`.
 
+To check the switch from watching to learning, build and run
+`python3 -B runs/e2-recovery/check.py`. It regenerates the five
+reporting streams and trains nothing. It rebuilds each action's
+examples from the 16 pulls before each label, then compares the
+selected actions and the update counts with the records. With
+`--replay` it reruns every recorded recovery command instead. Its
+hand checks are in `test_check.py` beside it.
+
+The saved choice belongs to the code at commit `d247d18`. Regenerate
+the report from a checkout of that commit. On later code the runner
+refuses the choice, and `--replay` is the way to test the records.
+
+* **File names** give the settings of a choosing run.
+
+  | Name | Parts |
+  |---|---|
+  | `fit-0-1` | Least squares with the grouping given: `c` = 0, then `project` (1 yes, 0 no) |
+  | `group-32-0.2` | The chosen fit with the grouping learned: wait of 1/32 of the budget, then rate threshold 0.2 |
+  | `constant-0.01` | Gradient step held at 0.01 |
+  | `plain`, `pair` | The recorded Shared and Pair arms, repeated as anchors |
+
 * The [grid](e2-recovery/settings.json) uses zero for no forgetting.
   Otherwise at label n the previous information gets weight
   1 − 1/(c + n/2). Start the inverse covariance at ten times the
@@ -281,6 +303,48 @@ Run hand checks with `python3 -B runs/e2-recovery/test_study.py`.
   Blank arrival times on a measured grid mean no sustained pass.
   A non-finite run records its first failed step from zero and
   leaves the arm's means blank.
+
+## The late climb
+
+Run `--phase choose`, commit [selection](e2-climb/selection.json),
+then run `--phase report`, all under `opam exec --`. The rules above
+for a clean checkout, resuming and unedited records hold here too.
+Run hand checks with `python3 -B runs/e2-climb/test_study.py`.
+
+* **Choosing files** are named `fit-c-limit`. The first part is the
+  forgetting setting `c` of the section above. The second is how the
+  fitted line is limited.
+
+  | Limit | Line used to predict | Line kept by the fit |
+  |---|---|---|
+  | `false` | As fitted | As fitted |
+  | `true` | Slope cut to ±0.9999, then the offset | As fitted |
+  | `value` | As fitted, with the item's value kept from 0 to 1 | As fitted |
+  | `slope-store` | Slope cut only, with the value kept from 0 to 1 | The cut line |
+  | `store` | As `true` | The cut line |
+  | `best` | Best fit among lines that stay from 0 to 1 | As fitted |
+  | `best-store` | As `best` | That line |
+
+* **Reporting arms.** `idle` gets its climb from the answer key. It has
+  no learned line to diagnose, so its rows give errors only. `old` is the
+  rule of the section above, `free` has no limit and `new` is the
+  chosen rule. `-given` has the true grouping from the start and
+  `-wait` has it after the wait. `-input` adds the exact previous
+  value. `old` and `new` alone use no answer key.
+* **Climb.** `climbed` counts sticking items whose line in use, started
+  at 1/N, stays within 0.1 of the truth for 4N steps. It follows the
+  bare line, without the bound on the value. `climbed_bounded` keeps
+  the value from 0 to 1 at each step, as `value` and `slope-store` do.
+  `accurate` counts items with final error below 0.005.
+* **Running away.** `largest` is the largest absolute value an item
+  took. `variance` is the largest variance of one item's fit inputs.
+* **Gap columns** give sticking item error in the four intervals above.
+  Those ending in `_bias` give the item's answer minus the truth.
+* **Totals.** In [table.csv](e2-climb/table.csv) and
+  [choose.csv](e2-climb/choose.csv) counts are totals over seeds,
+  `largest` and `variance` are maxima and the rest are means.
+  [verdict.json](e2-climb/verdict.json) applies the decision rule in
+  [settings.json](e2-climb/settings.json).
 
 ## Drawer decisions
 

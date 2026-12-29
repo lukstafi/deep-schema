@@ -1,7 +1,9 @@
 open Deep_schema
-(** E2 recovery at 64 drawers. Read one packed initial pair and a budget of pairs on stdin
-    and emit JSON on stdout. Only keyed controls use the layout after placement for
-    anything besides scoring. *)
+(** E2 recovery, at 64 drawers unless told 16. Read one packed initial pair and a budget
+    of pairs on stdin and emit JSON on stdout. Only keyed controls use the layout after
+    placement for anything besides scoring. Naming the drawers adds each item's largest
+    value, input variance and line in use, and the signed error by gap. The form without
+    them keeps the output of the records in runs/e2-recovery. *)
 
 open Workshop
 open Workshop_stream
@@ -9,12 +11,11 @@ open Recovery
 open Record
 open Supplied
 
-let n = 64
-let steps = n * 65536
-let actions = 2 * n
 let ints a = List (Array.to_list (Array.map (fun x -> Int x) a))
+let budget n = n * 65536
 
-let run fit teacher delay threshold stream =
+let run fit teacher delay threshold ~n ~full stream =
+  let steps = budget n and actions = 2 * n in
   let w = Workshop.make ~drawers:n () in
   let filter = tracker w in
   let hosts = Array.of_list (hosts w) in
@@ -72,7 +73,11 @@ let run fit teacher delay threshold stream =
   in
   let selected = empty () and final = empty () in
   let bins k = Array.init k (fun _ -> empty ()) in
-  let head = bins 3 and item = bins 2 and gaps = bins 5 and errors = bins size in
+  let head = bins 3
+  and item = bins 2
+  and gaps = bins 5
+  and bias = bins 5
+  and errors = bins size in
   let index = function Convention -> 0 | Sticking -> 1 | Coin -> 2 in
   let grid =
     checkpoints steps
@@ -114,7 +119,10 @@ let run fit teacher delay threshold stream =
                 check e;
                 add errors.(i) e;
                 add item.(index (kind host)) e;
-                if kind host = Sticking then add gaps.(gap_bin n ages.(i)) e)
+                if kind host = Sticking then (
+                  let g = gap_bin n ages.(i) in
+                  add gaps.(g) e;
+                  add bias.(g) (x.(i + 1) -. truth.(host))))
               hosts));
         consume (t + 1);
         completed := t + 1
@@ -148,17 +156,19 @@ let run fit teacher delay threshold stream =
   in
   let result =
     Object
-      [
-        ("steps", Int steps);
-        ("D", mean final);
-        ("selection", mean selected);
-        ("samples", Int selected.count);
-        ("convention", summary Convention);
-        ("sticking", summary Sticking);
-        ("coin", mean head.(2));
-        ( "gaps",
-          List (Array.to_list (Array.map (fun g -> List [ Int g.count; mean g ]) gaps)) );
-      ]
+      ([
+         ("steps", Int steps);
+         ("D", mean final);
+         ("selection", mean selected);
+         ("samples", Int selected.count);
+         ("convention", summary Convention);
+         ("sticking", summary Sticking);
+         ("coin", mean head.(2));
+         ( "gaps",
+           List (Array.to_list (Array.map (fun g -> List [ Int g.count; mean g ]) gaps))
+         );
+       ]
+      @ if full then [ ("bias", List (Array.to_list (Array.map mean bias))) ] else [])
   in
   let details i (r : Recovery.t) =
     let members f =
@@ -178,10 +188,19 @@ let run fit teacher delay threshold stream =
          ("projected", Int r.projections);
          ("outside", Int r.outside);
        ]
+      @ (if learned then
+           [
+             ("support", ints evidence.(i).counts);
+             ("prefix_labels", Int evidence.(i).labels);
+           ]
+         else [])
       @
-      if learned then
+      if full then
+        let a, b = pooled_line r and used = float c.used in
         [
-          ("support", ints evidence.(i).counts); ("prefix_labels", Int evidence.(i).labels);
+          ("line", List [ Float a; Float b ]);
+          ("largest", Float r.largest);
+          ("variance", Float ((c.squares -. (c.sum *. c.sum /. used)) /. used));
         ]
       else [])
   in
@@ -218,13 +237,20 @@ let run fit teacher delay threshold stream =
 
 let () =
   match Array.to_list Sys.argv with
-  | [ _; name; parameter; projection; teacher; delay; threshold ] ->
+  | _ :: name :: parameter :: projection :: teacher :: delay :: threshold :: drawers ->
+      let n, full =
+        match drawers with
+        | [] -> (64, false)
+        | [ "16" ] -> (16, true)
+        | [ "64" ] -> (64, true)
+        | _ -> invalid_arg "drawers"
+      in
       let v = float_of_string parameter in
       let fit =
         match name with
         | "step" -> Step
         | "constant" -> Constant v
-        | "squares" -> Squares (v, bool_of_string projection)
+        | "squares" -> Squares (v, limit projection)
         | _ -> invalid_arg "fit"
       in
       let threshold = float_of_string threshold and delay = int_of_string delay in
@@ -232,6 +258,6 @@ let () =
         (not (List.mem teacher [ "observed"; "input"; "target" ]))
         || (threshold > 0. && (delay = 0 || teacher <> "observed"))
       then invalid_arg "control";
-      run fit teacher delay threshold (really_input_string stdin (steps + 1))
+      run fit teacher delay threshold ~n ~full (really_input_string stdin (budget n + 1))
       |> to_string |> print_endline
-  | _ -> invalid_arg "fit parameter projection teacher delay denominator and threshold"
+  | _ -> invalid_arg "fit parameter limit teacher delay denominator threshold and drawers"

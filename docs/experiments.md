@@ -1536,7 +1536,8 @@ the step constant nor removing label noise rescued Shared. Exact
 targets made least squares worse. Exact inputs helped it and
 brought sticking item error down to 0.01620. That points to learning
 from the item's own imperfect values as a remaining obstacle.
-The input control uses the answer key.
+The input control uses the answer key. [Later runs](#can-an-item-learn-the-late-climb)
+found that the limit on the line was the obstacle instead.
 
 **At 256**, keep the unchanged comparison deferred. Only one
 learned run finished below the pinned target and two arrived on
@@ -1553,6 +1554,129 @@ These are estimates from the sampling rule. We have no run at
 256. Revisit the prefix, the hand-set window or the support floor
 before taking this rule there. The stage 1 verdict stands.
 Dropping items still requires the last size.
+
+### Can an item learn the late climb?
+
+**Yes at 64 drawers.** On [ten fresh development
+streams](../runs/e2-climb/seeds.csv) overall error fell to
+**0.00262**, against a target of about 0.0064. Every stream finished
+below the target, and below it at every check from 2,048,000 pulls.
+This rule uses no answer key. What stood in the way was the limit that
+the [rule above](#can-an-item-learn-the-recovery) put on the fitted
+line, not learning from the item's own predictions.
+
+An item's value is its answer for its own handle. Between pulls a
+fitted line, an offset plus a slope times the old value, gives the new
+one. The true climb at 64 drawers has offset 1/64 and slope 63/64.
+With no limit, a slope above one early in training lets the value run
+away. The earlier limit stopped that by cutting the slope and then the
+offset. At a slope of 0.99 it leaves an offset of at most 0.01,
+however large the fitted one is. The climb then stays too slow.
+
+**Protocol.** Keep the earlier rule's least squares, grouping test,
+heads and budget. Change only how the item is limited. On seeds 20031
+to 20033, with the grouping given,
+[choose](../runs/e2-climb/selection.json) the lowest overall error
+sampled in the second half, as before. Try each limit without
+forgetting and with old labels fading (`c` = 200). Commit the choice.
+Then report on seeds 20061 to 20070 with the grouping learned. Ask for
+the three conditions set there: mean final D below the exact
+threshold, most seeds below it, and a sustained arrival on most seeds.
+
+An item **finds the climb** if its line, started at 1/N and followed
+without any bound on the value, stays within 0.1 of the truth for 4N
+steps. These are the [choosing runs](../runs/e2-climb/choose.csv)
+without forgetting, with 48 sticking items in all.
+
+| Limit | Find the climb | Sticking item error | Overall D |
+|---|---:|---:|---:|
+| None | 29 | 0.03111 | 0.02663 |
+| Earlier rule: cut the slope, then the offset, for prediction only | 13 | 0.05442 | 0.00625 |
+| The same cut, kept by the fit | 0 | 0.08900 | 0.00564 |
+| Cut the slope only, keep it, and bound the value | 47 | 0.00742 | 0.00303 |
+| **Bound the value from 0 to 1, leave the line alone** | 48 | 0.00065 | 0.00226 |
+| Predict with the best line that stays from 0 to 1 | 48 | 0.00081 | 0.00235 |
+| The same line, kept by the fit | 48 | 0.00086 | 0.00232 |
+
+Every unlimited item left the unit interval at some point, one of them
+reaching 5 × 10¹⁴. Bounding the value stops the runaway and leaves the
+offset alone. Choosing the best line in the interval does as well
+without being kept, so keeping it is not what matters. The bound on
+the value also covers the predictions made just after a pull of the
+cause, which the earlier rule left alone. The best line does not touch
+those, so limiting the line between pulls is enough by itself. When
+the fit keeps the earlier cut line, no item finds the climb. Fading
+old labels did not beat the chosen setting under any limit.
+
+[Mean error](../runs/e2-climb/table.csv) over the last 10,000 pulls of
+the ten reporting streams follows. These columns score the heads. The
+last counts the seeds below the target and the sustained arrivals.
+Only the second and third rows use no answer key.
+
+| Update | Conventions | Sticking | Overall | Below, arrived |
+|---|---:|---:|---:|---:|
+| Exact climb, supplied by the answer key | 0.00213 | 0.00312 | 0.00196 | 10, — |
+| Earlier rule, grouping learned | 0.00259 | 0.02207 | 0.00692 | 3, 5 |
+| **Bounded value, grouping learned** | 0.00231 | 0.00542 | 0.00262 | 10, 10 |
+| Same, grouping given after the wait | 0.00229 | 0.00542 | 0.00261 | 10, 10 |
+| Same, grouping given from the start | 0.00213 | 0.00436 | 0.00227 | 10, 10 |
+| Same, also given the exact previous value | 0.00243 | 0.00867 | 0.00350 | 10, 10 |
+
+The next table scores the sticking items themselves by steps since the
+drawer was last pulled. The last column counts items with error below
+0.005. Under the new rule 156 of the 160 items find the climb, against
+40 before. That test follows the bare line. With the value kept from 0
+to 1 at each step, as the rule keeps it, all 160 do. A supplied climb
+has no learned line to count.
+
+| Update | 1 | 2 to 16 | 17 to 64 | Over 64 | Accurate items |
+|---|---:|---:|---:|---:|---:|
+| Exact climb, supplied by the answer key | 0.00211 | 0.00167 | 0.00073 | 0.00010 | — |
+| Earlier rule, grouping learned | 0.00134 | 0.00835 | 0.04877 | 0.11268 | 42 of 160 |
+| **Bounded value, grouping learned** | 0.00108 | 0.00081 | 0.00052 | 0.00041 | 160 of 160 |
+| Same, given grouping and exact previous value | 0.00108 | 0.00178 | 0.00733 | 0.01499 | 72 of 160 |
+
+**Its own predictions beat the exact ones.** Giving the fit the exact
+previous value helped the earlier rule. It hurts this one. Late error
+rises from 0.00040 to 0.01499 with the grouping given in both. A
+likely reason is that the fit then no longer sees the effect of its
+own line. A small error in the slope goes uncorrected and adds up over
+many steps. We did not test that reason alone.
+
+**Running away.** Without a limit one of the ten runs failed outright,
+so that arm has no mean. Under the chosen rule no value can pass one,
+and the largest variance of an item's fit inputs over all sticking
+items was 0.080.
+
+**What is left** is small. Learning the grouping costs 0.00035 of
+overall error, nearly all of it from the wait. Next to the exact climb
+the rule loses 0.00066.
+
+**At 16 drawers** the same runs on seeds 20071 to 20080 split the rule
+in two. With the grouping given, all 40 items find the climb and all
+ten seeds arrive, at an overall error of 0.00073. With the grouping
+learned, no seed reaches the target of about 0.0063 and the error is
+0.01733. The climb is not at fault. The grouping test missed 67 of the
+80 handles that empty a sticking drawer. It asks for a change of more
+than 0.20 in the opening rate within 16 pulls. By arithmetic a pull
+of such a handle changes that rate by 0.388 at 64 drawers and by 0.188
+at 16, where a drawer refills sooner.
+
+**What this means for the larger comparison.** The advice was to wait
+at 256 drawers because an item could not yet learn the recovery at 64.
+That reason is gone. Its other reason stands. The window, the
+threshold and the number of examples fit 64 drawers. They fail at 16,
+and at 256 the wait gives too few examples. A run at 256 needs a
+grouping test that adapts to the size. The climb there is also four
+times slower and is untested. At 64 the stage 1 verdict came from the
+old item update. Judging keeping again would take fresh confirmation
+seeds with this one. These are development streams, so that verdict
+stands.
+
+For a study of whether creation tests ask twice for the same item, an
+item that climbs too slowly is a second cause of repeated requests. It
+leaves an error that a new item could still explain. This update would
+remove that cause. We did not run creation with it.
 
 ### Q3 · A change of structure
 

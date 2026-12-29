@@ -1,0 +1,18 @@
+{
+  "64": {
+    "conditions": {
+      "mean": true,
+      "seeds": true,
+      "arrivals": true
+    },
+    "all_met": true
+  },
+  "16": {
+    "conditions": {
+      "mean": false,
+      "seeds": false,
+      "arrivals": false
+    },
+    "all_met": false
+  }
+}
