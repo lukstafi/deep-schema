@@ -20,4 +20,4 @@
 (rule
  (alias runtest)
  (action
-  (run %{exe:e0_td_net.exe} --check-frozen)))
+  (run %{exe:e0_td_net.exe} --check)))

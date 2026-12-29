@@ -1,7 +1,8 @@
 """Check pairing and completeness on hand-built E1 records.
 
 Read the table and comparison modules and their fixed settings. The fixtures use
-only in-memory seed dictionaries and CSV rows. The table runners, saved
+only in-memory seed dictionaries and CSV rows, except that the check of the
+chain's seed cache writes to a temporary directory. The table runners, saved
 scores and learner binaries stay outside these checks.
 """
 
@@ -9,8 +10,11 @@ from contextlib import redirect_stdout
 import io
 import os
 from pathlib import Path
+import platform
 import runpy
 import sys
+import tempfile
+from types import SimpleNamespace
 import unittest
 
 
@@ -92,6 +96,51 @@ class TableChecks(unittest.TestCase):
             checkpoint_arms(dict(run, arms=arms[:-1]))
 
 
+class CacheChecks(unittest.TestCase):
+    def test_restart(self):
+        chain = runpy.run_path("runs/e1-chain/table.py")
+        settings = dict(version=1, gru_step=0.3)
+        made = []
+
+        def study(folder, commit="a", settings=settings, job="--seed", stop=None):
+            def produce(seed):
+                if seed == stop:
+                    raise KeyboardInterrupt
+                made.append(seed)
+                return dict(seed=seed, score=seed / 3)
+
+            cache = Path(folder), chain["identity"](commit, settings)
+            return [chain["keep"](cache, f"flip-{seed}", [job, seed], lambda: produce(seed))
+                    for seed in (1, 2, 3)]
+
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(KeyboardInterrupt):
+                study(folder, stop=3)
+            records = study(folder)
+            self.assertEqual(made, [1, 2, 3], "MISMATCH restart repeated or lost a seed")
+            self.assertEqual(records, [dict(seed=s, score=s / 3) for s in (1, 2, 3)],
+                             "MISMATCH cached record changed")
+            # The one-seed pilot is a finished seed like the others.
+            commands = []
+            chain["single_pilot"].__globals__["subprocess"] = SimpleNamespace(
+                check_output=lambda cmd, text: commands.append(cmd) or "block means")
+            cache = Path(folder), chain["identity"]("a", settings)
+            self.assertEqual([chain["single_pilot"](cache) for _ in range(2)], ["block means"] * 2)
+            self.assertEqual(len(commands), 1, "MISMATCH restart repeated the one-seed pilot")
+            for change in (dict(commit="b"), dict(settings=dict(settings, gru_step=0.1)),
+                           dict(job="--other")):
+                with (self.subTest(change=change),
+                      self.assertRaisesRegex(ValueError, "belongs to another run",
+                                             msg=f"MISMATCH cache served {change}")):
+                    study(folder, **change)
+            chain["identity"].__globals__["platform"] = SimpleNamespace(
+                node=lambda: "elsewhere", python_version=platform.python_version)
+            with self.assertRaisesRegex(ValueError, "belongs to another run",
+                                        msg="MISMATCH cache served another host"):
+                study(folder)
+            self.assertEqual(made, [1, 2, 3], "MISMATCH refused run produced a seed")
+
+
 class ChainChecks(unittest.TestCase):
     def setUp(self):
         from compare import Comparison
@@ -149,24 +198,33 @@ class ChainChecks(unittest.TestCase):
             self.check.rows("flip-verdicts.csv", rows, other, set())
             self.assertTrue(self.check.errors, "MISMATCH accepted different row counts")
 
+    def reports_only(self, change):
+        """One score changed before the missing creation. Shifted pairs would add more."""
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(self.check.report(), 1)
+        report = output.getvalue()
+        self.assertIn(f"Score mismatches: 1\nMISMATCH {change}\n", report,
+                      "MISMATCH lost the score change before the missing creation, "
+                      "or scored misaligned creations")
+        self.assertIn("ordinary scores: 1 differences", report)
+
     def test_deleted_csv_creation(self):
         header = "seed,source,at,path,share\n"
         later = "1,growth,2000,l,0.2\n2,growth,1000,r,0.6\n"
-        old = header + "1,growth,1000,r,0.9\n" + later
-        self.check.rows("flip-events.csv", old, header + later, set())
-        self.assertFalse(self.check.changes["ordinary scores"],
-                         "MISMATCH scored misaligned CSV creations")
-        self.assertIn("flip-events.csv:2: different creation", " ".join(self.check.errors))
-        self.assertIn("flip-events.csv:4: extra or missing row", self.check.errors,
+        old = header + "1,growth,500,u,0.3\n1,growth,1000,r,0.9\n" + later
+        self.check.rows("flip-events.csv", old, header + "1,growth,500,u,0.4\n" + later, set())
+        self.assertIn("flip-events.csv:3: different creation", " ".join(self.check.errors))
+        self.assertIn("flip-events.csv:5: extra or missing row", self.check.errors,
                       "MISMATCH lost row count after a creation mismatch")
+        self.reports_only("flip-events.csv:2 share: 0.3 -> 0.4")
 
     def test_deleted_manifest_creation(self):
-        first = dict(at=1000, path="r", share=0.9)
+        kept, first = dict(at=500, path="d", share=0.3), dict(at=1000, path="r", share=0.9)
         later = [dict(at=2000, path="l", share=0.2), dict(at=3000, path="u", share=0.6)]
-        self.check.manifest("flip", {"events": [first, *later]}, {"events": later})
-        self.assertIn("flip.events: 3 records -> 2", self.check.errors)
-        self.assertFalse(self.check.changes["ordinary scores"],
-                         "MISMATCH scored misaligned manifest creations")
+        self.check.manifest("flip", {"events": [kept, first, *later]},
+                            {"events": [dict(kept, share=0.4), *later]})
+        self.assertIn("flip.events: 4 records -> 3", self.check.errors)
+        self.reports_only("flip.events[0](d).share: 0.3 -> 0.4")
 
     def test_manifest_creation_missing_identity(self):
         old = dict(events=[dict(at=1000, path="r", share=0.9)], T=2000)

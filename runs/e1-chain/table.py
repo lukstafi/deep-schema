@@ -1,14 +1,18 @@
 """E1 records. Under the fixed runs/e1-chain directory, create missing
 directories or use real ones. Create absent files or replace single-link
 regular files. Reject symlinks, hard links, FIFOs, devices and all other
-kinds. No descriptor or user-selected paths. Trust the exclusive checkout.
-After interruption regenerate in full. No parsing of human-readable tables.
+kinds. No descriptor paths. Trust the exclusive checkout.
+No parsing of human-readable tables.
+Without --cache an interrupted study starts again. With --cache each finished
+seed also goes to that scratch directory, under the rules in runs/seed_cache.py,
+and a restart runs the missing seeds and rebuilds every record.
 """
 
 import argparse
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import csv
+from functools import partial
 import json
 from math import sqrt
 import os
@@ -24,11 +28,14 @@ import time
 
 writers = runpy.run_path("runs/e1-items/table.py")
 directory, output, save = (writers[k] for k in ("directory", "output", "save_json"))
+seed_cache = runpy.run_path("runs/seed_cache.py")
 root = directory(directory(Path("runs")) / "e1-chain")
 pilot = runpy.run_path("reference/pilot_chain.py")["run"]
 worlds = ("flip", "float-reset")
 seeds = range(1, 31)
 development = range(31, 34)
+# What this script writes. Everything else in the checkout is an input.
+outputs = [f"{root}/{name}" for name in ("*.csv", "*.txt", "*-manifest.json", "development.json")]
 
 
 def write(name, content):
@@ -44,22 +51,49 @@ def csv_file(name, rows):
         table.writerows(rows)
 
 
-def run(job):
+def identity(commit, settings):
+    # The pilot manifest names the Python version for all its seeds.
+    return dict(commit=commit, host=platform.node(), python=platform.python_version(),
+                settings=settings)
+
+
+def keep(cache, name, job, produce):
+    """Produce one job's record, through the cache (directory, identity) if there is one."""
+    if cache is None:
+        return produce()
+    folder, shared = cache
+    key = dict(shared, job=job)
+    saved = seed_cache["cached"](folder / f"{name}.json", lambda r: r["key"] == key,
+                                 lambda: dict(key=key, record=produce()))
+    return saved["record"]
+
+
+def run(cache, job):
     mode, seed, step = job
     cmd = [os.path.relpath(executable), "--seed", str(seed)]
     if mode in ("flip", "long"):
         cmd.append("--" + mode)
     if step:
         cmd += ["--gru", str(step)]
-    r = json.loads(subprocess.check_output(cmd))
-    r["command"] = shlex.join(cmd)
-    return r
+
+    def learn():
+        r = json.loads(subprocess.check_output(cmd))
+        r["command"] = shlex.join(cmd)
+        return r
+
+    return keep(cache, f"{mode}-{seed}", cmd[1:], learn)
 
 
-def replicate(seed):
+def replicate(cache, seed):
+    arms, steps = [(1, .005), (4, .005), (4, .02)], 1_500_000
+    return keep(cache, f"pilot-{seed}", dict(seed=seed, arms=[list(a) for a in arms], steps=steps),
+                lambda: replicate_arms(seed, arms, steps))
+
+
+def replicate_arms(seed, arms, steps):
     records = []
-    for size, rate in [(1, .005), (4, .005), (4, .02)]:
-        row = dict(seed=seed, size=size, step=rate, steps=1_500_000)
+    for size, rate in arms:
+        row = dict(seed=seed, size=size, step=rate, steps=steps)
         start = time.process_time()
         blocks = pilot(size, row["steps"], rate, seed=seed, stats=row)
         seconds = time.process_time() - start
@@ -75,11 +109,15 @@ def se(xs):
     return stdev(xs) / sqrt(len(xs)) if len(xs) > 1 else None
 
 
-def reproduce(workers):
-    write("pilot.txt", subprocess.check_output(
-        ["python3", "reference/pilot_chain.py"], text=True))
+def single_pilot(cache):
+    cmd = ["python3", "reference/pilot_chain.py"]
+    return keep(cache, "pilot", cmd, lambda: subprocess.check_output(cmd, text=True))
+
+
+def reproduce(workers, cache):
+    write("pilot.txt", single_pilot(cache))
     with ProcessPoolExecutor(workers) as pool:
-        rows = [r for group in pool.map(replicate, seeds) for r in group]
+        rows = [r for group in pool.map(partial(replicate, cache), seeds) for r in group]
     csv_file("pilot.csv", rows)
     lines = ["Python pilot, 30 seeds. Reset item D per 300,000 steps.",
              "size step     block1    block2    block3    block4    block5    SE(last)  last change ± SE"]
@@ -93,8 +131,8 @@ def reproduce(workers):
     write("pilot-summary.txt", "\n".join(lines)+"\n")
 
 
-def develop(pool, commit):
-    runs = list(pool.map(run, [(w, i, None) for w in worlds for i in development]))
+def develop(learn, commit):
+    runs = list(learn([(w, i, None) for w in worlds for i in development]))
     scores = defaultdict(list)
     for r in runs:
         for a in r["arms"]:
@@ -168,11 +206,11 @@ def growth(groups, verdicts):
     return lines
 
 
-def record(pool, mode, step, commit):
+def record(learn, mode, step, commit):
     long = mode == "long"
     groups, curves = defaultdict(list), defaultdict(list)
     manifests, verdicts, blocks, events = [], [], [], []
-    for r in pool.map(run, [(mode, i, step) for i in seeds]):
+    for r in learn([(mode, i, step) for i in seeds]):
         seed = r["seed"]
         if not long:
             verdicts.append(dict(seed=seed, **r["verdicts"]))
@@ -229,24 +267,31 @@ if __name__ == "__main__":
     parser.add_argument("--confirm", action="store_true")
     parser.add_argument("--workers", type=int, default=2 if platform.system() == "Darwin" else 5,
                         help="maximum concurrent learners (default: 2 on macOS, 5 elsewhere)")
+    parser.add_argument("--cache", type=Path,
+                        help="keep finished seeds in this directory outside the checkout")
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("--workers must be a positive integer")
     settings = json.loads((root/"settings.json").read_text())
+    cache = None
+    if args.cache:
+        seed_cache["prepare"](args.cache, outputs)
+        cache = args.cache, identity(args.commit, settings)
     # Even --no-build takes the build directory lock. Ask Dune once before
     # launching the seeds in parallel.
     executable = subprocess.check_output(
         ["dune", "exec", "--no-build", "bin/e1_chain.exe", "--", "--print-path"],
         text=True).rstrip("\n")
     with ThreadPoolExecutor(args.workers) as pool:
-        step = develop(pool, args.commit)
+        learn = partial(pool.map, partial(run, cache))
+        step = develop(learn, args.commit)
         if args.confirm:
             if step != settings["gru_step"]:
                 raise SystemExit("development choice changed")
             for mode in (*worlds, "long"):
-                record(pool, mode, step, args.commit)
+                record(learn, mode, step, args.commit)
     if args.confirm:
-        reproduce(args.workers)
+        reproduce(args.workers, cache)
         save(root/"pilot-manifest.json", dict(commit=args.commit, python=platform.python_version(),
              command="python3 runs/e1-chain/table.py <commit> --confirm",
              digest="MD5 of one byte per step, 2*reset + observation",
