@@ -2177,6 +2177,50 @@ the doubling grid, and that is still exactly at its limit.
   further, so the difference may grow. No run here says so.
 - **The stage 1 verdicts stand.** These are development streams.
 
+### Do the verdicts change on fresh streams?
+
+The [first series](#stage-1-results) could not judge finding, because even
+the handed items missed the target. The four studies above then changed how
+an item learns, how it finds the pulls that matter, and what starts learning
+afresh when an item arrives. All of that was done on development streams.
+This series puts the learner they left to the same rule on fresh ones.
+
+**Protocol.** Everything here was fixed before the first of these streams
+ran. Use seeds **20201 to 20230** for every arm at both sizes, with groups
+of four and 65,536 × N pulls. The [settings](../runs/e2-fresh/settings.json)
+hold each arm's command.
+
+| Arm | State | Limit or width |
+|---|---|---|
+| Handed items | One item for each hidden cause, from the start | N/8 + N/4 items |
+| Found items, narrow | Items the learner makes, as [chosen last](#should-a-waiting-candidates-step-start-again) | At most N/2 |
+| Found items, wide | The same | At most 2N, one for each handle |
+| Trace cell, GRU | Trained memory, with the [steps chosen before](#steps-chosen-on-the-workshop) | N/2 channels |
+| Exact beliefs | The filter's own, one for each cause | |
+
+**Two limits.** The first series let the learner keep N/2 items, as many as
+the cells have channels. Every development stream since then allowed 2N,
+because the learner makes several items for one cause, which we call copies.
+So finding is judged twice, and each verdict is named with its limit.
+
+- **Finding with at most N/2 items** is the first series' question. Only
+  this one compares sources of equal width.
+- **Finding with at most 2N items** asks whether the learner can find what
+  it needs when copies cannot use up the room.
+
+Neither verdict replaces the other. If they differ, the limit is what
+separates them.
+
+**The rule** is that of [stage 1](#stage-1--frozen-comparison-at-16-and-64-drawers),
+with nothing in it changed. A stream arrives at the first check on the
+doubling grid from which its error stays below the target. Most means more
+than 15 of 30, a failed run counts as a miss, and medians are over the
+streams that arrive. Two cases were left open there and are settled here. A
+cell that arrives on most streams, but takes more than twice as long as the
+handed items, does not make keeping fail. Exactly 15 arrivals are neither
+most arriving nor most missing, so where no line of the rule applies there
+is no verdict.
+
 ### Q3 · A change of structure
 
 At the midpoint, reassign the convention drawers to new groups, redraw
