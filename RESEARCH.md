@@ -265,13 +265,13 @@ learn. The price is noise in every head for as long as items keep coming.
 Whether that ends at 256 drawers is open.
 
 The creation test has the same weakness. It fits predictions of its own
-before it makes an item, and their steps shrink while a handle waits. Then a
-new item goes unnoticed for a while, and the test asks for another one for
-the same cause. [Starting those steps again](docs/experiments.md#should-a-waiting-candidates-step-start-again)
+before it makes an item, and their steps shrink while a handle waits. A
+likely effect is that a new item goes unnoticed for a while, and the test asks
+for another one for the same cause. [Starting those steps again](docs/experiments.md#should-a-waiting-candidates-step-start-again)
 whenever items arrive cures much of this. On [ten further streams](runs/e2-clock/table.csv)
 at 64 drawers it makes 19 copies a stream instead of 32. The last cause gets
 its item after 1.61 million pulls instead of 2.10, and error is 0.00118
-against 0.00163. At 16 drawers the steps have hardly shrunk, and almost
+against 0.00163. At 16 drawers the steps have shrunk much less, and almost
 nothing changes.
 
 So one lesson holds twice. Whatever has to notice something new must still be

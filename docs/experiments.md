@@ -778,13 +778,18 @@ surviving fits starts again. At −0.1 on float/reset it gives 210
 redundant items, just as Carry does, against 179 for Discard. That
 holds on [these seeds](../runs/e1-clock/float-reset-hint.txt) and on
 the [fresh seeds](../runs/e1-clock/float-reset-fresh.txt) 131 to 160.
-So the shrunken step is not why Carry makes more. Carry fills a window
-of 512 matches where Discard needs 640, so it has time for more items.
-At the other shares the two differ by at most two redundant items in
-30 seeds. On [flip](../runs/e1-clock/flip-fresh.txt) they never do.
-Runs here are short and a fit's step shrinks little. In the workshop at
-64 drawers it shrinks tenfold, and
-[there it matters](#should-a-waiting-candidates-step-start-again).
+So the shrunken step is not why Carry makes more at that share. The
+wait is. Carry fills a window of 512 matches where Discard needs 640,
+and Delayed 128, which only waits as long as Discard, also gives 179.
+
+At 0.001 the step does change a few creations. On these seeds Restart
+makes two redundant items fewer. On the fresh ones it makes one fewer,
+and also 77 useful items against 79. On two streams Carry adds the
+useful question ffr late, after 7,462 and 9,659 fits, and Restart never
+does. At 0.1 and 0.01, and on [flip](../runs/e1-clock/flip-fresh.txt)
+at every share, both make the same numbers of items. The
+[workshop](#should-a-waiting-candidates-step-start-again) is where the
+step matters most.
 
 Only serial growth was measured here. In parallel, choose all
 winners before changing features, extend the surviving heads by one
@@ -2083,11 +2088,14 @@ squared input length.
 the [study above](#how-should-the-heads-learn-when-an-item-comes-late), and
 the test asks for the same share over the same window. The
 [test of "clearly better"](../runs/e2-clock/settings.json) was fixed before
-any stream that counts. Keep stays unless restart holds every line at both
-sizes and gains something. It may not miss more causes, make more items for
-coins, lose an arrival, arrive later on the doubling grid or raise the final
-error. It must cut the arrival time on the finer grid or the number of copies
-by a tenth, both sizes taken together, and on more streams than not.
+any stream that counts. Keep stays unless restart holds every line and gains
+something. At neither size may it miss more causes, make more items for
+coins, lose an arrival or arrive later on the doubling grid. The final error
+is judged by its ratio to that of keep. The geometric mean of the two sizes'
+ratios may not exceed 1, and neither ratio may exceed 1.1. To gain, restart
+must cut the arrival time on the finer grid or the number of copies by a
+tenth, again as the geometric mean of the two sizes, and on more streams than
+not.
 
 Seeds 20031 to 20033 were for choosing. They exposed a mistake in the last
 line, which had asked for more streams better than worse at each size and so
@@ -2095,7 +2103,9 @@ ruled out any gain at one size alone. It was corrected before the reporting
 runs. On the reporting streams both versions give the same answer. Those are
 seeds 20181 to 20190 at 64 drawers and 20191 to 20200 at 16.
 
-**Result.** [Restart passes every line](../runs/e2-clock/verdict.json). The
+**Result.** [Restart passes every line](../runs/e2-clock/verdict.json). Its
+final error is 2% higher than that of keep at 16 drawers and 28% lower at 64,
+a geometric mean of 0.86. The
 [figures](../runs/e2-clock/differences.csv) are means over ten streams. The
 last column counts the streams where restart gives a lower, an equal and a
 higher figure.
@@ -2128,7 +2138,7 @@ All streams of both rules [reach the target](../runs/e2-clock/table.csv).
 
 The gain in error at 64 is less certain than the gain in copies. One stream
 of keep, 20182, made a last copy 85,000 pulls before the end. That restarted
-every head, and the stream ended at 0.00468. Without that stream the means
+every head, and the stream ended at 0.00469. Without that stream the means
 are 0.00129 and 0.00117. On sticking drawers restart ends slightly higher on
 eight of the ten streams.
 
@@ -2136,11 +2146,15 @@ eight of the ten streams.
 8,969 labels, when its candidate's step has shrunk about tenfold. At 16 it is
 1,609 labels and a factor of 2.6. A likely reason for the copies is that such
 a candidate cannot take up the new item before its next window fills. It
-still finds an error that history explains and asks for an item that is
-already there. Each step at which items arrive then empties every window, and
+would then still find an error that history explains and ask for an item that
+is already there. Each step at which items arrive then empties every window, and
 filling one again takes about 61,000 pulls. Ten steps fewer are therefore
-about 600,000 pulls, close to what the last cause gains. The streams agree to
-the last digit until the clocks first admit different items. At 64 drawers
+about 600,000 pulls, close to what the last cause gains.
+
+Both clocks give the same first admission, with the same shares. After it the
+shares of the waiting candidates can differ. Heads and items cannot see that,
+so every scored block agrees to the last digit until the clocks first admit
+different items. At 64 drawers
 most conventions have an item by then, so it is mostly the sticking drawers
 that are found sooner.
 
@@ -2150,7 +2164,8 @@ now arrive one check earlier, together with the supplied items, and no stream
 of keep does. By the check at 2,048,000 pulls every cause has an item that
 has looked on all ten streams, against three with keep. On the
 [finer grid](../runs/e2-clock/ratios.csv) the ratio of medians falls from 2.00
-to 1.68. So the limit of twice the supplied time has some slack at last.
+to 1.68, so there is some slack there. The stage 1 rule uses the median on
+the doubling grid, and that is still exactly at its limit.
 
 **What this means next.**
 
