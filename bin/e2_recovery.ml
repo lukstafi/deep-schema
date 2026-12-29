@@ -1,9 +1,11 @@
 open Deep_schema
 (** E2 recovery, at 64 drawers unless told 16. Read one packed initial pair and a budget
     of pairs on stdin and emit JSON on stdout. Only keyed controls use the layout after
-    placement for anything besides scoring. Naming the drawers adds each item's largest
-    value, input variance and line in use, and the signed error by gap. The form without
-    them keeps the output of the records in runs/e2-recovery. *)
+    placement for anything besides scoring. The threshold is a rate change for the first
+    grouping test, zero for the grouping given, or a rule of [Recovery.rule]. Naming the
+    drawers adds each item's largest value, input variance and line in use, and the signed
+    error by gap. The form without them keeps the output of the records in
+    runs/e2-recovery. *)
 
 open Workshop
 open Workshop_stream
@@ -14,7 +16,7 @@ open Supplied
 let ints a = List (Array.to_list (Array.map (fun x -> Int x) a))
 let budget n = n * 65536
 
-let run fit teacher delay threshold ~n ~full stream =
+let run fit teacher delay grouping ~n ~full stream =
   let steps = budget n and actions = 2 * n in
   let w = Workshop.make ~drawers:n () in
   let filter = tracker w in
@@ -26,7 +28,7 @@ let run fit teacher delay threshold ~n ~full stream =
   let heads = Workshop_heads.create actions size Visits in
   let x = Array.make (size + 1) 0.5 in
   x.(0) <- 1.;
-  let learned = threshold > 0. in
+  let learned = Option.is_some grouping in
   let h = history actions in
   let evidence = if learned then Array.init size (fun _ -> evidence actions) else [||] in
   let start = if delay = 0 then 0 else steps / delay in
@@ -35,7 +37,11 @@ let run fit teacher delay threshold ~n ~full stream =
     rows :=
       Array.mapi
         (fun i host ->
-          let member = if learned then select evidence.(i) threshold else touches host in
+          let member =
+            match grouping with
+            | Some rule -> relevant rule evidence.(i)
+            | None -> touches host
+          in
           Recovery.create fit host (Array.init actions member))
         hosts
   in
@@ -44,12 +50,17 @@ let run fit teacher delay threshold ~n ~full stream =
   let consume time =
     let p = pair time in
     let action = p / 2 and obs = p mod 2 in
-    if learned && time <= start then (
-      if time > 0 then
-        Array.iteri
-          (fun i host -> if host = action then observe evidence.(i) h time obs)
-          hosts;
-      remember h time p);
+    Option.iter
+      (fun rule ->
+        if time <= start then (
+          let window = window rule ~actions in
+          if time > 0 then
+            Array.iteri
+              (fun i host ->
+                if host = action then observe ~window evidence.(i) h time obs)
+              hosts;
+          remember h time p))
+      grouping;
     if time = start then initialise ();
     let last = if time <= start then -1 else pair (time - 1) in
     Array.iteri
@@ -253,11 +264,17 @@ let () =
         | "squares" -> Squares (v, limit projection)
         | _ -> invalid_arg "fit"
       in
-      let threshold = float_of_string threshold and delay = int_of_string delay in
+      let delay = int_of_string delay in
+      let grouping =
+        match float_of_string_opt threshold with
+        | None -> Some (rule threshold)
+        | Some t when t > 0. -> Some { reach = Pulls 16; test = Change t }
+        | Some _ -> None
+      in
       if
         (not (List.mem teacher [ "observed"; "input"; "target" ]))
-        || (threshold > 0. && (delay = 0 || teacher <> "observed"))
+        || (grouping <> None && (delay = 0 || teacher <> "observed"))
       then invalid_arg "control";
-      run fit teacher delay threshold ~n ~full (really_input_string stdin (budget n + 1))
+      run fit teacher delay grouping ~n ~full (really_input_string stdin (budget n + 1))
       |> to_string |> print_endline
   | _ -> invalid_arg "fit parameter limit teacher delay denominator threshold and drawers"

@@ -34,12 +34,14 @@ let remember h time pair =
   h.times.(pair / 2) <- time;
   h.pairs.(pair / 2) <- pair
 
-let observe e h time obs =
+(** Add one host outcome to the evidence. Each action counts by its last outcome, if that
+    lies at most [window] pulls back. *)
+let observe ?(window = 16) e h time obs =
   e.labels <- e.labels + 1;
   e.successes <- e.successes + obs;
   Array.iteri
     (fun a at ->
-      if at >= 0 && time - at <= 16 then (
+      if at >= 0 && time - at <= window then (
         let p = h.pairs.(a) in
         e.counts.(p) <- e.counts.(p) + 1;
         e.opens.(p) <- e.opens.(p) + obs))
@@ -54,6 +56,67 @@ let select e threshold a =
   e.counts.(p) >= 24
   && e.counts.(p + 1) >= 24
   && (deviation p +. deviation (p + 1)) *. 0.5 > threshold
+
+(** How much better, in nats, the host's outcomes are explained by three opening rates
+    than by one: after the action's last outcome was a failure, after it was a success,
+    and with the action outside the window. If the action does not matter and the labels
+    are independent, this passes x with probability about exp (-x). *)
+let deviance e a =
+  let part n k =
+    let term k all =
+      if k = 0 then 0. else float k *. log (float (k * e.labels) /. (float n *. float all))
+    in
+    term k e.successes +. term (n - k) (e.labels - e.successes)
+  in
+  let p = 2 * a in
+  let n = e.counts.(p) and m = e.counts.(p + 1) in
+  let k = e.opens.(p) and l = e.opens.(p + 1) in
+  part n k +. part m l +. part (e.labels - n - m) (e.successes - k - l)
+
+(** Which actions a host tells apart, from past pairs and its own outcomes. Nothing here
+    names a size: a learner knows how many actions it has.
+
+    [Share d] looks back over one d-th of the number of actions. Under uniform behaviour
+    every action then gets the same number of examples from the same number of host
+    labels, whatever the size. It suits causes that last for a number of pulls in
+    proportion to the number of actions, as the workshop's do.
+
+    [Change] is [select]. [Evidence alpha] asks the deviance to pass log (actions /
+    alpha), so alpha is the nominal number of wrong selections per host. Successive labels
+    are not independent, so it is not an exact error rate. It is meant for one look at a
+    time fixed in advance. Asking again as evidence grows selects more by chance. *)
+type reach = Pulls of int | Share of int
+
+type test = Change of float | Evidence of float
+type rule = { reach : reach; test : test }
+
+let window rule ~actions =
+  match rule.reach with Pulls n -> n | Share d -> max 1 (actions / d)
+
+let relevant rule e a =
+  match rule.test with
+  | Change threshold -> select e threshold a
+  | Evidence alpha -> deviance e a > log (float (Array.length e.counts / 2) /. alpha)
+
+(** Written as test, level and reach: "evidence:0.01:A/8" or "change:0.2:16". *)
+let rule name =
+  match String.split_on_char ':' name with
+  | [ test; level; reach ] ->
+      let level = float_of_string level in
+      let test =
+        match test with
+        | "change" -> Change level
+        | "evidence" -> Evidence level
+        | _ -> invalid_arg "grouping test"
+      in
+      let reach =
+        match String.split_on_char '/' reach with
+        | [ "A"; d ] -> Share (int_of_string d)
+        | [ n ] -> Pulls (int_of_string n)
+        | _ -> invalid_arg "grouping reach"
+      in
+      { reach; test }
+  | _ -> invalid_arg "grouping rule"
 
 type covariance = { mutable a : float; mutable b : float; mutable d : float }
 
