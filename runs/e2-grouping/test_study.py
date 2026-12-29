@@ -140,6 +140,24 @@ class Replay(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MISMATCH no record", msg="MISMATCH accepted an unknown seed"):
                 check.piece(commands, False, [20031, 1])
 
+    def test_arguments(self):
+        piece = "choose a piece of a --replay"
+        for words, reason in ((["--quick"], piece), (["--seeds", "20031"], piece),
+                              (["--replay", "e2-heads", "--quick", "--seeds", "20031"], "not allowed with"),
+                              (["--replay", "e2-heads", "--seeds"], "expected at least one"), (["--replay", "e3"], "invalid choice")):
+            text = io.StringIO()
+            # Neither the count checker nor a replay may start.
+            with (mock.patch.object(check, "inventory", side_effect=AssertionError(f"MISMATCH accepted {words}")),
+                  mock.patch.object(check, "replay", side_effect=AssertionError(f"MISMATCH accepted {words}")),
+                  contextlib.redirect_stderr(text), self.assertRaises(SystemExit, msg=f"MISMATCH accepted {words}") as refusal):
+                check.main(words)
+            self.assertEqual(refusal.exception.code, 2, f"MISMATCH status of {words}")
+            self.assertIn(reason, text.getvalue(), f"MISMATCH reason for {words}")
+        for words, asked in (([], (False, None)), (["--quick"], (True, None)), (["--seeds", "20031", "20161"], (False, [20031, 20161]))):
+            with mock.patch.object(check, "replay") as replay:
+                check.main(["--replay", "e2-heads", *words])
+            self.assertEqual(replay.call_args_list, [mock.call("e2-heads", *asked)], f"MISMATCH meaning of {words}")
+
     def test_replay(self):
         # Three seeds with 1, 2 and 3 arms. The stand-in learner prints its own arguments.
         whole, exe = s.e2["checksum"], check.programs[0]

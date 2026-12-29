@@ -189,13 +189,13 @@ def replay(study, quick=False, seeds=None):
         raise ValueError("MISMATCH replay " + ", ".join(wrong))
 
 
-if __name__ == "__main__":
+def main(words=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--replay", choices=["e2-recovery", "e2-climb", "e2-grouping", "e2-reach", "e2-found", "e2-heads"])
     part = parser.add_mutually_exclusive_group()
     part.add_argument("--quick", action="store_true", help="rerun only the first seed of each phase and size")
     part.add_argument("--seeds", type=int, nargs="+", help="rerun only these seeds")
-    args = parser.parse_args()
+    args = parser.parse_args(words)
     if (args.quick or args.seeds) and not args.replay:
         parser.error("--quick and --seeds choose a piece of a --replay")
     if args.replay:
@@ -207,3 +207,7 @@ if __name__ == "__main__":
         with ThreadPoolExecutor(max_workers=2) as pool:
             for name in pool.map(recount, jobs.items()):
                 print(name, "agrees", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -7,13 +7,15 @@ which sticking handles were admitted. Then rebuild five statements about
 timing and shares and require each, word for word up to line wrapping, in
 the subsection of docs/experiments.md that quotes them. Rebuild that
 subsection's table of counts and D from runs/e2-reach/table.csv and
-require each line as printed. The other sentences are not checked here,
+require it as printed: any paragraph there with a | must be that table,
+line for line. The other sentences are not checked here,
 among them those that repeat counts or D.
 """
 
 import csv
 import json
 from pathlib import Path
+import re
 from statistics import mean
 import sys
 
@@ -117,8 +119,9 @@ for name, arm in ARMS.items():
     errors = [mean(float(r["D_kind"]) for r in kinds[kind]) for kind in KINDS]
     errors.append(mean(float(r["D"]) for r in rows if r["arm"] == arm))
     expected.append(f"| {name} | {found}/{total} | {extra} | " + " | ".join(f"{d:.5f}" for d in errors) + " |")
-documented = [line for line in section.splitlines() if line.startswith("|")]
 for line in expected:
-    require(f"E2 reach table: {line}", line in documented)
-require("E2 reach table: no other line and the same order", documented == expected)
+    require(f"E2 reach table: {line}", line in section.splitlines())
+# A blank line ends a table, and one that is indented or lacks its first | still adds a row.
+tables_there = [p.strip("\n") for p in re.split(r"\n[ \t]*(?=\n)", section) if "|" in p]
+require("E2 reach table: one table, whole and with no other line", tables_there == ["\n".join(expected)])
 finish()
