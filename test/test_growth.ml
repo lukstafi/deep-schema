@@ -54,6 +54,34 @@ let heads () =
   require "reset column"
     (h.rows.(1).theta.(1) = 0. && h.rows.(1).w.(1) = 0. && h.magnitude.(0) = 0.)
 
+(* A label with an error of one, after 3,000 visits and a restart. *)
+let restarts () =
+  let train restart each =
+    let h = H.create ~each 2 2 Visits in
+    Array.fill h.visits 0 2 3000;
+    restart h;
+    let x = [| 1.; 1.; 1. |] in
+    let label action =
+      h.rows.(action).theta.(0) <- 0.;
+      H.learn h ~time:9000 ~action ~obs:1 ~x ~prune:false
+    in
+    List.iter label [ 0; 1 ];
+    Array.map (fun (row : Gq.t) -> row.theta) h.rows
+  in
+  let old = 0.1 /. 4.001 /. 3. and fresh = 0.1 /. 1.001 /. 3. in
+  let same expected found = Array.for_all2 (Array.for_all2 close) expected found in
+  let all v = Array.make 3 v in
+  require "no restart" (same [| all old; all old |] (train ignore false));
+  require "a clock for each weight that never starts again"
+    (same [| all old; all old |] (train ignore true));
+  require "every head starts again"
+    (same [| all fresh; all fresh |] (train H.restart false));
+  require "one head starts again"
+    (same [| all old; all fresh |] (train (fun h -> H.restart_head h 1) false));
+  let input = [| fresh; old; fresh |] in
+  require "one input starts again with the bias"
+    (same [| input; input |] (train (fun h -> H.restart_input h 1) true))
+
 let diagonal () =
   let r = R.item 2 0 and old = Items.graded ~host:0 ~actions:2 in
   let last = ref 0 in
@@ -315,6 +343,7 @@ let () =
   List.iter (filter 64) [ 2; 4; 8; 16 ];
   filter 16 4;
   heads ();
+  restarts ();
   diagonal ();
   carry ();
   reach ();
