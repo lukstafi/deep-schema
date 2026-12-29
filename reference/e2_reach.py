@@ -5,13 +5,16 @@ and seed, the first step by which every sticking drawer had received an
 item, the last admission of a sticking handle and the range of shares at
 which sticking handles were admitted. Then rebuild five statements about
 timing and shares and require each, word for word up to line wrapping, in
-the subsection of docs/experiments.md that quotes them. The counts and D
-in that subsection come from runs/e2-reach/table.csv. Neither they nor
-the other sentences are checked here.
+the subsection of docs/experiments.md that quotes them. Rebuild that
+subsection's table of counts and D from runs/e2-reach/table.csv and
+require each line as printed. The other sentences are not checked here,
+among them those that repeat counts or D.
 """
 
+import csv
 import json
 from pathlib import Path
+from statistics import mean
 import sys
 
 from _check import finish, require
@@ -94,7 +97,28 @@ document = (ROOT / "docs/experiments.md").read_text(encoding="utf-8")
 sections = document.split(HEADING)
 if len(sections) != 2:
     raise SystemExit("E2 reach: expected one subsection heading   MISMATCH")
-prose = " ".join(sections[1].split("\n#", 1)[0].split())
+section = sections[1].split("\n#", 1)[0]
+prose = " ".join(section.split())
 for statement in statements:
     require(f"E2 reach text: {statement}", statement in prose)
+
+with open(ROOT / "runs/e2-reach/table.csv", encoding="utf-8", newline="") as f:
+    rows = list(csv.DictReader(f))
+KINDS = "convention", "sticking", "coin"
+ARMS = {"Frozen": FROZEN, "Both changes": BOTH, "Age alone": AGE, "Slow average alone": SLOW}
+require("E2 reach table: one record for each history, seed and kind",
+        sorted((r["arm"], r["seed"], r["kind"]) for r in rows)
+        == sorted((arm, str(seed), kind) for arm in ARMS.values() for seed in SEEDS for kind in KINDS))
+expected = ["| History | Sticking found | Extra sticking copies | Convention D | Sticking D | Coin D | Overall D |",
+            "|---|---:|---:|---:|---:|---:|---:|"]
+for name, arm in ARMS.items():
+    kinds = {kind: [r for r in rows if (r["arm"], r["kind"]) == (arm, kind)] for kind in KINDS}
+    found, total, extra = (sum(int(r[k]) for r in kinds["sticking"]) for k in ("found", "total", "duplicates"))
+    errors = [mean(float(r["D_kind"]) for r in kinds[kind]) for kind in KINDS]
+    errors.append(mean(float(r["D"]) for r in rows if r["arm"] == arm))
+    expected.append(f"| {name} | {found}/{total} | {extra} | " + " | ".join(f"{d:.5f}" for d in errors) + " |")
+documented = [line for line in section.splitlines() if line.startswith("|")]
+for line in expected:
+    require(f"E2 reach table: {line}", line in documented)
+require("E2 reach table: no other line and the same order", documented == expected)
 finish()

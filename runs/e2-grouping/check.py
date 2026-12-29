@@ -2,10 +2,13 @@
 code. By default no learner runs: rebuild every reporting stream's selections straight
 from the definitions in docs/experiments.md and compare them with count.json. With
 --replay and the name of one study, rerun each of its recorded arms and compare the
-results without times, heap or host.
+results without times, heap or host. With --quick or --seeds only a piece of the study
+runs, and the closing count says how many arms it skipped. Only the whole study is evidence
+that the records repeat, in one run or in pieces that share no seed and skip none.
 
-Reads fixed records and writes nothing. The only argument is one of five folder names.
-Runs only the generators and learners built in this checkout, and refuses a record that
+Reads fixed records and writes nothing. Takes one of six folder names and seeds that the
+study recorded, and refuses any other. A seed brings all its arms, in every phase and at
+every size. A piece keeps no note of what ran before it. Runs only the generators and learners built in this checkout, and refuses a record that
 names another program.
 """
 import argparse
@@ -126,7 +129,21 @@ def recount(job):
     return name
 
 
-def replay(study):
+def piece(commands, quick, seeds):
+    """The seeds to rerun, from the generator command behind each stream. Quick takes the
+    lowest seed of each phase and size."""
+    recorded, lowest = set(), {}
+    for path, (_, _, n, _, seed, _) in commands.items():
+        phase, seed = path.parent.parent, int(seed)
+        recorded.add(seed)
+        lowest[phase, n] = min(seed, lowest.get((phase, n), seed))
+    unknown = set(seeds or ()) - recorded
+    if unknown:
+        raise ValueError(f"MISMATCH no record on seeds {sorted(unknown)}")
+    return set(lowest.values()) if quick else set(seeds or recorded)
+
+
+def replay(study, quick=False, seeds=None):
     whole = runpy.run_path("runs/e2/study.py")["checksum"]
 
     def checksum(result):
@@ -142,14 +159,22 @@ def replay(study):
         print(path, result["processor_seconds"], same, flush=True)
         return None if same else str(path)
 
-    count, wrong = 0, []
+    streams = {}
     for path in sorted(Path("runs", study).glob("**/stream.json")):
         # The reach study keeps its receipt at the top level.
         stream = json.loads(path.read_text())
-        stream = stream.get("result", stream)
+        streams[path] = stream.get("result", stream)
+    chosen = piece({path: stream["command"] for path, stream in streams.items()}, quick, seeds)
+    count, skipped, left, wrong = 0, 0, set(), []
+    for path, stream in streams.items():
         # Without --replay this script checks the counts.
-        jobs = [(p, json.loads(p.read_text())) for p in sorted(path.parent.glob("*.json"))
-                if p != path and p.name != "count.json"]
+        arms = [p for p in sorted(path.parent.glob("*.json")) if p != path and p.name != "count.json"]
+        seed = int(stream["command"][4])
+        if seed not in chosen:
+            skipped += len(arms)
+            left.add(seed)
+            continue
+        jobs = [(p, json.loads(p.read_text())) for p in arms]
         if {stream["command"][0], *(r["command"][0] for _, r in jobs)} - set(programs):
             raise ValueError(f"MISMATCH {path.parent} program")
         pairs = subprocess.check_output(stream["command"])
@@ -158,17 +183,23 @@ def replay(study):
         with ThreadPoolExecutor(max_workers=2) as pool:
             wrong += filter(None, pool.map(run, [(*job, pairs) for job in jobs]))
         count += len(jobs)
+    print(count - len(wrong), "of", count + skipped, "recorded arms of", study, "repeat,",
+          len(wrong), "differ,", skipped, "skipped", *(["on seeds", *sorted(left)] if left else []))
     if wrong or not count:
         raise ValueError("MISMATCH replay " + ", ".join(wrong))
-    print(count, "recorded arms of", study, "repeat")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--replay", choices=["e2-recovery", "e2-climb", "e2-grouping", "e2-reach", "e2-found"])
+    parser.add_argument("--replay", choices=["e2-recovery", "e2-climb", "e2-grouping", "e2-reach", "e2-found", "e2-heads"])
+    part = parser.add_mutually_exclusive_group()
+    part.add_argument("--quick", action="store_true", help="rerun only the first seed of each phase and size")
+    part.add_argument("--seeds", type=int, nargs="+", help="rerun only these seeds")
     args = parser.parse_args()
+    if (args.quick or args.seeds) and not args.replay:
+        parser.error("--quick and --seeds choose a piece of a --replay")
     if args.replay:
-        replay(args.replay)
+        replay(args.replay, args.quick, args.seeds)
     else:
         jobs = inventory()
         if set(jobs) != {p.name for p in (root / "report").iterdir()}:
