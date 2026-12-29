@@ -290,7 +290,8 @@ Run hand checks with `python3 -B runs/e2-climb/test_study.py`.
   | `best` | Best fit among lines that stay from 0 to 1 | As fitted |
   | `best-store` | As `best` | That line |
 
-* **Reporting arms.** `idle` is given the exact climb. `old` is the
+* **Reporting arms.** `idle` gets its climb from the answer key. It has
+  no learned line to diagnose, so its rows give errors only. `old` is the
   rule of the section above, `free` has no limit and `new` is the
   chosen rule. `-given` has the true grouping from the start and
   `-wait` has it after the wait. `-input` adds the exact previous
@@ -299,11 +300,9 @@ Run hand checks with `python3 -B runs/e2-climb/test_study.py`.
   at 1/N, stays within 0.1 of the truth for 4N steps. It follows the
   bare line, without the bound on the value. `climbed_bounded` keeps
   the value from 0 to 1 at each step, as `value` and `slope-store` do.
-  `accurate` counts items with final error below 0.005. `idle` finds
-  the climb because it is supplied.
+  `accurate` counts items with final error below 0.005.
 * **Running away.** `largest` is the largest absolute value an item
   took. `variance` is the largest variance of one item's fit inputs.
-  `idle` fits nothing between pulls, so it has no variance.
 * **Gap columns** give sticking item error in the four intervals above.
   Those ending in `_bias` give the item's answer minus the truth.
 * **Totals.** In [table.csv](e2-climb/table.csv) and

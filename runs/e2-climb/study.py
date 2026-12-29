@@ -49,7 +49,7 @@ def comparisons(n, seed, fit):
     learned = dict(wait, threshold=settings["threshold"])
     old = (0, "true")
     return {
-        "idle": [e2["exe"], "--supplied", str(n), str(seed), str(65536*n), "idle", str(step), "diagnose"],
+        "idle": [e2["exe"], "--supplied", str(n), str(seed), str(65536*n), "idle", str(step)],
         "old": model(n, old, **learned), "old-given": model(n, old),
         "free-given": model(n, (0, "false")),
         "new": model(n, fit, **learned), "new-wait": model(n, fit, **wait),
@@ -133,19 +133,17 @@ def row(n, seed, name, r):
         out[k] = b[k]["head"]
         out[k+"_item"] = b[k]["item"]
     out.update(zip(gaps, (error for _, error in b["gaps"][1:]), strict=True))
-    # The supplied control keeps its items in the block. It has no doubling grid, learns
-    # no line between pulls and is given its grouping.
-    learner = "items" in r
-    if learner:
-        out["arrival"] = arrival(n, r["grid"])
+    # The answer key supplies the climb of idle, so it has no learned line to diagnose.
+    if "items" not in r:
+        return out
+    out["arrival"] = arrival(n, r["grid"])
     out.update(zip((g+"_bias" for g in gaps), b["bias"][1:], strict=True))
     for k in kinds:
-        items = [v for v in (r if learner else b)["items"] if v["kind"] == k]
+        items = [v for v in r["items"] if v["kind"] == k]
         out[k+"_largest"] = max(v["largest"] for v in items)
-        if learner:
-            out[k+"_variance"] = max(v["variance"] for v in items)
-            for label, op in (("missed", set.difference), ("extra", lambda a, b: b-a)):
-                out[f"{k}_{label}"] = sum(len(op(set(v["true"]), set(v["selected"]))) for v in items)
+        out[k+"_variance"] = max(v["variance"] for v in items)
+        for label, op in (("missed", set.difference), ("extra", lambda a, b: b-a)):
+            out[f"{k}_{label}"] = sum(len(op(set(v["true"]), set(v["selected"]))) for v in items)
     for name, bound in (("climbed", False), ("climbed_bounded", True)):
         out[name] = sum(miss(n, v["line"], bound) <= settings["climb_miss"] for v in items)
     out.update(items=len(items),

@@ -33,17 +33,13 @@ class Study(unittest.TestCase):
         self.assertLess(s.miss(64, line, True), 1 - 1/1.11, "MISMATCH bound")
 
     def test_supplied(self):
-        # The exact climb has diagnostics but no grid, fit inputs or chosen grouping.
-        items = [dict(host=64, kind="sticking", item=0.001, largest=1.5, line=[1/64, 63/64]),
-                 dict(host=0, kind="convention", item=0.25, largest=1.25, line=[0, 1])]
-        kind = dict(head=0.25, item=0.25)
-        block = dict(D=0.25, coin=0.25, convention=kind, sticking=kind, gaps=[[1, 0.25]]*5,
-                     bias=[None, 1, 2, 3, 4], items=items)
-        out = s.row(64, 1, "idle", dict(failed=None, blocks=[block]))
-        self.assertEqual([out[k] for k in ("sticking_largest", "convention_largest", "later_bias",
-                          "items", "climbed", "climbed_bounded", "accurate")],
-                         [1.5, 1.25, 4, 1, 1, 1, 1], "MISMATCH supplied control")
-        self.assertNotIn("arrival", out)
+        # The control with the climb supplied reports errors only.
+        r = record("report", 20051, "idle")
+        out = s.row(64, 20051, "idle", r)
+        self.assertEqual(set(out), {"drawers", "seed", "arm", "failed_at", "D", "below", "coin",
+                                    "convention", "convention_item", "sticking", "sticking_item",
+                                    *s.gaps}, "MISMATCH supplied fields")
+        self.assertEqual(out["later"], r["blocks"][0]["gaps"][4][1], "MISMATCH supplied gaps")
 
     def test_arrival(self):
         # One recorded seed ended below the target without arriving, one the reverse.

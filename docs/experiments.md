@@ -1615,7 +1615,7 @@ Only the second and third rows use no answer key.
 
 | Update | Conventions | Sticking | Overall | Below, arrived |
 |---|---:|---:|---:|---:|
-| Exact climb supplied | 0.00213 | 0.00312 | 0.00196 | 10, — |
+| Exact climb, supplied by the answer key | 0.00213 | 0.00312 | 0.00196 | 10, — |
 | Earlier rule, grouping learned | 0.00259 | 0.02207 | 0.00692 | 3, 5 |
 | **Bounded value, grouping learned** | 0.00231 | 0.00542 | 0.00262 | 10, 10 |
 | Same, grouping given after the wait | 0.00229 | 0.00542 | 0.00261 | 10, 10 |
@@ -1626,11 +1626,12 @@ The next table scores the sticking items themselves by steps since the
 drawer was last pulled. The last column counts items with error below
 0.005. Under the new rule 156 of the 160 items find the climb, against
 40 before. That test follows the bare line. With the value kept from 0
-to 1 at each step, as the rule keeps it, all 160 do.
+to 1 at each step, as the rule keeps it, all 160 do. A supplied climb
+has no learned line to count.
 
 | Update | 1 | 2 to 16 | 17 to 64 | Over 64 | Accurate items |
 |---|---:|---:|---:|---:|---:|
-| Exact climb supplied | 0.00211 | 0.00167 | 0.00073 | 0.00010 | 156 of 160 |
+| Exact climb, supplied by the answer key | 0.00211 | 0.00167 | 0.00073 | 0.00010 | — |
 | Earlier rule, grouping learned | 0.00134 | 0.00835 | 0.04877 | 0.11268 | 42 of 160 |
 | **Bounded value, grouping learned** | 0.00108 | 0.00081 | 0.00052 | 0.00041 | 160 of 160 |
 | Same, given grouping and exact previous value | 0.00108 | 0.00178 | 0.00733 | 0.01499 | 72 of 160 |
@@ -1645,8 +1646,7 @@ many steps. We did not test that reason alone.
 **Running away.** Without a limit one of the ten runs failed outright,
 so that arm has no mean. Under the chosen rule no value can pass one,
 and the largest variance of an item's fit inputs over all sticking
-items was 0.080. With the exact climb supplied, some conventions still
-reached 1.14, because the item learns what a pull of its cause does.
+items was 0.080.
 
 **What is left** is small. Learning the grouping costs 0.00035 of
 overall error, nearly all of it from the wait. Next to the exact climb
