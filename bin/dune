@@ -8,7 +8,7 @@
  (modules e4)
  (libraries deep_schema unix))
 
-(executable
- (name e2_recovery)
- (modules e2_recovery)
+(executables
+ (names e2_recovery e2_grouping)
+ (modules e2_recovery e2_grouping)
  (libraries deep_schema zarith))

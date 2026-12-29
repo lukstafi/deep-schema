@@ -1,14 +1,15 @@
 open Workshop
-(** E2 uses one byte per action/outcome pair (at most 64 drawers). Sampling tabulates the
-    kernel in its original order. The tracker sees only pairs. Its marginals are for the
-    scorer and the oracle, never for discovery. *)
+(** E2 uses one byte per action/outcome pair (at most 64 drawers). [sampler] gives the
+    same pairs as integers at any size. Sampling tabulates the kernel in its original
+    order. The tracker sees only pairs. Its marginals are for the scorer and the oracle,
+    never for discovery. *)
 
 let table p state action =
   let row = List.map (fun (s, o, q) -> ((s, o), q)) (p.world.kernel state action) in
   let d = Z.to_int (World.denominator row) in
   Array.init d (fun i -> World.choose row (Z.of_int i))
 
-let generate w seed length =
+let sampler w seed =
   let rng = Random.State.make [| seed |] in
   let state = start rng w in
   let rows =
@@ -17,21 +18,24 @@ let generate w seed length =
         Array.init p.world.n_states (fun s -> Array.init (elsewhere p + 1) (table p s)))
       w.parts
   in
-  String.init length (fun _ ->
-      let action = sample_action rng w in
-      let part, local = w.routes.(action) in
-      let obs = ref 0 in
-      Array.iteri
-        (fun i p ->
-          let row = rows.(i).(state.(i)).(if i = part then local else elsewhere p) in
-          let s, o =
-            row.(if Array.length row = 1 then 0
-                 else Random.State.int rng (Array.length row))
-          in
-          state.(i) <- s;
-          if i = part then obs := o)
-        w.parts;
-      Char.chr (Items.pair_index ~action ~obs:!obs))
+  fun () ->
+    let action = sample_action rng w in
+    let part, local = w.routes.(action) in
+    let obs = ref 0 in
+    Array.iteri
+      (fun i p ->
+        let row = rows.(i).(state.(i)).(if i = part then local else elsewhere p) in
+        let s, o =
+          row.(if Array.length row = 1 then 0 else Random.State.int rng (Array.length row))
+        in
+        state.(i) <- s;
+        if i = part then obs := o)
+      w.parts;
+    Items.pair_index ~action ~obs:!obs
+
+let generate w seed length =
+  let next = sampler w seed in
+  String.init length (fun _ -> Char.chr (next ()))
 
 let hosts w =
   Array.to_list

@@ -1668,7 +1668,8 @@ That reason is gone. Its other reason stands. The window, the
 threshold and the number of examples fit 64 drawers. They fail at 16,
 and at 256 the wait gives too few examples. A run at 256 needs a
 grouping test that adapts to the size. The climb there is also four
-times slower and is untested. At 64 the stage 1 verdict came from the
+times slower and is untested. [Later runs](#can-one-test-find-the-pulls-that-matter-at-every-size)
+found such a test. At 64 the stage 1 verdict came from the
 old item update. Judging keeping again would take fresh confirmation
 seeds with this one. These are development streams, so that verdict
 stands.
@@ -1677,6 +1678,119 @@ For a study of whether creation tests ask twice for the same item, an
 item that climbs too slowly is a second cause of repeated requests. It
 leaves an error that a new item could still explain. This update would
 remove that cause. We did not run creation with it.
+
+### Can one test find the pulls that matter at every size?
+
+**Yes at 16 and at 64 drawers.** One rule, with nothing set per size
+and no answer key, meets all three conditions on [ten fresh development
+streams](../runs/e2-grouping/seeds.csv) at each size. Overall error is
+**0.00075** at 16 and **0.00254** at 64, against targets of about 0.0063
+and 0.0064. All twenty streams finish below their target and arrive.
+At 16 the [rule above](#can-an-item-learn-the-late-climb) left the error
+at 0.01539 on the same streams, and none arrived.
+
+A pull **matters** to an item if it touches the item's own cause. The
+grouping test watches for the first 1/32 of the budget. It then gives
+each pull that seems to matter its own lines in the item's fit. The
+earlier test looks back 16 pulls. It wants 24 examples of each outcome
+and a change of more than 0.20 in the item's opening rate.
+
+**The new rule** changes both parts.
+
+- **Look back in proportion to the number of actions A.** The window is
+  A/8 pulls: 4, 16 and 64 at 16, 64 and 256 drawers. Each item gets
+  about 1,024 labels during the wait at any size. With this window each
+  pull has a recent example in about 12% of them, also at any size.
+- **Ask how sure the change is, not how large.** Split the item's labels
+  by the action's last outcome in the window: a success, a failure, or
+  no pull there. The evidence is the log-likelihood gained by giving the
+  three groups their own opening rates in place of one, in nats. It must
+  pass log(A/0.001). For a pull that does not matter and independent
+  labels, about 0.001 wrong pulls per item would pass.
+
+A learner knows how many actions it has. The first part still assumes
+that causes last for a number of pulls in proportion to that number.
+This world is built that way. After each step an empty drawer refills
+with probability 1/N, and the bit of a convention of four drawers flips
+with probability 0.16/N. Both are proportional to 1/N. A world where they
+are not would need another way to set the window.
+
+**Protocol.** Keep the update, heads, wait and budget of the late climb.
+On seeds 20031 to 20033 at both sizes, cross the old test and three
+levels of evidence with five windows. Count wrong pulls, missed or
+added, over the pulls that matter. Take the lowest sum over the two
+sizes at the full wait. Break ties by the same count at half the wait.
+We had seen a first count on these seeds before writing this criterion.
+Four settings made no error at the full wait. At half the wait the
+[chosen one](../runs/e2-grouping/selection.json) missed 2 of 360 pulls.
+The old test with the same window missed 94 and added 20. With A/4 it
+missed only one, at 16 drawers, where one pull weighs as much as four
+at 64. The margin between those two settings is small.
+Commit the choice, then report on seeds 20081 to 20090 at 64 drawers and
+20091 to 20100 at 16.
+
+Each arm below has the same update. "Old" and "new" name the two parts of
+the rule. [Errors](../runs/e2-grouping/table.csv) are means over the last
+10,000 pulls. The two columns of wrong pulls are totals over ten streams,
+as missed + added. The pulls that matter number 160 and 80 at 16 drawers,
+and 640 and 320 at 64.
+
+| Drawers | Window, test | Wrong, conventions | Wrong, sticking | Sticking error | Overall error | Below, arrived |
+|---|---|---:|---:|---:|---:|---:|
+| 16 | Old, old | 0 + 0 | 60 + 0 | 0.05996 | 0.01539 | 1, 0 |
+| 16 | New, old | 0 + 0 | 0 + 0 | 0.00135 | 0.00074 | 10, 10 |
+| 16 | Old, new | 0 + 2 | 0 + 0 | 0.00135 | 0.00075 | 10, 10 |
+| 16 | **New, new** | 0 + 1 | 0 + 1 | 0.00136 | 0.00075 | 10, 10 |
+| 16 | Grouping given after the wait | — | — | 0.00135 | 0.00074 | 10, 10 |
+| 64 | Any of the four | 0 + 0 | 0 + 0 | 0.00521 | 0.00254 | 10, 10 |
+| 64 | Grouping given after the wait | — | — | 0.00521 | 0.00254 | 10, 10 |
+
+**What the test costs** is now next to nothing. At 64 it selected exactly
+the pulls that matter, so its runs equal those with the grouping given.
+At 16 two pulls that do not matter got lines of their own, on two
+streams. That raised overall error by 0.00005 and 0.00003 there. One of
+the two arrived at 256,000 pulls instead of 128,000.
+
+**What stood in the way at 16** was the old window together with the
+fixed size of change. All 60 missed pulls had enough examples. Sixteen
+pulls is as long as a drawer there takes to refill on average, so the
+opening rate had mostly recovered within the window. Either change alone
+repairs this. The shorter window makes the change larger. Weighing the
+evidence accepts a smaller change that is well supported.
+
+**A count at 256 drawers** trains nothing and decides nothing about the
+learner. On [five streams](../runs/e2-grouping/counts.csv) there are 1,280
+convention pulls and 640 sticking pulls that matter.
+
+| Window, test | Missed, conventions | Missed, sticking | Added |
+|---|---:|---:|---:|
+| Old, old | 1,278 | 640 | 3 |
+| New, old | 0 | 0 | 11 |
+| Old, new | 34 | 72 | 2 |
+| **New, new** | 0 | 0 | 3 |
+
+This confirms what was only arithmetic before. With the old window every
+miss of the old test at 256 had too few examples. Only the window in
+proportion to A finds every pull at all three sizes. With it the old test
+does as well at 16 and 64 as the chosen one. The new test earns its place
+when there are fewer labels, and by adding fewer pulls at 256.
+
+**The level 0.001 is nominal.** The rule added five pulls over the 780
+items of the three sizes, where 0.8 would be expected. An item's
+successive labels are related, because a convention often still holds at
+the next pull. So chance produces more evidence than the formula allows.
+
+**What this means next.**
+
+- **The growth study** can use this rule for a new item. It has been
+  tested with one look after about 1,024 labels, and only with groups of
+  four. Looking again and again as evidence grows would add more pulls by
+  chance and needs its own allowance.
+- **A fresh confirmation series** at 16 and 64 drawers no longer waits
+  for a grouping test. These are development streams, so the stage 1
+  verdicts stand until such a series runs.
+- **At 256** the test can be tried. Whether an item learns the climb
+  there, four times slower than at 64, is still unknown.
 
 ### Q3 · A change of structure
 

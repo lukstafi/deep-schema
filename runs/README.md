@@ -21,6 +21,7 @@ continuous integration.
 | [e2-supplied](e2-supplied/) | [Supplied item diagnosis](../docs/experiments.md#why-do-supplied-items-miss), development only | `nice -n 15 sh runs/e2-supplied/regenerate.sh --resume` |
 | [e2-recovery](e2-recovery/table.csv) | [Learning recovery](../docs/experiments.md#can-an-item-learn-the-recovery) at 64 drawers | `nice -n 15 sh runs/e2-recovery/regenerate.sh --phase report --resume` |
 | [e2-climb](e2-climb/table.csv) | [The late climb](../docs/experiments.md#can-an-item-learn-the-late-climb) at 64 and 16 drawers | `nice -n 15 sh runs/e2-climb/regenerate.sh --phase report --resume` |
+| [e2-grouping](e2-grouping/table.csv) | [Which pulls matter](../docs/experiments.md#can-one-test-find-the-pulls-that-matter-at-every-size) at 16 and 64 drawers, with a count at 256 | `nice -n 15 sh runs/e2-grouping/regenerate.sh --phase report --resume` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -311,6 +312,11 @@ then run `--phase report`, all under `opam exec --`. The rules above
 for a clean checkout, resuming and unedited records hold here too.
 Run hand checks with `python3 -B runs/e2-climb/test_study.py`.
 
+The saved choice belongs to the code at commit `1e4c495`. Regenerate the
+report from a checkout of that commit. On later code the runner refuses
+the choice. Test the records there with
+`python3 -B runs/e2-grouping/check.py --replay e2-climb`.
+
 * **Choosing files** are named `fit-c-limit`. The first part is the
   forgetting setting `c` of the section above. The second is how the
   fitted line is limited.
@@ -345,6 +351,39 @@ Run hand checks with `python3 -B runs/e2-climb/test_study.py`.
   `largest` and `variance` are maxima and the rest are means.
   [verdict.json](e2-climb/verdict.json) applies the decision rule in
   [settings.json](e2-climb/settings.json).
+
+## Which pulls matter
+
+Run `--phase choose`, commit [selection](e2-grouping/selection.json),
+then run `--phase report`, all under `opam exec --`. The rules of the two
+sections above for a clean checkout, resuming and unedited records hold
+here too. Run hand checks with `python3 -B runs/e2-grouping/test_study.py`.
+
+* **A rule's name** is its test, level and window. `change:0.2:16` is the
+  earlier test: a change above 0.2 in the opening rate within 16 pulls.
+  `evidence:0.001:A/8` asks the evidence to pass log(A/0.001) within A/8
+  pulls, where A is the number of actions.
+* **Counts.** Each `count.json` comes from the test alone, with nothing
+  trained. Resuming counts again and keeps a record that agrees. It lists the pulls missed and added as host then action.
+  `short` counts missed pulls with fewer than 24 examples of either
+  outcome. `weakest` is the least evidence for a pull that matters and
+  `strongest` the most for one that does not, in nats.
+  [choose-counts.csv](e2-grouping/choose-counts.csv) and
+  [counts.csv](e2-grouping/counts.csv) add them up over the seeds, but
+  keep the extremes of `weakest` and `strongest`. The prefix digest
+  covers two bytes per pull, low byte first.
+* **Reporting arms.** `old` has the earlier test and window. `window` and
+  `evidence` each take one part of the chosen rule and `new` takes both.
+  `wait` is given the true grouping after the same wait. The columns are
+  those of the late climb. The runner refuses a learner whose selections
+  differ from the count's.
+* **Verdict.** [verdict.json](e2-grouping/verdict.json) applies the
+  conditions in [settings.json](e2-grouping/settings.json) to `new` at
+  each size. `both` is true only if both sizes pass.
+* **Checks.** After a build, `python3 -B runs/e2-grouping/check.py`
+  rebuilds every reporting selection from the streams, independently of
+  the OCaml code. With `--replay e2-recovery` or `--replay e2-climb` it
+  reruns every recorded arm of that study instead and compares the results.
 
 ## Drawer decisions
 

@@ -111,6 +111,72 @@ let () =
   in
   require "two signs and support"
     (select e 0.25 0 && (not (select e 0.5 0)) && not (select e 0.25 1));
+  (* One label at a time, with one earlier pull of action 1. *)
+  let within name ~actions ~back =
+    let h = history actions and e = evidence actions in
+    remember h 0 3;
+    observe ~window:(window (rule name) ~actions) e h back 1;
+    e.counts.(3) = 1 && e.opens.(3) = 1
+  in
+  require "window in shares of the actions"
+    (within "evidence:0.01:A/8" ~actions:32 ~back:4
+    && (not (within "evidence:0.01:A/8" ~actions:32 ~back:5))
+    && within "evidence:0.01:A/8" ~actions:512 ~back:64
+    && not (within "evidence:0.01:A/8" ~actions:512 ~back:65));
+  require "window in pulls"
+    (within "change:0.2:16" ~actions:32 ~back:16
+    && not (within "change:0.2:16" ~actions:512 ~back:17));
+  (* 100 labels, half of them open. Action 0 gives opposite signs, action 1 two drops that
+     the other 60 labels make up for, and action 2 was seen once. *)
+  let table =
+    {
+      counts = [| 20; 20; 20; 20; 1; 0 |];
+      opens = [| 0; 20; 0; 0; 1; 0 |];
+      labels = 100;
+      successes = 50;
+    }
+  in
+  let nats k = float k *. log 2. in
+  let drops = nats 40 +. (50. *. log (5. /. 3.)) +. (10. *. log (1. /. 3.)) in
+  let once = nats 1 +. (49. *. log (98. /. 99.)) +. (50. *. log (100. /. 99.)) in
+  require "gain by hand"
+    (close (gain table 0) (nats 40)
+    && close (gain table 1) drops
+    && close (gain table 2) once);
+  (* With 3 actions the cutoff log (3 / alpha) meets log 2 per label at alpha = 3 / 2^40. *)
+  let passes alpha = relevant { reach = Pulls 16; test = Evidence alpha } table in
+  let edge = 3. /. (2. ** 40.) in
+  require "evidence cutoff" (passes (edge *. 1.01) 0 && not (passes (edge *. 0.99) 0));
+  require "evidence without the support floor"
+    (passes 0.01 0 && passes 0.01 1
+    && (not (passes 0.01 2))
+    && not (relevant (rule "change:0.2:16") table 0));
+  let constant opens =
+    { counts = [| 9; 9 |]; opens = [| opens; opens |]; labels = 30; successes = 0 }
+  in
+  require "a host that never opens" (gain (constant 0) 0 = 0.);
+  require "a host that always opens" (gain { (constant 9) with successes = 30 } 0 = 0.);
+  let relabelled =
+    { table with counts = [| 20; 20; 1; 0; 20; 20 |]; opens = [| 0; 0; 1; 0; 0; 20 |] }
+  in
+  require "evidence under relabelling"
+    (List.for_all2 (fun a b -> gain table a = gain relabelled b) [ 0; 1; 2 ] [ 2; 0; 1 ]);
+  let refused name =
+    match rule name with exception Invalid_argument _ -> true | _ -> false
+  in
+  require "settings that could only mislead"
+    (List.for_all refused
+       [
+         "evidence:-0.001:A/8";
+         "evidence:0:A/8";
+         "evidence:nan:A/8";
+         "change:inf:16";
+         "evidence:0.01:A/0";
+         "evidence:0.01:0";
+         "evidence:0.01:B/8";
+         "rate:0.2:16";
+         "0.2";
+       ]);
   let mistaken = create Step 0 [| false; true |] in
   let pull pair age =
     advance mistaken ~last:(-1) ~pair Observed;

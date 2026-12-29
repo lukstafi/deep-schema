@@ -1,0 +1,11 @@
+{
+  "choose": [20031,20032,20033],
+  "report": {"64": [20081,20082,20083,20084,20085,20086,20087,20088,20089,20090],
+             "16": [20091,20092,20093,20094,20095,20096,20097,20098,20099,20100]},
+  "count": {"256": [20131,20132,20133,20134,20135]},
+  "tests": ["change:0.2","evidence:0.1","evidence:0.01","evidence:0.001"],
+  "reaches": ["16","A/16","A/8","A/4","A/2"],
+  "waits": [32,64,128],
+  "choice": "One rule for 16 and 64 drawers. Its score at a size is the pulls missed plus the pulls added, over the pulls that matter. Lowest sum of the two sizes' scores at the first wait, which is the one the learner uses. Ties go to the sum at each shorter wait in turn, then to grid order, all reaches for each test in turn. Nothing is trained to choose.",
+  "decision": "Yes at a size if the arm new has mean final D below the pinned threshold, more than half its seeds below it and a sustained arrival on more than half. Yes overall only if both sizes say yes. The 256-drawer counts do not decide."
+}
