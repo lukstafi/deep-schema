@@ -206,34 +206,46 @@ The OCaml tests check items 1 and 3 through 7 under `dune runtest`.
    fitted weights. The difference from the plot remains unexplained.
 
    **Does the update keep the hand-set solution?** Give every arm the
-   hand-set weights and keep the same warm-up and scoring. Use
-   1.5 million steps on each stream. Compare the published schedule
-   from its beginning with the frozen pair. The
-   [pilot](../runs/e0-td-net/69001.json) crossed the 10⁻⁶ block limit
-   and still had error above it in block two, at 0.000448. This
-   triggered a third arm on the [30 fresh streams](../runs/e0-td-net/retention.txt)
-   with a constant step of 0.00078125, the published rate at 1.4
-   million steps. Every arm sees the same stream for a given seed.
+   hand-set weights and keep the same warm-up. Use 1.5 million steps
+   on each stream. Score only the predictions made after the first
+   reset. Compare the published schedule from its beginning with the
+   frozen pair. The [pilot](../runs/e0-td-net/69001.json) crossed the
+   10⁻⁶ block limit and still had error above it in block two, at
+   0.000448. This triggered a third arm on the [30 fresh
+   streams](../runs/e0-td-net/retention.txt) with a constant step of
+   0.00078125, the published rate at 1.4 million steps. Every arm sees
+   the same stream for a given seed.
 
-   | Step schedule | Median error at 800,000 | At 1,400,000 | At 1,500,000 |
-   |---|---:|---:|---:|
-   | Published | 0.000320 | 0.00000456 | 0.00000163 |
-   | Constant late step | 0.00000247 | 0.00000194 | 0.00000130 |
-   | Frozen | 0.000000134 | 0.000000136 | 0.000000136 |
+   | Step schedule | Median error at 10,000 | At 800,000 | At 1,400,000 | At 1,500,000 |
+   |---|---:|---:|---:|---:|
+   | Published | 0.000310 | 0.000320 | 0.00000456 | 0.00000163 |
+   | Constant late step | 0.000000557 | 0.00000247 | 0.00000194 | 0.00000130 |
+   | Frozen | 0.000000134 | 0.000000134 | 0.000000136 | 0.000000136 |
 
-   The frozen arm's first block exceeded 10⁻⁶ on the 17 streams that
-   began with an unscored float. From the second block onward it
-   stayed below 10⁻⁶ on all streams. Both trained arms crossed that
-   limit after the first block on every stream. At 800,000 steps
-   the published arm's median error was about 2,400 times the
-   frozen arm's. The late step was 128 times smaller in that block
-   and cut the median excess over frozen about 137-fold. The late
-   arm's median error fell across the three checkpoints in the
-   table. This points to the step size as a cause of the early
-   loss. The published arm largely recovered as its step shrank.
-   On the final block the median paired errors were still about
-   12 times the frozen error for the published schedule and 10 times
-   for the constant late step.
+   The error before the first reset is kept apart. The hand-set pair
+   counts from a reset, and the neutral start of ½ and ½ stands for no
+   such count. On 17 of the 30 streams the unscored step was a float.
+   There one to six predictions came before the first reset had been
+   seen, 31 in all. Their mean error on a stream ran from 0.215 to 0.846
+   and agreed across the three arms to the six digits in the table.
+   The first reset clears the neutral start, so this error says
+   nothing about learning.
+
+   From the first reset on, the frozen arm stayed below 10⁻⁶ in every
+   block on all 30 streams. Both trained arms crossed that limit on
+   every stream. The published step lost the solution within the first
+   10,000 steps. With the late step the loss built up. Its median was
+   lowest in the first block and highest, at 0.00000318, in the block
+   ending at 810,000 steps. At 800,000 steps the published arm's
+   median error was about 2,400 times the frozen arm's. The late step
+   was 128 times smaller in that block and cut the median excess over
+   frozen about 137-fold. This points to the step size as a cause of
+   the early loss. The published arm largely recovered as its step
+   shrank. The late arm's median fell over the last three checkpoints
+   but ended above its first block, so that fall is not a full
+   recovery. On the final block the median paired errors were still
+   about 12 times the frozen error for the published schedule and 10
+   times for the constant late step.
 
    The strongest weight movement was much smaller by the end. For the
    published schedule, the median across seeds of the largest change

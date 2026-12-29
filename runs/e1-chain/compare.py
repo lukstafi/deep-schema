@@ -4,8 +4,9 @@ Read only table.py's JSON and CSV records, settings and plain text outputs
 in runs/e1-chain. Never parse the printed tables. Across hosts, only check
 row counts for the four summaries derived from structured data. Treat the
 standalone pilot text as an exact record. Trust the exclusive
-checkout and a successful local regenerate.sh with unchanged HEAD. This is
-not a check of provenance for copied files or interrupted runs. Read only.
+checkout and a successful local regenerate.sh with unchanged HEAD, whether
+or not it resumed from its cache. This is not a check of provenance for
+copied files or unfinished runs. Read only.
 Compare shares only up to the first different identity in each event CSV
 or each arm's manifest event or candidate list. Continue checking other records.
 """

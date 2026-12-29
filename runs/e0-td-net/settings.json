@@ -19,7 +19,7 @@
     "confirmation": [69002, 69003, 69004, 69005, 69006, 69007, 69008, 69009, 69010, 69011,
                      69012, 69013, 69014, 69015, 69016, 69017, 69018, 69019, 69020, 69021,
                      69022, 69023, 69024, 69025, 69026, 69027, 69028, 69029, 69030, 69031],
-    "starts": "The hand-set weights in every arm. Same world, scoring, warm-up and run length as the earlier E0 comparison.",
+    "starts": "The hand-set weights in every arm. Same world, warm-up and run length as the earlier E0 comparison. Blocks score the predictions made after the first reset. The error before it is saved apart. The trained arms learn from the first step. The fixed arm never learns.",
     "limit": 1e-6,
     "decision": "If any pilot block of the published arm reaches the error limit, add a third arm to confirmation with a constant step of 0.00078125, the published rate at compare_at. Judge retention by block errors and report changes in the frozen history probes and weights."
   },
