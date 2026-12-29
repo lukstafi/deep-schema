@@ -59,10 +59,13 @@ def check(folder):
         words = dict(w.split("=", 1) for w in record.get("command", []) if "=" in w)
         if not words.get("update", "").startswith("squares"):
             continue
+        # A failed run saw no pull after its last completed one.
+        end = record["result"]["failed"]
+        seen = data if end is None else data[:end+1]
         for item in record["result"]["items"]:
-            key = item["host"], item["born"], words["group"], int(words["look"])
+            key = item["host"], item["born"], words["group"], int(words["look"]), end
             if key not in known:
-                known[key] = rebuild(data, dict(item, drawers=int(stream["command"][2])), *key[2:])
+                known[key] = rebuild(seen, dict(item, drawers=int(stream["command"][2])), *key[2:4])
             if {k: item.get(k) for k in known[key]} != known[key]:
                 raise ValueError(f"MISMATCH {path} item {key[:2]}")
             count += 1

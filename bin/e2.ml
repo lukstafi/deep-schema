@@ -113,7 +113,7 @@ type settings = {
   detailed : bool;
 }
 
-let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions words =
+let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   let number text =
     match int_of_string_opt text with
     | Some n when n >= 0 -> n
@@ -145,7 +145,9 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions words =
         (* Recovery fixes these for the separate lines, so a command must not claim others. *)
         if clock <> Pair || initial <> 0.1 then invalid_arg "squares: pair clock from 0.1";
         let look = number look and c = float_of_string c in
-        if look = 0 || not (Float.is_finite c && c >= 0.) then invalid_arg "squares";
+        (* The first label weighs the prior by 1 - 1 / (c + 1/2). Zero forgets nothing. *)
+        if look = 0 || not (c = 0. || (Float.is_finite c && c > 0.5)) then
+          invalid_arg "squares";
         Lines { fit = Squares (c, Recovery.limit limit); rule = Recovery.rule rule; look }
     | _ -> invalid_arg "setting: squares needs group and look, pairs takes neither"
   in
@@ -167,7 +169,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions words =
     List.stable_sort (fun (_, a) (_, b) -> compare a b) schedule <> schedule
     || List.length (List.sort_uniq compare (List.map fst schedule))
        <> List.length schedule
-  then invalid_arg "schedule order";
+    || List.length schedule > cap
+  then invalid_arg "schedule order or length";
   let restart =
     match find "heads" with
     | None -> false
@@ -177,13 +180,14 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions words =
   { update; schedule; restart; detailed = words <> [] }
 
 (* What each item had to learn from and what it made of it. The layout adds the
-   pulls that touch its cause. *)
+   pulls that touch its cause. A coin has none. *)
 let item_record w (r : R.item) =
   let actions = Workshop.n_actions w in
   let members f =
     List (List.init actions Fun.id |> List.filter f |> List.map (fun a -> Int a))
   in
   let part a = fst w.Workshop.routes.(a) in
+  let coin = w.parts.(part r.host).kind = Coin in
   let watched, learned =
     match r.stage with
     | Table -> (0, [])
@@ -207,7 +211,7 @@ let item_record w (r : R.item) =
        ("looked", option r.looked);
        ("watched", Int watched);
        ("trained", Int (r.labels - watched));
-       ("true", members (fun a -> part a = part r.host));
+       ("true", members (fun a -> part a = part r.host && not coin));
      ]
     @ learned)
 
@@ -383,14 +387,13 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
        consume time;
        Option.iter
          (fun (t : R.t) ->
-           let before = List.length t.events in
+           let before = t.events in
            (match t.rule with
            | Supplied | Delayed -> supply t time
            | _ ->
                if time mod Discovery.cadence = 0 then
                  R.decide t heads time (R.proposals t));
-           if restart && List.length t.events > before then
-             Array.fill heads.visits 0 actions 0)
+           if restart && t.events != before then Array.fill heads.visits 0 actions 0)
          growth;
        completed := time
      done
@@ -488,15 +491,15 @@ let () =
       let w = Workshop.make ~drawers:(int_of_string n) ~group:(int_of_string g) () in
       let steps = int_of_string length in
       let item_clock = clock i and initial = float_of_string initial in
-      let actions = Workshop.n_actions w in
+      let actions = Workshop.n_actions w and cap = int_of_string cap in
       let settings =
         settings ~name ~clock_of_heads:(clock h) ~clock:item_clock ~initial ~steps
-          ~actions words
+          ~actions ~cap words
       in
       let stream = really_input_string stdin (steps + 1) in
       let result =
-        run w (int_of_string seed) steps name (mode = "parallel") (int_of_string cap)
-          (clock h) item_clock initial (Q.of_string delta) settings stream
+        run w (int_of_string seed) steps name (mode = "parallel") cap (clock h) item_clock
+          initial (Q.of_string delta) settings stream
       in
       print_endline (to_string result)
   | _ -> invalid_arg "e2: use runs/e2/regenerate.sh"

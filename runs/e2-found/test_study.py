@@ -11,11 +11,11 @@ import study as s
 SQUARES = ["update=squares:0:value", "group=evidence:0.001:A/8"]
 
 
-def learn(source, *words, steps=24000, mode="fixed", step="0.1", look=40):
+def learn(source, *words, steps=24000, mode="fixed", step="0.1", look=40, cap=32):
     if not hasattr(learn, "data"):
         learn.data = subprocess.check_output([s.e2["exe"], "--generate", "16", "4", "20031", "24000"])
     words = [*words, f"look={look}"] if SQUARES[0] in words else words
-    command = [s.e2["exe"], "16", "4", "20031", str(steps), source, mode, "32", "visits", "pair", step,
+    command = [s.e2["exe"], "16", "4", "20031", str(steps), source, mode, str(cap), "visits", "pair", step,
                s.e2["pins"]()[16], *words]
     return subprocess.run(command, input=learn.data[:steps+1], capture_output=True)
 
@@ -37,8 +37,12 @@ class Driver(unittest.TestCase):
     def test_refusals(self):
         for words in (["look=5"], ["update=squares:0:value"], [*SQUARES, "carry=restart"], [*SQUARES, SQUARES[0]],
                       ["update=pairs", SQUARES[1]], ["update=squares:nan:value", SQUARES[1], "look=5"],
-                      ["update=squares:0:value", SQUARES[1], "look=0"], ["schedule=0@5"], ["heads=again"], ["5"]):
+                      ["update=squares:0:value", SQUARES[1], "look=0"], ["schedule=0@5"], ["heads=again"], ["5"],
+                      ["update=squares:0.5:value", SQUARES[1], "look=5"]):
             self.assertIn(b"Invalid_argument", learn("supplied", *words).stderr, f"MISMATCH accepted {words}")
+        many = ",".join(f"{a}@0" for a in range(9))
+        self.assertIn(b"schedule order or length", learn("scheduled", *SQUARES, "schedule="+many, cap=8).stderr,
+                      "MISMATCH accepted nine items for eight places")
         for text in ("0@9,1@5", "0@5,0@9", "32@5", "0@-1", "0", ""):
             self.assertIn(b"Invalid_argument", learn("scheduled", *SQUARES, "schedule="+text).stderr,
                           f"MISMATCH accepted schedule {text}")
@@ -70,12 +74,13 @@ class Driver(unittest.TestCase):
         self.assertNotEqual(kept["final"], restarted["final"], "MISMATCH restart without effect")
 
     def test_looks(self):
-        r = result("scheduled", *SQUARES, "schedule=0@0,17@9000,3@23900")
+        r = result("scheduled", *SQUARES, "schedule=0@0,17@9000,3@23900,24@23900")
         data = learn.data
         for v in r["items"]:
             found = check.rebuild(data, dict(v, drawers=16), "evidence:0.001:A/8", 40)
             self.assertEqual({k: v.get(k) for k in found}, found, "MISMATCH look")
-        self.assertEqual([v["looked"] is None for v in r["items"]], [False, False, True], "MISMATCH unfinished")
+        self.assertEqual([v["looked"] is None for v in r["items"]], [False, False, True, True], "MISMATCH unfinished")
+        self.assertEqual([len(v["true"]) for v in r["items"]], [8, 2, 8, 0], "MISMATCH true pulls")
 
 
 class Study(unittest.TestCase):
@@ -102,6 +107,7 @@ class Study(unittest.TestCase):
         jobs = {k: v[-1] for k, v in s.replays(16, 1, growth, True).items()}
         self.assertEqual(jobs, dict(first="schedule=9@1000,17@1000", early="schedule=9@0,17@0,12@0,16@0",
                                     again="schedule=9@1000,17@1000,12@2000,16@3000"), "MISMATCH schedules")
+        self.assertEqual(s.replays(16, 1, dict(events=[]), True), {}, "MISMATCH nothing found")
 
     def test_same(self):
         r = dict(growth=dict(events=[1]), blocks=[1], final=2, items=3)

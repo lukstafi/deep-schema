@@ -68,7 +68,10 @@ def owners(n):
 
 
 def replays(n, seed, growth, pilot):
-    """The hosts that found-new admitted, again on the same stream without a creation test."""
+    """The hosts that found-new admitted, again on the same stream without a creation test.
+    If it admitted none there is nothing to replay."""
+    if not growth["events"]:
+        return {}
     owner, first = owners(n), {}
     events = [(host, at) for at, host, *_ in growth["events"]]
     for host, at in events:
@@ -172,7 +175,7 @@ def seed_row(n, seed, name, r, items, causes):
     out.update(causes=len(causes), known_at_last_check=sum(c["known_at_last_check"] for c in causes),
                missed=sum(v["missed"] or 0 for v in items), extra=sum(v["extra"] or 0 for v in items),
                unfinished=sum(v["looked"] is None for v in items) if not name.endswith("old") else None,
-               last_cause=max(c["admitted"] for c in found), least_trained=min(c["trained"] for c in found),
+               last_cause=max((c["admitted"] for c in found), default=None), least_trained=min((c["trained"] for c in found), default=None),
                batches=len({at for at, *_ in growth["events"]}), refused=growth["refused"],
                full_checks=growth["full_checks"], seconds=r["processor_seconds"])
     return out
@@ -200,9 +203,9 @@ def summarise(rows):
         elif k in totals:
             out[k] = None if None in values else sum(values)
         elif k == "last_cause":
-            out[k] = max(values)
+            out[k] = max((v for v in values if v is not None), default=None)
         elif k == "least_trained":
-            out[k] = min(values)
+            out[k] = min((v for v in values if v is not None), default=None)
         elif k not in out and k not in ("seed", "failed_at"):
             out[k] = None if None in values else mean(values)
     return out
@@ -218,10 +221,10 @@ def verdicts(summary):
 def tables(prefix, found):
     items, causes, rows, summary = [], [], [], []
     for n in dict.fromkeys(n for n, _ in found):
-        names = next(r for (m, _), r in found.items() if m == n)
+        names = dict.fromkeys(name for (m, _), r in found.items() if m == n for name in r)
         for name in names:
             group = []
-            for seed, r in ((s, r[name]) for (m, s), r in found.items() if m == n):
+            for seed, r in ((s, r[name]) for (m, s), r in found.items() if m == n and name in r):
                 own = item_rows(n, seed, name, r) if r["failed"] is None else []
                 parts = cause_rows(n, seed, name, r, own) if own else []
                 group.append(seed_row(n, seed, name, r, own, parts))
@@ -243,6 +246,7 @@ def main():
     args = parser.parse_args()
     check_seeds(settings["pilot"], report)
     sizes = report if args.phase == "report" else {n: settings["pilot"] for n in report}
+    sizes = {n: seeds for n, seeds in sizes.items() if args.drawers in (None, n)}
     known = {s for seeds in sizes.values() for s in seeds}
     if args.seeds and not set(args.seeds) <= known:
         parser.error("seed outside phase")
@@ -258,7 +262,7 @@ def main():
     climb.compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
     climb.code = digest([git("ls-tree", "-r", "HEAD", "--", *inputs), climb.compiler])
     found = {(n, seed): run(args.phase, n, seed, args.resume)
-             for n, seeds in sizes.items() if args.drawers in (None, n)
+             for n, seeds in sizes.items()
              for seed in seeds if not args.seeds or seed in args.seeds}
     if args.drawers or args.seeds:
         return

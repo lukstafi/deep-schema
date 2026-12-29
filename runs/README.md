@@ -361,7 +361,7 @@ here too. Run hand checks with `python3 -B runs/e2-grouping/test_study.py`.
 
 The saved choice belongs to the code at commit `e35c57e`. Regenerate the
 report from a checkout of that commit. On later code the runner refuses
-the choice. Test the records there with
+the choice. The checker of later code can still test the records, with
 `python3 -B runs/e2-grouping/check.py --replay e2-grouping`.
 
 * **A rule's name** is its test, level and window. `change:0.2:16` is the
