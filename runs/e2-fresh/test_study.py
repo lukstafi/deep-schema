@@ -379,12 +379,22 @@ class Learners(unittest.TestCase):
 
     def test_rows(self):
         """Counts from the study's own rows and from the check's, on what learners printed."""
-        for arm, cap in (("supplied", 8), ("found-half", 8), ("found-wide", 32)):
-            r = self.learn(arm)
+        wide = self.learn("found-wide")
+        # The same run with its last two items on the two handles of a coin, which are no copies.
+        moved = {v["host"]: coin for v, coin in zip(wide["items"][-2:], (24, 25), strict=True)}
+        coins = copy.deepcopy(wide)
+        for v in coins["items"]:
+            v["host"] = moved.get(v["host"], v["host"])
+        for own, at in ((coins["growth"]["events"], 1), (coins["final"][7], 0)):
+            for v in own:
+                v[at] = moved.get(v[at], v[at])
+        for arm, cap, r in (("supplied", 8, self.learn("supplied")), ("found-half", 8, self.learn("found-half")),
+                            ("found-wide", 32, wide), ("found-wide", 32, coins)):
             items = t.found.item_rows(16, 1, arm, r)
             causes = t.found.cause_rows(16, 1, arm, r, items)
             row = t.seed_row(16, 1, arm, r, items, causes)
             counts, asked = check.grown(16, r, cap)
+            self.assertEqual(counts["coin_items"], 2 if r is coins else 0, "MISMATCH coins")
             own = {**counts, **(asked if arm != "supplied" else {})}
             self.assertEqual({k: row[k] for k in own}, own, f"MISMATCH counts of {arm}")
             for table, key, mine in zip((items, causes), ("host", "part"), check.listed(16, r), strict=True):
