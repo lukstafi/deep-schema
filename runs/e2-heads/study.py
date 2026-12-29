@@ -141,6 +141,9 @@ def verdict(n, table, rule):
     def arm(source, rule):
         return next(s for s in table if s["drawers"] == n and s["arm"] == f"{source}-{rule}")
 
+    # A failed run has no arrival, which is not the same as arriving never.
+    if arm("supplied", "today")["failed"]:
+        raise ValueError("MISMATCH failed baseline")
     out = {source: climb.verdict(n, arm(source, rule)) for source in sources}
     new, old = (arm("supplied", r).get("median_arrival") for r in (rule, "today"))
     out["supplied_no_later"] = new is not None and (old is None or new <= old)

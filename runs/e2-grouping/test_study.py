@@ -1,8 +1,15 @@
-"""Exact fixtures only. No learner jobs or output files."""
+"""Exact fixtures only. No learner jobs, and output files only in a temporary directory."""
+import contextlib
 import copy
 import hashlib
+import io
+import json
 from math import log
+import os
+from pathlib import Path
+import tempfile
 import unittest
+from unittest import mock
 
 import check
 import study as s
@@ -116,6 +123,91 @@ class Check(unittest.TestCase):
             bad["sticking"][field] = value
             with self.assertRaisesRegex(ValueError, f"MISMATCH a sticking {field}", msg="MISMATCH "+field):
                 check.compare("a", found, bad)
+
+
+class Replay(unittest.TestCase):
+    def test_piece(self):
+        first = {"e2-recovery": {20031, 20051}, "e2-climb": {20031, 20061, 20071}, "e2-grouping": {20031, 20081, 20091},
+                 "e2-reach": {20031}, "e2-found": {20031, 20141, 20151}, "e2-heads": {20031, 20161, 20171}}
+        for study, expected in first.items():
+            commands = {}
+            for path in Path("runs", study).glob("**/stream.json"):
+                stream = json.loads(path.read_text())
+                commands[path] = stream.get("result", stream)["command"]
+            self.assertEqual(check.piece(commands, True, None), expected, f"MISMATCH quick piece of {study}")
+            self.assertEqual(check.piece(commands, False, None), {int(c[4]) for c in commands.values()}, f"MISMATCH whole {study}")
+            self.assertEqual(check.piece(commands, False, [20031]), {20031}, f"MISMATCH chosen seed of {study}")
+            with self.assertRaisesRegex(ValueError, "MISMATCH no record", msg="MISMATCH accepted an unknown seed"):
+                check.piece(commands, False, [20031, 1])
+
+    def test_arguments(self):
+        piece = "choose a piece of a --replay"
+        for words, reason in ((["--quick"], piece), (["--seeds", "20031"], piece),
+                              (["--replay", "e2-heads", "--quick", "--seeds", "20031"], "not allowed with"),
+                              (["--replay", "e2-heads", "--seeds"], "expected at least one"), (["--replay", "e3"], "invalid choice")):
+            text = io.StringIO()
+            # Neither the count checker nor a replay may start.
+            with (mock.patch.object(check, "inventory", side_effect=AssertionError(f"MISMATCH accepted {words}")),
+                  mock.patch.object(check, "replay", side_effect=AssertionError(f"MISMATCH accepted {words}")),
+                  contextlib.redirect_stderr(text), self.assertRaises(SystemExit, msg=f"MISMATCH accepted {words}") as refusal):
+                check.main(words)
+            self.assertEqual(refusal.exception.code, 2, f"MISMATCH status of {words}")
+            self.assertIn(reason, text.getvalue(), f"MISMATCH reason for {words}")
+        for words, asked in (([], (False, None)), (["--quick"], (True, None)), (["--seeds", "20031", "20161"], (False, [20031, 20161]))):
+            with mock.patch.object(check, "replay") as replay:
+                check.main(["--replay", "e2-heads", *words])
+            self.assertEqual(replay.call_args_list, [mock.call("e2-heads", *asked)], f"MISMATCH meaning of {words}")
+
+    def test_replay(self):
+        # Three seeds with 1, 2 and 3 arms. The stand-in learner prints its own arguments.
+        whole, exe = s.e2["checksum"], check.programs[0]
+
+        def output(command, input=None):
+            return b"pairs" if input is None else json.dumps(dict(words=command[1:], processor_seconds=1)).encode()
+
+        def replay(*args):
+            text = io.StringIO()
+            with contextlib.redirect_stdout(text):
+                try:
+                    check.replay("e2-heads", *args)
+                    failed = None
+                except ValueError as error:
+                    failed = str(error)
+            lines = text.getvalue().splitlines()
+            return {line.split()[0] for line in lines[:-1]}, lines[-1], failed
+
+        self.addCleanup(os.chdir, os.getcwd())
+        with (tempfile.TemporaryDirectory() as folder,
+              mock.patch.object(check.runpy, "run_path", return_value=dict(checksum=whole)),
+              mock.patch.object(check.subprocess, "check_output", output)):
+            os.chdir(folder)
+            for seed in (1, 2, 3):
+                own = Path("runs/e2-heads/report", f"16-{seed}")
+                own.mkdir(parents=True)
+                stream = dict(command=[exe, "--generate", "16", "4", str(seed), "9"], sha256=hashlib.sha256(b"pairs").hexdigest())
+                (own / "stream.json").write_text(json.dumps(dict(result=stream)))
+                (own / "count.json").write_text("{}")
+                for arm in range(seed):
+                    result = dict(words=[str(seed), str(arm)], processor_seconds=2)
+                    record = dict(command=[exe, str(seed), str(arm)], checksum=whole(result), result=result)
+                    (own / f"{arm}.json").write_text(json.dumps(record))
+            every, last, failed = replay()
+            self.assertEqual((len(every), last, failed), (6, "6 of 6 recorded arms of e2-heads repeat, 0 differ, 0 skipped", None),
+                             "MISMATCH whole replay")
+            quick, last, failed = replay(True)
+            self.assertEqual((last, failed), ("1 of 6 recorded arms of e2-heads repeat, 0 differ, 5 skipped on seeds 2 3", None),
+                             "MISMATCH quick replay")
+            rest, last, failed = replay(False, [2, 3])
+            self.assertEqual((last, failed), ("5 of 6 recorded arms of e2-heads repeat, 0 differ, 1 skipped on seeds 1", None),
+                             "MISMATCH chosen seeds")
+            self.assertEqual((quick | rest, quick & rest), (every, set()), "MISMATCH pieces do not add up")
+            path = Path("runs/e2-heads/report/16-3/1.json")
+            record = json.loads(path.read_text())
+            record["result"]["words"] = ["other"]
+            path.write_text(json.dumps(dict(record, checksum=whole(record["result"]))))
+            _, last, failed = replay(False, [3])
+            self.assertEqual((last, failed), ("2 of 6 recorded arms of e2-heads repeat, 1 differ, 3 skipped on seeds 1 2",
+                                              f"MISMATCH replay {path}"), "MISMATCH a changed record")
 
 
 if __name__ == "__main__":
