@@ -1,20 +1,20 @@
 {
-  "commit": "afc9107c7ff5e8cd92efdb756b49c60b30b9dfd5",
-  "command": ["_build/default/bin/e2.exe","--supplied","64","20067","4194304","idle","0.2"],
-  "inputs": "d47c1a975500df00de29838b4418da909cb182a7cddf9e982038a33b64c22fd6",
+  "commit": "a0ac87b711ce3ded9be6402cc7f0628abde8dd87",
+  "command": ["_build/default/bin/e2.exe","--supplied","64","20067","4194304","idle","0.2","diagnose"],
+  "inputs": "d5e8b313d2037dc63f2ea3cfd832956b9f5f754dc4f601ccc0e574e71ab1127c",
   "sha256": "1e1229f4dd6cd3c40a5f3f57df85a5020c8e4892cbd52fdddda69c147f8d1fef",
-  "checksum": "74e2ff333fd16eb9bb5a8f77b45942e7eccedf920077731c4aaefd51d95fc53c",
+  "checksum": "446ffa4fe659e0567e6160e71bb5655e0cfcb55d392ab6b3cf49cf3ccae2c7e0",
   "result": {
     "stream_digest": "f86fd3831a20e912b6b7c489c4384979",
-    "processor_seconds": 4.97927,
-    "steps_per_second": 842353.1963520758,
-    "peak_heap_bytes": 10456960,
+    "processor_seconds": 5.19303,
+    "steps_per_second": 807679.5242854364,
+    "peak_heap_bytes": 10426848,
     "failed": null,
     "head_updates": 4194304,
     "source_updates": 24790,
     "head_weights": 3200,
     "source_weights": 384,
     "fixed_weights": 48,
-    "blocks": [{"steps":4194304,"selection":0.0022910832085153926,"samples":20972,"D":0.001823768979263173,"convention":{"head":0.0019269293600715116,"item":0.00045815006717643547,"touch":{"pairs":128,"maps":128,"learned":128,"offered":16466,"used":16466,"variance":0.03228255754565404},"idle":{"pairs":1920,"maps":8,"learned":0,"offered":246163,"used":0,"variance":null}},"sticking":{"head":0.002959202109245567,"item":0.0005826192826266097,"touch":{"pairs":64,"maps":64,"learned":64,"offered":8324,"used":8324,"variance":0.05448497591655222},"idle":{"pairs":4032,"maps":16,"learned":0,"offered":515178,"used":0,"variance":null}},"coin":0.00048201508766399523,"gaps":[[0,null],[2542,0.001630503318479077],[33515,0.001334096940950111],[66849,0.0005985456921507612],[57094,7.618849325943647e-05]]}]
+    "blocks": [{"steps":4194304,"selection":0.0022910832085153926,"samples":20972,"D":0.001823768979263173,"convention":{"head":0.0019269293600715116,"item":0.00045815006717643547,"touch":{"pairs":128,"maps":128,"learned":128,"offered":16466,"used":16466,"variance":0.03228255754565404},"idle":{"pairs":1920,"maps":8,"learned":0,"offered":246163,"used":0,"variance":null}},"sticking":{"head":0.002959202109245567,"item":0.0005826192826266097,"touch":{"pairs":64,"maps":64,"learned":64,"offered":8324,"used":8324,"variance":0.05448497591655222},"idle":{"pairs":4032,"maps":16,"learned":0,"offered":515178,"used":0,"variance":null}},"coin":0.00048201508766399523,"gaps":[[0,null],[2542,0.001630503318479077],[33515,0.001334096940950111],[66849,0.0005985456921507612],[57094,7.618849325943647e-05]],"bias":[null,-0.003848397446050526,-0.0028838888662581397,-0.0018929294610953184,-0.0006935645841207228],"items":[{"host":0,"kind":"convention","item":0.00039119388346368824,"largest":1.1239721721926468,"line":[0.0025000000000000022,0.995]},{"host":8,"kind":"convention","item":0.000617064120380274,"largest":1.0760413919293712,"line":[0.0025000000000000022,0.995]},{"host":16,"kind":"convention","item":0.0002412885188754019,"largest":1.0844464799786193,"line":[0.0025000000000000022,0.995]},{"host":24,"kind":"convention","item":0.0007772407962704693,"largest":1.0890570031911442,"line":[0.0025000000000000022,0.995]},{"host":32,"kind":"convention","item":0.00046461896634445685,"largest":1.0883955620452663,"line":[0.0025000000000000022,0.995]},{"host":40,"kind":"convention","item":0.00034983086125282565,"largest":1.0887504247206465,"line":[0.0025000000000000022,0.995]},{"host":48,"kind":"convention","item":0.0006168780196860518,"largest":1.0874643577669487,"line":[0.0025000000000000022,0.995]},{"host":56,"kind":"convention","item":0.00020708537113831507,"largest":1.0826180646040158,"line":[0.0025000000000000022,0.995]},{"host":64,"kind":"sticking","item":0.00026195335252036803,"largest":0.999982874767353,"line":[0.015625,0.984375]},{"host":66,"kind":"sticking","item":0.00021921001844490035,"largest":0.9999940448762005,"line":[0.015625,0.984375]},{"host":68,"kind":"sticking","item":0.00016067223990987893,"largest":0.9999990139881683,"line":[0.015625,0.984375]},{"host":70,"kind":"sticking","item":0.0028508907974087645,"largest":0.9999870906028298,"line":[0.015625,0.984375]},{"host":72,"kind":"sticking","item":0.0013764548500608323,"largest":0.9999962425168624,"line":[0.015625,0.984375]},{"host":74,"kind":"sticking","item":0.00018982269107847878,"largest":0.9999946153952584,"line":[0.015625,0.984375]},{"host":76,"kind":"sticking","item":0.0017348048771985052,"largest":0.9999956616213133,"line":[0.015625,0.984375]},{"host":78,"kind":"sticking","item":0.00017670833260364875,"largest":0.9999702453452852,"line":[0.015625,0.984375]},{"host":80,"kind":"sticking","item":0.0002599576680867765,"largest":0.9999988222264276,"line":[0.015625,0.984375]},{"host":82,"kind":"sticking","item":0.00028973939501240176,"largest":0.9999912754002993,"line":[0.015625,0.984375]},{"host":84,"kind":"sticking","item":0.00023618260234701518,"largest":0.9999955101768626,"line":[0.015625,0.984375]},{"host":86,"kind":"sticking","item":0.00037942657058868663,"largest":0.999994137170473,"line":[0.015625,0.984375]},{"host":88,"kind":"sticking","item":0.0003369561542967121,"largest":0.9999786181084986,"line":[0.015625,0.984375]},{"host":90,"kind":"sticking","item":0.00020319716116567338,"largest":0.9999900845018751,"line":[0.015625,0.984375]},{"host":92,"kind":"sticking","item":0.00027428959173332796,"largest":0.9999865036396346,"line":[0.015625,0.984375]},{"host":94,"kind":"sticking","item":0.0003716422195697616,"largest":0.9999921565730661,"line":[0.015625,0.984375]}]}]
   }
 }

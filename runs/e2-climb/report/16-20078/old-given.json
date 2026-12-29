@@ -1,13 +1,13 @@
 {
-  "commit": "afc9107c7ff5e8cd92efdb756b49c60b30b9dfd5",
+  "commit": "a0ac87b711ce3ded9be6402cc7f0628abde8dd87",
   "command": ["_build/default/bin/e2_recovery.exe","squares","0","true","observed","0","0","16"],
-  "inputs": "ac726fc876546961ecbf2a18850f7f42be72fab4fda565b950c0194b34e8fa8b",
+  "inputs": "5c51d5a6088a5c71905a1d090c23cb3056511742fb956551c51ef961ed5f2b8b",
   "sha256": "a1c034cc3ad1b13d2572c48e2f84e7c80f456d8a62f22c41c97f92415792f62d",
   "checksum": "2502b44967a234b5a3a0435c957da0e8f6c229cc8f60699c8791aa2c098bd9ee",
   "result": {
     "stream_digest": "6d30a0f8b113e0874f3da1b79681b918",
-    "processor_seconds": 0.644934,
-    "steps_per_second": 1625865.5924482194,
+    "processor_seconds": 0.639285,
+    "steps_per_second": 1640232.447187092,
     "peak_heap_bytes": 2752544,
     "failed": null,
     "head_updates": 1048576,
