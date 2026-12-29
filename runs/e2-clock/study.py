@@ -242,7 +242,7 @@ def verdict(rows):
 
     error = {n: table[n, "restart"]["D"]/table[n, "keep"]["D"] for n in sizes}
     gains = dict(arrival={n: exp(mean(log(ends(n, b)/ends(n, a)) for a, b in own)) for n, own in pairs.items()},
-                 copies={n: table[n, "restart"]["copies"]/table[n, "keep"]["copies"] for n in sizes})
+                 copies={n: max(1, table[n, "restart"]["copies"])/max(1, table[n, "keep"]["copies"]) for n in sizes})
     clear = {k: both(gains[k]) <= 1 - margin and more_lower(value) and both(gains[other]) <= 1 + margin
              for k, other, value in (("arrival", "copies", ends), ("copies", "arrival", lambda _, r: r["copies"]))}
     checks = dict(

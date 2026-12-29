@@ -20,6 +20,13 @@ class Study(unittest.TestCase):
         self.assertEqual([len(u) for u in used], [3, 30, 30], "MISMATCH seeds")
         self.assertEqual(len(set.union(*used)), 63, "MISMATCH seeds overlap")
 
+    def test_designed(self):
+        good = dict(seed=101, steps=100000, arms=arms())
+        s.designed(101, good)
+        for change in (dict(seed=102), dict(steps=1), dict(arms={})):
+            with self.assertRaisesRegex(ValueError, "MISMATCH design", msg="MISMATCH accepted a design"):
+                s.designed(101, {**good, **change})
+
     def test_paired(self):
         first = (2000, "independent", 600)
         same = dict(carry128=dict(events=[first]), restart128=dict(events=[first, (3000, "constant", 512)], blocks=(.2, .1, .3)))

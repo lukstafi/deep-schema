@@ -32,6 +32,12 @@ def arm(a):
     return dict(a, blocks={k: a["blocks"][k] for k in ("host", "mean")})
 
 
+def designed(seed, r):
+    """A record, new or kept, is of the design in settings.json."""
+    if r["seed"] != seed or r["steps"] != settings["steps"] or list(r["arms"]) != names:
+        raise ValueError(f"MISMATCH design of seed {seed}")
+
+
 def repeats(world, seed, arms):
     """The two older rules must give their records again."""
     old = json.loads(Path(f"runs/e1-startup/{world}/{seed}.json").read_text())["arms"]
@@ -61,10 +67,10 @@ def run(job):
     r = e2["reusable"](path, key) if args.resume else None
     if r is None:
         r = json.loads(subprocess.check_output(command))
-        if r["seed"] != seed or r["steps"] != settings["steps"] or [a["name"] for a in r["arms"]] != names:
-            raise ValueError(f"MISMATCH design of {job}")
         r["arms"] = {a["name"]: arm(a) for a in r["arms"]}
+        designed(seed, r)
         save(path, dict(commit=commit, program=program, command=command, inputs=key, checksum=e2["checksum"](r), result=r))
+    designed(seed, r)
     if seed <= settings["hint"][1]:
         repeats(world, seed, r["arms"])
     paired(r["arms"])

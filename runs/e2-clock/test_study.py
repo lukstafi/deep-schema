@@ -195,6 +195,12 @@ class Study(unittest.TestCase):
         # A single large change does not make a gain where as many streams go the other way.
         one = {f"restart_{n}_{i}": dict(copies=c) for n in (16, 64) for i, c in ((0, 2), (1, 21))}
         self.assertFalse(winner(**one)["checks"]["gain"], "MISMATCH one stream")
+        # Without any copies the arrival can still decide, and a first copy is no gain.
+        none = dict(keep=dict(copies=0), restart=dict(copies=0))
+        self.assertEqual(winner(**none)["overall"]["copies"], 1, "MISMATCH no copies")
+        self.assertEqual(winner(keep=dict(copies=0), restart=dict(fine=3500, copies=0))["winner"], "restart", "MISMATCH arrival without copies")
+        self.assertEqual(winner(keep=dict(copies=0), restart=dict(fine=3500))["winner"], "keep", "MISMATCH copies from none")
+        self.assertEqual(winner(restart=dict(copies=0))["winner"], "restart", "MISMATCH copies gone")
         # The limit of twice the supplied time binds even where today's clock misses it.
         self.assertFalse(winner(keep=dict(arrival=8000), restart=dict(fewer, arrival=8000))["checks"]["no_later"], "MISMATCH twice")
         self.assertFalse(winner(restart=fewer, supplied=dict(D=pin*1.05, below=0))["checks"]["conditions"], "MISMATCH supply")
@@ -219,6 +225,15 @@ class Check(unittest.TestCase):
         for change in (dict(T=2000), dict(fine=None)):
             with self.assertRaisesRegex(ValueError, "MISMATCH arrival", msg="MISMATCH check accepted arrival"):
                 check.read(16, {**r, **change}, s.climb.pins[16])
+
+    def test_commands(self):
+        keep, restart = (s.arms(16, 1)[k] for k in ("keep", "restart"))
+        check.one_setting(keep, restart)
+        for a, b in ((keep, keep), (restart, restart), (keep, [*restart, "fits=restart"]), (keep, [*restart, "look=7"])):
+            with self.assertRaisesRegex(ValueError, "MISMATCH commands", msg="MISMATCH check accepted commands"):
+                check.one_setting(a, b)
+        with self.assertRaisesRegex(ValueError, "MISMATCH stream command", msg="MISMATCH check ran a saved command"):
+            check.pulls(16, 1, dict(command=["true"], sha256=""))
 
     def test_compare(self):
         saved = dict(drawers="16", seed="1", arm="keep", copies="3", all_found="", D="0.1")

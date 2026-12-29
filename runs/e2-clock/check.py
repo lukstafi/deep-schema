@@ -11,6 +11,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 import csv
+import hashlib
 import json
 from math import exp, inf, log
 from pathlib import Path
@@ -19,7 +20,8 @@ from statistics import mean, median
 import subprocess
 
 root = Path("runs/e2-clock")
-rebuild = runpy.run_path("runs/e2-found/check.py")["check"]
+found = runpy.run_path("runs/e2-found/check.py")
+rebuild, generator = found["check"], found["generator"]
 heads = runpy.run_path("runs/e2-heads/check.py")
 arrives, doubling, pins, agrees = (heads[k] for k in ("arrives", "doubling", "pins", "agrees"))
 arms = ("keep", "restart", "supplied")
@@ -27,6 +29,23 @@ arms = ("keep", "restart", "supplied")
 
 def looks(folder):
     return rebuild(folder)
+
+
+def one_setting(keep, restart):
+    """The commands of the two clocks differ in one setting, there once and only for restart."""
+    if restart.count("fits=restart") != 1 or [w for w in restart if w != "fits=restart"] != keep:
+        raise ValueError("MISMATCH commands")
+
+
+def pulls(n, seed, saved):
+    """The stream, from the command it must have had, never from the saved one."""
+    command = [generator, "--generate", str(n), "4", str(seed), str(65536*n)]
+    if saved["command"] != command:
+        raise ValueError("MISMATCH stream command")
+    data = subprocess.check_output(command)
+    if hashlib.sha256(data).hexdigest() != saved["sha256"]:
+        raise ValueError("MISMATCH stream")
+    return data
 
 
 def cause(n, host):
@@ -92,7 +111,7 @@ def judge(data, pin, margin):
         error[n] = total(n, "restart", "D") / total(n, "keep", "D")
         logs = [[log(r["fine"] or 65536*n) for r in data[n, arm]] for arm in ("keep", "restart")]
         gains["arrival"][n] = exp(mean(logs[1]) - mean(logs[0]))
-        gains["copies"][n] = total(n, "restart", "copies") / total(n, "keep", "copies")
+        gains["copies"][n] = (total(n, "restart", "copies") or 1) / (total(n, "keep", "copies") or 1)
         for k, (old, new) in dict(arrival=logs, copies=[[r["copies"] for r in data[n, arm]] for arm in ("keep", "restart")]).items():
             signs = [(b > a) - (b < a) for a, b in zip(old, new, strict=True)]
             lower[k] &= sum(signs) < 0
@@ -130,12 +149,10 @@ def main(phase):
             folder = root / phase / f"{n}-{seed}"
             folders.append(folder)
             records = {arm: json.loads((folder / f"{arm}.json").read_text()) for arm in arms}
-            words = {arm: r["command"] for arm, r in records.items()}
-            if [w for w in words["restart"] if w != "fits=restart"] != words["keep"] or "fits=restart" in words["keep"]:
-                raise ValueError(f"MISMATCH commands of {folder}")
+            one_setting(records["keep"]["command"], records["restart"]["command"])
             programs.update(r["program"] for r in records.values())
             runs = {arm: r["result"] for arm, r in records.items()}
-            stream = subprocess.check_output(json.loads((folder / "stream.json").read_text())["command"])
+            stream = pulls(n, seed, json.loads((folder / "stream.json").read_text())["result"])
             at = agree(runs["keep"], runs["restart"]) if all(runs[a]["failed"] is None for a in arms[:2]) else None
             for arm, r in runs.items():
                 own = read(n, r, pin[n])
