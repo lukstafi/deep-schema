@@ -217,9 +217,7 @@ change is, not how large. With nothing set per size, all
 ten at 64 reached the target without the key. Overall error was 0.00075
 and 0.00254. It missed none of the 1,200 pulls that matter and added two.
 
-So one rule now keeps supplied items accurate at both sizes, and a fresh
-confirmation series there no longer waits for it. It can also serve a
-new item in the growth study, where it has not been tried. In a count
+So one rule now keeps supplied items accurate at both sizes. In a count
 without training it found all 1,920 pulls that matter on five streams
 at 256 drawers and added three. Whether items learn the slower climb there
 is still open. The window relies on causes that last in proportion to the
@@ -236,6 +234,28 @@ pull up to 64 steps instead of 16 recovered all 16 sticking drawers
 on each of [three development seeds](runs/e2-reach/table.csv).
 The test kept 96 items for 24 causes on each seed. Overall error
 rose slightly. How the count scales across layouts remains open.
+
+Put the two together and the learner has to do everything itself: notice
+that something is missing, make an item for it, learn which pulls matter
+and learn to predict. On [ten fresh development streams](runs/e2-found/table.csv)
+at 16 drawers it does. Overall error is 0.00060 and every stream reaches
+the target of about 0.0063. At 64 drawers it does not. Error is 0.00794
+against a target of about 0.0064, and no stream arrives.
+
+The [cause](docs/experiments.md#do-items-the-learner-finds-reach-the-target)
+is not in the items. At 64 the learner found all 240 causes, and its
+sticking items are off by only 0.00092. Half the sticking drawers were
+found after step 1,339,500, though. By then the heads that read the items
+learn with less than a tenth of their first step. Starting the heads'
+steps again when an item arrives brings all ten streams to the target,
+with an error of 0.00121.
+
+So a learner can invent the state it needs here and predict well with it,
+provided that whatever reads a new item is still able to learn. The
+creation test's own fits have shrinking steps too, and that comparison
+comes next. A confirmation series that judges finding at 64 drawers should
+first settle how the heads' steps behave when items arrive. The verdicts
+in the table above stand until such a series runs.
 
 ## The learner
 
