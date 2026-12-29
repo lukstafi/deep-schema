@@ -1,0 +1,11 @@
+{
+  "development": [31, 33],
+  "hint": [101, 130],
+  "fresh": [131, 160],
+  "steps": 100000,
+  "protocols": ["discard128", "carry128", "restart128"],
+  "shares": [0.1, 0.01, 0.001, -0.1],
+  "question": "Carry 128 keeps both fits of a waiting question and their shrunken step at a creation. Restart 128 keeps the fits and starts the step again. Discard 128 starts everything again, the warm-up included. All else is the design of runs/e1-startup.",
+  "repeats": "Seeds 31 to 33 and 101 to 130 ran in runs/e1-startup. Its Discard 128 and Carry 128 must come out the same.",
+  "use": "Written before any run. The answer describes E1. The clock for the workshop is decided in runs/e2-clock alone."
+}
