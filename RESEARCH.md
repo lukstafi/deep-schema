@@ -262,12 +262,25 @@ large step.
 So at both sizes a learner can invent the state it needs here and predict
 well with it, provided that whatever reads a new item is still able to
 learn. The price is noise in every head for as long as items keep coming.
-Whether that ends at 256 drawers is open. The creation test's own fits
-have shrinking steps too, and that comparison comes next. After it, a fresh
-confirmation series can judge finding at both sizes. Found items should
-then arrive at exactly twice the supplied items' time, which is the most
-its rule allows. The verdicts in the table above stand until such a series
-runs.
+Whether that ends at 256 drawers is open.
+
+The creation test has the same weakness. It fits predictions of its own
+before it makes an item, and their steps shrink while a handle waits. Then a
+new item goes unnoticed for a while, and the test asks for another one for
+the same cause. [Starting those steps again](docs/experiments.md#should-a-waiting-candidates-step-start-again)
+whenever items arrive cures much of this. On [ten further streams](runs/e2-clock/table.csv)
+at 64 drawers it makes 19 copies a stream instead of 32. The last cause gets
+its item after 1.61 million pulls instead of 2.10, and error is 0.00118
+against 0.00163. At 16 drawers the steps have hardly shrunk, and almost
+nothing changes.
+
+So one lesson holds twice. Whatever has to notice something new must still be
+able to learn when it comes. A fresh confirmation series can now judge
+finding at both sizes, with both restarts and nothing left to choose. Its rule
+allows found items twice the supplied items' time. Before, they took all of
+it. At 64 drawers four of ten streams now arrive together with the supplied
+items, though the median is still twice their time. The verdicts in the table
+above stand until such a series runs.
 
 ## The learner
 

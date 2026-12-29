@@ -772,6 +772,20 @@ first training matches of that adjustment. The comparison does
 not isolate the effect of the step count or test how slowly a
 long-lived workshop head will take up a new item.
 
+A [later run](../runs/e1-clock/settings.json) isolates it. Restart 128
+is Carry 128 with one change. After each creation the step of the
+surviving fits starts again. At −0.1 on float/reset it gives 210
+redundant items, just as Carry does, against 179 for Discard. That
+holds on [these seeds](../runs/e1-clock/float-reset-hint.txt) and on
+the [fresh seeds](../runs/e1-clock/float-reset-fresh.txt) 131 to 160.
+So the shrunken step is not why Carry makes more. Carry fills a window
+of 512 matches where Discard needs 640, so it has time for more items.
+At the other shares the two differ by at most two redundant items in
+30 seeds. On [flip](../runs/e1-clock/flip-fresh.txt) they never do.
+Runs here are short and a fit's step shrinks little. In the workshop at
+64 drawers it shrinks tenfold, and
+[there it matters](#should-a-waiting-candidates-step-start-again).
+
 Only serial growth was measured here. In parallel, choose all
 winners before changing features, extend the surviving heads by one
 zero per winner and clear evidence once for the whole group. The
@@ -1916,8 +1930,8 @@ the latest, against 3,673,000 with the old update.
   test fits a prediction of its own for each handle. That fit is carried
   over when an item arrives, and its step has shrunk like that of a
   head. The heads show that this can matter a great deal at 64 drawers.
-  Whether it delays or repeats admissions there is still to be compared,
-  and the arms above can be run again with one more setting.
+  It does: [starting that step again](#should-a-waiting-candidates-step-start-again)
+  makes fewer copies there and finds the last cause sooner.
 - **For a fresh confirmation series.** Supplied items are ready at both
   sizes, found items at 16. At 64 with the present head steps, such a
   series would most likely record that finding fails, because of the
@@ -2030,7 +2044,8 @@ target of 0.0064 at worst. It fell between two checks.
   that step. So the number of copies does not say how often they restart. If
   a clock changes the number or the timing of those steps, it also changes
   the heads' noise. Report both beside the copies, the error on coins and the
-  arrival times.
+  arrival times. The [comparison](#should-a-waiting-candidates-step-start-again)
+  does so.
 - **For a fresh confirmation series.** Nothing about the heads stands in
   the way now. Give every source that admits items the restart. Supplied
   items keep today's results to the last digit. The trained cells admit no
@@ -2041,6 +2056,110 @@ target of 0.0064 at worst. It fell between two checks.
   the overall error, nearly half the target. If admissions never slow down
   there, touched is the rule to try first. No run here says whether they
   will.
+- **The stage 1 verdicts stand.** These are development streams.
+
+### Should a waiting candidate's step start again?
+
+**Yes. Start the step of the creation test's own fits again whenever items
+arrive.** On [ten fresh development streams](../runs/e2-clock/seeds.csv) at 64
+drawers this makes 19 copies a stream instead of 32, and the last cause gets
+its first item 486,000 pulls sooner. At 16 drawers it makes next to no
+difference. No cause is missed and no coin gets an item under either rule.
+
+**The two clocks.** Before the learner makes an item for a handle, that
+handle is a *candidate*. It fits one prediction of its outcome from the items
+there are, and a second one of what the first still misses. The test asks how
+much the second explains. When another item arrives first, the waiting
+candidate keeps both fits and collects its evidence anew. The rules differ
+only in the step, 0.1/(1 + n/1,000) divided by the larger of one and the
+squared input length.
+
+| Rule | What n counts |
+|---|---|
+| Keep, as before | The candidate's labels since the start |
+| **Restart** | Its labels since the last step at which items arrived |
+
+**Protocol.** Everything else is equal. Items learn and heads restart as in
+the [study above](#how-should-the-heads-learn-when-an-item-comes-late), and
+the test asks for the same share over the same window. The
+[test of "clearly better"](../runs/e2-clock/settings.json) was fixed before
+any stream that counts. Keep stays unless restart holds every line at both
+sizes and gains something. It may not miss more causes, make more items for
+coins, lose an arrival, arrive later on the doubling grid or raise the final
+error. It must cut the arrival time on the finer grid or the number of copies
+by a tenth, both sizes taken together, and on more streams than not.
+
+Seeds 20031 to 20033 were for choosing. They exposed a mistake in the last
+line, which had asked for more streams better than worse at each size and so
+ruled out any gain at one size alone. It was corrected before the reporting
+runs. On the reporting streams both versions give the same answer. Those are
+seeds 20181 to 20190 at 64 drawers and 20191 to 20200 at 16.
+
+**Result.** [Restart passes every line](../runs/e2-clock/verdict.json). The
+[figures](../runs/e2-clock/differences.csv) are means over ten streams. The
+last column counts the streams where restart gives a lower, an equal and a
+higher figure.
+
+| Drawers | Per stream | Keep | Restart | Lower, equal, higher |
+|---|---|---:|---:|---:|
+| 64 | Last cause gets its first item | 2,097,500 | 1,611,300 | 10, 0, 0 |
+| 64 | Every cause has an item that has looked | 2,230,323 | 1,742,785 | 10, 0, 0 |
+| 64 | Steps at which items arrive | 40.7 | 30.4 | 10, 0, 0 |
+| 64 | Last of those steps | 2,956,600 | 1,875,300 | 10, 0, 0 |
+| 64 | Copies | 31.7 | 19.1 | 10, 0, 0 |
+| 64 | Candidates' labels | 2,892,939 | 3,089,235 | 0, 0, 10 |
+| 64 | Labels left to the first item of a cause, fewest | 15,355 | 19,185 | 0, 0, 10 |
+| 64 | Arrival, finer grid | 2,850,228 | 2,280,498 | 10, 0, 0 |
+| 16 | Last cause gets its first item | 74,200 | 74,200 | 0, 10, 0 |
+| 16 | Steps at which items arrive | 6.3 | 5.9 | 3, 7, 0 |
+| 16 | Copies | 16.0 | 15.3 | 6, 4, 0 |
+| 16 | Arrival, finer grid | 175,717 | 176,262 | 1, 8, 1 |
+
+All streams of both rules [reach the target](../runs/e2-clock/table.csv).
+
+| Drawers | Items, rule | Conventions | Sticking | Coins | Overall |
+|---|---|---:|---:|---:|---:|
+| 16 | Found, keep | 0.00034 | 0.00110 | 0.00043 | 0.00055 |
+| 16 | **Found, restart** | 0.00034 | 0.00115 | 0.00042 | 0.00056 |
+| 16 | Supplied | 0.00071 | 0.00138 | 0.00039 | 0.00080 |
+| 64 | Found, keep | 0.00085 | 0.00264 | 0.00217 | 0.00163 |
+| 64 | **Found, restart** | 0.00069 | 0.00250 | 0.00084 | 0.00118 |
+| 64 | Supplied | 0.00222 | 0.00526 | 0.00046 | 0.00254 |
+
+The gain in error at 64 is less certain than the gain in copies. One stream
+of keep, 20182, made a last copy 85,000 pulls before the end. That restarted
+every head, and the stream ended at 0.00468. Without that stream the means
+are 0.00129 and 0.00117. On sticking drawers restart ends slightly higher on
+eight of the ten streams.
+
+**Why only at 64.** With keep, the median item at 64 drawers is made after
+8,969 labels, when its candidate's step has shrunk about tenfold. At 16 it is
+1,609 labels and a factor of 2.6. A likely reason for the copies is that such
+a candidate cannot take up the new item before its next window fills. It
+still finds an error that history explains and asks for an item that is
+already there. Each step at which items arrive then empties every window, and
+filling one again takes about 61,000 pulls. Ten steps fewer are therefore
+about 600,000 pulls, close to what the last cause gains. The streams agree to
+the last digit until the clocks first admit different items. At 64 drawers
+most conventions have an item by then, so it is mostly the sticking drawers
+that are found sooner.
+
+**When found items arrive.** On the doubling grid the median stays at twice
+the supplied items' time at both sizes. At 64 drawers four of the ten streams
+now arrive one check earlier, together with the supplied items, and no stream
+of keep does. By the check at 2,048,000 pulls every cause has an item that
+has looked on all ten streams, against three with keep. On the
+[finer grid](../runs/e2-clock/ratios.csv) the ratio of medians falls from 2.00
+to 1.68. So the limit of twice the supplied time has some slack at last.
+
+**What this means next.**
+
+- **For a fresh confirmation series.** Give the source that finds its own
+  items `heads=restart` and `fits=restart` in `bin/e2.ml`. Supplied items and
+  trained cells have no creation test, so nothing changes for them. No choice
+  about the learner is left open.
+- **For 256 drawers.** Candidates wait longer there and their step shrinks
+  further, so the difference may grow. No run here says so.
 - **The stage 1 verdicts stand.** These are development streams.
 
 ### Q3 · A change of structure
