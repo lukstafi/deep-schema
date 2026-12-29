@@ -359,6 +359,11 @@ then run `--phase report`, all under `opam exec --`. The rules of the two
 sections above for a clean checkout, resuming and unedited records hold
 here too. Run hand checks with `python3 -B runs/e2-grouping/test_study.py`.
 
+The saved choice belongs to the code at commit `e35c57e`. Regenerate the
+report from a checkout of that commit. On later code the runner refuses
+the choice. Test the records there with
+`python3 -B runs/e2-grouping/check.py --replay e2-grouping`.
+
 * **A rule's name** is its test, level and window. `change:0.2:16` is the
   earlier test: a change above 0.2 in the opening rate within 16 pulls.
   `evidence:0.001:A/8` asks the evidence to pass log(A/0.001) within A/8
@@ -382,8 +387,9 @@ here too. Run hand checks with `python3 -B runs/e2-grouping/test_study.py`.
   each size. `both` is true only if both sizes pass.
 * **Checks.** After a build, `python3 -B runs/e2-grouping/check.py`
   rebuilds every reporting selection from the streams, independently of
-  the OCaml code. With `--replay e2-recovery` or `--replay e2-climb` it
-  reruns every recorded arm of that study instead and compares the results.
+  the OCaml code. With `--replay` and the name of a study it reruns every
+  recorded arm of that study instead and compares the results. It knows
+  `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach` and `e2-found`.
 
 ## Drawer decisions
 

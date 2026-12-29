@@ -1,10 +1,10 @@
 """Check the grouping counts against their streams, or the older studies against this
 code. By default no learner runs: rebuild every reporting stream's selections straight
 from the definitions in docs/experiments.md and compare them with count.json. With
---replay and the name of one older study, rerun each of its recorded arms and compare the
-results without times or heap.
+--replay and the name of one study, rerun each of its recorded arms and compare the
+results without times, heap or host.
 
-Reads fixed records and writes nothing. The only argument is one of two folder names.
+Reads fixed records and writes nothing. The only argument is one of five folder names.
 Runs only the generators and learners built in this checkout, and refuses a record that
 names another program.
 """
@@ -127,19 +127,29 @@ def recount(job):
 
 
 def replay(study):
-    checksum = runpy.run_path("runs/e2/study.py")["checksum"]
+    whole = runpy.run_path("runs/e2/study.py")["checksum"]
+
+    def checksum(result):
+        # The growth study's runner adds the host to what the learner printed.
+        return whole({k: v for k, v in result.items() if k != "host_id"})
 
     def run(job):
         path, record, pairs = job
         result = json.loads(subprocess.check_output(record["command"], input=pairs))
-        same = checksum(result) == record["checksum"]
+        if whole(record["result"]) != record["checksum"]:
+            raise ValueError(f"MISMATCH {path} edited")
+        same = checksum(result) == checksum(record["result"])
         print(path, result["processor_seconds"], same, flush=True)
         return None if same else str(path)
 
     count, wrong = 0, []
     for path in sorted(Path("runs", study).glob("**/stream.json")):
-        stream = json.loads(path.read_text())["result"]
-        jobs = [(p, json.loads(p.read_text())) for p in sorted(path.parent.glob("*.json")) if p != path]
+        # The reach study keeps its receipt at the top level.
+        stream = json.loads(path.read_text())
+        stream = stream.get("result", stream)
+        # Without --replay this script checks the counts.
+        jobs = [(p, json.loads(p.read_text())) for p in sorted(path.parent.glob("*.json"))
+                if p != path and p.name != "count.json"]
         if {stream["command"][0], *(r["command"][0] for _, r in jobs)} - set(programs):
             raise ValueError(f"MISMATCH {path.parent} program")
         pairs = subprocess.check_output(stream["command"])
@@ -155,7 +165,7 @@ def replay(study):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--replay", choices=["e2-recovery", "e2-climb"])
+    parser.add_argument("--replay", choices=["e2-recovery", "e2-climb", "e2-grouping", "e2-reach", "e2-found"])
     args = parser.parse_args()
     if args.replay:
         replay(args.replay)
