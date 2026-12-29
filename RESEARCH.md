@@ -250,12 +250,24 @@ learn with less than a tenth of their first step. Starting the heads'
 steps again when an item arrives brings all ten streams to the target,
 with an error of 0.00121.
 
-So a learner can invent the state it needs here and predict well with it,
-provided that whatever reads a new item is still able to learn. The
-creation test's own fits have shrinking steps too, and that comparison
-comes next. A confirmation series that judges finding at 64 drawers should
-first settle how the heads' steps behave when items arrive. The verdicts
-in the table above stand until such a series runs.
+That restart is now the rule. On [ten further streams](runs/e2-heads/table.csv)
+at each size it brings found items to the target on all ten, with an error
+of 0.00058 at 16 drawers and 0.00133 at 64. Items supplied from the start
+are not affected. Three [gentler rules](docs/experiments.md#how-should-the-heads-learn-when-an-item-comes-late)
+were not clearly better. The best of them restarts only the heads that a
+new item concerns. It adds no noise, but at 64 drawers it ends with twice
+the error on sticking drawers, because it gives late items less time at a
+large step.
+
+So at both sizes a learner can invent the state it needs here and predict
+well with it, provided that whatever reads a new item is still able to
+learn. The price is noise in every head for as long as items keep coming.
+Whether that ends at 256 drawers is open. The creation test's own fits
+have shrinking steps too, and that comparison comes next. After it, a fresh
+confirmation series can judge finding at both sizes. Found items should
+then arrive at exactly twice the supplied items' time, which is the most
+its rule allows. The verdicts in the table above stand until such a series
+runs.
 
 ## The learner
 

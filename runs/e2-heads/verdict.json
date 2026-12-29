@@ -1,0 +1,126 @@
+{
+  "64": {
+    "today": {
+      "found": {
+        "conditions": {
+          "mean": false,
+          "seeds": false,
+          "arrivals": false
+        },
+        "all_met": false
+      },
+      "supplied": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied_no_later": true,
+      "passes": false
+    },
+    "restart": {
+      "found": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied_no_later": true,
+      "passes": true
+    },
+    "touched": {
+      "found": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied_no_later": true,
+      "passes": true
+    }
+  },
+  "16": {
+    "today": {
+      "found": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied_no_later": true,
+      "passes": true
+    },
+    "restart": {
+      "found": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied_no_later": true,
+      "passes": true
+    },
+    "touched": {
+      "found": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied": {
+        "conditions": {
+          "mean": true,
+          "seeds": true,
+          "arrivals": true
+        },
+        "all_met": true
+      },
+      "supplied_no_later": true,
+      "passes": true
+    }
+  }
+}

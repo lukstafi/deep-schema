@@ -1,0 +1,16 @@
+{
+  "choose": [20031,20032,20033],
+  "report": {"64": [20161,20162,20163,20164,20165,20166,20167,20168,20169,20170],
+             "16": [20171,20172,20173,20174,20175,20176,20177,20178,20179,20180]},
+  "margin": 0.1,
+  "after": 10,
+  "rules": {
+    "today": "The clock of a head's step never starts again.",
+    "restart": "Every head's clock starts again whenever items are admitted.",
+    "look": "Every head's clock starts again when an item finishes watching.",
+    "touched": "When an item finishes watching, the clocks of its own handle's head and of the heads of the pulls it singled out start again.",
+    "weights": "Every weight has a clock. When an item finishes watching, the clocks of the bias and of that item's weight start again in every head."
+  },
+  "choice": "Made on the choosing seeds before any reporting seed ran. A rule is eligible if at both sizes found and supplied items meet the three conditions of decision and the supplied median arrival on the doubling grid is no later than with today's step. Start from the first eligible rule in the order restart, look, touched, weights. A later eligible rule replaces it only if three things hold. Its error over the second half of the stream is at least a margin lower, as the geometric mean of the ratios at the two sizes. Neither that error nor the final error is more than a margin higher at either size. At neither size does it lose an arrival or arrive later by the median on the finer grid. If no rule is eligible, take restart. Reports show today's step, restart and the chosen rule. If the choice is restart, the third is the other rule with the lowest second-half error by the geometric mean of the two sizes, and it changes no verdict.",
+  "decision": "A rule passes at a size if both found and supplied items have mean final D below the pinned threshold, more than half their seeds below it and a sustained arrival on more than half, and if the supplied median arrival on the doubling grid is no later than with today's step."
+}

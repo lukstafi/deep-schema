@@ -9,7 +9,14 @@
      update=pairs, or update=squares:C:LIMIT for the least squares of Recovery
      group=RULE, look=LABELS   both needed by squares: the rule of its one look
      schedule=HOST@STEP,...    needed by the source "scheduled" alone
-     heads=restart             every head's step starts again when items arrive *)
+     heads=restart             every head's step starts again when items arrive
+     heads=look                the same, but when an item finishes watching
+     heads=touched             then only for the item's own handle and the pulls it
+                               found to matter
+     heads=weights             then in every head, but only for the bias and the weight
+                               that reads the item
+     after=EVERY               also score a block after each admission and each look,
+                               reading the heads at one pull in EVERY *)
 open Deep_schema
 open Workshop_stream
 open Workshop_heads
@@ -36,10 +43,11 @@ type tally = {
   mutable loss : float;
   mutable baseline : float;
   parts : float array;
+  every : int;
   items : (int * int, int * float) Hashtbl.t;
 }
 
-let tally n actions (at, doubling) =
+let tally ?(every = 1) n actions (at, doubling) =
   {
     at;
     doubling;
@@ -49,6 +57,7 @@ let tally n actions (at, doubling) =
     loss = 0.;
     baseline = 0.;
     parts = Array.make n 0.;
+    every;
     items = Hashtbl.create actions;
   }
 
@@ -73,6 +82,22 @@ let describe w b =
           List [ Int a; Int born; Int n; Float (total /. float n) ])
         (Hashtbl.to_seq b.items |> List.of_seq |> List.sort compare);
     ]
+
+(* Overall error, then that of the convention, sticking and coin handles. *)
+let describe_kinds w b =
+  let reads = block / b.every in
+  let error kind =
+    let sum = ref 0. and handles = ref 0 in
+    Array.iteri
+      (fun i (p : Workshop.part) ->
+        if p.kind = kind then (
+          sum := !sum +. b.parts.(i);
+          handles := !handles + Workshop.elsewhere p))
+      w.Workshop.parts;
+    Float (!sum /. float (reads * !handles))
+  in
+  List
+    [ Int b.at; Float (b.d /. float reads); error Convention; error Sticking; error Coin ]
 
 let growth_record (t : R.t) =
   let sum a = Array.fold_left ( + ) 0 a in
@@ -106,10 +131,15 @@ let growth_record (t : R.t) =
       ("remaining", List remaining);
     ]
 
+(* Whose step starts again when an item has looked. *)
+type target = Every | Touched | Weights
+type heads_rule = Keep | At_admission | At_look of target
+
 type settings = {
   update : R.update;
   schedule : (int * int) list;
-  restart : bool;
+  heads_rule : heads_rule;
+  after : int option;
   detailed : bool;
 }
 
@@ -131,7 +161,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   let keys = List.map fst given in
   if
     List.exists
-      (fun k -> not (List.mem k [ "update"; "group"; "look"; "schedule"; "heads" ]))
+      (fun k ->
+        not (List.mem k [ "update"; "group"; "look"; "schedule"; "heads"; "after" ]))
       keys
     || List.length (List.sort_uniq compare keys) <> List.length keys
   then invalid_arg "setting: unknown or repeated";
@@ -172,13 +203,29 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
        <> List.length schedule
     || List.length schedule > cap
   then invalid_arg "schedule order or length";
-  let restart =
+  let heads_rule =
     match find "heads" with
-    | None -> false
-    | Some "restart" when clock_of_heads = Visits -> true
-    | Some _ -> invalid_arg "setting: heads=restart needs the visits clock"
+    | None -> Keep
+    | Some "restart" -> At_admission
+    | Some "look" -> At_look Every
+    | Some "touched" -> At_look Touched
+    | Some "weights" -> At_look Weights
+    | Some _ -> invalid_arg "setting: heads"
   in
-  { update; schedule; restart; detailed = words <> [] }
+  if heads_rule <> Keep && clock_of_heads <> Visits then
+    invalid_arg "setting: a rule for the heads needs the visits clock";
+  (match (heads_rule, update) with
+  | At_look _, Pairs -> invalid_arg "setting: items that learn by pairs never look"
+  | _ -> ());
+  let after =
+    match Option.map number (find "after") with
+    | Some every when every = 0 || block mod every <> 0 ->
+        invalid_arg "setting: after needs a divisor of the block"
+    | after -> after
+  in
+  { update; schedule; heads_rule; after; detailed = words <> [] }
+
+let selected (m : Recovery.t) a = m.by_pair.(2 * a).touch
 
 (* What each item had to learn from and what it made of it. The layout adds the
    pulls that touch its cause. A coin has none. *)
@@ -200,7 +247,7 @@ let item_record w (r : R.item) =
         let a, b = Recovery.pooled_line m in
         ( r.labels - trained,
           [
-            ("selected", members (fun a -> m.by_pair.(2 * a).touch));
+            ("selected", members (selected m));
             ("line", List [ Float a; Float b ]);
             ("largest", Float m.largest);
           ] )
@@ -217,7 +264,7 @@ let item_record w (r : R.item) =
     @ learned)
 
 let run w seed steps name parallel cap head_clock item_clock initial threshold
-    { update; schedule; restart; detailed } stream =
+    { update; schedule; heads_rule; after; detailed } stream =
   let actions = Workshop.n_actions w and filter = tracker w in
   let causes = hosts w in
   let parts = Array.length w.parts in
@@ -274,7 +321,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           |> List.stable_sort (fun (_, a) (_, b) -> compare a b)
       | _ -> schedule)
   in
-  let heads = create actions source.dim head_clock in
+  let each = heads_rule = At_look Weights in
+  let heads = create ~each actions source.dim head_clock in
   let x = Array.make (source.dim + 1) 0. in
   x.(0) <- 1.;
   let pair i = Char.code stream.[i] in
@@ -290,6 +338,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   let blocks = List.map (tally parts actions) (checkpoints steps) in
   let final = tally parts actions (steps - block, false) in
   let waiting = ref (blocks @ [ final ]) and current = ref [] in
+  let extra = ref [] in
   let selection_sum = ref 0. and samples = ref 0 and failed = ref None in
   let recurrent = name = "trace" || name = "gru" in
   let started = Sys.time () in
@@ -326,7 +375,9 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     start ();
     if !current <> [] then current := List.filter (fun b -> step < b.at + block) !current;
     let select = selection steps step in
-    if select || !current <> [] then (
+    (* A sparse block reads the heads at one pull in [every] and leaves the items out. *)
+    let due = List.filter (fun b -> (step - b.at) mod b.every = 0) !current in
+    if select || due <> [] then (
       let truth = Array.init actions (answer filter) in
       let ys = Array.map (fun row -> Gq.answer row x) heads.rows in
       let d = Score.actions ys ~truth in
@@ -351,20 +402,32 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
               in
               b.baseline <- b.baseline +. (Score.squared base truth.(a) /. float actions))
             w.routes;
-          Option.iter
-            (fun (t : R.t) ->
-              Array.iter
-                (fun (r : R.item) ->
-                  (* A pruned host may return before the block ends. *)
-                  let key = (r.host, r.born) in
-                  let n, total =
-                    Option.value (Hashtbl.find_opt b.items key) ~default:(0, 0.)
-                  in
-                  Hashtbl.replace b.items key
-                    (n + 1, total +. Score.squared r.value truth.(r.host)))
-                t.rows)
-            growth)
-        !current)
+          if b.every = 1 then
+            Option.iter
+              (fun (t : R.t) ->
+                Array.iter
+                  (fun (r : R.item) ->
+                    (* A pruned host may return before the block ends. *)
+                    let key = (r.host, r.born) in
+                    let n, total =
+                      Option.value (Hashtbl.find_opt b.items key) ~default:(0, 0.)
+                    in
+                    Hashtbl.replace b.items key
+                      (n + 1, total +. Score.squared r.value truth.(r.host)))
+                  t.rows)
+              growth)
+        due)
+  in
+  let looks = after <> None || match heads_rule with At_look _ -> true | _ -> false in
+  let finished_watching slot (r : R.item) =
+    match (heads_rule, r.stage) with
+    | At_look Every, _ -> restart heads
+    | At_look Touched, Learning m ->
+        for a = 0 to actions - 1 do
+          if a = r.host || selected m a then restart_head heads a
+        done
+    | At_look Weights, _ -> restart_input heads slot
+    | _ -> ()
   in
   let completed = ref 0 in
   (try
@@ -394,7 +457,22 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
            | _ ->
                if time mod Discovery.cadence = 0 then
                  R.decide t heads time (R.proposals t));
-           if restart && t.events != before then Array.fill heads.visits 0 actions 0)
+           let changed = ref (t.events != before) in
+           if !changed && heads_rule = At_admission then restart heads;
+           if looks then
+             Array.iteri
+               (fun slot (r : R.item) ->
+                 (* Only a label of its own can end an item's watch. *)
+                 if r.host = action && r.looked = Some time then (
+                   changed := true;
+                   finished_watching slot r))
+               t.rows;
+           match after with
+           | Some every when !changed && time + block <= steps ->
+               let b = tally ~every parts actions (time, false) in
+               current := b :: !current;
+               extra := b :: !extra
+           | _ -> ())
          growth;
        completed := time
      done
@@ -454,7 +532,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       ("source_reserved", Int reserved);
       ("test_weights", Int test);
       ("test_initial", Int (test_weights 0));
-      ("head_auxiliary", Int ((1 + dim) * actions));
+      ("head_auxiliary", Int ((if each then 2 else 1) * (1 + dim) * actions));
       ("source_auxiliary", Int auxiliary);
       ("selection_samples", Int !samples);
       ( "selection",
@@ -469,7 +547,11 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     @
     match growth with
     | Some t when detailed ->
-        [ ("items", List (Array.to_list (Array.map (item_record w) t.rows))) ]
+        ("items", List (Array.to_list (Array.map (item_record w) t.rows)))
+        ::
+        (if after <> None then
+           [ ("after", list (describe_kinds w) (List.filter complete (List.rev !extra))) ]
+         else [])
     | _ -> [])
 
 let () =

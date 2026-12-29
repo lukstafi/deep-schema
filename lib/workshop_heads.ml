@@ -13,16 +13,39 @@ type heads = {
   visits : int array;
   clock : clock;
   magnitude : float array;
+  since : int array array;
 }
+(** A head's step shrinks with [visits], the pulls of its handle since its clock last
+    started. [since] is empty unless every weight has its own clock. It then keeps, for
+    each head and weight, the visits at which that clock started. *)
 
-let create actions dim clock =
+let create ?(each = false) actions dim clock =
+  if each && clock <> Visits then invalid_arg "a clock for each weight counts visits";
   let rows =
     Array.init actions (fun _ ->
         let h = Gq.create (dim + 1) in
         h.theta.(0) <- 0.5;
         h)
   in
-  { rows; visits = Array.make actions 0; clock; magnitude = Array.make dim 0. }
+  {
+    rows;
+    visits = Array.make actions 0;
+    clock;
+    magnitude = Array.make dim 0.;
+    since = (if each then Array.init actions (fun _ -> Array.make (dim + 1) 0) else [||]);
+  }
+
+let restart h = Array.fill h.visits 0 (Array.length h.visits) 0
+let restart_head h a = h.visits.(a) <- 0
+
+(** Start the clocks of input [i] and of the bias again, in every head. The bias goes with
+    it because items are not centred: a head that takes up an item has to move both. *)
+let restart_input h i =
+  Array.iteri
+    (fun a since ->
+      since.(0) <- h.visits.(a);
+      since.(i + 1) <- h.visits.(a))
+    h.since
 
 let reset h i =
   Array.iter
@@ -35,10 +58,8 @@ let reset h i =
 let learn h ~time ~action ~obs ~x ~prune =
   let row = h.rows.(action) in
   h.visits.(action) <- h.visits.(action) + 1;
-  let alpha =
-    rate h.clock ~initial:0.1 ~time ~visits:h.visits.(action) ~pair:0
-    /. max 1. (Gq.dot x x)
-  in
+  let size = max 1. (Gq.dot x x) in
+  let step visits = rate h.clock ~initial:0.1 ~time ~visits ~pair:0 /. size in
   let account sign =
     if prune then
       Array.iteri
@@ -46,7 +67,16 @@ let learn h ~time ~action ~obs ~x ~prune =
         h.magnitude
   in
   account (-1.);
-  ignore (Gq.one_step row ~x ~c:(float obs) ~alpha ~alpha_w:alpha);
+  let c = float obs in
+  (if h.since = [||] then
+     let alpha = step h.visits.(action) in
+     ignore (Gq.one_step row ~x ~c ~alpha ~alpha_w:alpha)
+   else
+     let since = h.since.(action) in
+     let alpha i = step (h.visits.(action) - since.(i)) in
+     Gq.trace row ~x ~gamma:0. ~lambda:0. ~rho:0.;
+     ignore
+       (Gq.update_each row ~x ~x_next:x ~c ~gamma_next:0. ~lambda:0. ~alpha ~alpha_w:alpha));
   account 1.
 
 type source = {
