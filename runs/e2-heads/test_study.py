@@ -3,6 +3,7 @@ command with another, never to judge an error. No output files."""
 import copy
 from fractions import Fraction
 import json
+from pathlib import Path
 import subprocess
 import unittest
 
@@ -149,6 +150,11 @@ class Study(unittest.TestCase):
         idle = {"supplied-today": run(events=(0,)), "supplied-restart": run(events=(0,), selection=2)}
         with self.assertRaisesRegex(ValueError, "MISMATCH idle", msg="MISMATCH accepted idle"):
             s.same(idle)
+        s.same({"supplied-today": run(looked=(None,), head_auxiliary=1), "supplied-weights": run(looked=(None,), head_auxiliary=2)})
+
+    def test_plain(self):
+        self.assertEqual(s.plain(run(ocaml="5.5.1", after=[])), s.plain(run(ocaml="5.4.0")), "MISMATCH compiler")
+        self.assertNotEqual(s.plain(run()), s.plain(run(events=(6,))), "MISMATCH plain")
 
     def test_after(self):
         r = run(events=(0, 5000, 5000, 12000), looked=(12000, 14000, None), after=[[at, 1, 2, 3, 4] for at in (5000, 12000, 14000)])
@@ -208,6 +214,17 @@ class Study(unittest.TestCase):
 
 class Check(unittest.TestCase):
     pin = Fraction(1, 100)
+
+    def test_pins(self):
+        self.assertEqual(check.pins(Path("reference/expected.txt").read_text()), s.climb.pins, "MISMATCH check pins")
+
+    def test_reported(self):
+        data = {(n, "found", rule): [(.001, second, 1, 1)]*2 for n in (16, 64)
+                for rule, second in zip(check.order, (.001, .004, .002, .003))}
+        self.assertEqual(check.reported(data, "restart"), ["today", "restart", "touched"], "MISMATCH check rival")
+        self.assertEqual(check.reported(data, "look"), ["today", "restart", "look"], "MISMATCH check winner")
+        data[16, "found", "touched"][0] = None
+        self.assertEqual(check.reported(data, "restart")[2], "weights", "MISMATCH check failed rival")
 
     def test_arrival(self):
         for errors, expected in (((.02, .001, .001), 2000), ((.001, .01, .001), 4000), ((.001, .001, .02), None), ((0, 0, 0), 1000)):

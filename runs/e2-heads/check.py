@@ -25,9 +25,8 @@ def looks(folder):
 
 
 def pins(text):
-    rows = (line.split() for line in text.splitlines())
-    return {int(r[0].split(".")[2]): Fraction(r[1]) for r in rows
-            if r and r[0] in ("workshop.threshold.16.pinned", "workshop.threshold.64.pinned")}
+    rows = dict(map(str.strip, line.split("=", 1)) for line in text.splitlines() if "=" in line)
+    return {n: Fraction(rows[f"workshop.threshold.{n}.pinned"]) for n in (16, 64)}
 
 
 def arrives(blocks, pin):
@@ -93,6 +92,15 @@ def winner(data, verdicts, margin):
     return best
 
 
+def reported(data, best):
+    """The rules a report shows: today's, the restart and the winner or its nearest rival."""
+    if best != "restart":
+        return ["today", "restart", best]
+    ran = [r for r in order[1:] if all(None not in data[n, "found", r] for n in (16, 64))]
+    second = {r: mean(x[1] for x in data[16, "found", r]) * mean(x[1] for x in data[64, "found", r]) for r in ran}
+    return ["today", "restart", *sorted(ran, key=second.get)[:1]]
+
+
 def main(phase):
     settings = json.loads((root / "settings.json").read_text())
     pin = pins(Path("reference/expected.txt").read_text())
@@ -108,7 +116,8 @@ def main(phase):
         saved = {n: {r: choice["verdicts"][r][str(n)] for r in order} for n in seeds}
         if any(verdicts[n][r] != saved[n][r] for n in seeds for r in order):
             raise ValueError("MISMATCH verdicts of the choice")
-        if winner(data, verdicts, settings["margin"]) != choice["winner"]:
+        best = winner(data, verdicts, settings["margin"])
+        if (best, reported(data, best)) != (choice["winner"], choice["rules"]):
             raise ValueError("MISMATCH choice")
     elif json.loads((root / "verdict.json").read_text()) != {str(n): v for n, v in verdicts.items()}:
         raise ValueError("MISMATCH verdict")

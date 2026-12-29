@@ -44,8 +44,10 @@ def arms(n, seed, rules):
             for name, source in sources.items() for rule in rules}
 
 
-def plain(result):
-    return e2["checksum"]({k: v for k, v in result.items() if k != "after"})
+def plain(result, *but):
+    """What a learner did, whatever compiler built it. The older records score no block after
+    a change."""
+    return e2["checksum"]({k: v for k, v in result.items() if k not in ("ocaml", "after", *but)})
 
 
 def first_change(rule, r):
@@ -75,7 +77,8 @@ def same(runs):
         before, old = ([b for b in x["blocks"] if b[0] + block <= start] for x in (r, today))
         if before != old:
             raise ValueError(f"MISMATCH early change under {name}")
-        if start == float("inf") and plain(r) != plain(today):
+        # A clock for each weight takes room even where it never starts again.
+        if start == float("inf") and plain(r, "head_auxiliary") != plain(today, "head_auxiliary"):
             raise ValueError(f"MISMATCH idle rule {name}")
 
 
