@@ -41,7 +41,8 @@
       "found-half": "finding with at most N/2 items",
       "found-wide": "finding with at most 2N items"
     },
-    "added": "Written before any seed of this series. Finding gets a verdict at each limit, always named with it. Neither replaces the other. A cell that arrives on most seeds but takes more than twice as long does not make keeping fail. Exactly 15 arrivals are neither most arriving nor most missing, so where no line above applies there is no verdict.",
+    "both_limits": "https://github.com/lukstafi/deep-schema/issues/92#issuecomment-8188337722",
+    "added": "Written before any seed of this series. The maintainer chose to judge finding at both limits, each verdict named with its own. Neither replaces the other. A cell that arrives on most seeds but takes more than twice as long does not make keeping fail. Exactly 15 arrivals are neither most arriving nor most missing, so where no line above applies there is no verdict.",
     "decides_nothing": "The finer grid, paired ratios, final error, and found items against the cells."
   },
   "trials": "The trial seeds test the runner and repeat old records. Nothing is chosen on them. There the cells at 64 drawers run on the first seed's first 524288 pulls only, as in runs/e2/bracket."

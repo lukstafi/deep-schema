@@ -2201,7 +2201,8 @@ hold each arm's command.
 **Two limits.** The first series let the learner keep N/2 items, as many as
 the cells have channels. Every development stream since then allowed 2N,
 because the learner makes several items for one cause, which we call copies.
-So finding is judged twice, and each verdict is named with its limit.
+So the maintainer [chose](https://github.com/lukstafi/deep-schema/issues/92#issuecomment-8188337722)
+to judge finding twice, and each verdict is named with its limit.
 
 - **Finding with at most N/2 items** is the first series' question. Only
   this one compares sources of equal width.
