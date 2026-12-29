@@ -1,0 +1,184 @@
+{
+  "code": "6b87a562acf6ff4427d1d47fce10e2656599299d692156c2e2c30034fa39a6f9",
+  "seeds": [20031,20032,20033],
+  "winner": "restart",
+  "eligible": ["restart","look","touched","weights"],
+  "comparisons": [{"rule":"look","against":"restart","second_half":{"16":1.0048307393781588,"64":1.045133723672115},"final":{"16":1.0140631848516344,"64":1.000617031812997},"overall":1.0247841198547623,"checks":{"lower":false,"no_worse":true,"no_later":true},"replaces":false},{"rule":"touched","against":"restart","second_half":{"16":0.9543187501408021,"64":1.0065676402465173},"final":{"16":0.9754931215933897,"64":1.2696927173151258},"overall":0.9800950833323433,"checks":{"lower":false,"no_worse":false,"no_later":true},"replaces":false},{"rule":"weights","against":"restart","second_half":{"16":0.9603525064621039,"64":1.3047660866320439},"final":{"16":0.9440570847446205,"64":1.970098058528603},"overall":1.1193906296033722,"checks":{"lower":false,"no_worse":false,"no_later":true},"replaces":false}],
+  "second_half": {
+    "restart": 0.001876620536831283,
+    "look": 0.0019231309251380177,
+    "touched": 0.0018392665614288433,
+    "weights": 0.0021006714442501884
+  },
+  "rules": ["today","restart","touched"],
+  "verdicts": {
+    "restart": {
+      "16": {
+        "found": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied_no_later": true,
+        "passes": true
+      },
+      "64": {
+        "found": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied_no_later": true,
+        "passes": true
+      }
+    },
+    "look": {
+      "16": {
+        "found": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied_no_later": true,
+        "passes": true
+      },
+      "64": {
+        "found": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied_no_later": true,
+        "passes": true
+      }
+    },
+    "touched": {
+      "16": {
+        "found": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied_no_later": true,
+        "passes": true
+      },
+      "64": {
+        "found": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied_no_later": true,
+        "passes": true
+      }
+    },
+    "weights": {
+      "16": {
+        "found": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied_no_later": true,
+        "passes": true
+      },
+      "64": {
+        "found": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied": {
+          "conditions": {
+            "mean": true,
+            "seeds": true,
+            "arrivals": true
+          },
+          "all_met": true
+        },
+        "supplied_no_later": true,
+        "passes": true
+      }
+    }
+  }
+}
