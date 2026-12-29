@@ -146,7 +146,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
         if clock <> Pair || initial <> 0.1 then invalid_arg "squares: pair clock from 0.1";
         let look = number look and c = float_of_string c in
         (* The first label weighs the prior by 1 - 1 / (c + 1/2). Zero forgets nothing. *)
-        if look = 0 || not (c = 0. || (Float.is_finite c && c > 0.5)) then
+        let first = 1. -. (1. /. (c +. 0.5)) in
+        if look = 0 || not (c = 0. || (c > 0. && Float.is_finite c && first > 0.)) then
           invalid_arg "squares";
         Lines { fit = Squares (c, Recovery.limit limit); rule = Recovery.rule rule; look }
     | _ -> invalid_arg "setting: squares needs group and look, pairs takes neither"

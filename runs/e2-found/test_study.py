@@ -4,6 +4,7 @@ import copy
 import json
 import subprocess
 import unittest
+from unittest import mock
 
 import check
 import study as s
@@ -38,7 +39,10 @@ class Driver(unittest.TestCase):
         for words in (["look=5"], ["update=squares:0:value"], [*SQUARES, "carry=restart"], [*SQUARES, SQUARES[0]],
                       ["update=pairs", SQUARES[1]], ["update=squares:nan:value", SQUARES[1], "look=5"],
                       ["update=squares:0:value", SQUARES[1], "look=0"], ["schedule=0@5"], ["heads=again"], ["5"],
-                      ["update=squares:0.5:value", SQUARES[1], "look=5"]):
+                      ["update=squares:0.5:value", SQUARES[1], "look=5"],
+                      # The next float after 0.5 still rounds to a first weight of zero.
+                      ["update=squares:0.5000000000000001:value", SQUARES[1], "look=1"],
+                      ["update=squares:-1:value", SQUARES[1], "look=5"]):
             self.assertIn(b"Invalid_argument", learn("supplied", *words).stderr, f"MISMATCH accepted {words}")
         many = ",".join(f"{a}@0" for a in range(9))
         self.assertIn(b"schedule order or length", learn("scheduled", *SQUARES, "schedule="+many, cap=8).stderr,
@@ -47,6 +51,8 @@ class Driver(unittest.TestCase):
             self.assertIn(b"Invalid_argument", learn("scheduled", *SQUARES, "schedule="+text).stderr,
                           f"MISMATCH accepted schedule {text}")
         self.assertIn(b"Invalid_argument", learn("scheduled", *SQUARES).stderr, "MISMATCH missing schedule")
+        self.assertIn(b"pruning needs", learn("prune", *SQUARES, mode="parallel").stderr, "MISMATCH pruned watchers")
+        self.assertEqual(learn("prune", "update=pairs", mode="parallel").returncode, 0, "MISMATCH recorded pruning")
         self.assertIn(b"Invalid_argument", learn("supplied", *SQUARES, step="0.15").stderr, "MISMATCH idle step")
         self.assertIn(b"Invalid_argument", learn("oracle", "update=pairs").stderr, "MISMATCH no items")
 
@@ -141,6 +147,17 @@ class Study(unittest.TestCase):
             live(17, 5, [16], [16, 17]), live(16, 2, [16, 17, 3], [16, 17]), live(0, 5, [], [0])]))
         self.assertEqual([(r["host"], r["copy"], r["missed"], r["extra"], r["climbed"], r["error"]) for r in rows],
                          [(16, 0, 0, 1, 1, .1), (17, 1, 1, 0, 1, .3), (0, 0, 1, 0, None, .2)], "MISMATCH items")
+
+    def test_nothing_found(self):
+        # No handle has 512 labels after 12,000 pulls, so the creation test cannot pass.
+        r = json.loads(learn("residual-age", *SQUARES, steps=12000, mode="parallel").stdout)
+        self.assertEqual(r["items"], [], "MISMATCH empty fixture")
+        with mock.patch.object(s.climb, "write") as write:
+            total, = s.tables("", {(16, 1): {"found-new": r}})
+        causes = next(rows for name, rows in (c.args for c in write.call_args_list) if name == "causes.csv")
+        self.assertEqual([(c["items"], c["state"]) for c in causes], [(0, "missing")]*6, "MISMATCH empty causes")
+        self.assertEqual((total["causes"], total["missing"], total["known_at_last_check"]), (6, 6, 0),
+                         "MISMATCH empty totals")
 
     def test_state(self):
         good = item(0, 1)

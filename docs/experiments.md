@@ -1879,17 +1879,23 @@ Head error grows with the time of admission, from 0.016 for drawers found
 before step 500,000 to 0.045 for those found after 2,000,000.
 
 Two controls replay the hosts of the found arm on the same streams with no
-creation test. They use hindsight and are not learners to propose. Entries
-are overall error at 64 drawers, with arrivals.
+creation test. They use hindsight and are not learners to propose. Both
+compare with the found arm at 64 drawers.
 
-| | One item per cause | All found items |
-|---|---:|---:|
-| From the start | 0.00259, 10 | 0.00211, 10 |
-| At the times they were found | 0.00646, 4 | 0.00794, 0 |
+| Hosts replayed | Admitted | Overall error | Arrived |
+|---|---|---:|---:|
+| All of them, as found | As found | 0.00794 | 0 |
+| All of them | From the start | 0.00211 | 10 |
+| The first of each cause | As found | 0.00646 | 4 |
 
-Lateness alone raises the error from 0.00259 to 0.00646. Copies do no harm
-from the start. Among late items they add a little more, probably because
-a head divides its step by the squared length of its input.
+The first two rows have the same items and differ only in when these
+start. So timing alone accounts for the miss. The first and last rows
+differ only in the later copies, which add to the error a little. A likely
+reason is that a head divides its step by the squared length of its input.
+
+The supplied arm is no matched partner for the last row. It takes the
+first handle of each cause, and for 139 of the 240 causes the creation
+test found another handle first.
 
 **Restarting the heads** needs no answer key. It changes nothing about the
 items, since the creation test never sees the heads. All ten streams at 64

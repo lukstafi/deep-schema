@@ -12,7 +12,8 @@ open Workshop_heads
     which actions matter, and hands the item to [Recovery]. Until then its value stays at
     one half. What it watches starts at its admission, but the last outcome of each action
     is kept for all items from the first pull on. The creation test never sees which
-    update is in use. *)
+    update is in use. [Prune] is refused with [Lines], because its full window counts
+    training labels and an item that watches has none. *)
 
 type update = Pairs | Lines of { fit : Recovery.fit; rule : Recovery.rule; look : int }
 type rule = Supplied | Delayed | Residual | Local | Exhausted | Random_hosts | Prune
@@ -170,6 +171,7 @@ type history = Standard | Long_age | Slow | Both
 
 let create_with_history ?(update = Pairs) history ~actions ~cap ~clock ~initial ~rule
     ~parallel ~seed =
+  if rule = Prune && update <> Pairs then invalid_arg "pruning needs the pairs update";
   let age_limit =
     match history with Long_age | Both -> float (actions / 2) | _ -> 16.
   in

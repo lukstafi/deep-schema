@@ -225,8 +225,10 @@ def tables(prefix, found):
         for name in names:
             group = []
             for seed, r in ((s, r[name]) for (m, s), r in found.items() if m == n and name in r):
-                own = item_rows(n, seed, name, r) if r["failed"] is None else []
-                parts = cause_rows(n, seed, name, r, own) if own else []
+                done = r["failed"] is None
+                own = item_rows(n, seed, name, r) if done else []
+                # An arm that admitted nothing still has every cause, all missing.
+                parts = cause_rows(n, seed, name, r, own) if done else []
                 group.append(seed_row(n, seed, name, r, own, parts))
                 items += own
                 causes += parts
