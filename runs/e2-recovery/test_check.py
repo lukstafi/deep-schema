@@ -1,6 +1,7 @@
 """Exact fixtures for check.py. No stream is generated and no learner runs."""
 import copy
 from fractions import Fraction
+import json
 import unittest
 
 import check
@@ -38,14 +39,14 @@ class Check(unittest.TestCase):
         # learns from three more, one of them after action 1.
         pairs = [2, 0, 3, 1]*24 + [2, 0, 0, 1] + [4]*91
         seen, *_ = check.watch(pairs, 95, 0)
-        item = dict(host=0, kind="sticking", true=[1], selected=[1], support=seen[:4],
+        item = dict(host=0, kind="sticking", true=[1], selected=[1], support=seen,
                     prefix_labels=48, labels=2)
         none, idle, touch = (dict(offered=n, used=n) for n in (0, 2, 1))
         block = dict(convention=dict(idle=none, touch=none), sticking=dict(idle=idle, touch=touch))
         record = dict(command=["", "", "", "", "", "2", "0.2"], result=dict(
             items=[item], blocks=[block], source_updates=3, head_updates=190))
         check.compare(pairs, record)
-        for field, value in (("support", [0]*4), ("selected", [0, 1]), ("prefix_labels", 47),
+        for field, value in (("support", [0]*256), ("support", seen[:4]), ("selected", [0, 1]), ("prefix_labels", 47),
                              ("labels", 3)):
             bad = copy.deepcopy(record)
             bad["result"]["items"][0][field] = value
@@ -57,6 +58,20 @@ class Check(unittest.TestCase):
             check.compare(pairs, bad)
         record["command"][6] = "0"
         check.compare(pairs, record)
+
+    def test_commands(self):
+        folder = check.root / "report" / "20051"
+        command = check.commands("report", 20051)["learned"]
+        check.load(folder / "learned.json", command)
+        for name in ("delayed", "stream"):
+            with self.assertRaisesRegex(ValueError, "MISMATCH .* command", msg="MISMATCH command"):
+                check.load(folder / f"{name}.json", command)
+        # Every recorded recovery run has its command, and no other file does.
+        for phase in ("choose", "report"):
+            for seed in check.settings[phase]:
+                files = {p.stem for p in (check.root / phase / str(seed)).glob("*.json")
+                         if "e2_recovery" in json.loads(p.read_text()).get("command", [""])[0]}
+                self.assertEqual(set(check.commands(phase, seed)), files, "MISMATCH runs")
 
 
 if __name__ == "__main__":

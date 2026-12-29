@@ -32,9 +32,8 @@ grid = {f"fit-{c}-{limit}": (c, limit) for c in settings["c"] for limit in setti
 
 
 def check_seeds(choose, report):
-    fresh = [s for seeds in report.values() for s in seeds]
-    if (list(choose) != [20031, 20032, 20033] or len(set(fresh)) != len(fresh)
-            or any(not 20061 <= s <= 20080 for s in fresh)):
+    if (list(choose) != [20031, 20032, 20033]
+            or report != {64: list(range(20061, 20071)), 16: list(range(20071, 20081))}):
         raise ValueError("MISMATCH seed separation")
 
 

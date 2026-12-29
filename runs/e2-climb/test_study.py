@@ -13,7 +13,9 @@ def record(phase, seed, arm):
 class Study(unittest.TestCase):
     def test_seeds(self):
         s.check_seeds(s.settings["choose"], s.report)
-        for bad in ({64: [20031]}, {64: [20051]}, {64: [20101]}, {64: [20061], 16: [20061]}):
+        fresh, small = s.report[64], s.report[16]
+        for bad in ({64: [20031, *fresh[1:]], 16: small}, {64: [20051, *fresh[1:]], 16: small},
+                    {64: fresh[:1], 16: small}, {64: fresh}, {64: small, 16: fresh}):
             with self.assertRaisesRegex(ValueError, "MISMATCH seed", msg="MISMATCH seeds"):
                 s.check_seeds(s.settings["choose"], bad)
 

@@ -1562,7 +1562,7 @@ offset. At a slope of 0.99 it leaves an offset of at most 0.01,
 however large the fitted one is. The climb then stays too slow.
 
 **Protocol.** Keep the earlier rule's least squares, grouping test,
-heads and budget. Change only how the line is limited. On seeds 20031
+heads and budget. Change only how the item is limited. On seeds 20031
 to 20033, with the grouping given,
 [choose](../runs/e2-climb/selection.json) the lowest overall error
 sampled in the second half, as before. Try each limit without
@@ -1589,9 +1589,12 @@ sticking items in all.
 Every unlimited item left the unit interval at some point, one of them
 reaching 5 × 10¹⁴. Bounding the value stops the runaway and leaves the
 offset alone. Choosing the best line in the interval does as well
-without being kept, so keeping it is not what matters. When the fit
-keeps the earlier cut line, no item finds the climb. Fading old labels
-did not beat the chosen setting under any limit.
+without being kept, so keeping it is not what matters. The bound on
+the value also covers the predictions made just after a pull of the
+cause, which the earlier rule left alone. The best line does not touch
+those, so limiting the line between pulls is enough by itself. When
+the fit keeps the earlier cut line, no item finds the climb. Fading
+old labels did not beat the chosen setting under any limit.
 
 [Mean error](../runs/e2-climb/table.csv) over the last 10,000 pulls of
 the ten reporting streams follows. These columns score the heads. The

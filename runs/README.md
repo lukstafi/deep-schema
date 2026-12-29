@@ -208,6 +208,10 @@ selected actions and the update counts with the records. With
 `--replay` it reruns every recorded recovery command instead. Its
 hand checks are in `test_check.py` beside it.
 
+The saved choice belongs to the code at commit `d247d18`. Regenerate
+the report from a checkout of that commit. On later code the runner
+refuses the choice, and `--replay` is the way to test the records.
+
 * **File names** give the settings of a choosing run.
 
   | Name | Parts |
