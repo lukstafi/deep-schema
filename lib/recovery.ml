@@ -61,7 +61,7 @@ let select e threshold a =
     than by one: after the action's last outcome was a failure, after it was a success,
     and with the action outside the window. If the action does not matter and the labels
     are independent, this passes x with probability about exp (-x). *)
-let deviance e a =
+let gain e a =
   let part n k =
     let term k all =
       if k = 0 then 0. else float k *. log (float (k * e.labels) /. (float n *. float all))
@@ -81,10 +81,10 @@ let deviance e a =
     labels, whatever the size. It suits causes that last for a number of pulls in
     proportion to the number of actions, as the workshop's do.
 
-    [Change] is [select]. [Evidence alpha] asks the deviance to pass log (actions /
-    alpha), so alpha is the nominal number of wrong selections per host. Successive labels
-    are not independent, so it is not an exact error rate. It is meant for one look at a
-    time fixed in advance. Asking again as evidence grows selects more by chance. *)
+    [Change] is [select]. [Evidence alpha] asks [gain] to pass log (actions / alpha), so
+    alpha is the nominal number of wrong selections per host. Successive labels are not
+    independent, so it is not an exact error rate. It is meant for one look at a time
+    fixed in advance. Asking again as evidence grows selects more by chance. *)
 type reach = Pulls of int | Share of int
 
 type test = Change of float | Evidence of float
@@ -96,13 +96,18 @@ let window rule ~actions =
 let relevant rule e a =
   match rule.test with
   | Change threshold -> select e threshold a
-  | Evidence alpha -> deviance e a > log (float (Array.length e.counts / 2) /. alpha)
+  | Evidence alpha -> gain e a > log (float (Array.length e.counts / 2) /. alpha)
 
 (** Written as test, level and reach: "evidence:0.01:A/8" or "change:0.2:16". *)
 let rule name =
   match String.split_on_char ':' name with
   | [ test; level; reach ] ->
       let level = float_of_string level in
+      if not (Float.is_finite level && level > 0.) then invalid_arg "grouping level";
+      let positive n =
+        let n = int_of_string n in
+        if n < 1 then invalid_arg "grouping reach" else n
+      in
       let test =
         match test with
         | "change" -> Change level
@@ -111,8 +116,8 @@ let rule name =
       in
       let reach =
         match String.split_on_char '/' reach with
-        | [ "A"; d ] -> Share (int_of_string d)
-        | [ n ] -> Pulls (int_of_string n)
+        | [ "A"; d ] -> Share (positive d)
+        | [ n ] -> Pulls (positive n)
         | _ -> invalid_arg "grouping reach"
       in
       { reach; test }

@@ -51,21 +51,21 @@ def comparisons(n, rule):
     return dict(jobs, wait=climb.model(n, fit, delay=wait))
 
 
-def counted(phase, n, seed, waits, rules, resume):
+def counted(phase, n, seed, waits, rules):
     folder = directory(directory(root / phase) / f"{n}-{seed}")
     command = [exe, str(n), str(seed), ",".join(map(str, waits)), *rules]
     path, inputs = folder / "count.json", digest([climb.code, command])
-    result = e2["reusable"](path, inputs) if resume else None
-    if result is None:
-        result = json.loads(subprocess.check_output(command))
+    # A count is cheap, so repeat it even on resume and keep a record that agrees.
+    result = json.loads(subprocess.check_output(command))
+    if result != e2["reusable"](path, inputs):
         save(path, dict(commit=climb.commit, command=command, inputs=inputs,
                         checksum=e2["checksum"](result), result=result))
     print(n, seed, "counted", flush=True)
     return result
 
 
-def counts(phase, sizes, waits, rules, resume):
-    jobs = [(phase, n, s, waits, rules, resume) for n, seeds in sizes.items() for s in seeds]
+def counts(phase, sizes, waits, rules):
+    jobs = [(phase, n, s, waits, rules) for n, seeds in sizes.items() for s in seeds]
     with ThreadPoolExecutor(max_workers=2) as pool:
         found = list(pool.map(lambda job: counted(*job), jobs))
     return {job[1:3]: r for job, r in zip(jobs, found)}
@@ -127,7 +127,7 @@ def verdicts(summary):
 
 def choose(resume):
     seeds = settings["choose"]
-    found = counts("choose", {n: seeds for n in sorted(report)}, settings["waits"], grid, resume)
+    found = counts("choose", {n: seeds for n in sorted(report)}, settings["waits"], grid)
     choice = best(found, grid, settings["waits"])
     climb.write("choose-counts.csv", count_rows(found, settings["waits"], {r: r for r in grid}))
     summary = learn("choose", {n: seeds for n in sorted(report)}, choice["winner"], None, resume)[1]
@@ -155,7 +155,7 @@ def learn(phase, sizes, rule, found, resume):
 def tables(rule, resume):
     names = arms(rule)
     rules = list(dict.fromkeys(names.values()))
-    found = counts("report", report | count, [wait], rules, resume)
+    found = counts("report", report | count, [wait], rules)
     climb.write("counts.csv", count_rows(found, [wait], names))
     rows, summary = learn("report", report, rule, found, resume)
     climb.write("seeds.csv", rows)

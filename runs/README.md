@@ -312,6 +312,11 @@ then run `--phase report`, all under `opam exec --`. The rules above
 for a clean checkout, resuming and unedited records hold here too.
 Run hand checks with `python3 -B runs/e2-climb/test_study.py`.
 
+The saved choice belongs to the code at commit `1e4c495`. Regenerate the
+report from a checkout of that commit. On later code the runner refuses
+the choice. Test the records there with
+`python3 -B runs/e2-grouping/check.py --replay e2-climb`.
+
 * **Choosing files** are named `fit-c-limit`. The first part is the
   forgetting setting `c` of the section above. The second is how the
   fitted line is limited.
@@ -359,7 +364,7 @@ here too. Run hand checks with `python3 -B runs/e2-grouping/test_study.py`.
   `evidence:0.001:A/8` asks the evidence to pass log(A/0.001) within A/8
   pulls, where A is the number of actions.
 * **Counts.** Each `count.json` comes from the test alone, with nothing
-  trained. It lists the pulls missed and added as host then action.
+  trained. Resuming counts again and keeps a record that agrees. It lists the pulls missed and added as host then action.
   `short` counts missed pulls with fewer than 24 examples of either
   outcome. `weakest` is the least evidence for a pull that matters and
   `strongest` the most for one that does not, in nats.

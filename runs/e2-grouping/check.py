@@ -15,6 +15,8 @@ import hashlib
 import json
 from math import isclose, log
 from pathlib import Path
+import runpy
+import struct
 import subprocess
 
 root = Path("runs/e2-grouping")
@@ -40,7 +42,7 @@ def watch(pairs, hosts, window):
     return outcomes, after
 
 
-def deviance(groups):
+def gain(groups):
     """Sum over the groups of size times the divergence of their opening rate."""
     every = [obs for g in groups for obs in g]
     base = sum(every)/len(every)
@@ -58,7 +60,7 @@ def judge(rule, actions, outcomes, failure, success):
     recent, base = failure + success, sum(outcomes)/len(outcomes)
     opened = sum(outcomes) - sum(recent)
     rest = [1]*opened + [0]*(len(outcomes) - len(recent) - opened)
-    nats = deviance([failure, success, rest])
+    nats = gain([failure, success, rest])
     short = min(len(failure), len(success)) < 24
     if test == "evidence":
         return nats > log(actions/float(level)), nats, short
@@ -99,19 +101,29 @@ def compare(rule, found, recorded):
                 raise ValueError(f"MISMATCH {rule} {kind} {k}")
 
 
-def recount(folder):
-    n, seed = folder.name.split("-")
+def inventory():
+    """The command behind each reporting count, by folder name."""
+    study = runpy.run_path(str(root / "study.py"))
+    winner = json.loads((root / "selection.json").read_text())["winner"]
+    rules = dict.fromkeys(study["arms"](winner).values())
+    return {f"{n}-{seed}": [study["exe"], str(n), str(seed), "32", *rules]
+            for n, seeds in (study["report"] | study["count"]).items() for seed in seeds}
+
+
+def recount(job):
+    name, command = job
+    folder = root / "report" / name
     record = json.loads((folder / "count.json").read_text())
-    exe, *_ = record["command"]
-    if exe != "_build/default/bin/e2_grouping.exe" or record["command"][1:3] != [n, seed]:
+    exe, n, seed, wait, *rules = command
+    if record["command"] != command or list(record["result"]["waits"][wait]) != rules:
         raise ValueError(f"MISMATCH {folder} command")
-    data = subprocess.check_output([exe, "--pairs", n, seed, "32"])
+    data = subprocess.check_output([exe, "--pairs", n, seed, wait])
     if hashlib.md5(data).hexdigest() != record["result"]["prefix_digest"]:
         raise ValueError(f"MISMATCH {folder} stream")
-    pairs = memoryview(data).cast("H").tolist()
-    for rule, recorded in record["result"]["waits"]["32"].items():
-        compare(rule, rebuild(pairs, int(n), rule), recorded)
-    return folder.name
+    pairs = [pair for pair, in struct.iter_unpack("<H", data)]
+    for rule in rules:
+        compare(rule, rebuild(pairs, int(n), rule), record["result"]["waits"][wait][rule])
+    return name
 
 
 def replay(study):
@@ -148,9 +160,9 @@ if __name__ == "__main__":
     if args.replay:
         replay(args.replay)
     else:
-        folders = sorted((root / "report").glob("*-*"))
-        if len(folders) != 25:
+        jobs = inventory()
+        if set(jobs) != {p.name for p in (root / "report").iterdir()}:
             raise ValueError("MISMATCH reporting streams")
         with ThreadPoolExecutor(max_workers=2) as pool:
-            for name in pool.map(recount, folders):
+            for name in pool.map(recount, jobs.items()):
                 print(name, "agrees", flush=True)

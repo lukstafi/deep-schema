@@ -100,6 +100,14 @@ class Check(unittest.TestCase):
                          [("convention", 0, 8), ("convention", 8, 8)]
                          + [("sticking", a, 2) for a in (16, 18, 20, 22)], "MISMATCH causes")
 
+    def test_inventory(self):
+        jobs = check.inventory()
+        self.assertEqual((len(jobs), jobs["256-20131"][1:4]), (25, ["256", "20131", "32"]), "MISMATCH inventory")
+        self.assertEqual(jobs["16-20091"][4:], ["change:0.2:16", "change:0.2:A/8", "evidence:0.001:16",
+                                                "evidence:0.001:A/8"], "MISMATCH rules")
+        with self.assertRaisesRegex(ValueError, "MISMATCH .* command", msg="MISMATCH missing rule"):
+            check.recount(("16-20091", jobs["16-20091"][:-1]))
+
     def test_compare(self):
         found = dict(sticking=part(8, [(0, 1)]))
         check.compare("a", found, copy.deepcopy(found))

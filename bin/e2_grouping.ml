@@ -36,7 +36,7 @@ let watch n seed waits names =
         if kind host = k then
           for a = 0 to actions - 1 do
             let e = rows.(i) in
-            let chosen = relevant r e a and nats = deviance e a in
+            let chosen = relevant r e a and nats = gain e a in
             let pull = List [ Int host; Int a ] in
             if touches host a then (
               incr truth;
