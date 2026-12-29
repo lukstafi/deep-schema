@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 from math import log
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -157,9 +158,11 @@ class Replay(unittest.TestCase):
             lines = text.getvalue().splitlines()
             return {line.split()[0] for line in lines[:-1]}, lines[-1], failed
 
-        with (tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder),
+        self.addCleanup(os.chdir, os.getcwd())
+        with (tempfile.TemporaryDirectory() as folder,
               mock.patch.object(check.runpy, "run_path", return_value=dict(checksum=whole)),
               mock.patch.object(check.subprocess, "check_output", output)):
+            os.chdir(folder)
             for seed in (1, 2, 3):
                 own = Path("runs/e2-heads/report", f"16-{seed}")
                 own.mkdir(parents=True)
