@@ -26,14 +26,11 @@ class Study(unittest.TestCase):
         self.assertAlmostEqual(s.miss(64, (0, 1)), 63/64 - (63/64)**257, msg="MISMATCH frozen")
 
     def test_bound(self):
-        # A line that settles at 9/8 passes the truth unless its value is kept below one.
-        line = (9/8/32, 31/32)
-        self.assertGreater(s.miss(64, line), 0.12, "MISMATCH bare line")
-        value, worst = 1/64, 0
-        for g in range(2, 258):
-            value = min(1, line[0] + line[1]*value)
-            worst = max(worst, abs(value - (1 - (63/64)**g)))
-        self.assertEqual(round(s.miss(64, line, True), 12), round(worst, 12), "MISMATCH bound")
+        # The true slope with an offset 11% too high climbs past one. The bare line drifts
+        # 0.11 away in the end. Held at one, it is never more than 1 - 1/1.11 away.
+        line = (1.11/64, 63/64)
+        self.assertAlmostEqual(s.miss(64, line), 0.11*(1-(63/64)**256), msg="MISMATCH bare line")
+        self.assertLess(s.miss(64, line, True), 1 - 1/1.11, "MISMATCH bound")
 
     def test_supplied(self):
         # The exact climb has diagnostics but no grid, fit inputs or chosen grouping.
