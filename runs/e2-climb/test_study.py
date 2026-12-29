@@ -25,6 +25,29 @@ class Study(unittest.TestCase):
         # A frozen value stays at 1/64. The truth ends just short of one.
         self.assertAlmostEqual(s.miss(64, (0, 1)), 63/64 - (63/64)**257, msg="MISMATCH frozen")
 
+    def test_bound(self):
+        # A line that settles at 9/8 passes the truth unless its value is kept below one.
+        line = (9/8/32, 31/32)
+        self.assertGreater(s.miss(64, line), 0.12, "MISMATCH bare line")
+        value, worst = 1/64, 0
+        for g in range(2, 258):
+            value = min(1, line[0] + line[1]*value)
+            worst = max(worst, abs(value - (1 - (63/64)**g)))
+        self.assertEqual(round(s.miss(64, line, True), 12), round(worst, 12), "MISMATCH bound")
+
+    def test_supplied(self):
+        # The exact climb has diagnostics but no grid, fit inputs or chosen grouping.
+        items = [dict(host=64, kind="sticking", item=0.001, largest=1.5, line=[1/64, 63/64]),
+                 dict(host=0, kind="convention", item=0.25, largest=1.25, line=[0, 1])]
+        kind = dict(head=0.25, item=0.25)
+        block = dict(D=0.25, coin=0.25, convention=kind, sticking=kind, gaps=[[1, 0.25]]*5,
+                     bias=[None, 1, 2, 3, 4], items=items)
+        out = s.row(64, 1, "idle", dict(failed=None, blocks=[block]))
+        self.assertEqual([out[k] for k in ("sticking_largest", "convention_largest", "later_bias",
+                          "items", "climbed", "climbed_bounded", "accurate")],
+                         [1.5, 1.25, 4, 1, 1, 1, 1], "MISMATCH supplied control")
+        self.assertNotIn("arrival", out)
+
     def test_arrival(self):
         # One recorded seed ended below the target without arriving, one the reverse.
         for seed, below, at in ((20051, True, None), (20052, False, 4096000)):

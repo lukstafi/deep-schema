@@ -75,6 +75,25 @@ let () =
       ("best", nearest, raw, 1.);
       ("best-store", nearest, nearest, 1.);
     ];
+  (* An unrelated pull, a success, then two unrelated pulls take the line past one. The
+     item answers one and the host opens, but the fit still sees a residual of -71/1458. *)
+  List.iter
+    (fun name ->
+      let r = create (Squares (0., limit name)) 0 [| true; false |] in
+      let t = r.pooled.model.theta in
+      let last = ref (-1) in
+      let pull pair =
+        advance r ~last:!last ~pair Observed;
+        last := pair
+      in
+      List.iter pull [ 2; 1; 2; 2 ];
+      require (name ^ " line past one") (near (t.(0), t.(1)) (47. /. 54., 5. /. 27.));
+      require (name ^ " clipped answer") (r.value = 1.);
+      pull 1;
+      require
+        (name ^ " residual before clipping")
+        (close t.(1) ((5. /. 27.) -. (3020. *. 27. /. 79033. *. 71. /. 1458.))))
+    [ "value"; "slope-store" ];
   let h = history 2 and e = evidence 2 in
   remember h 0 0;
   remember h 1 1;

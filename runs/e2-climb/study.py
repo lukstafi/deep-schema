@@ -49,7 +49,7 @@ def comparisons(n, seed, fit):
     learned = dict(wait, threshold=settings["threshold"])
     old = (0, "true")
     return {
-        "idle": [e2["exe"], "--supplied", str(n), str(seed), str(65536*n), "idle", str(step)],
+        "idle": [e2["exe"], "--supplied", str(n), str(seed), str(65536*n), "idle", str(step), "diagnose"],
         "old": model(n, old, **learned), "old-given": model(n, old),
         "free-given": model(n, (0, "false")),
         "new": model(n, fit, **learned), "new-wait": model(n, fit, **wait),
@@ -101,13 +101,16 @@ def batch(phase, n, seed, jobs, resume):
         return dict(pool.map(run, jobs.items()))
 
 
-def miss(n, line):
-    """Largest distance from the true climb over 4N steps after a pull."""
+def miss(n, line, bound=False):
+    """Largest distance from the true climb over 4N steps after a pull. With bound, keep
+    the value from 0 to 1 at each step as the bounded rules do."""
     offset, slope = line
     value = truth = 1/n
     worst = 0
     for _ in range(4*n):
         value = offset + slope*value
+        if bound:
+            value = max(0, min(1, value))
         truth += (1-truth)/n
         worst = max(worst, abs(value-truth))
     return worst
@@ -130,17 +133,22 @@ def row(n, seed, name, r):
         out[k] = b[k]["head"]
         out[k+"_item"] = b[k]["item"]
     out.update(zip(gaps, (error for _, error in b["gaps"][1:]), strict=True))
-    if "items" not in r:
-        return out
-    out["arrival"] = arrival(n, r["grid"])
+    # The supplied control keeps its items in the block. It has no doubling grid, learns
+    # no line between pulls and is given its grouping.
+    learner = "items" in r
+    if learner:
+        out["arrival"] = arrival(n, r["grid"])
     out.update(zip((g+"_bias" for g in gaps), b["bias"][1:], strict=True))
     for k in kinds:
-        items = [v for v in r["items"] if v["kind"] == k]
+        items = [v for v in (r if learner else b)["items"] if v["kind"] == k]
         out[k+"_largest"] = max(v["largest"] for v in items)
-        out[k+"_variance"] = max(v["variance"] for v in items)
-        for label, op in (("missed", set.difference), ("extra", lambda a, b: b-a)):
-            out[f"{k}_{label}"] = sum(len(op(set(v["true"]), set(v["selected"]))) for v in items)
-    out.update(items=len(items), climbed=sum(miss(n, v["line"]) <= settings["climb_miss"] for v in items),
+        if learner:
+            out[k+"_variance"] = max(v["variance"] for v in items)
+            for label, op in (("missed", set.difference), ("extra", lambda a, b: b-a)):
+                out[f"{k}_{label}"] = sum(len(op(set(v["true"]), set(v["selected"]))) for v in items)
+    for name, bound in (("climbed", False), ("climbed_bounded", True)):
+        out[name] = sum(miss(n, v["line"], bound) <= settings["climb_miss"] for v in items)
+    out.update(items=len(items),
                accurate=sum(v["item"] < settings["item_cutoff"] for v in items))
     return out
 
@@ -158,7 +166,7 @@ def summarise(rows):
         values = [r[k] for r in rows]
         if k == "arrival":
             out["arrivals"] = sum(v is not None for v in values)
-        elif k in ("below", "items", "climbed", "accurate") or k.endswith(("_missed", "_extra")):
+        elif k in ("below", "items", "climbed", "climbed_bounded", "accurate") or k.endswith(("_missed", "_extra")):
             out[k] = sum(values)
         elif k.endswith(("_largest", "_variance")):
             out[k] = max(values)

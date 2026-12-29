@@ -2,11 +2,14 @@
     outcomes only. The driver can supply a mask instead for controls. The pooled line fits
     the previous value, even when that value came from a limited line.
 
-    A limit that is not stored affects prediction only. The raw coefficients and inverse
-    covariance then describe the same regression, but its residual is the miss of a line
-    the item does not use. A stored limit replaces the coefficients, so each residual is
-    the item's own miss. The coefficients are then no longer a least-squares solution, and
-    the inverse covariance only sets the gain. *)
+    Every residual uses the coefficients the fit keeps, on the training input, before any
+    value is clipped. A line limit that is not stored affects prediction only. The raw
+    coefficients and inverse covariance then describe the same regression, but its
+    residual is the miss of a line the item does not use. A stored line limit replaces the
+    coefficients, so the residual is the miss of the line in use. The coefficients are
+    then no longer a least-squares solution, and the inverse covariance only sets the
+    gain. Where the value is clipped, the item's own miss can differ from the residual: a
+    line that passes one is still corrected when the item answers one and is right. *)
 
 type evidence = {
   counts : int array;

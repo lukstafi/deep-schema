@@ -153,12 +153,16 @@ let accounting rows kind touch =
       ("variance", if !used = 0 then Null else Float (!spread /. float !used));
     ]
 
-let run w seed arm initial stream =
+(** [diagnose] adds the signed error by gap to each block, and each item's error, largest
+    absolute value so far and line between pulls of its cause where it has just one. The
+    records of the other studies hold the output without it. *)
+let run ?(diagnose = false) w seed arm initial stream =
   let actions = n_actions w and steps = String.length stream - 1 in
   let n = actions / 2 and filter = tracker w in
   let rows = Array.of_list (List.map (create filter arm) (hosts w)) in
   let heads = Workshop_heads.create actions (Array.length rows) Visits in
   let x = Array.make (Array.length rows + 1) 1. in
+  let largest = Array.make (Array.length rows) 0. in
   let mask = Random.State.make [| seed; 59 |] in
   let consume i last pair =
     let action = pair / 2 and obs = pair mod 2 in
@@ -176,11 +180,17 @@ let run w seed arm initial stream =
     let selected = empty () and final = empty () in
     let heads_d = Array.init 3 (fun _ -> empty ())
     and item_d = Array.init 2 (fun _ -> empty ())
-    and gaps = Array.init 5 (fun _ -> empty ()) in
+    and gaps = Array.init 5 (fun _ -> empty ())
+    and bias = Array.init 5 (fun _ -> empty ())
+    and errors = Array.map (fun _ -> empty ()) rows in
     let index = function Convention -> 0 | Sticking -> 1 | Coin -> 2 in
     for t = !completed to stop - 1 do
       let p = pair (t + 1) in
       Array.iteri (fun i r -> x.(i + 1) <- r.value) rows;
+      if diagnose then
+        Array.iteri
+          (fun i r -> largest.(i) <- Float.max largest.(i) (abs_float r.value))
+          rows;
       check (Gq.answer heads.rows.(p / 2) x);
       let select = selection stop t and score = t >= stop - block in
       if select || score then (
@@ -193,12 +203,16 @@ let run w seed arm initial stream =
           Array.iteri
             (fun a (k, _) -> add heads_d.(index w.parts.(k).kind) d.squared.(a))
             w.routes;
-          Array.iter
-            (fun r ->
+          Array.iteri
+            (fun i r ->
               let err = Score.squared r.value truth.(r.host) in
               check err;
+              add errors.(i) err;
               add item_d.(index r.kind) err;
-              if r.kind = Sticking then add gaps.(gap_bin n r.gap) err)
+              if r.kind = Sticking then (
+                let g = gap_bin n r.gap in
+                add gaps.(g) err;
+                add bias.(g) (r.value -. truth.(r.host))))
             rows));
       consume (t + 1) (pair t) p;
       completed := t + 1
@@ -213,20 +227,40 @@ let run w seed arm initial stream =
           ("idle", accounting rows k false);
         ]
     in
-    results :=
+    let details i r =
       Object
         [
-          ("steps", Int stop);
-          ("selection", mean selected);
-          ("samples", Int selected.count);
-          ("D", mean final);
-          ("convention", kind Convention);
-          ("sticking", kind Sticking);
-          ("coin", mean heads_d.(2));
-          ( "gaps",
-            List (Array.to_list (Array.map (fun g -> List [ Int g.count; mean g ]) gaps))
-          );
+          ("host", Int r.host);
+          ("kind", String (if r.kind = Sticking then "sticking" else "convention"));
+          ("item", mean errors.(i));
+          ("largest", Float largest.(i));
+          ( "line",
+            match List.filter (fun c -> not c.touch) r.cells with
+            | [ c ] -> List [ Float c.model.theta.(0); Float c.model.theta.(1) ]
+            | _ -> Null );
         ]
+    in
+    results :=
+      Object
+        ([
+           ("steps", Int stop);
+           ("selection", mean selected);
+           ("samples", Int selected.count);
+           ("D", mean final);
+           ("convention", kind Convention);
+           ("sticking", kind Sticking);
+           ("coin", mean heads_d.(2));
+           ( "gaps",
+             List (Array.to_list (Array.map (fun g -> List [ Int g.count; mean g ]) gaps))
+           );
+         ]
+        @
+        if diagnose then
+          [
+            ("bias", List (Array.to_list (Array.map mean bias)));
+            ("items", List (Array.to_list (Array.mapi details rows)));
+          ]
+        else [])
       :: !results
   in
   let failed =

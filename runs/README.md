@@ -275,10 +275,14 @@ Run hand checks with `python3 -B runs/e2-climb/test_study.py`.
   `-wait` has it after the wait. `-input` adds the exact previous
   value. `old` and `new` alone use no answer key.
 * **Climb.** `climbed` counts sticking items whose line in use, started
-  at 1/N, stays within 0.1 of the truth for 4N steps. `accurate`
-  counts those with final error below 0.005.
+  at 1/N, stays within 0.1 of the truth for 4N steps. It follows the
+  bare line, without the bound on the value. `climbed_bounded` keeps
+  the value from 0 to 1 at each step, as `value` and `slope-store` do.
+  `accurate` counts items with final error below 0.005. `idle` finds
+  the climb because it is supplied.
 * **Running away.** `largest` is the largest absolute value an item
   took. `variance` is the largest variance of one item's fit inputs.
+  `idle` fits nothing between pulls, so it has no variance.
 * **Gap columns** give sticking item error in the four intervals above.
   Those ending in `_bias` give the item's answer minus the truth.
 * **Totals.** In [table.csv](e2-climb/table.csv) and
