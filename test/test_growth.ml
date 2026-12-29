@@ -251,6 +251,9 @@ let lines () =
     (fun r -> R.advance r Pair ~initial:0.1 ~time:0 ~pair:(2 * (host + 1)) ~last:0)
     t.rows;
   require "the unscored pull is no label" (t.rows.(0).labels = 0);
+  let first = pair 0 / 2 in
+  require "the unscored pull is history"
+    (t.recent.times.(first) = 0 && t.recent.pairs.(first) = pair 0);
   let evidence = Recovery.evidence actions and recent = Recovery.history actions in
   Recovery.remember recent 0 (pair 0);
   let hand = ref None and looked = ref None and seen = ref 0 and trained = ref 0 in
