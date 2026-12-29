@@ -1,0 +1,86 @@
+{
+  "commit": "66016ebd06de9856a7d7353cf74ff3735e2dfe6a",
+  "command": ["_build/default/bin/e2_grouping.exe","16","20098","32","change:0.2:16","change:0.2:A/8","evidence:0.001:16","evidence:0.001:A/8"],
+  "inputs": "c174cc56370bff827dbd3dfc62cfc8bb91bac262f165151db6e147e39b435663",
+  "checksum": "900f90215a5e8fbb814a0a46fdbaada48006e0da12e44f75fa51e61e7872e28e",
+  "result": {
+    "hosts": 6,
+    "prefix_digest": "efe356bfcbb88a00646fe6d95b1a3647",
+    "waits": {
+      "32": {
+        "change:0.2:16": {
+          "convention": {
+            "true": 16,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 151.17068033382967,
+            "strongest": 5.969353054268133
+          },
+          "sticking": {
+            "true": 8,
+            "missed": [[18,18],[22,22]],
+            "short": 0,
+            "extra": [],
+            "weakest": 51.769995947579396,
+            "strongest": 5.909143891284094
+          }
+        },
+        "change:0.2:A/8": {
+          "convention": {
+            "true": 16,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 52.433561211598246,
+            "strongest": 4.034188532548525
+          },
+          "sticking": {
+            "true": 8,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 39.595618643406226,
+            "strongest": 6.576219207928252
+          }
+        },
+        "evidence:0.001:16": {
+          "convention": {
+            "true": 16,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 151.17068033382967,
+            "strongest": 5.969353054268133
+          },
+          "sticking": {
+            "true": 8,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 51.769995947579396,
+            "strongest": 5.909143891284094
+          }
+        },
+        "evidence:0.001:A/8": {
+          "convention": {
+            "true": 16,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 52.433561211598246,
+            "strongest": 4.034188532548525
+          },
+          "sticking": {
+            "true": 8,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 39.595618643406226,
+            "strongest": 6.576219207928252
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "commit": "66016ebd06de9856a7d7353cf74ff3735e2dfe6a",
+  "command": ["_build/default/bin/e2_grouping.exe","16","20099","32","change:0.2:16","change:0.2:A/8","evidence:0.001:16","evidence:0.001:A/8"],
+  "inputs": "261ee4dfa8f56ac7cb75ddcbea85f50ff26ceeab97b402b2b71bbf4a59cee2cf",
+  "checksum": "128b866a3245a30440ca975ff5e1b5630862cdb4eb28e38386d2a2e21408fc45",
+  "result": {
+    "hosts": 6,
+    "prefix_digest": "def3efffe2ad4b96ae4d7fad139fbe06",
+    "waits": {
+      "32": {
+        "change:0.2:16": {
+          "convention": {
+            "true": 16,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 166.40309965513632,
+            "strongest": 7.153786566248067
+          },
+          "sticking": {
+            "true": 8,
+            "missed": [[18,18],[18,19],[20,20],[20,21],[22,23]],
+            "short": 0,
+            "extra": [],
+            "weakest": 25.95916853655706,
+            "strongest": 6.470615049580373
+          }
+        },
+        "change:0.2:A/8": {
+          "convention": {
+            "true": 16,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 57.16120906845528,
+            "strongest": 3.7619237076295313
+          },
+          "sticking": {
+            "true": 8,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 27.793915347296696,
+            "strongest": 4.48369696378667
+          }
+        },
+        "evidence:0.001:16": {
+          "convention": {
+            "true": 16,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 166.40309965513632,
+            "strongest": 7.153786566248067
+          },
+          "sticking": {
+            "true": 8,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 25.95916853655706,
+            "strongest": 6.470615049580373
+          }
+        },
+        "evidence:0.001:A/8": {
+          "convention": {
+            "true": 16,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 57.16120906845528,
+            "strongest": 3.7619237076295313
+          },
+          "sticking": {
+            "true": 8,
+            "missed": [],
+            "short": 0,
+            "extra": [],
+            "weakest": 27.793915347296696,
+            "strongest": 4.48369696378667
+          }
+        }
+      }
+    }
+  }
+}
