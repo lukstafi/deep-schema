@@ -229,8 +229,8 @@ def verdict(rows):
         return sqrt(ratios[16]*ratios[64])
 
     def more_lower(value):
-        return all(sum(value(n, b) < value(n, a) for a, b in own) > sum(value(n, b) > value(n, a) for a, b in own)
-                   for n, own in pairs.items())
+        signs = [(value(n, b) < value(n, a)) - (value(n, b) > value(n, a)) for n, own in pairs.items() for a, b in own]
+        return sum(signs) > 0
 
     def no_later(n):
         new, old, supply = (table[n, name]["median_arrival"] for name in ("restart", "keep", "supplied"))
@@ -243,7 +243,7 @@ def verdict(rows):
     error = {n: table[n, "restart"]["D"]/table[n, "keep"]["D"] for n in sizes}
     gains = dict(arrival={n: exp(mean(log(ends(n, b)/ends(n, a)) for a, b in own)) for n, own in pairs.items()},
                  copies={n: max(1, table[n, "restart"]["copies"])/max(1, table[n, "keep"]["copies"]) for n in sizes})
-    clear = {k: both(gains[k]) <= 1 - margin and more_lower(value) and both(gains[other]) <= 1 + margin
+    clear = {k: both(gains[k]) <= 1 - margin and max(gains[k].values()) <= 1 + margin and more_lower(value) and both(gains[other]) <= 1 + margin
              for k, other, value in (("arrival", "copies", ends), ("copies", "arrival", lambda _, r: r["copies"]))}
     checks = dict(
         runs=True,

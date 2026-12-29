@@ -106,17 +106,16 @@ def judge(data, pin, margin):
     middle = lambda n, arm: median([r["arrival"] for r in data[n, arm] if r["arrival"] is not None] or [inf])
     met = lambda n, arm: (mean(r["D"] for r in data[n, arm]) < pin[n] and 2*count(n, arm, "arrival") > len(data[n, arm])
                           and 2*sum(r["D"] < pin[n] for r in data[n, arm]) > len(data[n, arm]))
-    sizes, error, gains, lower = (16, 64), {}, dict(arrival={}, copies={}), dict(arrival=True, copies=True)
+    sizes, error, gains, lower = (16, 64), {}, dict(arrival={}, copies={}), dict(arrival=0, copies=0)
     for n in sizes:
         error[n] = total(n, "restart", "D") / total(n, "keep", "D")
         logs = [[log(r["fine"] or 65536*n) for r in data[n, arm]] for arm in ("keep", "restart")]
         gains["arrival"][n] = exp(mean(logs[1]) - mean(logs[0]))
         gains["copies"][n] = (total(n, "restart", "copies") or 1) / (total(n, "keep", "copies") or 1)
         for k, (old, new) in dict(arrival=logs, copies=[[r["copies"] for r in data[n, arm]] for arm in ("keep", "restart")]).items():
-            signs = [(b > a) - (b < a) for a, b in zip(old, new, strict=True)]
-            lower[k] &= sum(signs) < 0
+            lower[k] += sum((b < a) - (b > a) for a, b in zip(old, new, strict=True))
     middle_of = {k: (v[16]*v[64])**.5 for k, v in dict(error=error, **gains).items()}
-    clear = {k: middle_of[k] <= 1 - margin and lower[k] and middle_of[other] <= 1 + margin
+    clear = {k: middle_of[k] <= 1 - margin and lower[k] > 0 and max(gains[k].values()) <= 1 + margin and middle_of[other] <= 1 + margin
              for k, other in (("arrival", "copies"), ("copies", "arrival"))}
     checks = dict(
         runs=True, conditions=all(met(n, arm) for n in sizes for arm in ("restart", "supplied")),

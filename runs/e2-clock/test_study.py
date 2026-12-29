@@ -180,7 +180,12 @@ class Study(unittest.TestCase):
         for good in (fewer, sooner, dict(copies=17, fine=3500), dict(copies=17, fine=4300), dict(fine=3500, copies=22)):
             self.assertEqual(winner(restart=good)["winner"], "restart", f"MISMATCH clearly better {good}")
         # Both sizes together: a gain at one can carry a smaller one at the other.
-        self.assertEqual(winner(restart_16=dict(copies=15), restart_64=dict(copies=19))["winner"], "restart", "MISMATCH together")
+        # It may leave the other as it was, or a little higher on fewer streams and within a tenth.
+        for others, name in (((19, 19, 19), "restart"), ((20, 20, 20), "restart"), ((20, 20, 22), "restart"), ((21, 21, 21), "keep"),
+                             ((20, 20, 28), "keep")):
+            for one, other in ((16, 64), (64, 16)):
+                own = {f"restart_{other}_{i}": dict(copies=c) for i, c in enumerate(others)}
+                self.assertEqual(winner(**{f"restart_{one}": dict(copies=12)}, **own)["winner"], name, f"MISMATCH together {others}")
         for line, change in (("gain", dict(copies=19)), ("gain", dict(fine=3700)), ("gain", dict(copies=17, fine=4500)),
                              ("gain", dict(fine=3500, copies=23)), ("causes", dict(fewer, missing=1)), ("coins", dict(fewer, coin_items=1)),
                              ("error", dict(fewer, D=.00201)), ("conditions", dict(fewer, D=pin*1.05)), ("conditions", dict(fewer, below=0, D=pin*1.05)),
