@@ -93,6 +93,34 @@ No code, seed, setting or rule changed. The 150 streams and 1,920
 arm records account for 52.88 processor hours. This sum excludes
 discarded work and time spent checking the cache.
 
+To run all 30 seeds faster on four cores, give each core its own
+quarter of the seeds:
+
+```sh
+opam exec -- nice -n 15 sh -c '
+  dune build bin/e2.exe || exit 1
+  pids=
+  for first in 20101 20102 20103 20104; do
+    python3 -B runs/e2/study.py --phase confirmation --workers 1 --resume \
+      --seeds $(seq $first 4 20130) &
+    pids="$pids $!"
+  done
+  rc=0
+  for pid in $pids; do wait $pid || rc=1; done
+  exit $rc' &&
+opam exec -- nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume
+```
+
+With `--workers 4`, the script finishes every arm of one seed and
+layout before it starts the next. In these records, at 64 drawers in
+groups of four, the GRU took about 52 minutes a seed and the other 16
+arms about 29 in total. So three cores wait for most of the GRU's run.
+With one worker per quarter, each core goes on to its next arm at once. The
+quarters share no seed, so no two copies write the same file. The
+driver is built once, before the copies start. A run with `--seeds`
+writes no tables. The last command reuses the finished arms and writes
+the tables over all 30 seeds.
+
 The [confirmation tables](e2/confirmation/) cover
 [arrivals and growth](e2/confirmation/table.csv),
 [paired times](e2/confirmation/ratios.csv),
@@ -303,13 +331,19 @@ learning and replay included in the processor time.
 Run under `opam exec --` with Python 3.10 or newer. The
 [settings](e3-lag/settings.json) give inclusive seed ranges. Add
 `--resume` after an interruption at the same code commit to reuse
-completed seeds. Use the table only after the script succeeds.
+completed seeds. Each seed file ends with a `commit` row that names
+the code revision. The script writes it last, so a file without it is
+incomplete. `--resume` reruns every seed whose last row does not name
+the current commit. Use the table only after the script succeeds.
 
 The [manifest](e3-lag/manifest.json) names the fields after each
 row tag in the seed files. A log row gives p, calibration and digest.
 For seeds 1 to 33 the packed episodes are in E3 above. The runner
 compares the streams and the global GQ first answers with those
 records. For fresh seeds the last field holds the same encoding.
+The `run` row gives what the seed cost: the OCaml version, processor
+seconds, scored transitions per second and peak heap in bytes. The
+time covers drawing the logs and training every arm.
 
 A score row gives one mark and first action. The right count is
 the number of matched pairs. Both readings use that same support.

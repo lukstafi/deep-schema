@@ -11,6 +11,19 @@ let episode history first handle success noise =
   { history; outcome = { first; handle; success; noise }; p_first = half; p_pull = half }
 
 let () =
+  (* The archived logs can only be read back with this flag order: from the low bit, blue,
+     skip, right, success and noise. *)
+  let ( let* ) values f = List.concat_map f values in
+  let every_episode =
+    let* noise = [ false; true ] in
+    let* success = [ false; true ] in
+    let* handle = [ Left; Right ] in
+    let* first = [ Inspect; Skip ] in
+    let* history = [ red; blue ] in
+    [ episode history first handle success noise ]
+  in
+  require "packed_symbols"
+    (Drawer_tape.packed (Array.of_list every_episode) = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567");
   (* An intervening left pull gives another backup but no direct visit
      to right. The third backup corrects right using the second one's
      auxiliary weight, before the second right outcome is learned. *)
