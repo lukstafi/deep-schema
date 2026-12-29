@@ -23,6 +23,7 @@ continuous integration.
 | [e2-climb](e2-climb/table.csv) | [The late climb](../docs/experiments.md#can-an-item-learn-the-late-climb) at 64 and 16 drawers | `nice -n 15 sh runs/e2-climb/regenerate.sh --phase report --resume` |
 | [e2-grouping](e2-grouping/table.csv) | [Which pulls matter](../docs/experiments.md#can-one-test-find-the-pulls-that-matter-at-every-size) at 16 and 64 drawers, with a count at 256 | `nice -n 15 sh runs/e2-grouping/regenerate.sh --phase report --resume` |
 | [e2-found](e2-found/table.csv) | [Items the learner finds](../docs/experiments.md#do-items-the-learner-finds-reach-the-target) beside supplied ones at 16 and 64 drawers | `nice -n 15 sh runs/e2-found/regenerate.sh --phase report` |
+| [e2-heads](e2-heads/table.csv) | [How the heads learn when an item comes late](../docs/experiments.md#how-should-the-heads-learn-when-an-item-comes-late) at 16 and 64 drawers | `nice -n 15 sh runs/e2-heads/regenerate.sh --phase report --resume` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -406,7 +407,8 @@ was chosen on the pilot seeds, so there is no selection file.
   `bin/e2.ml` lists them. `update` names an item's update, `group` and
   `look` its grouping rule and the labels it watches, `schedule` the
   hosts to add and when, and `heads=restart` starts every head's step
-  again when items arrive. To repeat the study with one more setting, add
+  again when items arrive. The [next study](#the-heads-when-an-item-comes-late)
+  has other rules for `heads`. To repeat the study with one more setting, add
   an entry to `arms` in `study.py`.
 * **Arms.** `supplied` has one item per cause from the start and `found`
   creates them. `-old` is the recorded update and `-new` the later one.
@@ -436,6 +438,44 @@ was chosen on the pilot seeds, so there is no selection file.
 * **Checks.** After a build, `python3 -B runs/e2-found/check.py` rebuilds
   every item's look from the streams, independently of the OCaml code.
   Run hand checks with `python3 -B runs/e2-found/test_study.py`.
+
+## The heads when an item comes late
+
+Run `--phase choose`, commit the choice, then run `--phase report`, both
+under `opam exec --`, two learners at a time. They take about 0.45 and 0.9
+core-hours. The rules above for a clean checkout, resuming, pieces and
+unedited records hold here too. The report refuses a choice that is not
+committed or that other code made.
+
+* **Arms.** `found` creates its items and `supplied` has one per cause from
+  the start, as in [the study before](#items-the-learner-finds). After the
+  dash comes the rule for the heads, described in
+  [settings.json](e2-heads/settings.json). For `bin/e2.ml` it is the value
+  of `heads`, and `today` leaves that setting out.
+* **Choice.** [selection.json](e2-heads/selection.json) has the comparisons,
+  the eligible rules, the winner and the rules to report. Files that start
+  with `choose-` come from the choosing seeds. On those the arms that the
+  study before had run must repeat its pilot records.
+* **After a change.** [after.csv](e2-heads/after.csv) has a row for each
+  10,000 pulls that follow an admission or a look, read at one pull in ten.
+  `after=10` asks `bin/e2.ml` for them. `admitted` and `looked` count what
+  happened at that step. `others` counts further such steps inside the
+  block. A change too close to the end has no row.
+* **Seeds and totals.** The columns are those of the study before, with
+  these added. `second_half` is the error over the second half of the
+  stream, read at every 100th pull. `admitted_D` and `admitted_coin` average
+  the blocks after admissions, first within a seed. `looked_` does the same
+  for looks. `median_arrival` and `median_fine` are over arriving seeds.
+* **Times.** [ratios.csv](e2-heads/ratios.csv) divides the arrival of found
+  items by that of supplied ones under the same rule. `joint` counts the
+  seeds where both arrive and `within_twice` those where found items take
+  at most twice as long. `low`, `median` and `high` are quartiles.
+* **Items and causes.** The items are the same under every rule, so
+  [items.csv](e2-heads/items.csv) lists them once, under `today`.
+* **Checks.** After a build, `python3 -B runs/e2-heads/check.py` rebuilds
+  every look from the streams and computes the arrivals and verdicts again
+  from the saved blocks. With `--phase choose` it does the same for the
+  choice. Hand checks are in `python3 -B runs/e2-heads/test_study.py`.
 
 ## Drawer decisions
 

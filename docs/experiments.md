@@ -1900,8 +1900,9 @@ test found another handle first.
 **Restarting the heads** needs no answer key. It changes nothing about the
 items, since the creation test never sees the heads. All ten streams at 64
 stay below the target from 2,896,309 pulls at the latest on the finer
-grid. The restart is crude. It resets every head at every admission, and
-we tried nothing gentler.
+grid. The restart is crude. It resets every head at every admission. The
+[next study](#how-should-the-heads-learn-when-an-item-comes-late) compares
+it with gentler rules.
 
 **Fewer copies.** The new update also leaves less for the creation test to
 find. At 64 drawers the test keeps 24 convention items per stream instead
@@ -1920,9 +1921,124 @@ the latest, against 3,673,000 with the old update.
 - **For a fresh confirmation series.** Supplied items are ready at both
   sizes, found items at 16. At 64 with the present head steps, such a
   series would most likely record that finding fails, because of the
-  heads. Settle the heads' steps before spending its seeds. Restarted
+  heads. The next study settles the heads' steps. Restarted
   heads arrive at twice the supplied items' time on the doubling grid at
   both sizes, which is the most that the stage 1 rule allows.
+- **The stage 1 verdicts stand.** These are development streams.
+
+### How should the heads learn when an item comes late?
+
+**Start every head's step again whenever items arrive.** This full restart
+was a [control above](#do-items-the-learner-finds-reach-the-target). It is
+now the rule. On [ten fresh development streams](../runs/e2-heads/seeds.csv)
+at each size, found items reach the target on all ten, with an overall
+error of **0.00058** at 16 drawers and **0.00133** at 64. Supplied items do
+not change at all. We tried three gentler rules and none was clearly
+better.
+
+**The step.** After n pulls of its handle a head learns with a step of
+0.1/(1 + n/1,000), divided by the larger of one and its squared input
+length. That stays. The rules differ only in when n starts again from
+zero. None uses the answer key or a number set for one size.
+
+| Rule | What starts again | When |
+|---|---|---|
+| Today | Nothing | — |
+| **Restart** | Every head | Items are admitted |
+| Look | Every head | An item finishes watching |
+| Touched | The heads of the item's own handle and of the pulls it found to matter | An item finishes watching |
+| Weights | In every head, the bias and the weight that reads the item | An item finishes watching |
+
+There were two reasons to look for something gentler. A new item answers
+one half for its first 1,024 labels, so at its admission there is nothing
+to read yet. And a restart makes every head noisy, also those that need no
+new item. The last two rules restart only what might need it. Touched uses
+the grouping that the item learned itself, not the layout. It assumes that
+an item helps to predict the pulls that move it. That holds in this world
+and need not hold in another.
+
+**Choosing.** All five rules ran on seeds 20031 to 20033 at both sizes. The
+[settings](../runs/e2-heads/settings.json) fixed the test before any run.
+The full restart stays unless a gentler rule cuts the error over the second
+half of the stream by at least a tenth, both sizes taken together. It must
+also not make that error or the final one more than a tenth worse at either
+size, and not arrive later. [No rule did](../runs/e2-heads/selection.json).
+
+| Rule | Second half, against restart: 16, 64 | Final error, against restart: 16, 64 |
+|---|---:|---:|
+| Look | 1.00, 1.05 | 1.01, 1.00 |
+| Touched | 0.95, 1.01 | 0.98, 1.27 |
+| Weights | 0.96, 1.30 | 0.94, 1.97 |
+
+**Reporting.** Today's step, the restart and the nearest rival, touched,
+then ran on seeds 20161 to 20170 at 64 drawers and 20171 to 20180 at 16.
+[Errors](../runs/e2-heads/table.csv) are means over the last 10,000 pulls.
+From is the median first check from which a stream stays below the target.
+
+| Drawers | Items, rule | Conventions | Sticking | Coins | Overall | Below, arrived | From |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 16 | Found, today | 0.00036 | 0.00152 | 0.00037 | 0.00065 | 10, 10 | 256,000 |
+| 16 | **Found, restart** | 0.00040 | 0.00107 | 0.00043 | 0.00058 | 10, 10 | 256,000 |
+| 16 | Found, touched | 0.00040 | 0.00106 | 0.00037 | 0.00056 | 10, 10 | 256,000 |
+| 16 | Supplied, today or restart | 0.00075 | 0.00135 | 0.00038 | 0.00081 | 10, 10 | 128,000 |
+| 16 | Supplied, touched | 0.00074 | 0.00131 | 0.00038 | 0.00079 | 10, 10 | 128,000 |
+| 64 | Found, today | 0.00060 | 0.03000 | 0.00042 | 0.00790 | 0, 0 | — |
+| 64 | **Found, restart** | 0.00074 | 0.00225 | 0.00160 | 0.00133 | 10, 10 | 4,096,000 |
+| 64 | Found, touched | 0.00063 | 0.00454 | 0.00042 | 0.00155 | 10, 10 | 4,096,000 |
+| 64 | Supplied, today or restart | 0.00224 | 0.00532 | 0.00048 | 0.00257 | 10, 10 | 2,048,000 |
+| 64 | Supplied, touched | 0.00211 | 0.00438 | 0.00048 | 0.00227 | 10, 10 | 2,048,000 |
+
+So the restart [passes at both sizes](../runs/e2-heads/verdict.json).
+Today's step passes at 16 only. Supplied items are there from the start,
+before any head has learned, so the restart has nothing to start again.
+The rules do not touch the items. All found arms of a stream admitted the
+same items at the same steps, with the same errors, and the runner refuses
+a difference.
+
+**What the restart costs.** Coins need no item, so their error shows the
+noise alone. [Right after an admission](../runs/e2-heads/after.csv), over
+10,000 pulls, it averages 0.0120 at 64 drawers against 0.0019 with today's
+step, and 0.0115 against 0.0045 at 16. It stays near 0.01 as long as items
+keep coming and falls once they stop. At the end it is still 0.0016 at 64.
+Touched adds none of this noise.
+
+**Why the noise is worth it.** At 64 drawers touched ends with twice the
+error on sticking drawers. It raises a head's step once for each item that
+the head needs. The restart raises it again at every later admission too,
+and a head that has not finished reading an item uses that. Touched does
+quiet the heads. Over the second half of the stream the two effects cancel,
+and the error is the same within a hundredth of its size.
+
+**When found items arrive.** On the doubling grid they take exactly twice
+as long as supplied ones, on all ten streams at both sizes. That is the
+most the [stage 1 rule](#stage-1--frozen-comparison-at-16-and-64-drawers)
+allows. At 64 drawers it is also the last check. At the one before, after
+2,048,000 pulls, seven of the ten streams had a cause whose first item was
+still missing or watching. On the [finer grid](../runs/e2-heads/ratios.csv)
+the restart stays within twice the supplied time on ten streams at 16 and
+on eight at 64.
+
+An item that comes after a stream has arrived can lift its error again.
+This happened on one of the ten streams at 64 drawers, to 0.0065 against a
+target of 0.0064 at worst, and no check caught it.
+
+**What this means next.**
+
+- **For the test's own clock.** Use `heads=restart` in both arms. The
+  creation test never sees the heads, but the heads see its admissions. A
+  clock that admits more copies also restarts the heads more often. So
+  compare the admissions and the items first, and the error on coins beside
+  the arrival times.
+- **For a fresh confirmation series.** Nothing about the heads stands in
+  the way now. Give every source that admits items the restart. Supplied
+  items keep today's results to the last digit. The trained cells admit no
+  item, so their heads keep today's step as well. Expect found items to sit
+  exactly at the limit of twice the supplied time.
+- **For 256 drawers.** The restart relies on admissions that come to an end
+  or grow rare. While items keep coming, the coins alone add about 0.003 to
+  the overall error, nearly half the target. If admissions never slow down
+  there, touched is the rule to try first. No run here says whether they
+  will.
 - **The stage 1 verdicts stand.** These are development streams.
 
 ### Q3 · A change of structure
