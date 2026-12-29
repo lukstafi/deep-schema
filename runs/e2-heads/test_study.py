@@ -63,13 +63,15 @@ class Driver(unittest.TestCase):
             self.assertAlmostEqual(value, sum(own)/len(own), 14, f"MISMATCH error of {kind}")
 
     def test_rules(self):
-        # The second item is admitted at 9,000 and looks later.
-        words = [*SQUARES, "schedule=16@0,0@9000", "after=blocks"]
-        runs = {rule: result("scheduled", *words, *([] if rule == "today" else [f"heads={rule}"]))
+        # The second item is admitted after 1,000 pulls, before either looks.
+        words = [*SQUARES, "schedule=16@0,0@1000", "after=blocks"]
+        runs = {rule: result("scheduled", *words, *([] if rule == "today" else [f"heads={rule}"]), look=400)
                 for rule in s.settings["rules"]}
         first = min(v["looked"] for v in runs["today"]["items"])
+        early = {rule: blocks_until(r, first) for rule, r in runs.items()}
+        self.assertNotEqual(early["restart"], early["today"], "MISMATCH fixture without a head that changes early")
         for rule in LOOKS:
-            self.assertEqual(blocks_until(runs[rule], first), blocks_until(runs["today"], first), f"MISMATCH early {rule}")
+            self.assertEqual(early[rule], early["today"], f"MISMATCH early {rule}")
         self.assertEqual(len({s.plain(r) for r in runs.values()}), 5, "MISMATCH two rules alike")
         for r in runs.values():
             self.assertEqual(r["items"], runs["today"]["items"], "MISMATCH items")
