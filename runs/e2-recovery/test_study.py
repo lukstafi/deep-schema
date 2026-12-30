@@ -1,5 +1,6 @@
 """Exact fixtures only. No learner jobs or output files."""
 import json
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
@@ -22,6 +23,37 @@ class Study(unittest.TestCase):
         for code, clean in (("old", True), ("new", False)):
             with self.assertRaisesRegex(ValueError, "MISMATCH commit", msg="MISMATCH gate"):
                 s.committed(dict(code="new"), code, clean)
+
+    def test_saved(self):
+        """Files of the study and of lib/ as they are, with made-up versions."""
+        lib = sorted(map(str, Path("lib").glob("*.ml")))
+        inputs = [*lib, "lib/dune", "bin/dune", "bin/e2.ml", "bin/e2_recovery.ml", "runs/e2-recovery/study.py"]
+        trees = {}
+
+        def git(verb, *args):
+            return trees["status"] if verb == "status" else "\n".join(f"100644 blob {v}\t{p}" for p, v in trees[args[1]].items())
+
+        def saved(status="", compiler="5", **edits):
+            old = dict.fromkeys(inputs, "a")
+            new = {**old, **edits.get("to", {})}
+            trees.update(made=old, HEAD={p: v for p, v in new.items() if v}, status=status)
+            choice = dict(code=s.digest([git("ls-tree", "-r", "made"), "5"]))
+            files = [Mock(read_text=Mock(return_value=json.dumps(v))) for v in (choice, dict(commit="made"))]
+            self.assertEqual(s.saved(*files, inputs, compiler), choice, "MISMATCH saved choice")
+
+        with patch.object(s, "git", git):
+            saved()
+            for path, version in (("lib/speech.ml", "b"), ("lib/drawer.ml", None), ("lib/new.ml", "b"), ("lib/new.mli", "b")):
+                saved(to={path: version})
+            # The programs reach linear.ml through three other modules. The last two are named
+            # by a program or module but gone, or new.
+            for path, version in (("lib/recovery.ml", "b"), ("lib/linear.ml", "b"), ("lib/linear.mli", "b"), ("lib/dune", "b"), ("bin/dune", "b"),
+                                  ("bin/e2_recovery.ml", "b"), ("runs/e2-recovery/study.py", "b"), ("lib/growth.ml", None), ("lib/array.ml", "b")):
+                with self.assertRaisesRegex(ValueError, f"MISMATCH choice from .* changed: {path}$", msg=f"MISMATCH accepted {path}"):
+                    saved(to={path: version})
+            for wrong, says in ((dict(status=" M selection.json"), "commit the choice"), (dict(compiler="6"), "not from the code")):
+                with self.assertRaisesRegex(ValueError, f"MISMATCH .*{says}", msg=f"MISMATCH accepted {wrong}"):
+                    saved(**wrong)
 
     def test_support(self):
         for n, total, half in ((64, 121, 60), (256, 32, 16)):

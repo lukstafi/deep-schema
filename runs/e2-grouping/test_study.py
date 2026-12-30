@@ -7,6 +7,7 @@ import json
 from math import log
 import os
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -185,13 +186,38 @@ class Explain(unittest.TestCase):
                 yield check.name(place)
 
         timed = {"processor_seconds", "steps_per_second"}
-        for study in ("e2-recovery", "e2-climb", "e2-grouping", "e2-reach", "e2-found", "e2-heads"):
+        found = set()
+        for path in Path("runs/e1-startup").glob("*/*.json"):
+            found.update(p for arm in json.loads(path.read_text())["arms"].values() for p in points(arm, ()))
+        self.assertTrue(found, "MISMATCH no records of e1-startup")
+        self.assertEqual({p for p in found if not check.fractions.fullmatch(p)}, set(), "MISMATCH places of e1-startup")
+        for study in check.studies[:-1]:
             found = set()
             for path in Path("runs", study).glob("**/stream.json"):
                 for arm in set(path.parent.glob("*.json")) - {path, path.parent / "count.json"}:
                     found.update(points(json.loads(arm.read_text())["result"], ()))
             self.assertTrue(found, f"MISMATCH no records of {study}")
             self.assertEqual({p for p in found if not check.fractions.fullmatch(p)}, timed, f"MISMATCH places of {study}")
+
+    def test_chains(self):
+        """An arm of e1-startup, where a creation is known by its step and history."""
+        old = dict(T=4000, whole=dict(wrong=0), blocks=dict(host=[.25, 1]), events=[dict(at=2000, path="r", support=512, share=.75, head_error=1)],
+                   candidates=[dict(path="u", support=512, share=-3e14, head_error=.5)])
+        def lines(change):
+            new = copy.deepcopy(old)
+            change(new)
+            return list(check.explain(old, new))
+        for change, place in ((lambda r: r["whole"].update(wrong=1e-5), "whole.wrong"), (lambda r: r["blocks"]["host"].__setitem__(1, 1 - 2**-50), "blocks.host[1]"),
+                              (lambda r: r["events"][0].update(share=.76), "events[0].share"), (lambda r: r["events"][0].update(head_error=1.1), "events[0].head_error")):
+            out = lines(change)
+            self.assertRegex(out[0], f"^rounded numbers that differ: 1, .* at {re.escape(place)} ", f"MISMATCH {place} taken for a count")
+            self.assertEqual(out[1], "other changes: 0", f"MISMATCH {place}")
+        for change, shown in ((lambda r: r["events"][0].update(at=3000, share=.1), "events[0] [2000, 'r'] -> [3000, 'r']"),
+                              (lambda r: r["events"][0].update(path="l"), "events[0] [2000, 'r'] -> [2000, 'l']"),
+                              (lambda r: r["events"][0].update(support=511), "events[0].support 512 -> 511"), (lambda r: r.update(T=5000), "T 4000 -> 5000")):
+            self.assertEqual(lines(change), ["rounded numbers that differ: 0", f"other changes: 1, first {shown}", "MORE THAN ROUNDED NUMBERS CHANGED"],
+                             "MISMATCH a changed creation")
+        self.assertRegex(lines(lambda r: r["candidates"][0].update(share=-2e14))[1], "^set apart, .*: 1, candidates", "MISMATCH a share set apart")
 
     def test_pairs(self):
         # The score at the same place belongs to another event, so its distance says nothing.
@@ -215,23 +241,32 @@ class Explain(unittest.TestCase):
 class Replay(unittest.TestCase):
     def test_piece(self):
         first = {"e2-recovery": {20031, 20051}, "e2-climb": {20031, 20061, 20071}, "e2-grouping": {20031, 20081, 20091},
-                 "e2-reach": {20031}, "e2-found": {20031, 20141, 20151}, "e2-heads": {20031, 20161, 20171}}
+                 "e2-reach": {20031}, "e2-found": {20031, 20141, 20151}, "e2-heads": {20031, 20161, 20171},
+                 "e2-clock": {20031, 20181, 20191}, "e2/confirmation": {20101}, "e1-startup": {31, 101}}
+        self.assertEqual(set(first), set(check.studies), "MISMATCH studies")
         for study, expected in first.items():
-            commands = {}
-            for path in Path("runs", study).glob("**/stream.json"):
-                stream = json.loads(path.read_text())
-                commands[path] = stream.get("result", stream)["command"]
-            self.assertEqual(check.piece(commands, True, None), expected, f"MISMATCH quick piece of {study}")
-            self.assertEqual(check.piece(commands, False, None), {int(c[4]) for c in commands.values()}, f"MISMATCH whole {study}")
-            self.assertEqual(check.piece(commands, False, [20031]), {20031}, f"MISMATCH chosen seed of {study}")
+            # No learner runs. What a piece would rerun is read off the seeds it reaches.
+            whole, real = [], check.piece
+
+            def piece(streams, quick, seeds):
+                whole.append({seed for _, seed in streams})
+                chosen.append(real(streams, quick, seeds))
+                raise InterruptedError
+
+            for quick, seeds, want in ((True, None, expected), (False, None, None), (False, [min(expected)], {min(expected)})):
+                chosen = []
+                with mock.patch.object(check, "piece", piece), self.assertRaises(InterruptedError):
+                    check.replay(study, quick, seeds)
+                self.assertEqual(chosen, [want or whole[-1]], f"MISMATCH piece of {study}")
             with self.assertRaisesRegex(ValueError, "MISMATCH no record", msg="MISMATCH accepted an unknown seed"):
-                check.piece(commands, False, [20031, 1])
+                check.replay(study, False, [min(expected), 1])
 
     def test_arguments(self):
         piece = "choose a piece of a --replay"
         for words, reason in ((["--quick"], piece), (["--seeds", "20031"], piece),
                               (["--replay", "e2-heads", "--quick", "--seeds", "20031"], "not allowed with"),
-                              (["--replay", "e2-heads", "--seeds"], "expected at least one"), (["--replay", "e3"], "invalid choice")):
+                              (["--replay", "e2-heads", "--seeds"], "expected at least one"), (["--replay", "e3"], "invalid choice"),
+                              (["--cells"], "--cells belongs to"), (["--replay", "e2-clock", "--cells"], "--cells belongs to")):
             text = io.StringIO()
             # Neither the count checker nor a replay may start.
             with (mock.patch.object(check, "inventory", side_effect=AssertionError(f"MISMATCH accepted {words}")),
@@ -243,7 +278,104 @@ class Replay(unittest.TestCase):
         for words, asked in (([], (False, None)), (["--quick"], (True, None)), (["--seeds", "20031", "20161"], (False, [20031, 20161]))):
             with mock.patch.object(check, "replay") as replay:
                 check.main(["--replay", "e2-heads", *words])
-            self.assertEqual(replay.call_args_list, [mock.call("e2-heads", *asked)], f"MISMATCH meaning of {words}")
+            self.assertEqual(replay.call_args_list, [mock.call("e2-heads", *asked, False)], f"MISMATCH meaning of {words}")
+        with mock.patch.object(check, "replay") as replay:
+            check.main(["--replay", "e2/confirmation", "--quick", "--cells"])
+        self.assertEqual(replay.call_args_list, [mock.call("e2/confirmation", True, None, True)], "MISMATCH meaning of --cells")
+
+    def told(self, *args):
+        """The lines of a replay and its refusal, if any."""
+        text, failed = io.StringIO(), None
+        with contextlib.redirect_stdout(text):
+            try:
+                check.replay(*args)
+            except ValueError as error:
+                failed = str(error)
+        return text.getvalue().splitlines(), failed
+
+    def test_cells(self):
+        """The trained cells at 64 drawers run only on request, and the closing line counts them."""
+        whole, exe, ran = s.e2["checksum"], check.programs[0], []
+
+        def output(command, input=None):
+            if input is None:
+                return b"pairs"
+            ran.append((command[1], command[3], command[5]))
+            return json.dumps(dict(words=command[1:], processor_seconds=1, failed=None)).encode()
+
+        self.addCleanup(os.chdir, os.getcwd())
+        with (tempfile.TemporaryDirectory() as folder, mock.patch.object(check.subprocess, "check_output", output),
+              mock.patch.object(check.runpy, "run_path", return_value=dict(checksum=whole, arrival=None))):
+            os.chdir(folder)
+            for n in ("16", "64"):
+                for seed in ("1", "2"):
+                    own = Path("runs/e2/confirmation", f"{n}-4-{seed}")
+                    own.mkdir(parents=True)
+                    (own / "stream.json").write_text(json.dumps(dict(command=[exe, "--generate", n, "4", seed, "9"], sha256=hashlib.sha256(b"pairs").hexdigest())))
+                    for source in ("supplied", "trace", "gru"):
+                        command = [exe, n, "4", seed, "9", source, "fixed"]
+                        result = dict(words=command[1:], processor_seconds=2, failed=None, host_id="h")
+                        (own / f"q1-{source}.json").write_text(json.dumps(dict(command=command, checksum=whole(result), result=result)))
+            every = {(n, seed, source) for n in ("16", "64") for seed in ("1", "2") for source in ("supplied", "trace", "gru")}
+            fast = {a for a in every if a[0] == "16" or a[2] == "supplied"}
+            for args, arms, last in (
+                    ((), fast, "8 of 12 recorded arms of e2/confirmation repeat, 0 differ, 0 skipped "
+                                "and 4 trained cells at 64 drawers skipped, which --cells reruns"),
+                    ((True,), {a for a in fast if a[1] == "1"}, "4 of 12 recorded arms of e2/confirmation repeat, 0 differ, 4 skipped on seeds 2 "
+                                                                "and 4 trained cells at 64 drawers skipped, which --cells reruns"),
+                    ((False, None, True), every, "12 of 12 recorded arms of e2/confirmation repeat, 0 differ, 0 skipped"),
+                    ((True, None, True), {a for a in every if a[1] == "1"}, "6 of 12 recorded arms of e2/confirmation repeat, 0 differ, 6 skipped on seeds 2")):
+                ran.clear()
+                lines, failed = self.told("e2/confirmation", *args)
+                self.assertEqual((sorted(ran), lines[-1], failed), (sorted(arms), last, None), f"MISMATCH cells with {args}")
+
+    def test_startup(self):
+        """One command answers for every arm of a stream of E1. The stand-in learner prints two."""
+        def arm(name, value):
+            return dict(name=name, T=4000, wrong100=[1], blocks=dict(host=[value], mean=[.5], wrong=[1]))
+
+        def output(command):
+            seed = int(command[3])
+            return json.dumps(dict(world="flip" if command[4:] else "float/reset", seed=seed, stream_digest_md5=f"d{seed}", processor_seconds=1,
+                                   arms=[arm("share/0.1", seed/8), arm("carry128/0.1", .5)])).encode()
+
+        real = {path: check.runpy.run_path(path) for path in ("runs/e2/study.py", "runs/e1-clock/study.py")}
+        self.addCleanup(os.chdir, os.getcwd())
+        with (tempfile.TemporaryDirectory() as folder, mock.patch.object(check.subprocess, "check_output", output),
+              mock.patch.object(check.runpy, "run_path", real.get)):
+            os.chdir(folder)
+            root = Path("runs/e1-startup")
+            for world in ("flip", "float-reset"):
+                (root / world).mkdir(parents=True)
+                for seed in (31, 32, 101, 102):
+                    command = [check.chains, "--startup", "--seed", str(seed), *(["--flip"] if world == "flip" else [])]
+                    arms = {name: dict(T=4000, blocks=dict(host=[value], mean=[.5])) for name, value in (("share/0.1", seed/8), ("carry128/0.1", .5))}
+                    (root / world / f"{seed}.json").write_text(json.dumps(dict(world=world.replace("-", "/"), seed=seed, stream_digest_md5=f"d{seed}",
+                        processor_seconds=2, commit="c", settings_sha256="s", command=" ".join(command), arms=arms)))
+            (root / "settings.json").write_text(json.dumps(dict(development=[31, 32])))
+            for args, last in (((), "16 of 16 recorded arms of e1-startup repeat, 0 differ, 0 skipped"),
+                               ((True,), "8 of 16 recorded arms of e1-startup repeat, 0 differ, 8 skipped on seeds 32 102"),
+                               ((False, [32]), "4 of 16 recorded arms of e1-startup repeat, 0 differ, 12 skipped on seeds 31 101 102")):
+                lines, failed = self.told("e1-startup", *args)
+                self.assertEqual((lines[-1], failed), (last, None), f"MISMATCH replay of chains with {args}")
+            path = root / "flip/31.json"
+            good = json.loads(path.read_text())
+            bad = copy.deepcopy(good)
+            bad["arms"]["share/0.1"]["T"] = 5000
+            path.write_text(json.dumps(bad))
+            lines, failed = self.told("e1-startup", False, [31])
+            self.assertEqual((lines[-1], failed), ("3 of 16 recorded arms of e1-startup repeat, 1 differ, 12 skipped on seeds 32 101 102",
+                                                   f"MISMATCH replay {path} share/0.1"), "MISMATCH a changed chain")
+            at = lines.index(f"{path} share/0.1 1 False")
+            self.assertEqual(lines[at+2], "  other changes: 1, first T 5000 -> 4000", "MISMATCH explanation of a changed chain")
+            # Another stream changes every arm.
+            path.write_text(json.dumps(dict(good, stream_digest_md5="other")))
+            self.assertIn("2 of 16 recorded arms of e1-startup repeat, 2 differ", self.told("e1-startup", False, [31])[0][-1], "MISMATCH another stream")
+            lost = dict(good, arms=dict(list(good["arms"].items())[:1]))
+            for wrong, says in ((dict(good, command=good["command"].replace("--flip", "")), "program"),
+                                (dict(good, command=good["command"].replace("e1_chain", "e1_cells")), "program"), (lost, "arms")):
+                path.write_text(json.dumps(wrong))
+                self.assertRegex(self.told("e1-startup", False, [31])[1] or "", f"^MISMATCH {path} {says}$", f"MISMATCH accepted another {says}")
 
     def test_replay(self):
         # Three seeds with 1, 2 and 3 arms. The stand-in learner prints its own arguments.

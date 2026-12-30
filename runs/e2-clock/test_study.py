@@ -1,7 +1,9 @@
 """Exact fixtures only. Learners run on one short stream to compare one command with another,
 never to judge an error. No output files."""
 import copy
+import csv
 import json
+from pathlib import Path
 import subprocess
 import unittest
 
@@ -243,8 +245,29 @@ class Check(unittest.TestCase):
     def test_compare(self):
         saved = dict(drawers="16", seed="1", arm="keep", copies="3", all_found="", D="0.1")
         check.compare(saved, dict(copies=3, all_found=None, D=.1))
-        with self.assertRaisesRegex(ValueError, "MISMATCH copies", msg="MISMATCH check accepted a table"):
-            check.compare(saved, dict(copies=4))
+        for own, says in ((dict(copies=4, D=.1), "copies"), (dict(copies=3), "D.* unread")):
+            with self.assertRaisesRegex(ValueError, f"MISMATCH .*{says}", msg="MISMATCH check accepted a table"):
+                check.compare(saved, own)
+
+    def test_columns(self):
+        """A change in any column of a recorded row is refused, blank ones included."""
+        stream = check.pulls(16, 20031, json.loads(Path("runs/e2-clock/choose/16-20031/stream.json").read_text())["result"])
+        with open("runs/e2-clock/choose-seeds.csv", newline="") as f:
+            rows = [r for r in csv.DictReader(f) if (r["drawers"], r["seed"]) == ("16", "20031")]
+        self.assertEqual([r["arm"] for r in rows], list(check.arms), "MISMATCH recorded rows")
+        for row in rows:
+            r = json.loads(Path(f"runs/e2-clock/choose/16-20031/{row['arm']}.json").read_text())["result"]
+            own = check.columns(16, row["arm"], r, s.climb.pins[16], stream, int(row["split"]) if row["split"] else None)
+            check.compare(row, own)
+            for k in [k for k in row if k not in check.names] + ["new"]:
+                with self.assertRaisesRegex(ValueError, "MISMATCH", msg=f"MISMATCH check accepted {k} of {row['arm']}"):
+                    check.compare({**row, k: "9e9"}, own)
+        failed = {k: "" for k in rows[0]} | dict(drawers="16", seed="1", arm="keep", failed_at="7")
+        own = check.columns(16, "keep", dict(failed=7), s.climb.pins[16], b"", None)
+        check.compare(failed, own)
+        for k in ("failed_at", "D"):
+            with self.assertRaisesRegex(ValueError, "MISMATCH", msg=f"MISMATCH check accepted {k} of a failed run"):
+                check.compare({**failed, k: "8"}, own)
 
 
 if __name__ == "__main__":

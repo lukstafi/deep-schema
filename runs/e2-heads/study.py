@@ -238,9 +238,8 @@ def main():
     climb.code = digest([git("ls-tree", "-r", "HEAD", "--", *inputs), climb.compiler])
     rules = list(settings["rules"])
     if not choosing:
-        choice = json.loads(selection.read_text())
-        climb.recovery["committed"](choice, climb.code, not git("status", "--porcelain", "--", str(selection)))
-        rules = choice["rules"]
+        record = root / "choose" / f"64-{settings['choose'][0]}" / "stream.json"
+        rules = climb.recovery["saved"](selection, record, inputs, climb.compiler)["rules"]
     runs = {}
     for n, seeds in sizes.items():
         for seed in seeds:

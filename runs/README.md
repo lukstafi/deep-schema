@@ -258,7 +258,7 @@ Under `opam exec --` at the checkout root use the command above
 with `--phase choose` first. The pilot runs the first seed's fit
 and constant grids. Keep the checkout exclusive and records
 unedited. Commit [selection](e2-recovery/selection.json) before
-reporting. The code key covers all of lib and the compiler version.
+reporting. The key of a run covers all of lib and the compiler version.
 Resume regenerates streams from each seed's command and checks
 the digest and completed jobs. Use tables only after success.
 Run hand checks with `python3 -B runs/e2-recovery/test_study.py`.
@@ -271,9 +271,12 @@ selected actions and the update counts with the records. With
 `--replay` it reruns every recorded recovery command instead. Its
 hand checks are in `test_check.py` beside it.
 
-The saved choice belongs to the code at commit `d247d18`. Regenerate
-the report from a checkout of that commit. On later code the runner
-refuses the choice, and `--replay` is the way to test the records.
+The saved choice belongs to the code at commit `d247d18`. The runner
+refuses it once a module that `bin/e2.ml` or `bin/e2_recovery.ml` uses
+has changed, through other modules too, or a script or setting of the
+study. It names the files. The rest of `lib/` may change. Today's code
+is refused. Regenerate the report from a checkout of that commit, and
+test the records on later code with `--replay`.
 
 * **File names** give the settings of a choosing run.
 
@@ -395,13 +398,16 @@ the choice. The checker of later code can still test the records, with
   rebuilds every reporting selection from the streams, independently of
   the OCaml code. With `--replay` and the name of a study it reruns every
   recorded arm of that study instead and compares the results. It knows
-  `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found` and
-  `e2-heads`.
+  `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found`,
+  `e2-heads`, `e2-clock`, `e2/confirmation` and `e1-startup`.
+* **The slow cells.** In `e2/confirmation` the trace cell and the GRU at 64
+  drawers take up to 52 minutes a seed. A replay leaves them out and says how
+  many, unless `--cells` asks for them.
 * **Replays in pieces.** `--quick` reruns only the first seed of each phase
-  and size. `--seeds 20031 20081` reruns only the seeds given. A piece ends
+  and size, or of each phase and world in `e1-startup`. `--seeds 20031 20081` reruns only the seeds given. A piece ends
   by counting the arms it skipped and naming their seeds, which `--seeds`
   takes for the next piece. Records repeat only when every seed has run, in
-  one replay or in pieces, all with the same build. The comparison is
+  one replay or in pieces, all with the same build, and the slow cells too. The comparison is
   exact, and these records were made on a Mac with Apple silicon. An x86
   Linux machine rounds differently, and nearly every arm differs there.
 * **An arm that differs.** The lines under it count the rounded numbers
@@ -477,10 +483,12 @@ Run `--phase choose`, commit the choice, then run `--phase report`, both
 under `opam exec --`, two learners at a time. They take about 0.45 and 0.9
 core-hours. The rules above for a clean checkout, resuming, pieces and
 unedited records hold here too. The report refuses a choice that is not
-committed or that other code made.
+committed or that other code made, by the rule of
+[the recovery study](#learning-recovery).
 
-The saved choice belongs to the code at commit `c6de72b`. Regenerate the
-report from a checkout of that commit. Test the records on later code with
+The saved choice belongs to the code at commit `c6de72b`, and today's code is
+refused. Regenerate the report from a checkout of that commit. Test the
+records on later code with
 `python3 -B runs/e2-grouping/check.py --replay e2-heads`, whole or
 [in pieces](#which-pulls-matter).
 
