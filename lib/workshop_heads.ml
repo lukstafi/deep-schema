@@ -74,8 +74,9 @@ let reset h i =
     h.mean.(i) <- 0.;
     h.seen.(i) <- 0)
 
-(** Take out input [i], which has had the same [value] at every step it was read. Its
-    share of each answer goes to the bias, and the inputs after it move up by one. *)
+(** Take out input [i]. Every head goes on as if the input stayed at [value], so that
+    share goes to the bias, and the inputs after it move up by one. No answer changes if
+    the input has had this value at every step it was read. *)
 let drop h i ~value =
   if h.since <> [||] then invalid_arg "a clock for each weight stays with its input";
   let close a i ~empty =

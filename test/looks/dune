@@ -1,0 +1,5 @@
+; Run by runs/e2-change/looks.py and test_study.py, not by the test suite.
+
+(executable
+ (name looks)
+ (libraries deep_schema))

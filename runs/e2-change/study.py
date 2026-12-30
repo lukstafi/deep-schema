@@ -8,9 +8,9 @@ runs/e2-fresh/study.py: create missing directories and files, accept real direct
 single-link regular files, and refuse links, FIFOs, devices and other kinds. No path arguments
 or descriptor paths. Keep inputs and records unedited.
 
-To add an arm, for one that removes items say, add an entry to "arms" in settings.json. Its
-"words" are further settings of bin/e2.ml and its "start" is what change= does. The series
-stays refused until the arm that deletes every item is there.
+To add an arm, add an entry to "arms" in settings.json. Its "words" are further settings of
+bin/e2.ml and its "start" is what change= does. "trial_sizes" takes the place of "sizes" in the
+trial.
 """
 import argparse
 import hashlib
@@ -28,10 +28,10 @@ directory, save, git = (e2[k] for k in ("directory", "save", "git"))
 root = directory(Path("runs/e2-change"))
 settings = json.loads((root / "settings.json").read_text())
 arms, sizes = settings["arms"], (16, 64)
-older = dict(oracle="oracle", handed="supplied", found="found-wide", trace="trace", gru="gru")
+older = dict(oracle="oracle", handed="supplied", found="found-wide", lean="found-wide", trace="trace", gru="gru")
 # Processor seconds of the usual stream, only to start the long ones first.
-seconds = {(64, "found"): 85, (16, "gru"): 54, (16, "trace"): 16, (64, "handed"): 15, (64, "oracle"): 10}
-inputs = [*(p for p in fresh.inputs), "runs/e2-found/check.py", "runs/e2-fresh/trial",
+seconds = {(64, "found"): 85, (64, "lean"): 85, (16, "gru"): 54, (16, "trace"): 16, (64, "handed"): 15, (64, "oracle"): 10}
+inputs = [*(p for p in fresh.inputs), "runs/e2-found/check.py", "runs/e2-fresh/trial", "runs/e2-copies/trial",
           *(str(root / p) for p in ("settings.json", "study.py", "tables.py", "check.py", "regenerate.sh"))]
 
 
@@ -51,6 +51,10 @@ def lengths(n):
     return n*settings["before"], n*settings["after"]
 
 
+def sizes_of(arm, phase):
+    return arms[arm].get("trial_sizes", arms[arm]["sizes"]) if phase == "trial" else arms[arm]["sizes"]
+
+
 def command(n, seed, arm):
     before, after = lengths(n)
     own = arms[arm]
@@ -67,12 +71,14 @@ def earlier(n, source):
     own = [w for w in fresh.settings["commands"][str(n)][older[source]].split() if not w.startswith("after=")]
     if source == "handed":
         own[2] = str(5*n//8)
+    if source == "lean":
+        own.append("copies=first")
     return " ".join(own)
 
 
 def check_commands():
     for n in sizes:
-        if set(settings["commands"][str(n)]) != {own["source"] for own in arms.values() if n in own["sizes"]}:
+        if set(settings["commands"][str(n)]) != {own["source"] for arm, own in arms.items() if n in sizes_of(arm, "trial")}:
             raise ValueError(f"MISMATCH sources at {n}")
         for source, words in settings["commands"][str(n)].items():
             if words != earlier(n, source) or (n == 64 and source in fresh.cells):
@@ -81,7 +87,7 @@ def check_commands():
 
 def jobs(phase):
     """Every run of a phase as size, seed and arm, the longest first."""
-    out = [(n, seed, arm) for n in sizes for seed in seeds(phase) for arm, own in arms.items() if n in own["sizes"]]
+    out = [(n, seed, arm) for n in sizes for seed in seeds(phase) for arm in arms if n in sizes_of(arm, phase)]
 
     def cost(job):
         n, _, arm = job
@@ -115,12 +121,20 @@ def stream(phase, n, seed, made_by):
 
 
 def repeats(n, seed, arm, before):
-    """Until the change a learner that goes on is the one of runs/e2-fresh, which ran on the
-    trial seeds. A limit it does not reach shows only in what is reserved for it."""
-    old = json.loads((Path("runs/e2-fresh/trial") / f"{n}-{seed}" / f"{older[arms[arm]['source']]}.json").read_text())["result"]
+    """Until the change a learner that goes on is the one of runs/e2-fresh, or of runs/e2-copies
+    if it removes copies. Both ran on the trial seeds. A limit it does not reach shows only in
+    what is reserved for it."""
+    source = arms[arm]["source"]
+    study, name = ("e2-copies", "first-wide") if source == "lean" else ("e2-fresh", older[source])
+    old = json.loads((Path("runs") / study / "trial" / f"{n}-{seed}" / f"{name}.json").read_text())["result"]
     skip = {"ocaml", "host_id", "after", "processor_seconds", "steps_per_second", "peak_heap_bytes"}
     if arms[arm]["source"] == "handed":
         skip |= {"head_reserved", "source_reserved"}
+    if arms[arm]["start"] == "deleted":
+        # Nothing has gone yet, and a learner that never removes prints no list of what went.
+        if before["removals"] or any(before["silenced_by_host"]):
+            raise ValueError(f"MISMATCH removals of {arm} before the change")
+        skip |= {"removals", "silenced_by_host"}
     for k in (old.keys() | before.keys()) - skip:
         if old.get(k) != before.get(k):
             raise ValueError(f"MISMATCH {k} of {arm} before the change")

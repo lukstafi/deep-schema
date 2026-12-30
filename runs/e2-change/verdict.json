@@ -1,0 +1,186 @@
+{
+  "16": {
+    "oracle-kept": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "oracle-fresh": "slower"
+      }
+    },
+    "oracle-fresh": {
+      "recovers": "yes"
+    },
+    "oracle-steps": {
+      "control": true,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "oracle-fresh": "slower"
+      }
+    },
+    "handed-kept": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "handed-fresh": "slower"
+      }
+    },
+    "handed-fresh": {
+      "recovers": "yes"
+    },
+    "found-kept": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "found-fresh": "slower",
+        "found-deleted": "slower"
+      }
+    },
+    "found-fresh": {
+      "recovers": "yes"
+    },
+    "found-deleted": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "found-fresh": "no clear difference"
+      }
+    },
+    "found-weeded": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "found-fresh": "no clear difference",
+        "found-deleted": "no clear difference"
+      },
+      "enough": "yes"
+    },
+    "lean-kept": {
+      "control": false,
+      "judged": true,
+      "recovers": "no",
+      "against": {
+        "lean-fresh": "slower"
+      }
+    },
+    "lean-fresh": {
+      "recovers": "yes"
+    },
+    "lean-weeded": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "lean-fresh": "no clear difference"
+      },
+      "enough": "yes"
+    },
+    "trace-kept": {
+      "control": false,
+      "judged": true,
+      "recovers": "no",
+      "against": {
+        "trace-fresh": "slower"
+      }
+    },
+    "trace-fresh": {
+      "recovers": "yes"
+    },
+    "trace-steps": {
+      "control": true,
+      "judged": true,
+      "recovers": "no",
+      "against": {
+        "trace-fresh": "slower"
+      }
+    },
+    "gru-kept": {
+      "control": false,
+      "judged": true,
+      "recovers": "no",
+      "against": {
+        "gru-fresh": "slower"
+      }
+    },
+    "gru-fresh": {
+      "recovers": "yes"
+    },
+    "gru-steps": {
+      "control": true,
+      "judged": true,
+      "recovers": "no",
+      "against": {
+        "gru-fresh": "slower"
+      }
+    },
+    "garbage collection": "first"
+  },
+  "64": {
+    "oracle-kept": {
+      "control": false,
+      "judged": true,
+      "recovers": "no",
+      "against": {
+        "oracle-fresh": "slower"
+      }
+    },
+    "oracle-fresh": {
+      "recovers": "yes"
+    },
+    "oracle-steps": {
+      "control": true,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "oracle-fresh": "slower"
+      }
+    },
+    "handed-kept": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "handed-fresh": "slower"
+      }
+    },
+    "handed-fresh": {
+      "recovers": "yes"
+    },
+    "found-kept": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "found-fresh": "slower",
+        "found-deleted": "slower"
+      }
+    },
+    "found-fresh": {
+      "recovers": "yes"
+    },
+    "found-deleted": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "found-fresh": "no clear difference"
+      }
+    },
+    "found-weeded": {
+      "control": false,
+      "judged": true,
+      "recovers": "yes",
+      "against": {
+        "found-fresh": "faster",
+        "found-deleted": "faster"
+      },
+      "enough": "yes"
+    },
+    "garbage collection": "first"
+  }
+}

@@ -29,8 +29,21 @@ open Workshop_heads
     An item that goes has answered one half all along, so its weights move into the bias
     and no prediction changes. Nothing starts again and no evidence is lost. Its handle
     gets a new creation test, from nothing but its last pull. That test stays silent for
-    as long as an item speaks for the handle. An item that has looked and stayed is never
-    removed. *)
+    as long as an item speaks for the handle. This rule never removes an item that has
+    looked and stayed.
+
+    With [weed] an item goes on looking. Each next [look] labels are a look of their own,
+    by the test of the first. If a pull that the item chose does not pass, the item is
+    stale and goes. A pull that passes for the first time changes nothing. So the rule
+    notices a cause that lost a pull, and neither one that only gained pulls nor one that
+    behaves differently. It is told nothing about a change of the world. [clear] removes
+    every item there is, watching ones too.
+
+    An item that has learned varies, so its going changes predictions. Its weights move
+    into the bias at one half, as for an item that watches. That is what every item
+    answers before it knows anything, and its last value would instead leave one chance
+    outcome in every answer for good. Its handle gets a new creation test in the same way.
+    The evidence and the steps of the tests that wait go on. *)
 
 type update = Pairs | Lines of { fit : Recovery.fit; rule : Recovery.rule; look : int }
 type rule = Supplied | Delayed | Residual | Local | Exhausted | Random_hosts | Prune
@@ -42,6 +55,7 @@ type watch = {
   rule : Recovery.rule;
   fit : Recovery.fit;
   look : int;
+  again : bool;  (** whether to go on looking after the first look *)
 }
 
 type stage = Table | Watching of watch | Learning of Recovery.t
@@ -51,6 +65,8 @@ type item = {
   born : int;
   mutable stage : stage;
   mutable looked : int option;
+  mutable next_look : watch option;
+  mutable stale : bool;
   models : Gq.t array;
   counts : int array;
   mutable value : float;
@@ -60,7 +76,8 @@ type item = {
   mutable total : float;
 }
 (** Only a [Table] item has [models] and [counts]. [labels] counts the host's pulls since
-    admission, those watched included. [looked] is the step of the look. *)
+    admission, those watched included. [looked] is the step of the first look. [next_look]
+    collects the labels of a later one. *)
 
 let item ?(born = 0) ?(stage = Table) actions host =
   let pairs = if stage = Table then 2 * actions else 0 in
@@ -75,6 +92,8 @@ let item ?(born = 0) ?(stage = Table) actions host =
     born;
     stage;
     looked = None;
+    next_look = None;
+    stale = false;
     models;
     counts = Array.make pairs 0;
     value = 0.5;
@@ -105,18 +124,36 @@ let advance_table (r : item) clock ~initial ~time ~pair ~last =
   let w = r.models.(pair).theta in
   r.value <- w.(0) +. (w.(1) *. y)
 
-(* The label of the look decides the grouping. The next one is the first to train. *)
-let watch (r : item) w ~time ~pair =
+(* The pulls that matter, at the label that completes a look. *)
+let look w ~time ~pair =
   let actions = Array.length w.recent.times in
   let window = Recovery.window w.rule ~actions in
   Recovery.observe ~window w.evidence w.recent time (pair mod 2);
-  if w.evidence.labels = w.look then (
-    let mask = Array.init actions (Recovery.relevant w.rule w.evidence) in
-    let learner = Recovery.create w.fit r.host mask in
-    Recovery.advance learner ~last:(-1) ~pair Observed;
-    r.stage <- Learning learner;
-    r.looked <- Some time;
-    r.value <- learner.value)
+  if w.evidence.labels = w.look then
+    Some (Array.init actions (Recovery.relevant w.rule w.evidence))
+  else None
+
+let anew w = { w with evidence = Recovery.evidence (Array.length w.recent.times) }
+
+(* The label of the look decides the grouping. The next one is the first to train. *)
+let watch (r : item) w ~time ~pair =
+  Option.iter
+    (fun mask ->
+      let learner = Recovery.create w.fit r.host mask in
+      Recovery.advance learner ~last:(-1) ~pair Observed;
+      r.stage <- Learning learner;
+      r.looked <- Some time;
+      if w.again then r.next_look <- Some (anew w);
+      r.value <- learner.value)
+    (look w ~time ~pair)
+
+let watch_again (r : item) learner w ~time ~pair =
+  Option.iter
+    (fun mask ->
+      let lost a passes = selected learner a && not passes in
+      r.stale <- Array.exists Fun.id (Array.mapi lost mask);
+      r.next_look <- Some (anew w))
+    (look w ~time ~pair)
 
 let advance (r : item) clock ~initial ~time ~pair ~last =
   match r.stage with
@@ -129,21 +166,24 @@ let advance (r : item) clock ~initial ~time ~pair ~last =
       | Watching w -> if own then watch r w ~time ~pair
       | Learning learner ->
           Recovery.advance learner ~last ~pair Observed;
+          if own then
+            Option.iter (fun w -> watch_again r learner w ~time ~pair) r.next_look;
           r.value <- learner.value
       | Table -> ())
 
 (** Prediction weights, and the further numbers the item keeps to learn them. A watching
-    item has counters only. *)
+    item has counters only, and one that goes on looking has them besides its lines. *)
 let weights (r : item) =
+  let counters w = (2 * Array.length w.evidence.counts) + 2 in
   match r.stage with
   | Table ->
       let n = 2 * Array.length r.models in
       (n, n)
-  | Watching w -> (0, (2 * Array.length w.evidence.counts) + 2)
+  | Watching w -> (0, counters w)
   | Learning learner ->
       let n = 2 * List.length learner.cells in
       (* The pooled line keeps three covariances in place of two gradient weights. *)
-      (n, n + 1)
+      (n, n + 1 + Option.fold ~none:0 ~some:counters r.next_look)
 
 let contribute (r : item) magnitude =
   r.total <- r.total +. (magnitude *. abs_float r.value)
@@ -163,13 +203,15 @@ let carry added (c : Discovery.candidate) =
 
 type event = { at : int; host : int; slot : int; score : float; removed : int option }
 
-type removal = { at : int; host : int; born : int; by : int }
-(** [by] is the host of the item that speaks for this one's handle. *)
+type removal = { at : int; host : int; born : int; by : int option }
+(** [by] is the host of the item that spoke for a copy's handle. A stale item goes by its
+    own look, and [clear] takes them all, so there it is empty. *)
 
 type t = {
   rule : rule;
   update : update;
   copies : copies;
+  weed : bool;
   protocol : Discovery.protocol;
   recent : Recovery.history;
   parallel : bool;
@@ -202,11 +244,11 @@ type t = {
 
 type history = Standard | Long_age | Slow | Both
 
-let create_with_history ?(update = Pairs) ?(restart = false) ?(copies = Keep) history
-    ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
+let create_with_history ?(update = Pairs) ?(restart = false) ?(copies = Keep)
+    ?(weed = false) history ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
   if rule = Prune && update <> Pairs then invalid_arg "pruning needs the pairs update";
-  if copies <> Keep && (rule <> Residual || update = Pairs) then
-    invalid_arg "removing copies needs the residual test and items that look";
+  if (copies <> Keep || weed) && (rule <> Residual || update = Pairs) then
+    invalid_arg "removing items needs the residual test and items that look";
   let age_limit =
     match history with Long_age | Both -> float (actions / 2) | _ -> 16.
   in
@@ -222,6 +264,7 @@ let create_with_history ?(update = Pairs) ?(restart = false) ?(copies = Keep) hi
     rule;
     update;
     copies;
+    weed;
     protocol;
     recent = Recovery.history actions;
     parallel;
@@ -361,7 +404,7 @@ let admit t heads at slot (host, score) =
     | Pairs -> Table
     | Lines { fit; rule; look } ->
         let evidence = Recovery.evidence t.actions in
-        Watching { evidence; recent = t.recent; rule; fit; look }
+        Watching { evidence; recent = t.recent; rule; fit; look; again = t.weed }
   in
   let r = item ~born:at ~stage t.actions host in
   let removed =
@@ -379,13 +422,16 @@ let admit t heads at slot (host, score) =
   t.candidates.(host) <- None;
   if t.first_full = None && Array.length t.rows = t.cap then t.first_full <- Some at
 
+(* What an item answers before it knows anything. *)
+let neutral = 0.5
+
 let remove t heads at slot by =
   let r = t.rows.(slot) in
   let others a = Array.of_list (List.filteri (fun i _ -> i <> slot) (Array.to_list a)) in
   t.rows <- others t.rows;
-  drop heads slot ~value:r.value;
+  drop heads slot ~value:neutral;
   let forget (c : Discovery.candidate) =
-    let bias = c.head.(0) +. (r.value *. c.head.(slot + 1)) in
+    let bias = c.head.(0) +. (neutral *. c.head.(slot + 1)) in
     let weights = others (Array.sub c.head 1 (Array.length c.head - 1)) in
     { c with head = Array.append [| bias |] weights }
   in
@@ -418,13 +464,24 @@ let yield t heads at =
         in
         (* From the last slot down, so that the others keep their numbers. *)
         List.iter
-          (fun (i, _) -> remove t heads at i r.host)
+          (fun (i, _) -> remove t heads at i (Some r.host))
           (List.rev (List.filter copy rows))
     | Both ->
         rows
         |> List.find_opt (fun (i, (s : item)) ->
             i <> own && speaks_for s r.host && speaks_for r s.host)
-        |> Option.iter (fun (_, (s : item)) -> remove t heads at own s.host)
+        |> Option.iter (fun (_, (s : item)) -> remove t heads at own (Some s.host))
+
+(** Remove the item that its look at this step showed to be stale, if there is one. *)
+let discard t heads at =
+  Option.iter
+    (fun slot -> remove t heads at slot None)
+    (Array.find_index (fun (r : item) -> r.stale) t.rows)
+
+let clear t heads at =
+  for slot = Array.length t.rows - 1 downto 0 do
+    remove t heads at slot None
+  done
 
 let decide t heads at passes =
   let silent (a, _) = t.copies <> Keep && Array.exists (fun r -> speaks_for r a) t.rows in

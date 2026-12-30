@@ -79,10 +79,11 @@ def mates(n, places):
     return mean(sum(d != e and d//4 == e//4 and places[d]//4 == places[e]//4 for e in range(n//2)) for d in range(n//2))
 
 
-def item_columns(n, r):
+def item_columns(n, r, own):
     """What the items at the end and at the change have to do with the changed causes. An
     item is older than the change if the record at the change has it. Its step alone would
-    not tell, since items handed over at the change have the change's own step."""
+    not tell, since items handed over at the change have the change's own step. In the source
+    lean an item keeps the handles it chose from getting another."""
     names, _, new = structure(n, r["places"])
     before = r["before"]
     held = {(v["host"], v["born"]) for v in before["items"]} if before else set()
@@ -101,7 +102,28 @@ def item_columns(n, r):
         taken = {host for host, _ in held}
         free = [sum(new[a] == i and a not in taken for a in new) for i, name in enumerate(names) if name == "convention"]
         out.update(before_items=len(held), fewest_free=min(free))
+        if own["source"] == "lean":
+            taken |= {a for v in before["items"] for a in v.get("selected", ())}
+            out.update(fewest_open=min(sum(new[a] == i and a not in taken for a in new) for i, name in enumerate(names) if name == "convention"))
+    if "removals" in r:
+        out.update(removal_columns(r, names, new, held, own["start"] == "deleted"))
     return out
+
+
+def removal_columns(r, names, new, held, deleted):
+    """What went. A copy names the item that spoke for its handle. Where the change deletes
+    every item nothing else goes. Else an item without a speaker went by its own look, and it
+    was stale if it was there at the change, which then moved its drawer or its group. The
+    others are on a cause that had not changed. Most often such an item chose a pull too many."""
+    before = r["before"]
+    earlier = before["removals"] if before else []
+    since = r["removals"][len(earlier):]
+    out = dict(removed_before=len(earlier), removed=len(since), copies_removed=sum(by is not None for *_, by in since))
+    if deleted:
+        return out
+    stale = [at for at, host, born, by in since if by is None and (host, born) in held and name_is_new(names[new[host]])]
+    return dict(out, stale_removed=len(stale), unchanged_removed=sum(v[3] is None for v in r["removals"]) - len(stale),
+                last_stale_gone=max(stale) - before["head_updates"] if stale else 0)
 
 
 def name_is_new(name):
@@ -122,12 +144,13 @@ def seed_row(n, seed, arm, r):
     out.update((name, mean(d for d, k in zip(r["final"][6], names, strict=True) if k == name)) for name in classes)
     out.update((k, r[k]) for k in costs)
     if r["growth"] is not None:
-        out.update(item_columns(n, r))
+        out.update(item_columns(n, r, own))
     return out
 
 
 def summarise(rows):
-    """One arm at one size. Failed runs count in the arrivals and leave every mean blank."""
+    """One arm at one size. Failed runs count in the arrivals and leave every mean blank but
+    the errors of the other streams that miss."""
     first = rows[0]
     out = dict(drawers=first["drawers"], arm=first["arm"], seeds=len(rows), failed=sum(r["failed_at"] is not None for r in rows))
     kept = arms[first["arm"]]["start"] != "fresh"
@@ -139,14 +162,13 @@ def summarise(rows):
                        strict=True))
     if kept:
         out["before_and_after"] = sum(r["before_fine"] is not None and r["fine"] is not None for r in rows)
+    missed = [r for r in rows if r["fine"] is None and r["failed_at"] is None]
+    errors = {f"missed_{name}": mean(r[name] for r in missed) for name in ("D", *classes)} if missed else {}
     if out["failed"]:
-        return out
+        return dict(out, **errors)
     skip = ("drawers", "seed", "arm", "failed_at", *grids, *(f"before_{g}" for g in grids))
     out.update((k, sum(r[k] for r in rows) if k == "below" else mean(r[k] for r in rows)) for k in first if k not in skip)
-    missed = [r for r in rows if r["fine"] is None]
-    if missed:
-        out.update((f"missed_{name}", mean(r[name] for r in missed)) for name in ("D", *classes))
-    return out
+    return dict(out, **errors)
 
 
 def beside(a, b):
@@ -169,8 +191,9 @@ def others(arm):
 
 
 def pair_rows(n, rows):
-    for arm, own in arms.items():
-        for other in others(arm) if n in own["sizes"] else ():
+    ran = {r["arm"] for r in rows}
+    for arm in arms:
+        for other in others(arm) if arm in ran else ():
             for grid in grids:
                 a, b = ({r["seed"]: r[grid] for r in rows if r["arm"] == name} for name in (arm, other))
                 medians, joint, low, middle, high = layout["ratio"](*({s: v for s, v in x.items() if v is not None} for x in (a, b)))
@@ -196,6 +219,12 @@ def collection(fresh, deleted):
     return {"faster": "what was built helps", "no clear difference": "need not come first"}.get(fresh, "undecided")
 
 
+def enough(recovers, fresh):
+    if recovers == "no" or fresh == "slower":
+        return "no"
+    return "yes" if recovers == "yes" and fresh in ("faster", "no clear difference") else "undecided"
+
+
 def decide(before, after):
     """The rule of settings.json at one size. Both take each arm's times by seed, before
     without the fresh starts."""
@@ -211,6 +240,8 @@ def decide(before, after):
         out[arm] = dict(control=bool(own.get("control")), judged=judged)
         if judged:
             out[arm].update(recovers=recovers(after[arm]), against={other: against(after[arm], after[other]) for other in others(arm)})
+            if own.get("words"):
+                out[arm]["enough"] = enough(out[arm]["recovers"], out[arm]["against"][f"{own['source']}-fresh"])
     kept = out["found-kept"].get("against", {})
     out["garbage collection"] = collection(kept.get("found-fresh"), kept.get(rule["deleted"]))
     return out

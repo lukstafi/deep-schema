@@ -76,6 +76,62 @@
       ],
       "what": "A new learner that finds its own items."
     },
+    "found-deleted": {
+      "source": "found",
+      "start": "deleted",
+      "sizes": [
+        16,
+        64
+      ],
+      "what": "Every item goes at the change, watching ones too. Heads, creation tests and all steps go on. This learner is told when the change comes."
+    },
+    "found-weeded": {
+      "source": "found",
+      "start": "kept",
+      "sizes": [
+        16,
+        64
+      ],
+      "words": "stale=remove",
+      "what": "From the start of the stream an item that has looked looks again over each next 1024 labels. It goes if a pull it chose no longer passes."
+    },
+    "lean-kept": {
+      "source": "lean",
+      "start": "kept",
+      "sizes": [
+        16
+      ],
+      "trial_sizes": [
+        16,
+        64
+      ],
+      "what": "The learner that removes copies goes on with all its items."
+    },
+    "lean-fresh": {
+      "source": "lean",
+      "start": "fresh",
+      "sizes": [
+        16
+      ],
+      "trial_sizes": [
+        16,
+        64
+      ],
+      "what": "A new learner that removes copies."
+    },
+    "lean-weeded": {
+      "source": "lean",
+      "start": "kept",
+      "sizes": [
+        16
+      ],
+      "trial_sizes": [
+        16,
+        64
+      ],
+      "words": "stale=remove",
+      "what": "The learner that removes copies and stale items."
+    },
     "trace-kept": {
       "source": "trace",
       "start": "kept",
@@ -132,16 +188,18 @@
       "oracle": "oracle fixed 8 visits pair 0 1965683281/310078105120",
       "handed": "supplied fixed 10 visits pair 0.1 1965683281/310078105120 update=squares:0:value group=evidence:0.001:A/8 look=1024 heads=restart",
       "found": "residual-age parallel 32 visits pair 0.1 1965683281/310078105120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart",
+      "lean": "residual-age parallel 32 visits pair 0.1 1965683281/310078105120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart copies=first",
       "trace": "trace fixed 8 visits pair 3 1965683281/310078105120",
       "gru": "gru fixed 8 visits pair 1 1965683281/310078105120"
     },
     "64": {
       "oracle": "oracle fixed 32 visits pair 0 9198447273073/1435559825648800",
       "handed": "supplied fixed 40 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 heads=restart",
-      "found": "residual-age parallel 128 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart"
+      "found": "residual-age parallel 128 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart",
+      "lean": "residual-age parallel 128 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart copies=first"
     }
   },
-  "same": "The learners, cells and steps of runs/e2-fresh, with at most 2N items for found ones. Handed items may be 5N/8, so that the new ones fit. After the drawers, the group of four, the seed and the pulls after the change, each command goes on as written here, then with the words of the arm if it has any, then with change=.",
+  "same": "The learners, cells and steps of runs/e2-fresh, with at most 2N items for found ones. The source lean adds the rule of runs/e2-copies to found. Handed items may be 5N/8, so that the new ones fit. After the drawers, the group of four, the seed and the pulls after the change, each command goes on as written here, then with the words of the arm if it has any, then with change=.",
   "rule": {
     "seeds": 30,
     "most": 15,
@@ -154,9 +212,10 @@
     "against": "Stream by stream, against the fresh start of the same source. A miss is later than any arrival and two misses tie. An arm is slower if at least 12 more streams are later than are earlier, and faster the other way round. Otherwise there is no clear difference if both arms recover on more than 15 streams, and no verdict if not.",
     "chance": "With two equal arms one side leads by 12 or more in at most 4.3% of series, however many streams tie.",
     "collection": "At each size, for the found items. Garbage collection comes first where the kept arm is slower than the fresh start and slower than the arm that deletes every item at the change. If it is slower than the fresh start alone, the cost is not shown to be the items'. If there is no clear difference, collection need not come first. If the kept arm is faster, what was built before helps. An arm that removes items is enough where it recovers and is not slower than the fresh start.",
-    "decides_nothing": "The arms marked control, the medians, the ratios, the doubling grid, and one source beside another.",
-    "source": "https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8119139971"
+    "decides_nothing": "The arms marked control, the medians, the ratios, the doubling grid, and one source beside another. The source lean does not enter the rule on garbage collection.",
+    "source": "https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8119139971",
+    "enough": "For each arm with stale=remove whose source is judged, the last sentence of collection. Yes if it recovers and is faster than the fresh start of its source or shows no clear difference. No if it does not recover or is slower. Undecided otherwise."
   },
-  "series_waits": "The series is refused until the arm named by rule.deleted is among the arms.",
-  "trials": "The trial seeds test the runner and give its cost. Nothing is chosen or concluded on them."
+  "trials": "Seeds 20031 to 20033 give the cost and test the runner. On them the judged learner and the rule for stale items were chosen, before the series. E2 says how. No verdict rests on them.",
+  "trial_sizes": "The lean arms run at both sizes in the trial and at 16 in the series. At 64 they would add about 5 core-hours."
 }

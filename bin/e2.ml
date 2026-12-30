@@ -25,6 +25,11 @@
                                item that watches there goes: at that look, or at its
                                own if both items chose the other's handle. For the
                                residual sources with squares, and not with heads=weights
+     stale=remove              an item that has looked looks again over each next LABELS
+                               labels, and goes if a pull it chose does not pass. For the
+                               residual sources with squares, not with after=, and of the
+                               rules for the heads only with restart. An item that goes
+                               restarts nothing
      after=EVERY               also score a block after each admission and each look,
                                reading the heads at one pull in EVERY
      change=BEFORE:HOW         the workshop changes once, as drawn by Workshop_change,
@@ -38,6 +43,9 @@
                                stay too, and each cause that the change makes gets a new
                                one, on its first handle that has none
      fresh                     a new learner starts at the change
+     deleted                   like kept, but every item goes at the change, before the
+                               next pull. Heads, creation tests and all steps go on. For
+                               the residual sources with squares, not with heads=weights
      steps                     like kept, but the steps of the heads and of a cell start
                                again. For sources without items alone
    A record then describes the time after the change. Its blocks count from there, while
@@ -160,7 +168,7 @@ let growth_record (t : R.t) =
 
 (* Only for a learner that may remove items: each removal and the passes it silenced. *)
 let removal_record (t : R.t) =
-  let removal (r : R.removal) = ints [| r.at; r.host; r.born; r.by |] in
+  let removal (r : R.removal) = List [ Int r.at; Int r.host; Int r.born; option r.by ] in
   [
     ("removals", list removal (List.rev t.removals)); ("silenced_by_host", ints t.silenced);
   ]
@@ -168,7 +176,7 @@ let removal_record (t : R.t) =
 (* Whose step starts again when an item has looked. *)
 type target = Every | Touched | Weights
 type heads_rule = Keep | At_admission | At_look of target
-type how = Kept | Fresh | Steps
+type how = Kept | Fresh | Steps | Deleted
 
 type settings = {
   change : (int * how) option;
@@ -178,6 +186,7 @@ type settings = {
   centred : bool;
   restart_fits : bool;
   copies : R.copies;
+  weed : bool;
   after : int option;
   detailed : bool;
 }
@@ -212,6 +221,7 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
                "step";
                "fits";
                "copies";
+               "stale";
                "after";
                "change";
              ]))
@@ -294,6 +304,14 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   in
   if copies <> Keep && heads_rule = At_look Weights then
     invalid_arg "setting: a weight's clock cannot move with its input";
+  let weed =
+    match find "stale" with
+    | None -> false
+    | Some "remove" -> true
+    | Some _ -> invalid_arg "setting: stale"
+  in
+  if weed && (find "after" <> None || not (List.mem heads_rule [ Keep; At_admission ]))
+  then invalid_arg "setting: stale with after or a rule for looks";
   let after =
     match Option.map number (find "after") with
     | Some every when every = 0 || block mod every <> 0 ->
@@ -309,6 +327,7 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
           | "kept" -> Kept
           | "fresh" -> Fresh
           | "steps" -> Steps
+          | "deleted" -> Deleted
           | _ -> invalid_arg "setting: change"
         in
         if number at = 0 then
@@ -318,8 +337,26 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   in
   if change <> None && (after <> None || List.mem name [ "late"; "scheduled" ]) then
     invalid_arg "setting: no change with after or a schedule";
+  (match change with
+  | Some (_, Deleted)
+    when update = Pairs
+         || (not (String.starts_with ~prefix:"residual" name))
+         || heads_rule = At_look Weights ->
+      invalid_arg "setting: these items cannot be deleted and made again"
+  | _ -> ());
   let detailed = List.exists (fun key -> not (List.mem key [ "change"; "step" ])) keys in
-  { change; update; schedule; heads_rule; centred; restart_fits; copies; after; detailed }
+  {
+    change;
+    update;
+    schedule;
+    heads_rule;
+    centred;
+    restart_fits;
+    copies;
+    weed;
+    after;
+    detailed;
+  }
 
 (* The blocks of one stretch of the stream. [origin] is the learner's step at its first
    scored prediction. *)
@@ -395,6 +432,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       centred;
       restart_fits;
       copies;
+      weed;
       after;
       detailed;
     } stream =
@@ -457,7 +495,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           | _ -> invalid_arg "source"
         in
         let t =
-          R.create_with_history ~update ~restart:restart_fits ~copies history ~rule
+          R.create_with_history ~update ~restart:restart_fits ~copies ~weed history ~rule
             ~parallel ~cap ~clock:item_clock ~initial ~actions ~seed
         in
         ( passive cap (fun x ->
@@ -505,13 +543,14 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   let now =
     ref
       (match change with
-      | Some (at, (Kept | Steps), _) ->
+      | Some (at, (Kept | Steps | Deleted), _) ->
           let digest =
             Digest.to_hex (Digest.substring stream 0 (bytes_per_pull w * (at + 1)))
           in
           stretch parts actions ~origin:0 ~length:at ~digest
       | _ -> last_stretch 0)
   in
+  let deletes = match change with Some (_, Deleted, _) -> true | _ -> false in
   let extra = ref [] and failed = ref None in
   let recurrent = name = "trace" || name = "gru" in
   let started = Sys.time () in
@@ -616,6 +655,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     | Steps, _ ->
         restart heads;
         started_at := at
+    | Deleted, Some t -> R.clear t heads at
     | _, Some t when t.rule = Supplied ->
         R.supply t heads at (Workshop_change.handles c ~taken:causes);
         if heads_rule = At_admission then restart heads
@@ -646,6 +686,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           let own (r : R.item) = r.host = action && r.looked = Some time in
           let looked = looks && Array.exists own t.rows in
           R.yield t heads time;
+          R.discard t heads time;
           let before = t.events in
           (match t.rule with
           | Supplied | Delayed -> supply t time
@@ -667,7 +708,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
         growth;
       completed := time;
       match change with
-      | Some (at, ((Kept | Steps) as how), c) when time = at -> cross c at how report
+      | Some (at, ((Kept | Steps | Deleted) as how), c) when time = at ->
+          cross c at how report
       | _ -> ()
     done
   in
@@ -748,7 +790,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     match growth with
     | Some t when detailed ->
         ("items", List (Array.to_list (Array.map (item_record w) t.rows)))
-        :: (if copies = Keep then [] else removal_record t)
+        :: (if copies <> Keep || weed || deletes then removal_record t else [])
         @
         if after <> None then
           [ ("after", list (describe_kinds w) (List.filter complete (List.rev !extra))) ]
@@ -756,7 +798,9 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     | _ -> []
   in
   let total =
-    match change with Some (at, (Kept | Steps), _) -> at + 1 + steps | _ -> steps
+    match change with
+    | Some (at, (Kept | Steps | Deleted), _) -> at + 1 + steps
+    | Some (_, Fresh, _) | None -> steps
   in
   (try run_to total report with Failed -> failed := Some !completed);
   match change with

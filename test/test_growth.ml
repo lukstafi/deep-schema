@@ -516,7 +516,9 @@ let copies () =
     R.yield t h at
   in
   let gone (t : R.t) =
-    List.rev_map (fun (r : R.removal) -> (r.at, r.host, r.by)) t.removals
+    List.rev_map
+      (fun (r : R.removal) -> (r.at, r.host, Option.value r.by ~default:(-1)))
+      t.removals
   in
   (* What a head and a waiting candidate answer, by the items there are. *)
   let answers (t : R.t) (h : H.heads) value =
@@ -583,6 +585,176 @@ let copies () =
         | _ -> false))
     [ ("no test to give back", R.Delayed, update); ("no look to read", Residual, Pairs) ]
 
+(* Items that have learned go: one that a later look shows to be stale, or all of them. *)
+let weeds () =
+  let fit = Recovery.(Squares (0., limit "value")) in
+  let rule = Recovery.rule "evidence:0.001:A/2" in
+  let grown ?(copies = R.Keep) () =
+    let t =
+      R.create_with_history
+        ~update:(Lines { fit; rule; look = 60 })
+        ~restart:true ~copies ~weed:true Standard ~actions:6 ~cap:4 ~clock:Pair
+        ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
+    and h = H.create 6 4 Visits in
+    Recovery.remember t.recent 700 3;
+    R.decide t h 1000 (List.map (fun a -> (a, 0.5)) [ 0; 1; 2; 3 ]);
+    Array.iteri
+      (fun a (row : Gq.t) ->
+        Array.iteri (fun i _ -> row.theta.(i) <- float ((7 * a) + (i * i))) row.theta;
+        Array.iteri (fun i _ -> row.w.(i) <- float (a + (2 * i))) row.w)
+      h.rows;
+    Array.fill h.visits 0 6 9;
+    List.iter
+      (fun a ->
+        let c = Option.get t.candidates.(a) in
+        Array.iteri (fun i _ -> c.head.(i) <- float (3 + (i * i))) c.head;
+        c.filled <- 77;
+        c.matches <- 78;
+        c.u.(0) <- 5.)
+      [ 4; 5 ];
+    (* Two items have looked. Their last values are far from one half. *)
+    List.iter
+      (fun (i, chosen, value) ->
+        let r = t.rows.(i) in
+        let mask = Array.init 6 (fun a -> List.mem a chosen) in
+        r.stage <- Learning (Recovery.create fit r.host mask);
+        r.looked <- Some 1500;
+        r.value <- value)
+      [ (0, [ 0; 4 ], 0.9); (1, [ 1; 5 ], 0.02) ];
+    (t, h)
+  in
+  let hosts (t : R.t) = Array.to_list (Array.map (fun (r : R.item) -> r.host) t.rows) in
+  let gone (t : R.t) =
+    List.rev_map (fun (r : R.removal) -> (r.at, r.host, r.born, r.by)) t.removals
+  in
+  let waits (c : Discovery.candidate) = c.filled = 77 && c.matches = 78 && c.u.(0) = 5. in
+  let returned (c : Discovery.candidate) ~items ~last =
+    c.head = Array.init (1 + items) (fun i -> if i = 0 then 0.5 else 0.)
+    && c.filled = 0 && c.fits = 0 && c.last = last
+    && c.protocol = Carry_restart 128
+  in
+  let t, h = grown () in
+  R.discard t h 1600;
+  require "nothing goes that is not stale" (hosts t = [ 0; 1; 2; 3 ] && t.removals = []);
+  t.rows.(1).stale <- true;
+  R.discard t h 1600;
+  require "the stale item goes"
+    (hosts t = [ 0; 2; 3 ] && gone t = [ (1600, 1, 1000, None) ]);
+  (* Item 1 has the second weight, 7a + 4 in theta and a + 4 in w. *)
+  require "its weights move into the bias at one half"
+    (Array.for_all Fun.id
+       (Array.mapi
+          (fun a (row : Gq.t) ->
+            let k = float a in
+            row.theta
+            = [|
+                (7. *. k) +. (0.5 *. ((7. *. k) +. 4.));
+                (7. *. k) +. 1.;
+                (7. *. k) +. 9.;
+                (7. *. k) +. 16.;
+                0.;
+              |]
+            && row.w = [| k +. (0.5 *. (k +. 4.)); k +. 2.; k +. 6.; k +. 8.; 0. |])
+          h.rows));
+  require "the heads' steps go on" (h.visits = Array.make 6 9);
+  let waiting = Option.get t.candidates.(4) in
+  require "a waiting test goes on without the item"
+    (waits waiting && waiting.head = [| 6.5; 4.; 12.; 19. |]);
+  require "its handle gets a new test"
+    (returned (Option.get t.candidates.(1)) ~items:3 ~last:700);
+  let t, h = grown () in
+  R.clear t h 2000;
+  require "all items go, watching ones too"
+    (hosts t = []
+    && gone t
+       = [
+           (2000, 3, 1000, None);
+           (2000, 2, 1000, None);
+           (2000, 1, 1000, None);
+           (2000, 0, 1000, None);
+         ]);
+  require "only biases are left"
+    (Array.for_all Fun.id
+       (Array.mapi
+          (fun a (row : Gq.t) -> row.theta = [| float (21 * a) +. 15.; 0.; 0.; 0.; 0. |])
+          h.rows));
+  require "every handle has a test"
+    (List.for_all (fun a -> waits (Option.get t.candidates.(a))) [ 4; 5 ]
+    && List.for_all
+         (fun (a, last) -> returned (Option.get t.candidates.(a)) ~items:0 ~last)
+         [ (0, -1); (1, 700); (2, -1); (3, -1) ]);
+  R.decide t h 3000 [ (1, 0.5) ];
+  let again = t.rows.(0) in
+  require "a handle can have an item again"
+    (hosts t = [ 1 ]
+    && again.born = 3000 && again.looked = None && again.value = 0.5
+    && t.candidates.(1) = None);
+  R.clear t h 3500;
+  R.clear t h 3600;
+  require "nothing left to remove" (hosts t = [] && List.length t.removals = 5);
+  let t, h = grown ~copies:First () in
+  R.decide t h 2000 [ (4, 0.5) ];
+  require "a stale item still speaks" (hosts t = [ 0; 1; 2; 3 ] && t.silenced.(4) = 1);
+  t.rows.(0).stale <- true;
+  R.discard t h 2500;
+  R.decide t h 3000 [ (4, 0.5) ];
+  require "its handles may ask once it is gone" (hosts t = [ 1; 2; 3; 4 ]);
+  (* The host's outcome repeats the last one of pull 1, or of pull 2, or is their maximum.
+     Each world lasts for one look. *)
+  let looks worlds =
+    let recent = Recovery.history 6 and rng = Random.State.make [| 5 |] in
+    let evidence = Recovery.evidence 6 in
+    let stage = R.Watching { evidence; recent; rule; fit; look = 120; again = true } in
+    let r = R.item ~stage 6 0 and time = ref 0 and last = ref 0 in
+    let pull a obs =
+      incr time;
+      let pair = (2 * a) + obs in
+      R.advance r Pair ~initial:0.1 ~time:!time ~pair ~last:!last;
+      Recovery.remember recent !time pair;
+      last := pair
+    in
+    List.map
+      (fun world ->
+        for i = 1 to 120 do
+          let b = Random.State.int rng 2 and c = Random.State.int rng 2 in
+          pull 2 c;
+          pull 1 b;
+          pull 0 (match world with `One -> b | `Two -> c | `Either -> max b c);
+          if i = 119 then require "no verdict before the last label" (not r.stale)
+        done;
+        r.stale)
+      worlds
+    |> fun stale ->
+    ( stale,
+      List.filter (R.speaks_for r) [ 0; 1; 2; 3; 4; 5 ],
+      Option.map (fun (w : R.watch) -> w.evidence.labels) r.next_look,
+      snd (R.weights r) )
+  in
+  (* One pooled line and two for a chosen pull, then 24 counters and two sums. *)
+  require "each look has labels of its own"
+    (looks [ `One; `One; `One ] = ([ false; false; false ], [ 1 ], Some 0, 7 + 26));
+  require "a pull that is new changes nothing"
+    (looks [ `One; `Either ] = ([ false; false ], [ 1 ], Some 0, 7 + 26));
+  require "a pull that is lost makes the item stale"
+    (looks [ `One; `One; `Two ] = ([ false; false; true ], [ 1 ], Some 0, 7 + 26));
+  require "one lost pull of two is enough"
+    (looks [ `Either; `One ] = ([ false; true ], [ 1; 2 ], Some 0, 11 + 26));
+  List.iter
+    (fun (name, rule, update) ->
+      require name
+        (match
+           R.create_with_history ~update ~weed:true Standard ~actions:4 ~cap:2 ~clock:Pair
+             ~initial:0.1 ~rule ~parallel:true ~seed:0
+         with
+        | exception Invalid_argument _ -> true
+        | _ -> false))
+    [
+      ( "no test for a stale item to give back",
+        R.Delayed,
+        R.Lines { fit; rule; look = 60 } );
+      ("no look to repeat", Residual, Pairs);
+    ]
+
 let () =
   List.iter (filter 64) [ 2; 4; 8; 16 ];
   filter 16 4;
@@ -595,6 +767,7 @@ let () =
   reach ();
   lines ();
   copies ();
+  weeds ();
   first_pull ();
   prune ();
   require "strict relapse"
