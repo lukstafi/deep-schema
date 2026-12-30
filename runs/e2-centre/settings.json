@@ -10,6 +10,11 @@
     "first-half": "Items the learner finds itself, at most N/2, copies removed by the rule first of runs/e2-copies.",
     "found-wide": "Items the learner finds itself, at most 2N, copies kept."
   },
+  "cells": {
+    "trace": "The trace cell with N/2 channels.",
+    "gru": "The GRU with N/2 channels."
+  },
+  "cells_prefix": 524288,
   "steps": {
     "today": "The step of the recorded arms. It is divided by the squared length of the input.",
     "centred": "The head learns on each input less its running mean, and the squared length is that of what is left."
@@ -19,7 +24,10 @@
     "handed": "supplied, centred, at 256. Needs the yes of exact.",
     "small": "All sources, centred, at 16 and 64.",
     "found": "first-half, then found-wide on as many seeds as the core-hours allow, centred, at 256. Needs the yes of handed.",
-    "replay": "Today's step again with this program: all sources at 16 and 64, and the first 4,194,304 pulls of exact beliefs and handed items at 256 on the first seed. Each must repeat its committed record."
+    "replay": "Today's step again with this program: all sources at 16 and 64, and the first 4,194,304 pulls of exact beliefs and handed items at 256 on the first seed. Each must repeat its committed record.",
+    "cells": "Both cells, centred, at 16 and 64.",
+    "cells-today": "Both cells with today's step at 64 on the last two seeds, where no whole record exists.",
+    "cells-replay": "Both cells with today's step again: whole at 16, and at 64 on the first seed the trace cell whole and the GRU's first 524,288 pulls. Each must repeat its committed record."
   },
   "rules": {
     "exact": {
@@ -33,6 +41,21 @@
       "sources": ["supplied", "first-half", "found-wide"],
       "ratio": 1.1,
       "yes": "At 16 and at 64, for each of these sources: as many seeds arrive, the median arrival is no later on either grid, and the geometric means over the seeds of the ratios of the final and of the second-half error, centred over today, are at most this."
+    },
+    "cells": {
+      "written": "Before any cell ran with centred heads. The step of the cell itself stays the one chosen with today's heads and is not chosen again.",
+      "ratio": "The geometric mean over the seeds of the ratios of the second-half error, centred over today.",
+      "factor": 1.1,
+      "chance": "exp(2 s sqrt(2/3)), where s is the standard deviation of the logarithm of the cell's second-half error over the 30 streams of runs/e2-fresh. Two sets of three streams differ by more than that about once in twenty times. Where it is above the factor, it takes the factor's place.",
+      "gain": "The ratio is at most one over the factor, the second-half error falls on every seed, the final error falls on average, and as many seeds arrive.",
+      "loss": "The ratio is at least the factor, the second-half error grows on every seed, and so does the final error on average.",
+      "otherwise": "No clear difference.",
+      "arrival_at_64": {
+        "none": "Centred heads do not take away the ground of the verdict that keeping holds. Say how close the cells come.",
+        "one": "The ground is in doubt, and three streams cannot say more.",
+        "most": "On two or three seeds a cell arrives. The verdict stands for today's step, and it rests on that choice. If the cell's median arrival is also at most twice that of the handed items with centred heads, the rule of runs/e2-fresh would have keeping fail on these streams. If it is later, the rule would have it hold, but not because the cells miss."
+      },
+      "reason": "The cell and its heads learn at once, so a difference is that of the whole learner. These runs do not say which part of it causes a difference."
     }
   },
   "same": "On one stream both steps must give the same items: the same admissions, looks, choices, removals and item errors.",

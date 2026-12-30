@@ -36,6 +36,23 @@ class Rules(unittest.TestCase):
         missed = [run([], .0005, .0005, t) for t in (1000, 1000, None)]
         self.assertFalse(self.given(old, missed, study.no_worse)["yes"], "MISMATCH an arrival lost")
 
+    def cells(self, new, today=(.01, .01, .01), T=None, handed=1000):
+        """The rule for the trace cell at 64 with a factor of 1.2, on second-half errors."""
+        runs = {"today": [run([], e, e) for e in today], "centred": [run([], e, e, t) for e, t in zip(new, T or (None,)*3)]}
+        given = lambda n, source, step: [run([], T=handed)]*3 if source == "supplied" else runs[step]
+        with patch.object(study, "all_saved", given), patch.object(study, "chance", lambda *_: 1.2):
+            return study.trained_cells()["64 trace"]
+
+    def test_cells(self):
+        for new, says in (((.008, .008, .008), "gain"), ((.0085, .0085, .0085), "no clear difference"), ((.001, .001, .0101), "no clear difference"),
+                          ((.0125, .0125, .0125), "loss"), ((.1, .1, .0099), "no clear difference")):
+            self.assertEqual(self.cells(new)["says"], says, f"MISMATCH cells {new}")
+
+    def test_cells_arrive(self):
+        for T, arrival, twice in ((None, "none", None), ((None, 5, None), "one", None), ((1000, 3000, None), "most", True), ((2001, 2001, 1), "most", False)):
+            own = self.cells((.001,)*3, T=T)
+            self.assertEqual((own["arrival"], own["within_twice"]), (arrival, twice), f"MISMATCH arrival {T}")
+
     def test_items(self):
         r = dict(items=[1], growth=dict(events=[]), blocks=[[0, .1, 0, 0, 0, 0, [], [[0, 0, 5, .2]]]], final=[0, .3, 0, 0, 0, 0, [], []])
         self.assertEqual(study.made(r), study.made(dict(r, T=5, blocks=[[0, .9, *r["blocks"][0][2:]]])), "MISMATCH heads count")
@@ -84,6 +101,18 @@ class Commands(unittest.TestCase):
         self.assertEqual(study.command(16, 20031, "first-half", "today")[-1], "copies=first")
         self.assertEqual(study.command(256, 20031, "first-half", "today")[7], "128", "MISMATCH limit")
         self.assertEqual(study.command(256, 20031, "found-wide", "today")[7], "512", "MISMATCH limit")
+
+
+    def test_cells(self):
+        """The commands are those of the recorded arms, and a replay is held to a record that exists."""
+        for n in study.small:
+            for source in study.cells:
+                self.assertEqual(study.command(n, 20031, source, "centred"), [*study.command(n, 20031, source, "today"), "step=centred"], "MISMATCH a cell")
+        for n, seed, source, step in study.jobs("cells-replay"):
+            self.assertIsNotNone(study.saved(n, seed, source, step), "MISMATCH nothing to repeat")
+        own = [study.path(*job) for phase in ("cells", "cells-today") for job in study.jobs(phase)]
+        self.assertEqual((len(own), len(set(own))), (16, 16), "MISMATCH two runs in one place")
+        self.assertTrue(all(study.root / "cells" in p.parents for p in own), "MISMATCH a run among the older records")
 
 
 class Tables(unittest.TestCase):
