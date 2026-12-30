@@ -8,14 +8,13 @@ every run that belongs to a table is there, whole, with the command that its set
 lengths.csv says what each run would have shown had it stopped earlier. A run never looks at its
 own length while it learns, so a longer one starts with the shorter one. gaps.csv and the
 examples in items.csv come from replay.py, which learns every item again and refuses any that
-differs from the learner's record. decay.csv sets how fast the heads' error fell beside what
-their step alone allows. At 256 drawers the found arms are here only if the handed items arrive,
+differs from the learner's record. heads.csv sets the heads' error beside what their step alone
+leaves. At 256 drawers the found arms are here only if the handed items arrive,
 as settings.json says.
 """
 from concurrent.futures import ProcessPoolExecutor
 import csv
 import hashlib
-from math import log
 from statistics import mean
 import subprocess
 
@@ -42,6 +41,11 @@ def arms(n):
     return look.arms if n != look.n or look.ready() else tuple(a for a in look.arms if a in look.settings["phases"]["first"])
 
 
+def one(programs):
+    if len(programs) != 1:
+        raise ValueError("MISMATCH programs")
+
+
 def runs(n, seed):
     """Every arm of one stream as a whole record with the right command, and the stream."""
     here = n == look.n
@@ -56,12 +60,11 @@ def runs(n, seed):
             raise ValueError(f"MISMATCH record {folder}/{arm}")
         programs.add(record["program"])
         out[arm] = record["result"]
-    if len(programs) != 1:
-        raise ValueError("MISMATCH programs")
+    one(programs)
     out.pop("stream")
     if any(r["failed"] is not None for r in out.values()):
         raise ValueError(f"MISMATCH a run of {folder} failed")
-    return out, replay.pulls(n, data)
+    return out, replay.pulls(n, data), programs.pop()
 
 
 def by_kind(n, b):
@@ -116,11 +119,11 @@ def seed_row(n, seed, arm, r, items):
 def study(job):
     """The rows of one stream."""
     n, seed = job
-    results, stream = runs(n, seed)
+    results, stream, program = runs(n, seed)
     where = replay.places(n, stream)
     ends = lengths(n)
     windows = [(end - 512*n + 1, end + 1) for end in ends]
-    known, out = {}, dict(lengths=[], seeds=[], items=[], causes=[], gaps=[])
+    known, out = {}, dict(program=(n == look.n, program), lengths=[], seeds=[], items=[], causes=[], gaps=[])
     for arm, r in results.items():
         rows = found.item_rows(n, seed, arm, r) if arm in item_arms else []
         out["lengths"] += [shown(n, seed, arm, r, rows, end) for end in ends]
@@ -170,36 +173,46 @@ def gap_rows(n, seed, arm, rows, tables, windows):
                                error=error/steps, answer=answer/steps, belief=truth/steps)
 
 
-def exponents(n):
-    """How fast a head's step lets the squared error fall, as a power of 1 + k/1000 after k labels.
+def expected(n, kind, labels):
+    """The heads' mean squared error on one kind of cause after so many labels, had they nothing
+    but exact beliefs and their step to go by.
 
-    The step is 0.1/(1 + k/1000) over the squared length of the input. So a weight that reads one
-    belief should close its gap by the factor (1 + k/1000)^(-100 v/s), with v the variance of that
-    belief and s the mean squared length, and the squared error by twice that power. This takes the
-    beliefs as independent and exact and leaves out noise. A cause is pulled with a chance p at
-    each step, and a memory that decays by r a step then averages p r/(1 - (1 - p) r).
+    It follows the mean of a head's update. The head starts at one half and should come to read
+    one belief alone. What its weights still lack is e, and each label takes e to
+    e - step/size * (V + m m') e. Here m is the mean input, the bias included, V the variances of
+    the beliefs on the diagonal, size the mean squared length of the input and step
+    0.1/(1 + k/1000) at the k-th label. The error is e' (V + m m') e. This takes the beliefs as
+    independent, puts the mean of the length in place of the length and leaves out noise. Nothing
+    is fitted. Weights of the same kind stay equal, so four numbers stand for e.
     """
     def kept(r, p):
+        """The mean of r^k over the steps since a pull that has the chance p at each step."""
         return p*r/(1 - (1 - p)*r)
-    once, twice = kept(1 - 1/n, 1/n), kept((1 - 1/n)**2, 1/n)
-    sticking, bit = twice - once**2, kept((1 - .32/n)**2, 4/n)/4
-    size = 1 + n/8*(1/4 + bit) + n/4*(sticking + (1 - once)**2)
-    return dict(convention=200*bit/size, sticking=200*sticking/size)
-
-
-def decay(rows):
-    """The same power between neighbouring checks of the doubling grid, on the mean of the seeds."""
-    out, power = [], exponents(look.n)
-    for arm in look.settings["phases"]["first"]:
-        own = [r["blocks"] for r in rows[arm]]
-        checks = [4096000*2**k for k in range(5)]
-        for kind in kinds[:2]:
-            errors = [mean(by_kind(look.n, b)[kind] for blocks in own for b in blocks if b[0] == at) for at in checks]
-            for i in range(4):
-                a, b = (1 + at/(2*look.n)/1000 for at in checks[i:i+2])
-                out.append({"arm": arm, "kind": kind, "from": checks[i], "to": checks[i+1], "error_from": errors[i], "error_to": errors[i+1],
-                            "power": log(errors[i]/errors[i+1])/log(b/a), "from_step_alone": power[kind]})
+    closed, bit = kept(1 - 1/n, 1/n), kept((1 - .32/n)**2, 4/n)/4
+    refill = kept((1 - 1/n)**2, 1/n) - closed**2
+    # The bias, the weight on the head's own cause, and any on another convention or sticking drawer.
+    own = kind == "convention"
+    variance, level = (0, bit if own else refill, bit, refill), (1, .5 if own else 1 - closed, .5, 1 - closed)
+    count = 1, 1, n//8 - own, n//4 - (not own)
+    size = 1 + n/8*(bit + .25) + n/4*(refill + (1 - closed)**2)
+    lack, out = [-.5, 1., 0., 0.], []
+    for k in range(max(labels) + 1):
+        shift = sum(c*m*e for c, m, e in zip(count, level, lack))
+        if k in labels:
+            out.append(shift**2 + sum(c*v*e*e for c, v, e in zip(count, variance, lack)))
+        step = .1/(1 + (k + 1)/1000)/size
+        lack = [e - step*(v*e + m*shift) for e, v, m in zip(lack, variance, level)]
     return out
+
+
+def head_rows(n, runs):
+    """The last five checks of the doubling grid, as means over the seeds."""
+    checks = [1000*2**(k + {16: 6, 64: 8, 256: 12}[n]) for k in range(5)]
+    for kind in kinds[:2]:
+        own = expected(n, kind, [at//(2*n) for at in checks])
+        for at, value in zip(checks, own, strict=True):
+            exact, handed = (mean(by_kind(n, b)[kind] for r in runs[arm] for b in r["blocks"] if b[0] == at) for arm in ("oracle", "supplied"))
+            yield dict(drawers=n, kind=kind, check=at, labels=at//(2*n), step_alone=value, exact_beliefs=exact, handed_items=handed)
 
 
 def write(name, rows):
@@ -215,12 +228,14 @@ def main():
     look.check_commands()
     with ProcessPoolExecutor(max_workers=3) as pool:
         done = list(pool.map(study, jobs()))
+    one({program for here, program in (own["program"] for own in done) if here})
     order = {arm: i for i, arm in enumerate(look.arms)}
     for name in ("lengths", "seeds", "items", "causes", "gaps"):
         rows = sorted((row for own in done for row in own[name]), key=lambda r: (r["drawers"], order[r["arm"]], r["seed"]))
         write(name, rows)
-    write("decay", decay({arm: [fresh.load(look.folder(seed) / f"{arm}.json")["result"] for seed in look.seeds()]
-                          for arm in look.settings["phases"]["first"]}))
+    records = {(n, seed): fresh.folder("trial", n, seed) if n != look.n else look.folder(seed) for n, seed in jobs()}
+    write("heads", [row for n in sizes for row in head_rows(n, {
+        arm: [fresh.load(records[n, seed] / f"{arm}.json")["result"] for seed in look.seeds()] for arm in ("oracle", "supplied")})])
 
 
 if __name__ == "__main__":

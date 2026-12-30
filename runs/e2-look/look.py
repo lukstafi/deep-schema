@@ -66,12 +66,22 @@ def folder(seed):
     return root / str(seed)
 
 
-def ready():
-    """Whether the handed items arrive on most seeds, from their records alone."""
-    own = [fresh.load(folder(seed) / "supplied.json") for seed in seeds()]
-    if None in own:
-        raise ValueError("MISMATCH the handed items have not run on every seed")
-    return 2*sum(r["result"]["T"] is not None for r in own) > len(own)
+def ready(made_by=None):
+    """Whether the handed items arrive on most seeds, from their records alone. Each must be whole,
+    from its own command and stream and from one program, the one given if any."""
+    times, programs = [], set() if made_by is None else {made_by}
+    for seed in seeds():
+        record, stream = (fresh.load(folder(seed) / f"{name}.json") for name in ("supplied", "stream"))
+        if record is None or stream is None:
+            raise ValueError("MISMATCH the handed items have not run on every seed")
+        for own, line in ((stream, generator(seed)), (record, command(seed, "supplied"))):
+            programs.add(own["program"])
+            if not fresh.matches(own, own["program"], line, stream["sha256"]):
+                raise ValueError(f"MISMATCH record of the handed items on {seed}")
+        times.append(record["result"]["T"])
+    if len(programs) != 1:
+        raise ValueError("MISMATCH programs of the handed items")
+    return 2*sum(t is not None for t in times) > len(times)
 
 
 def work(job, made_by):
@@ -111,9 +121,9 @@ def main():
     check_commands()
     if fresh.git("status", "--porcelain", "--", *inputs):
         parser.error("commit inputs first")
-    if args.phase == "found" and not ready():
-        parser.error("the handed items miss on most seeds, so the look stops here")
     fresh.commit, made_by = fresh.git("rev-parse", "HEAD"), fresh.program()
+    if args.phase == "found" and not ready(made_by):
+        parser.error("the handed items miss on most seeds, so the look stops here")
     fresh.compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
     jobs = [(seed, arm) for arm in settings["phases"][args.phase] for seed in args.seeds]
     if args.phase == "first":

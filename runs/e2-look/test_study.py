@@ -120,20 +120,33 @@ class Lengths(unittest.TestCase):
         self.assertEqual(tables.grown(16, items, 3999)["not_ready"], 6, "MISMATCH a look from later")
 
 
-class Decay(unittest.TestCase):
-    def test_powers(self):
-        """The sums in closed form against every gap added up, and the size of the input."""
-        for n in (16, 256):
-            for kind, power in check.allowed(n).items():
-                self.assertAlmostEqual(tables.exponents(n)[kind], power, 9, "MISMATCH power")
+class Heads(unittest.TestCase):
+    def test_step_alone(self):
+        """Four numbers for a head against one for each weight."""
+        for kind in ("convention", "sticking"):
+            again = check.alone(16, kind, [500, 2000])
+            for a, b in zip(tables.expected(16, kind, [500, 2000]), (again[500], again[2000]), strict=True):
+                self.assertAlmostEqual(a, b, 9, "MISMATCH heads")
 
-    def test_decay(self):
-        # An error that falls as 1/(1 + k/1000), with 512 pulls to a label.
-        blocks = [block(4096000*2**k, 1/(1 + 8*2**k), 256) for k in range(5)]
-        rows = tables.decay({arm: [dict(blocks=blocks)] for arm in ("supplied", "oracle")})
-        self.assertEqual(len(rows), 16, "MISMATCH rows")
-        for r in rows:
-            self.assertAlmostEqual(r["power"], 1, 9, "MISMATCH decay")
+    def test_start(self):
+        # Before any label a head answers one half, so it misses by the spread of its belief. With
+        # a pull of the drawer at one step in N the variance of 1 - (1 - 1/N)^g goes to 1/12.
+        self.assertAlmostEqual(tables.expected(256, "sticking", [0])[0], 1/12, 3, "MISMATCH start")
+
+    def test_one_program(self):
+        tables.one({"a"})
+        refuses(self, "programs", tables.one, {"a", "b"})
+
+    def test_apart(self):
+        # Handle 16 at 16 drawers, pulled every ten steps. The last pull before each step
+        # is 1 to 10 steps back: four of them to N/4, four to N/2 and two to N.
+        data = check.Pulls("B", [32 if t % 10 == 0 else 0 for t in range(20001)])
+        data.index()
+        part, end = check.cause(16, 16), 19999
+        whole = check.apart(16, data, part, end)
+        self.assertEqual(sum(whole), 512*16, "MISMATCH steps")
+        # The window begins eight steps after a pull, so two of its 8,192 steps are left over.
+        self.assertEqual(whole, [4*819, 4*819, 2*819 + 2, 0, 0, 0], "MISMATCH bins")
 
 
 class Runner(unittest.TestCase):
@@ -148,12 +161,26 @@ class Runner(unittest.TestCase):
                 refuses(self, "command", look.check_commands)
 
     def test_stop(self):
-        def ready(*times):
-            with patch.object(look.fresh, "load", side_effect=[None if t == "none" else dict(result=dict(T=t)) for t in times]):
-                return look.ready()
-        self.assertTrue(ready(5, None, 5), "MISMATCH two of three arrive")
+        def record(command, result, program="p", sha="s"):
+            return dict(program=program, command=command, sha256=sha, result=result, inputs=look.fresh.digest([program, command, sha]),
+                        checksum=look.fresh.checksum(result))
+
+        def ready(*times, made_by=None, **changed):
+            own = {}
+            for seed, T in zip(look.seeds(), times, strict=True):
+                own[f"{seed}/stream.json"] = record(look.generator(seed), {})
+                own[f"{seed}/supplied.json"] = None if T == "none" else record(look.command(seed, "supplied"), dict(T=T))
+            own["20032/supplied.json"].update(changed)
+            with patch.object(look.fresh, "load", side_effect=lambda path: own[f"{path.parent.name}/{path.name}"]):
+                return look.ready(made_by)
+        self.assertTrue(ready(5, None, 5, made_by="p"), "MISMATCH two of three arrive")
         self.assertFalse(ready(None, 5, None), "MISMATCH one of three arrives")
         refuses(self, "the handed items", ready, 5, 5, "none")
+        with self.assertRaisesRegex(ValueError, "MISMATCH programs", msg="MISMATCH accepted another program"):
+            ready(5, 5, 5, made_by="q")
+        for k, v in dict(command=["x"], sha256="t", result=dict(T=6)).items():
+            with self.assertRaisesRegex(ValueError, "MISMATCH record", msg=f"MISMATCH accepted another {k}"):
+                ready(5, 5, 5, **{k: v})
 
 
 if __name__ == "__main__":

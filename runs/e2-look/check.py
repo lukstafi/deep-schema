@@ -5,13 +5,14 @@ causes.csv, and most of items.csv, from the saved blocks, events and items, for 
 part with the functions of runs/e2-fresh/check.py. Rebuild every item's look from the stream with
 runs/e2-found/check.py. The found arms must agree until the smaller limit first turns an item
 away. At 256 drawers no found arm may be there unless the handed items arrive on most streams.
-Compute decay.csv from the blocks, with its last column by adding up every gap between pulls.
+Compute heads.csv from the blocks, and what a head's step alone leaves with one number for every
+weight and moments that add up every gap between pulls.
 
 For gaps.csv and the examples of an item's own lines, learn items again by one plain step per
 pull, where replay.py jumps from label to label. At 16 drawers this covers every row. At 64 and
 256 it covers a handed item for a sticking drawer and a found one for a convention on each
-stream. The other rows are held to the items' errors in items.csv and to the number of steps
-they must have.
+stream. The other rows are held to the items' errors in items.csv, and the steps in each are
+counted from the pulls of each cause.
 
 The learner's errors in each block, its requests and refusals, and the machine's time, speed and
 memory exist only in what it printed, and here the tables are only held against that.
@@ -25,7 +26,7 @@ import csv
 from fractions import Fraction
 import hashlib
 import json
-from math import isclose, log
+from math import isclose
 from pathlib import Path
 import runpy
 import subprocess
@@ -197,18 +198,39 @@ def binned(n, arm, runs, ends, made, table):
                     raise ValueError(f"MISMATCH gaps of {arm} at {n}, {end}, {k}, {name}")
 
 
-def held(n, arm, runs, ends, items, table):
-    """Rows of gaps.csv at 256 drawers: their steps fill the window, and at the full length their
-    errors add up to those of the items."""
+def apart(n, data, part, end):
+    """How many of the last 512N steps lie in each bin of the time since a cause's last pull."""
+    low, out = end - 512*n + 1, [0]*len(bins)
+    at = sorted(t for a in range(2*n) if cause(n, a) == part for p in (2*a, 2*a + 1) for t in data.where[p] if low - 100*n < t <= end)
+    limits = [0, n//4, n//2, n, 2*n, 4*n, len(data)]
+    for a, b in zip(at, [*at[1:], end + 1]):
+        # The first step after a pull at a is a itself, so the time since it runs from 1 to b - a.
+        first, last = max(low - a, 0), b - a
+        for j in range(len(bins)):
+            out[j] += max(0, min(last, limits[j+1]) - max(first, limits[j]))
+    if sum(out) != 512*n:
+        raise ValueError(f"MISMATCH pulls of cause {part}")
+    return out
+
+
+def held(n, arm, runs, ends, items, table, data):
+    """Rows of gaps.csv at 64 and 256 drawers: the steps in each bin follow from the pulls, and at
+    the full length the errors add up to those of the items."""
+    known = {}
     for end in ends:
         for k in ("convention", "sticking"):
             own = [v for v in runs[arm]["items"] if cause(n, v["host"]) is not None and kinds(n)[cause(n, v["host"])] == k
                    and v["looked"] is not None and v["looked"] < end - 512*n + 1]
-            rows = [table.pop((arm, str(end), k, name)) for name in bins if (arm, str(end), k, name) in table]
-            if sum(int(r["steps"]) for r in rows) != 512*n*len(own) or any(int(r["items"]) != len(own) for r in rows):
+            steps = [0]*len(bins)
+            for part in (cause(n, v["host"]) for v in own):
+                if (part, end) not in known:
+                    known[part, end] = apart(n, data, part, end)
+                steps = [a + b for a, b in zip(steps, known[part, end])]
+            rows = {name: table.pop((arm, str(end), k, name)) for name, count in zip(bins, steps) if count}
+            if [int(rows[name]["steps"]) if name in rows else 0 for name in bins] != steps or any(int(r["items"]) != len(own) for r in rows.values()):
                 raise ValueError(f"MISMATCH steps in gaps of {arm} at {end}, {k}")
             if end == ends[-1] and own:
-                total = sum(float(r["error"])*int(r["steps"]) for r in rows)/(512*n)
+                total = sum(float(r["error"])*int(r["steps"]) for r in rows.values())/(512*n)
                 if not close(total, sum(float(items[arm, str(v["host"])]["window_error"]) for v in own)):
                     raise ValueError(f"MISMATCH errors in gaps of {arm}, {k}")
 
@@ -272,7 +294,7 @@ def kept(n, seed, runs, data, ends, gaps):
         if n == 16:
             binned(n, arm, runs, ends, {v["host"]: plainly(n, data, v, ends) for v in runs[arm]["items"] if v["looked"] is not None}, gaps)
         else:
-            held(n, arm, runs, ends, items, gaps)
+            held(n, arm, runs, ends, items, gaps, data)
             learned(n, data, arm, runs[arm], ends, items, "sticking" if arm == "supplied" else "convention")
     if count != len(items):
         raise ValueError("MISMATCH rows of no item")
@@ -310,42 +332,57 @@ def learned(n, data, arm, r, ends, items, kind):
             raise ValueError(f"MISMATCH examples of item {v['host']} in {arm}")
 
 
-def allowed(n):
-    """The power of 1 + k/1000 by which the heads' squared error can fall, from the mean and
-    spread of the exact beliefs, one gap after another. A gap of k steps has the chance p(1-p)^k."""
+def alone(n, kind, labels):
+    """The mean of a head's update from exact beliefs, with one number for every weight. A gap of k
+    steps between two pulls of a cause has the chance p(1-p)^k, and the world moves once more."""
     def average(f, p):
         return sum(p*(1 - p)**k*f(k + 1) for k in range(200*n))
-    first = average(lambda g: 1 - (1 - 1/n)**g, 1/n)
-    second = average(lambda g: (1 - (1 - 1/n)**g)**2, 1/n)
+    level = average(lambda g: 1 - (1 - 1/n)**g, 1/n)
+    refill = average(lambda g: (1 - (1 - 1/n)**g)**2, 1/n) - level**2
     bit = average(lambda g: (.5*(1 - 2*.16/n)**g)**2, 4/n)
-    length = 1 + n/8*(.25 + bit) + n/4*second
-    return dict(convention=200*bit/length, sticking=200*(second - first**2)/length)
+    of = [k for k in kinds(n) if k != "coin"]
+    mean = [1.] + [.5 if k == "convention" else level for k in of]
+    spread = [0.] + [bit if k == "convention" else refill for k in of]
+    length = sum(m*m + v for m, v in zip(mean, spread))
+    weights, target = [.5] + [0.]*len(of), [0.] + [0.]*len(of)
+    target[1 + of.index(kind)] = 1.
+    out = {}
+    for k in range(1, max(labels) + 1):
+        miss = [t - w for t, w in zip(target, weights)]
+        off = sum(m*d for m, d in zip(mean, miss))
+        rate = 100/(1000 + k)/length
+        weights = [w + rate*(m*off + v*d) for w, m, v, d in zip(weights, mean, spread, miss)]
+        if k in labels:
+            miss = [t - w for t, w in zip(target, weights)]
+            out[k] = sum(m*d for m, d in zip(mean, miss))**2 + sum(v*d*d for v, d in zip(spread, miss))
+    return out
 
 
-def fallen():
-    """decay.csv from the saved blocks."""
-    with open(root / "decay.csv", newline="") as f:
-        table = {(r["arm"], r["kind"], int(r["from"])): r for r in csv.DictReader(f)}
-    power, of = allowed(big), kinds(big)
-    for arm in arms[:2]:
-        blocks = [{b[0]: b[6] for b in json.loads((root / str(seed) / f"{arm}.json").read_text())["result"]["blocks"]} for seed in seeds]
-        for kind in power:
-            def error(at):
-                own = [d for b in blocks for d, k in zip(b[at], of, strict=True) if k == kind]
-                return sum(own)/len(own)
-            for at in (4096000, 8192000, 16384000, 32768000):
-                row, a, b = table.pop((arm, kind, at)), error(at), error(2*at)
-                slope = (log(a) - log(b))/(log(1000 + at/512*2) - log(1000 + at/512))
-                if int(row["to"]) != 2*at or not all(isclose(float(row[k]), v, rel_tol=1e-9) for k, v in dict(
-                        error_from=a, error_to=b, power=slope, from_step_alone=power[kind]).items()):
-                    raise ValueError(f"MISMATCH decay of {arm}, {kind} at {at}")
+def heads():
+    """heads.csv from the saved blocks and a head's step."""
+    with open(root / "heads.csv", newline="") as f:
+        table = {(int(r["drawers"]), r["kind"], int(r["check"])): r for r in csv.DictReader(f)}
+    for n in (16, 64, big):
+        folders = [root / str(seed) if n == big else trial / f"{n}-{seed}" for seed in seeds]
+        blocks = {arm: [{b[0]: b[6] for b in json.loads((p / f"{arm}.json").read_text())["result"]["blocks"]} for p in folders] for arm in arms[:2]}
+        last = max(b for b in blocks["oracle"][0] if b % 1000 == 0 and (b//1000).bit_count() == 1)
+        checks = [last >> k for k in range(5)]
+        for kind in ("convention", "sticking"):
+            step = alone(n, kind, [at//(2*n) for at in checks])
+            for at in checks:
+                row, own = table.pop((n, kind, at)), dict(labels=at//(2*n), step_alone=step[at//(2*n)])
+                for arm, name in (("oracle", "exact_beliefs"), ("supplied", "handed_items")):
+                    errors = [d for b in blocks[arm] for d, k in zip(b[at], kinds(n), strict=True) if k == kind]
+                    own[name] = sum(errors)/len(errors)
+                if not all(isclose(float(row[k]), v, rel_tol=1e-9) for k, v in own.items()):
+                    raise ValueError(f"MISMATCH heads at {n}, {kind}, {at}")
     if table:
-        raise ValueError("MISMATCH rows of decay.csv")
-    print("decay agrees", flush=True)
+        raise ValueError("MISMATCH rows of heads.csv")
+    print("heads agree", flush=True)
 
 
 def main():
-    fallen()
+    heads()
     jobs, programs = [(n, seed) for n in (big, 64, 16) for seed in seeds], {}
     with ProcessPoolExecutor(max_workers=3) as pool:
         for n, seed, program, items in pool.map(one, jobs):
