@@ -66,12 +66,19 @@ class Check(unittest.TestCase):
         for name in ("delayed", "stream"):
             with self.assertRaisesRegex(ValueError, "MISMATCH .* command", msg="MISMATCH command"):
                 check.load(folder / f"{name}.json", command)
-        # Every recorded recovery run has its command, and no other file does.
+        # Every stream and every run of the recovery learner is there and has the command
+        # that the settings give. The replay in runs/e2-grouping reruns the files it finds,
+        # so it would skip an absent one without a word. The arms repeated from the growth
+        # study's learner, such as idle, are not checked here.
         for phase in ("choose", "report"):
             for seed in check.settings[phase]:
                 files = {p.stem for p in (check.root / phase / str(seed)).glob("*.json")
                          if "e2_recovery" in json.loads(p.read_text()).get("command", [""])[0]}
-                self.assertEqual(set(check.commands(phase, seed)), files, "MISMATCH runs")
+                check.load(check.root / phase / str(seed) / "stream.json", check.generator(seed))
+                jobs = check.commands(phase, seed)
+                self.assertEqual(set(jobs), files, "MISMATCH runs")
+                for name, command in jobs.items():
+                    check.load(check.root / phase / str(seed) / f"{name}.json", command)
 
 
 if __name__ == "__main__":
