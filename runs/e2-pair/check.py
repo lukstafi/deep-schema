@@ -3,7 +3,8 @@
 Make every stream again and compare its digest. A run without centred heads left a receipt, which
 must name the record in runs/e2-change/trial. A run with them must have made,
 watched and removed the same items as the one with today's step in those records, whose own check
-replays the life of every item. Its folds must be those of its stale items, step by step. On the
+replays the life of every item. Its folds must be those of the items that went by their own look, step by step. Such an item is stale
+only if it was there at the change, which then moved its drawer or its group. On the
 part before the change every arm of a source with the same step must agree while nothing has gone.
 Compute every column of both tables again from the saved records, then the verdict. Each table must
 have one row for each run and world, or each arm, and no other. settings.json must have been the same
@@ -112,7 +113,7 @@ def read(n, seed, source, arm, world, digests):
             r = record["result"]
             need(items_of(old) == items_of(r) and (old["before"] is None or items_of(old["before"]) == items_of(r["before"])), f"items of {where}")
         else:
-            r = old
+            r = dict(old, processor_seconds=record["result"]["processor_seconds"])
             need(record["result"]["repeats"] == str(trial / f"{n}-{seed}" / f"{source}-{arm}.json"), f"receipt of {where}")
     need((r["failed"], r["stream_digest"]) == (None, digests[1]), f"end or stream of {where}")
     if "folds" in r:
@@ -134,17 +135,23 @@ def far(means):
     return max(abs(m - 0.5) for m in means)
 
 
-def furthest_move(before, r):
-    """An input's mean since the change, from its two means and the pulls each covers."""
+def furthest_moves(before, r):
+    """An input's mean since the change, from its two means and the pulls each covers. First the
+    inputs alive at the end, then the items that went by their own look."""
     def told(x):
         items = x["items"] if "items" in x else [dict(host=i, born=0) for i, _ in enumerate(x["means"])]
         return {(v["host"], v["born"]): (m*(x["head_updates"] - v["born"]), x["head_updates"] - v["born"]) for v, m in zip(items, x["means"], strict=True)}
-    old, new, out = told(before), told(r), []
-    for key, (total, count) in new.items():
-        if key in old:
-            was, pulls = old[key]
-            out.append(abs((total - was)/(count - pulls) - was/pulls))
-    return max(out, default=None)
+    old, gone = told(before), {}
+    looks = [(at, host, born) for at, host, born, by in r.get("removals", []) if by is None]
+    for (at, host, born), (_, _, m, _) in zip(looks, r.get("folds", []), strict="folds" in r):
+        gone[host, born] = (m*(at - born), at - born)
+    for later in (told(r), gone):
+        out = []
+        for key, (total, count) in later.items():
+            if key in old:
+                was, pulls = old[key]
+                out.append(abs((total - was)/(count - pulls) - was/pulls))
+        yield max(out, default=None)
 
 
 def figures(n, r, pin, before, places, restarted):
@@ -154,13 +161,17 @@ def figures(n, r, pin, before, places, restarted):
     if r["growth"] is not None:
         out.update(items=r["growth"]["alive"] if "items" in r else None, made=len(r["growth"]["events"]))
     if "removals" in r:
-        out["stale_removed"] = sum(by is None for *_, by in r["removals"]) - (sum(by is None for *_, by in before["removals"]) if before else 0)
+        there = {(v["host"], v["born"]) for v in before["items"]} if before else set()
+        own = [(host, born) in there and (places[host//2] < n//2 or places[host//2] != host//2)
+               for _, host, born, by in r["removals"] if by is None]
+        out.update(stale_removed=sum(own), unchanged_removed=len(own) - sum(own))
     if "means" in r and not restarted:
         out["mean_off"] = far(r["means"])
         if r.get("folds"):
-            out.update(folds=len(r["folds"]), fold_off=far(f[2] for f in r["folds"]), fold_apart=max(f[3] for f in r["folds"]))
+            out.update(folds=len(r["folds"]), fold_off=far(f[2] for f in r["folds"]), fold_apart=max(f[3] for f in r["folds"]),
+                       fold_bound=max(2*n*f[3]**2 for f in r["folds"])**0.5)
         if before:
-            out["moved"] = furthest_move(before, r)
+            out["moved"], out["moved_gone"] = furthest_moves(before, r)
     return out
 
 
@@ -182,7 +193,7 @@ def table_row(own):
     for k in set().union(*own) - {"T", "fine"}:
         there = [r[k] for r in own if r.get(k) is not None]
         if there:
-            out[k] = sum(there) if k == "folds" else max(there) if k in ("mean_off", "fold_off", "fold_apart", "moved") else sum(there)/len(there)
+            out[k] = sum(there) if k == "folds" else max(there) if k in ("mean_off", "fold_off", "fold_apart", "fold_bound", "moved", "moved_gone") else sum(there)/len(there)
     return out
 
 

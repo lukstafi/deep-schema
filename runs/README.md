@@ -941,17 +941,21 @@ run a part. The whole takes 3.6 core-hours.
   copied. It stays in `e2-change/trial`, and a file whose name ends in `-repeats` is the
   receipt of the run that repeated it. A run with centred heads must make, watch and
   remove the same items as the one with today's step, or it is refused. In a record
-  `means` has the running mean of each item alive, and `folds` a row for each stale item
-  that went: the step, its handle, its mean, and by how much the answers of the heads
-  would differ, as a root mean square, had its weight gone to the bias at that mean.
+  `means` has the running mean of each item alive, and `folds` a row for each item that
+  went by its own look: the step, its handle, its mean, and by how much the answers of the
+  heads would differ, as a root mean square, had its weight gone to the bias at that mean.
 * **Worlds.** `changed` is the time after the change and `ordinary` the usual stream before
   it. `steady` is a stream of the same length in all without a change.
 * **Tables.** [seeds](e2-pair/seeds.csv) has a row for each run and world and
   [table](e2-pair/table.csv) one for each arm. `mean_off` is the furthest that the
   mean of an item alive at the end is from one half, `fold_off` that of an item that
-  went, and `fold_apart` the largest of the differences in `folds`. `moved` is the
-  furthest that an input's mean after the change is from its mean before. In `table`
-  these are the largest over the streams, and `folds` is a sum.
+  went by its own look, and `fold_apart` the largest of the differences in `folds`. No
+  single answer could differ by more than `fold_bound`. `moved` is the furthest that an
+  input's mean after the change is from its mean before, over the inputs alive at both
+  ends. `moved_gone` is that for items that went by their own look, up to their going. In
+  `table` these are the largest over the streams, and `folds` is a sum. `stale_removed` and
+  `unchanged_removed` mean what they do in `e2-change`. The processor time of an arm with
+  today's step is that of its repeat.
   [verdict.json](e2-pair/verdict.json) applies the rule.
 * **Checks.** After a build, `python3 -B runs/e2-pair/check.py` makes every stream again
   and works out the arrivals, the ratios and the verdict anew. It has no second learner.

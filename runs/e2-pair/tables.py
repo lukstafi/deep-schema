@@ -13,7 +13,7 @@ settings.json.
 from collections import defaultdict
 import csv
 import importlib.util
-from math import inf, prod
+from math import inf, prod, sqrt
 from statistics import mean, median
 import subprocess
 import sys
@@ -52,9 +52,10 @@ def collect():
         records.append(record)
         out[job] = record["result"]
         if not study.centred(arm):
-            out[job] = study.older(n, seed, source, arm)
-            if record["result"]["plain"] != study.plain(out[job]):
+            old = study.older(n, seed, source, arm)
+            if record["result"]["plain"] != study.plain(old):
                 raise ValueError(f"MISMATCH receipt of {job}")
+            out[job] = dict(old, processor_seconds=record["result"]["processor_seconds"])
     if len({r["program"] for r in records}) != 1:
         raise ValueError("MISMATCH programs")
     path = study.root / "settings.json"
@@ -68,10 +69,12 @@ def by_class(names, r):
     return {name: mean(d for d, k in zip(r["final"][6], names, strict=True) if k == name) for name in classes if name in names}
 
 
-def mean_columns(r):
+def mean_columns(n, r):
     """How far the running means of the inputs are from one half: of the items alive at the end, and
-    of the stale ones that went. moved is the furthest that the mean of an input after the change is
-    from its mean before it, over the inputs that were there for both."""
+    of those that went by their own look. moved is the furthest that the mean of an input after the
+    change is from its mean before it, over the inputs alive at both ends. moved_gone is the same
+    for items that were there at the change and went later, up to their going. fold_apart is a root
+    mean square over the 2N heads, so no answer moved by more than fold_bound."""
     if "means" not in r:
         return {}
     out = {}
@@ -79,7 +82,7 @@ def mean_columns(r):
         out["mean_off"] = max(abs(m - 0.5) for m in r["means"])
     if r.get("folds"):
         out.update(folds=len(r["folds"]), fold_off=max(abs(m - 0.5) for _, _, m, _ in r["folds"]),
-                   fold_apart=max(apart for *_, apart in r["folds"]))
+                   fold_apart=max(apart for *_, apart in r["folds"]), fold_bound=max(apart for *_, apart in r["folds"])*sqrt(2*n))
     before = r.get("before")
     if before:
         def seen(x):
@@ -87,32 +90,35 @@ def mean_columns(r):
             born = [(v["host"], v["born"]) for v in items] if items is not None else [(i, 0) for i in range(len(x["means"]))]
             return {key: (m, x["head_updates"] - key[1]) for key, m in zip(born, x["means"], strict=True)}
         old, new = seen(before), seen(r)
-        both = [(old[k], new[k]) for k in old.keys() & new.keys()]
-        if both:
-            out["moved"] = max(abs((m2*n2 - m1*n1)/(n2 - n1) - m1) for (m1, n1), (m2, n2) in both)
+        born = {(at, host): made for at, host, made, by in r.get("removals", []) if by is None}
+        gone = {(host, born[at, host]): (m, at - born[at, host]) for at, host, m, _ in r.get("folds", [])}
+        for name, later in (("moved", new), ("moved_gone", gone)):
+            both = [(old[k], later[k]) for k in old.keys() & later.keys()]
+            if both:
+                out[name] = max(abs((m2*n2 - m1*n1)/(n2 - n1) - m1) for (m1, n1), (m2, n2) in both)
     return out
 
 
 def seed_rows(n, seed, source, arm, world, r):
     restarted = study.arms[arm]["start"] == "means"
 
-    def row(world, r, names, gone):
+    def row(world, r, places):
+        names, _, new = structure(n, places)
+        r = dict(r, before=r.get("before"))
+        held = {(v["host"], v["born"]) for v in r["before"]["items"]} if r["before"] and "items" in r["before"] else set()
+        gone = change_tables.removal_columns(r, names, new, held, False) if "removals" in r else {}
         return dict(drawers=n, seed=seed, source=source, arm=arm, world=world, T=r["T"], fine=r["fine"], D=r["final"][1],
                     second_half=r["selection"], **by_class(names, r), items=len(r["items"]) if "items" in r else None,
-                    made=len(r["growth"]["events"]) if r["growth"] else None, stale_removed=gone,
-                    **({} if restarted else mean_columns(r)), processor_seconds=r["processor_seconds"])
-
-    def stale(r):
-        return sum(by is None for *_, by in r["removals"]) if "removals" in r else None
+                    made=len(r["growth"]["events"]) if r["growth"] else None, stale_removed=gone.get("stale_removed"),
+                    unchanged_removed=gone.get("unchanged_removed"), **({} if restarted else mean_columns(n, r)), processor_seconds=r["processor_seconds"])
 
     if world == "steady":
-        return [row(world, r, structure(n, range(n))[0], stale(r))]
+        return [row(world, r, range(n))]
     before, out = r["before"], []
     if before and not restarted:
-        out.append(row("ordinary", before, structure(n, range(n))[0], stale(before)))
+        out.append(row("ordinary", before, range(n)))
         del out[-1]["processor_seconds"]
-    gone = stale(r) if stale(r) is None or not before else stale(r) - stale(before)
-    return [*out, row("changed", r, structure(n, r["places"])[0], gone)]
+    return [*out, row("changed", r, r["places"])]
 
 
 def middle(times):
@@ -168,10 +174,10 @@ def summarise(own):
     out = {k: first[k] for k in ("drawers", "source", "arm", "world")}
     for g in ("T", "fine"):
         out.update({f"{g}_arrivals": sum(r[g] is not None for r in own), f"{g}_median": middle(r[g] for r in own)})
-    for k in ("D", "second_half", *classes, "items", "made", "stale_removed", "processor_seconds"):
+    for k in ("D", "second_half", *classes, "items", "made", "stale_removed", "unchanged_removed", "processor_seconds"):
         if first.get(k) is not None:
             out[k] = mean(r[k] for r in own)
-    for k in ("mean_off", "folds", "fold_off", "fold_apart", "moved"):
+    for k in ("mean_off", "folds", "fold_off", "fold_apart", "fold_bound", "moved", "moved_gone"):
         if any(k in r for r in own):
             out[k] = (sum if k == "folds" else max)(r[k] for r in own if k in r)
     return out
