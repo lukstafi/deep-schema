@@ -543,7 +543,7 @@ move. Measure how fast a head goes stale when its source keeps
 training, and whether a slower source or a faster head repairs it.
 Deep networks trained on one long stream also
 [lose plasticity](https://doi.org/10.1038/s41586-024-07711-7). The
-workshop's midpoint change is where that would show.
+workshop's change of structure is where that would show.
 
 ### Questions that run for several steps
 
