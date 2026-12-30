@@ -48,10 +48,18 @@
                                the residual sources with squares, not with heads=weights
      steps                     like kept, but the steps of the heads and of a cell start
                                again. For sources without items alone
+     means                     like kept, but the means of centred heads start again.
+                               Needs step=centred
    A record then describes the time after the change. Its blocks count from there, while
    steps of events, births, looks and updates count from the learner's own start. For a
    learner that goes on, "before" is the whole record as it stood at the change. This key
-   does not add the records per item. *)
+   does not add the records per item.
+
+   Centred heads with a change or stale=remove add their means to the record, one for each
+   item alive or for each input of a source without items. With stale=remove "folds" has a
+   row for each stale item that went: the step, its handle, its mean, and the root mean
+   square over the heads of the weight times the distance of that mean from one half. By
+   so much the answers would differ if the weight moved into the bias at the mean. *)
 open Deep_schema
 open Workshop_stream
 open Workshop_heads
@@ -176,7 +184,7 @@ let removal_record (t : R.t) =
 (* Whose step starts again when an item has looked. *)
 type target = Every | Touched | Weights
 type heads_rule = Keep | At_admission | At_look of target
-type how = Kept | Fresh | Steps | Deleted
+type how = Kept | Fresh | Steps | Deleted | Means
 
 type settings = {
   change : (int * how) option;
@@ -328,6 +336,7 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
           | "fresh" -> Fresh
           | "steps" -> Steps
           | "deleted" -> Deleted
+          | "means" -> Means
           | _ -> invalid_arg "setting: change"
         in
         if number at = 0 then
@@ -343,6 +352,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
          || (not (String.starts_with ~prefix:"residual" name))
          || heads_rule = At_look Weights ->
       invalid_arg "setting: these items cannot be deleted and made again"
+  | Some (_, Means) when not centred ->
+      invalid_arg "setting: only centred heads have means"
   | _ -> ());
   let detailed = List.exists (fun key -> not (List.mem key [ "change"; "step" ])) keys in
   {
@@ -509,7 +520,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   (match change with
   | Some (_, Steps, _) when growth <> None || head_clock <> Visits ->
       invalid_arg "only heads and cells can start their steps again"
-  | Some (_, Kept, c)
+  | Some (_, (Kept | Means), c)
     when name = "supplied"
          && List.length causes + List.length (Workshop_change.handles c ~taken:causes)
             > cap ->
@@ -543,7 +554,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   let now =
     ref
       (match change with
-      | Some (at, (Kept | Steps | Deleted), _) ->
+      | Some (at, (Kept | Steps | Deleted | Means), _) ->
           let digest =
             Digest.to_hex (Digest.substring stream 0 (bytes_per_pull w * (at + 1)))
           in
@@ -552,6 +563,17 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   in
   let deletes = match change with Some (_, Deleted, _) -> true | _ -> false in
   let extra = ref [] and failed = ref None in
+  let folds = ref [] in
+  let note_fold time slot (r : R.item) =
+    if r.stale then
+      let mean = heads.mean.(slot) in
+      let moved (row : Gq.t) =
+        Score.squared (row.theta.(slot + 1) *. mean) (row.theta.(slot + 1) *. R.neutral)
+      in
+      let total = Array.fold_left (fun sum row -> sum +. moved row) 0. heads.rows in
+      let apart = sqrt (total /. float actions) in
+      folds := List [ Int time; Int r.host; Float mean; Float apart ] :: !folds
+  in
   let recurrent = name = "trace" || name = "gru" in
   let started = Sys.time () in
   let rec supply t time =
@@ -651,6 +673,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     before := Some (report ());
     filter := Workshop_change.tracker c !filter;
     now := last_stretch (at + 1);
+    if how = Means then restart_means heads;
     match (how, growth) with
     | Steps, _ ->
         restart heads;
@@ -686,6 +709,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           let own (r : R.item) = r.host = action && r.looked = Some time in
           let looked = looks && Array.exists own t.rows in
           R.yield t heads time;
+          if centred && weed then Array.iteri (note_fold time) t.rows;
           R.discard t heads time;
           let before = t.events in
           (match t.rule with
@@ -708,7 +732,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
         growth;
       completed := time;
       match change with
-      | Some (at, ((Kept | Steps | Deleted) as how), c) when time = at ->
+      | Some (at, ((Kept | Steps | Deleted | Means) as how), c) when time = at ->
           cross c at how report
       | _ -> ()
     done
@@ -785,7 +809,14 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
         ("growth", match growth with None -> Null | Some t -> growth_record t);
       ]
     in
+    let used = match growth with None -> source.dim | Some t -> Array.length t.rows in
     fields
+    @ (if centred && (weed || change <> None) then
+         [
+           ("means", list (fun m -> Float m) (Array.to_list (Array.sub heads.mean 0 used)));
+         ]
+       else [])
+    @ (if centred && weed then [ ("folds", List (List.rev !folds)) ] else [])
     @
     match growth with
     | Some t when detailed ->
@@ -799,7 +830,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   in
   let total =
     match change with
-    | Some (at, (Kept | Steps | Deleted), _) -> at + 1 + steps
+    | Some (at, (Kept | Steps | Deleted | Means), _) -> at + 1 + steps
     | Some (_, Fresh, _) | None -> steps
   in
   (try run_to total report with Failed -> failed := Some !completed);

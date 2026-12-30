@@ -2836,7 +2836,8 @@ that length has no room at this limit. No length is chosen here.
   counts for more in this ratio.
 - **How far centring goes.** The centred length still grows with N. It pushes the
   problem to larger worlds and does not remove it.
-- **A world that changes.** The means do not start again at a change.
+- **A world that changes.** The means do not start again at a change. In the workshop
+  [that costs nothing](#do-centred-heads-and-the-removal-of-stale-items-work-together).
 - **How far three streams reach.** These seeds were used for earlier choices. Nothing
   here is a verdict.
 
@@ -3226,8 +3227,109 @@ Here the test that made an item was enough to retire it.
 **What this does not show.** There was one change, at one moment, and no old
 group stayed whole. The rule notices a cause that loses a pull, and no other kind
 of change was tried. The length of a look was counted on this workshop. The heads
-are those of the fresh series. [Centred heads](#why-do-accurate-items-miss-at-256-drawers)
-were not run across a change.
+are those of the fresh series. Centred heads across a change come next.
+
+#### Do centred heads and the removal of stale items work together?
+
+**Yes at 64 drawers, with either learner. At 16 the pair recovers as well, but there it
+passes our test with one learner and just misses it with the other.** With both settings a
+learner recovers on every stream and no later than with either one alone. This is
+exploratory, on seeds 20031 to 20033, and gives no verdict on the workshop.
+
+**The question.** [Centred heads](#why-do-accurate-items-miss-at-256-drawers) learn on each
+input less its running mean. [Weeding](#removing-items-in-a-world-that-changes) drops an item
+when a pull it relies on stops working. Each helped where it was tried. Two things could go
+wrong between them. The weight of an item that goes moves into the bias at one half, while a
+centred head has a mean of its own for that item. And the means do not start again when the
+world changes.
+
+**Protocol.** The [rule and the expectations](../runs/e2-pair/settings.json) were written down
+before the runs. The changed world is that of Q3. The ordinary one is the usual stream, which is
+the part before the change. A third stream has no change and is as long as the changed one in
+all. The pair *works together* if three things hold.
+
+- It recovers on all three streams.
+- In each world it is no worse than either setting alone. Its median time is no later on either
+  grid, and its final and second-half errors are at most 1.1 times as large. These are
+  geometric means of the ratios on each stream.
+- It recovers at most one check of the finer grid later than a fresh start with centred heads.
+
+The heads have no part in making, testing or removing items. So on one stream the pair has
+exactly the items of weeding alone, and only what the heads make of them differs. The runner
+refuses a run where that fails.
+
+**After the change.** [Times](../runs/e2-pair/table.csv) are medians in pulls after the change
+on the finer grid. Each error is the mean over the three streams, over the last 10,000 pulls.
+The target is about 0.0063 at 16 drawers and 0.0064 at 64.
+
+| Drawers | Found items | Neither | Centred alone | Weeded alone | Both | Fresh start, centred |
+|---|---|---:|---:|---:|---:|---:|
+| 16 | At most 2N: time | 512,000 | 362,039 | 181,019 | 152,219 | 152,219 |
+| 16 | Error | 0.00380 | 0.00324 | 0.00037 | 0.00041 | 0.00033 |
+| 16 | Copies removed: time | 1 of 3 | 1 of 3 | 181,019 | 152,219 | 128,000 |
+| 16 | Error | 0.03897 | 0.03878 | 0.00058 | 0.00057 | 0.00045 |
+| 64 | At most 2N: time | 2,896,309 | 2,048,000 | 2,048,000 | 1,722,156 | 2,048,000 |
+| 64 | Error | 0.00319 | 0.00112 | 0.00056 | 0.00044 | 0.00047 |
+| 64 | Copies removed: time | 0 of 3 | 0 of 3 | 1,722,156 | 1,448,155 | 1,722,156 |
+| 64 | Error | 0.05450 | 0.05408 | 0.00089 | 0.00050 | 0.00049 |
+
+- **At 64 drawers the gains add up.** Against weeding alone the final error is 0.80 times as
+  large for the learner with 2N items, and 0.56 times for the one that removes copies. Centring
+  gives [0.71 and 0.54](../runs/e2-pair/verdict.json) on the usual stream, before the
+  change.
+- **Centring does not replace weeding.** Without copies, a learner that keeps its stale items
+  misses with either kind of head.
+- **The miss at 16 drawers.** With 2N items the final error is 1.103 times that of weeding
+  alone, and 1.1 was allowed. The second-half error is 1.06 times as large, and the recovery is
+  one check earlier. Both errors are about a fifteenth of the target. A fresh start, where no
+  item goes, shows much the same: centred it ends 1.08 times as high as with today's step. So
+  the excess looks like the price of centring at this size and not of the pair. We looked at
+  that only after the miss.
+
+**Without a change** no item went as stale on these streams, neither on the usual one nor on the
+long one. Copies went as they do without weeding. The pair is then centred heads alone, figure by
+figure. So weeding costs no accuracy and no time to arrive here. It does cost memory for the looks
+that go on. At 64 drawers the learner without copies keeps 12,792 further numbers for its items at
+the end of the long stream, against 456 without weeding.
+
+**One half is still the right place for the weight.** Centring changes what a head learns on. Its
+weights still read the plain inputs, so the weight of an item that goes has the same meaning as in
+today's heads. A [test](../test/test_growth.ml) shows what follows: the heads go on exactly as if
+the item had stayed, at one half and with its mean there. The other choice is the item's own mean.
+In the workshop the two are close. In the long run a convention drawer is at one half, and a sticking
+drawer at 16/31 with 16 drawers and at 64/127 with 64. Over the 12 runs of the pair 204 items went by
+their own look. The change had made 202 of them stale, and two stood for a cause that had not
+changed. Their means were within 0.023 of one half. At one removal, moving the weight in at the mean
+would have changed the heads' answers by at most about 0.0052 as a root mean square over the heads. We had
+expected no single answer to change by more than about 0.02. That was not measured. The root mean
+square only says that none could change by more than 0.033. Where causes are far from even, the mean
+would keep a head's average answer in place and one half would not. So look at this again before such
+a world.
+
+**Old means hold nobody back here.** In one more arm every mean starts again at the change, which
+only that learner is told of. Its errors differ from the pair's by less than 0.01%, and it recovers
+at the same check on all 12 streams. So the old means did no harm. This is how far they were off.
+
+- *The inputs that last keep their means.* Over the inputs that were there at the change and at the
+  end, none had a mean after it more than 0.013 from the one before.
+- *Stale items do move, and then they go.* From the change until it went, a stale item's mean was up
+  to about 0.113 from its old one at 16 drawers and about 0.070 at 64.
+
+We did not measure what all these old means together add to the length of a head's input. In a world
+where the means of lasting inputs move far, the most direct help is a mean that forgets old pulls. We
+did not add one, since nothing here could test it.
+
+**What does hold heads back is their small step.** Exact beliefs show it, because they are right
+from the first pull after the change. At 64 drawers, centred heads that go on now recover on all
+three streams, where today's miss on all. But they need 2,435,496 pulls, and new heads need 107,635.
+If only their steps start again they need 107,635 too. If only their means do, nothing changes. A
+learner that finds items is spared this, because each new item starts the steps again.
+
+**What this means for the next series.** Use both settings at 64 drawers and above, with the
+learner that removes copies. It had the earliest recovery and needs one item for each cause. At 16
+drawers the pair is safe but gains little. At 256 drawers the pair has not run. As long as no
+stale item goes, it is the learner with centred heads that
+[arrived there](#why-do-accurate-items-miss-at-256-drawers).
 
 ### A decision readout
 

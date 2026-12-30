@@ -1,0 +1,13 @@
+{
+  "commit": "2e96a484ef9e4d6c64cfab66c69da64bdfecaaf5",
+  "program": "be63225f6df61c54701f4afebd58c1af1f1c923e3fbe4943b9d09811bed136d3",
+  "command": ["_build/default/bin/e2.exe","64","4","20032","8388608","oracle","fixed","32","visits","pair","0","9198447273073/1435559825648800","change=4194304:fresh"],
+  "inputs": "f158553e926097a6de6d3abadde72c4c4dacb7dba75f4f9b08911527094bef8c",
+  "sha256": "413edd503a3ea288fcd09ebdcd71d6aceb8fe4b63690fd26feaa19b77964915a",
+  "checksum": "8f8755b1dddf2e6aeaab9cfa220b13597b8c3327f05d706a4bb1a2fe6fdf8aff",
+  "result": {
+    "repeats": "runs/e2-change/trial/64-20032/oracle-fresh.json",
+    "plain": "c3a6f9da6fb2c171ee6b29642f3c7fd76032528849510656ca62f73a715ba202",
+    "processor_seconds": 14.651545
+  }
+}

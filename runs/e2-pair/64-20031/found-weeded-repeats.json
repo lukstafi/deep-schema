@@ -1,0 +1,13 @@
+{
+  "commit": "2e96a484ef9e4d6c64cfab66c69da64bdfecaaf5",
+  "program": "be63225f6df61c54701f4afebd58c1af1f1c923e3fbe4943b9d09811bed136d3",
+  "command": ["_build/default/bin/e2.exe","64","4","20031","8388608","residual-age","parallel","128","visits","pair","0.1","9198447273073/1435559825648800","update=squares:0:value","group=evidence:0.001:A/8","look=1024","fits=restart","heads=restart","stale=remove","change=4194304:kept"],
+  "inputs": "fb14e3521030e29b3ea6e2f70f208d36dcfa8186b7ba5f70e476611de27ad2ff",
+  "sha256": "f9e6976408d759ff30b1b98518efcee9c2a7d12fde27a2632bc4d109f87c6993",
+  "checksum": "edb20eba56de9317dfd3f5b82f33b9909bbd2fbde65876bf3bf4118de37abc1a",
+  "result": {
+    "repeats": "runs/e2-change/trial/64-20031/found-weeded.json",
+    "plain": "d9ae5a827c0ccf3a4c797745dee9c715aaa22cd76213c09b41c1ca8690c30ed3",
+    "processor_seconds": 224.596901
+  }
+}

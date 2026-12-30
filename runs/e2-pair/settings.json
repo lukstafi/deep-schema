@@ -1,0 +1,41 @@
+{
+  "seeds": [20031, 20032, 20033],
+  "lengths": "The changed stream is that of runs/e2-change: 65,536 pulls per drawer, the change, then 131,072 more. The steady stream has no change and 196,608 pulls per drawer.",
+  "steady": 196608,
+  "arms": {
+    "kept": {"start": "kept", "words": "", "what": "Neither setting."},
+    "weeded": {"start": "kept", "words": "stale=remove", "what": "Stale items go."},
+    "fresh": {"start": "fresh", "words": "", "what": "A new learner starts at the change."},
+    "kept-centred": {"start": "kept", "words": "step=centred", "what": "Centred heads alone."},
+    "weeded-centred": {"start": "kept", "words": "step=centred stale=remove", "what": "The pair."},
+    "fresh-centred": {"start": "fresh", "words": "step=centred", "what": "A new learner with centred heads starts at the change."},
+    "weeded-centred-means": {"start": "means", "words": "step=centred stale=remove", "what": "The pair, and every running mean starts again at the change. Only this arm is told of the change."},
+    "steps": {"start": "steps", "words": "", "what": "The heads go on, but their steps start again at the change."},
+    "steps-centred": {"start": "steps", "words": "step=centred", "what": "The same with centred heads."},
+    "kept-centred-means": {"start": "means", "words": "step=centred", "what": "The heads go on, but every running mean starts again at the change."}
+  },
+  "sources": {
+    "found": ["kept", "weeded", "fresh", "kept-centred", "weeded-centred", "fresh-centred", "weeded-centred-means"],
+    "lean": ["kept", "weeded", "fresh", "kept-centred", "weeded-centred", "fresh-centred", "weeded-centred-means"],
+    "oracle": ["kept", "steps", "fresh", "kept-centred", "steps-centred", "fresh-centred", "kept-centred-means"]
+  },
+  "steady_arms": ["kept-centred", "weeded-centred"],
+  "what": "The sources and their commands are those of runs/e2-change/settings.json. found may keep 2N items. lean also removes copies. An arm without step=centred ran there before and must repeat its record in runs/e2-change/trial.",
+  "rule": {
+    "ratio": 1.1,
+    "together": "For each of found and lean at each size. The pair works together if it recovers on all three streams of the changed world and is no worse than either setting alone in both worlds, and is not late against its fresh start.",
+    "no_worse": "The median time is no later on the doubling grid and on the finer one, with a miss as later than any time, and the geometric means over the streams of the ratios of the final and of the second-half error are at most ratio.",
+    "worlds": "changed: after the change, against weeded and against kept-centred. ordinary: the usual stream, which is the part before the change, against the same two. steady: the long stream without a change, against kept-centred.",
+    "not_late": "On the finer grid the median recovery is at most one check later than that of fresh-centred. With today's step the weeded learner is one check late at 16 drawers.",
+    "old_means": "They hold a learner back if, with means that start again at the change, it recovers earlier on the finer grid on at least two of the three streams, or its final or second-half error is less than 0.9 times as large."
+  },
+  "expected": {
+    "items": "The items of the pair are those of weeded alone to the last digit, since no head enters their making, their looks or their going. The runner refuses a difference.",
+    "ordinary": "On the usual stream no item goes stale on these seeds, so there the pair equals centred heads alone in every figure.",
+    "changed": "Against weeded alone the errors fall as they did in runs/e2-centre: to about 0.7 for found and 0.55 for lean at 64 drawers, and hardly at 16. The recovery is the same check or one earlier. Against centred heads alone the pair recovers in half the time at 16 and sooner at 64.",
+    "one_half": "A stale item's mean lies within 0.05 of one half, so where its weight goes changes no answer by more than about 0.02.",
+    "old_means": "They do not hold a learner back, because every cause here has a mean of one half before and after the change.",
+    "oracle": "Centred heads that go on recover with exact beliefs at 64 drawers, where today's do not, but far later than a fresh start. Their small step is the cost, not their means."
+  },
+  "decides": "Nothing beyond these streams. The seeds were used for earlier choices and there are three of them."
+}
