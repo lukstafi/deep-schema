@@ -371,9 +371,10 @@ class Replay(unittest.TestCase):
             # Another stream changes every arm.
             path.write_text(json.dumps(dict(good, stream_digest_md5="other")))
             self.assertIn("2 of 16 recorded arms of e1-startup repeat, 2 differ", self.told("e1-startup", False, [31])[0][-1], "MISMATCH another stream")
-            lost = dict(good, arms=dict(list(good["arms"].items())[:1]))
+            # An arm that the learner no longer prints would otherwise go unmentioned.
+            more = dict(good, arms={**good["arms"], "restart128/0.1": good["arms"]["carry128/0.1"]})
             for wrong, says in ((dict(good, command=good["command"].replace("--flip", "")), "program"),
-                                (dict(good, command=good["command"].replace("e1_chain", "e1_cells")), "program"), (lost, "arms")):
+                                (dict(good, command=good["command"].replace("e1_chain", "e1_cells")), "program"), (more, "arms")):
                 path.write_text(json.dumps(wrong))
                 self.assertRegex(self.told("e1-startup", False, [31])[1] or "", f"^MISMATCH {path} {says}$", f"MISMATCH accepted another {says}")
 
