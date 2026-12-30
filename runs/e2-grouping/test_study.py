@@ -125,6 +125,69 @@ class Check(unittest.TestCase):
                 check.compare("a", found, bad)
 
 
+class Explain(unittest.TestCase):
+    def judged(self, *edits):
+        """The lines on a rerun that differs from a small result by (place, new value) edits."""
+        old = dict(T=4000, selection=.25, items=[dict(host=5, born=7000, largest=1), dict(host=9, born=8000, largest=1)],
+                   blocks=[[1000, .125, [[5, 7000, 40, .5]]], [2000, .0625, []]],
+                   growth=dict(asked=2, events=[[7000, 5, 0, .75, None], [8000, 9, 1, -3e14, None]],
+                               remaining=[[3, 512, -3e14], [4, 512, -.5], [6, 100, None]]))
+        new = copy.deepcopy(old)
+        for (*path, last), value in edits:
+            part = new
+            for key in path:
+                part = part[key]
+            part[last] = value
+        return list(check.explain(old, new))
+
+    def test_rounded(self):
+        # A fraction may round to a whole number, which prints without a point.
+        self.assertEqual(self.judged((("selection",), .25*(1 + 2**-40)), (("items", 1, "largest"), 1 - 2**-50)), [
+            "rounded numbers that differ: 2, at most by 9.1e-13 of the recorded size, at selection 0.25 -> 0.2500000000002274",
+            "other changes: 0", "ROUNDING ONLY"], "MISMATCH a rounded number")
+        # A run that diverged prints large fractions without a point too.
+        self.assertEqual(list(check.explain(dict(grid=[[1000, 22002024860575804]]), dict(grid=[[1000, 22002024860579188]]))), [
+            "rounded numbers that differ: 1, at most by 1.5e-13 of the recorded size, at grid[0][1] 22002024860575804 -> 22002024860579188",
+            "other changes: 0", "ROUNDING ONLY"], "MISMATCH a large fraction passed for a count")
+        far = self.judged((("blocks", 1, 1), .0626))
+        self.assertIn("by 0.0016 of the recorded size, at blocks[1][1] 0.0625 -> 0.0626", far[0], "MISMATCH size of a change")
+        self.assertRegex(far[-1], "^ONLY ROUNDED NUMBERS CHANGED, but by more than 1e-08", "MISMATCH a large change passed for rounding")
+
+    def test_other(self):
+        for kind, path, value, shown in (
+                ("count", ("growth", "asked"), 3, "growth.asked 2 -> 3"),
+                ("count of a call", ("blocks", 0, 2, 0, 2), 41, "blocks[0][2][0] [5, 7000, 40] -> [5, 7000, 41]"),
+                ("event", ("growth", "events", 0, 1), 6, "growth.events[0] [7000, 5, 0] -> [7000, 6, 0]"),
+                ("missing event", ("growth", "events"), [[7000, 5, 0, .75, None]], "growth.events.length 2 -> 1"),
+                ("order", ("items",), [dict(host=9, born=8000, largest=1), dict(host=5, born=7000, largest=1)], "items[0] [5] -> [9]"),
+                ("missing value", ("growth", "events", 0, 3), None, "growth.events[0][3] 0.75 -> None"),
+                ("new value", ("growth", "remaining", 2, 2), .5, "growth.remaining[2][2] None -> 0.5"),
+                ("arrival", ("T",), 4001, "T 4000 -> 4001"),
+                ("arrival of an item", ("items", 0, "born"), 7001, "items[0].born 7000 -> 7001"),
+                ("field", ("extra",), .5, "fields [] -> ['extra']")):
+            lines = self.judged((path, value), (("selection",), .25*(1 + 2**-40)))
+            self.assertRegex(lines[0], "^rounded numbers that differ: 1, ", f"MISMATCH numbers beside a changed {kind}")
+            self.assertEqual(lines[1:], [f"other changes: 1, first {shown}", "MORE THAN ROUNDED NUMBERS CHANGED"], f"MISMATCH a changed {kind}")
+
+    def test_pairs(self):
+        # The score at the same place belongs to another event, so its distance says nothing.
+        lines = self.judged((("growth", "events", 0), [6000, 8, 0, .1, None]), (("growth", "events", 1, 3), .2))
+        self.assertEqual(lines[:2], ["rounded numbers that differ: 0", "other changes: 1, first growth.events[0] [7000, 5, 0] -> [6000, 8, 0]"],
+                         "MISMATCH scores of different events were paired")
+
+    def test_apart(self):
+        for moved in (-3e14*(1 + 7e-9), -300000002100001):
+            self.assertEqual(self.judged((("growth", "remaining", 0, 2), moved)), [
+                "rounded numbers that differ: 0",
+                f"set apart, shares of unchosen candidates below -1 in both runs: 1, growth.remaining[0][2] -300000000000000.0 -> {moved} (by 7e-09)",
+                "other changes: 0", "ROUNDING ONLY, besides the numbers set apart"], "MISMATCH a share set apart")
+        # Neither the share of a chosen candidate nor one that crosses -1 is set apart.
+        for path, value in ((("growth", "events", 1, 3), -3.1e14), (("growth", "remaining", 0, 2), -.5), (("growth", "remaining", 1, 2), -2.)):
+            lines = self.judged((path, value))
+            self.assertEqual(len(lines), 3, "MISMATCH a share wrongly set apart")
+            self.assertRegex(lines[-1], "^ONLY ROUNDED NUMBERS CHANGED, but", "MISMATCH a share passed for rounding")
+
+
 class Replay(unittest.TestCase):
     def test_piece(self):
         first = {"e2-recovery": {20031, 20051}, "e2-climb": {20031, 20061, 20071}, "e2-grouping": {20031, 20081, 20091},
@@ -160,7 +223,7 @@ class Replay(unittest.TestCase):
 
     def test_replay(self):
         # Three seeds with 1, 2 and 3 arms. The stand-in learner prints its own arguments.
-        whole, exe = s.e2["checksum"], check.programs[0]
+        whole, exe, lines = s.e2["checksum"], check.programs[0], []
 
         def output(command, input=None):
             return b"pairs" if input is None else json.dumps(dict(words=command[1:], processor_seconds=1)).encode()
@@ -173,7 +236,7 @@ class Replay(unittest.TestCase):
                     failed = None
                 except ValueError as error:
                     failed = str(error)
-            lines = text.getvalue().splitlines()
+            lines[:] = text.getvalue().splitlines()
             return {line.split()[0] for line in lines[:-1]}, lines[-1], failed
 
         self.addCleanup(os.chdir, os.getcwd())
@@ -208,6 +271,10 @@ class Replay(unittest.TestCase):
             _, last, failed = replay(False, [3])
             self.assertEqual((last, failed), ("2 of 6 recorded arms of e2-heads repeat, 1 differ, 3 skipped on seeds 1 2",
                                               f"MISMATCH replay {path}"), "MISMATCH a changed record")
+            # The times differ too, and are left out.
+            at = lines.index(f"{path} 1 False")
+            self.assertEqual(lines[at+1:at+4], ["  rounded numbers that differ: 0", "  other changes: 2, first words.length 1 -> 2, words[0] other -> 3",
+                                                "  MORE THAN ROUNDED NUMBERS CHANGED"], "MISMATCH explanation of a changed record")
 
 
 if __name__ == "__main__":
