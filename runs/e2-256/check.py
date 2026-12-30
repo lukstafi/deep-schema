@@ -235,9 +235,18 @@ def allowed(times, late):
     return out
 
 
-def replays(program):
-    """Each receipt names a record of runs/e2-centre, its digest without the machine's figures and
-    the same arrivals. A prefix ends too early for the latter."""
+def begun(seed):
+    """The digest of a prefix, cut from the stream of a record in runs/e2-centre."""
+    raw = subprocess.check_output([generator, "--generate", str(n), "4", str(seed), str(length)])
+    saved = json.loads(Path(f"runs/e2-centre/256-{seed}/stream.json").read_text())
+    if hashlib.sha256(raw).hexdigest() != saved["sha256"]:
+        raise ValueError(f"MISMATCH stream of {seed}")
+    return hashlib.md5(raw[:2*(4194304 + 1)]).hexdigest()
+
+
+def replays(program, prefixes):
+    """Each receipt names a record of runs/e2-centre, its digest without the machine's figures, its
+    stream and the same arrivals. A prefix ends too early for the latter."""
     whole = [(256, 20031, length), *((m, seed, 65536*m) for m in (16, 64) for seed in (20031, 20032, 20033))]
     want = {(m, seed, source, steps) for m, seed, steps in [*whole, (256, 20032, 4194304), (256, 20033, 4194304)] for source in sources}
     if {p.relative_to(root/"replay").as_posix() for p in (root/"replay").glob("*/*")} != {f"{m}-{seed}/{source}.json" for m, seed, source, _ in want}:
@@ -250,6 +259,8 @@ def replays(program):
         if (r["repeats"], r["pulls"], r["plain"], own["program"]) != (
                 str(there), steps, digest(plain), program):
             raise ValueError(f"MISMATCH receipt {path}")
+        if r["md5"] != (old["stream_digest"] if (m, seed, steps) in whole else prefixes[seed]):
+            raise ValueError(f"MISMATCH stream of {path}")
         by = {c[0]: c[1] for c in r["checks"]}
         if [*by] != starts(16, steps) or any(by[b[0]] != b[1] for b in old["blocks"] if b[0] + block <= steps):
             raise ValueError(f"MISMATCH checks of {path}")
@@ -267,12 +278,14 @@ def main():
         raise ValueError("MISMATCH streams")
     by, late, programs, commits = {}, {}, set(), set()
     with ProcessPoolExecutor(max_workers=3) as pool:
+        early = {seed: pool.submit(begun, seed) for seed in (20032, 20033)}
         for seed, rows, own, made_by, at, looks in pool.map(one, seeds):
             by.update({(seed, source): r for source, r in rows.items()})
             late.update({(seed, source): r for source, r in own.items()})
             programs |= made_by
             commits |= at
             print(seed, "stream, four runs and", looks, "looks agree", flush=True)
+    prefixes = {seed: f.result() for seed, f in early.items()}
     if len(programs) != 1:
         raise ValueError("MISMATCH programs")
     for commit in commits:
@@ -287,7 +300,7 @@ def main():
     changed = saved.pop("changed_since")
     if sorted(saved.pop("failed")) != sorted(again.pop("failed")) or saved != again:
         raise ValueError("MISMATCH verdict")
-    print(f"{replays(*programs)} replays, {len(by)} runs, the tables and the verdict agree, commits {sorted(commits)}, changed since: {changed}", flush=True)
+    print(f"{replays(*programs, prefixes)} replays, {len(by)} runs, the tables and the verdict agree, commits {sorted(commits)}, changed since: {changed}", flush=True)
 
 
 if __name__ == "__main__":

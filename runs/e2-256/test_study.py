@@ -98,6 +98,7 @@ class Grids(unittest.TestCase):
     def test_one_end(self):
         ends = [check.starts(per, study.pulls)[-1] for per in (1, 4, 16)]
         self.assertEqual(ends, [65536000]*3, "MISMATCH last check")
+        self.assertEqual(study.dense_grid(study.pulls), check.starts(16, study.pulls), "MISMATCH two finest grids")
 
 
 class Commands(unittest.TestCase):
@@ -124,7 +125,7 @@ class Commands(unittest.TestCase):
 class Runner(unittest.TestCase):
     def test_queue(self):
         """The number of processes follows the file on the way, and a broken job stops no other."""
-        lock, now, most, opened = Lock(), [0], {}, Event()
+        lock, now, most, opened, lowered = Lock(), [0], {}, Event(), Event()
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder)/"n"
             file.write_text("3\n")
@@ -139,6 +140,8 @@ class Runner(unittest.TestCase):
                 opened.wait(10)
                 if job == 2:
                     file.write_text("1")
+                    lowered.set()
+                lowered.wait(10)
                 with lock:
                     now[0] -= 1
                 if job == 4:
@@ -160,12 +163,13 @@ class Runner(unittest.TestCase):
                 self.assertEqual(own(), number, f"MISMATCH number of processes for {text}")
 
     def test_acceptable(self):
-        good = dict(stream_digest="d", failed=None, head_updates=5, T=1, fine=1, finest=1, blocks=[[0, .5]], checks=[[0, .5], [1, .6]])
-        study.acceptable(good, "d", 5)
-        study.acceptable(good | dict(failed=3, head_updates=3, T=None, fine=None, finest=None), "d", 5)
-        for change in (dict(stream_digest="e"), dict(head_updates=4), dict(failed=3), dict(checks=[]), dict(checks=[[0, .50001]]), dict(checks=[[1, .5]])):
+        good = dict(stream_digest="d", failed=None, head_updates=11050, T=1000, fine=1000, finest=1000, blocks=[[1000, .001]], checks=[[1000, .001], [1044, .002]])
+        study.acceptable(good, "d", 11050)
+        study.acceptable(good | dict(failed=3, head_updates=3, T=None, fine=None, finest=None), "d", 11050)
+        for change in (dict(stream_digest="e"), dict(head_updates=4), dict(failed=3), dict(checks=[]), dict(checks=good["checks"][:1]), dict(finest=1044),
+                       dict(checks=[[1000, .0010001], [1044, .002]]), dict(checks=[[1000, .001], [1044, .9]]), dict(checks=good["checks"][::-1])):
             with self.assertRaisesRegex(ValueError, "MISMATCH", msg=f"MISMATCH accepted {change}"):
-                study.acceptable(good | change, "d", 5)
+                study.acceptable(good | change, "d", 11050)
 
     def test_repeats(self):
         old = dict(blocks=[[0, .1], [50000, .2]], final=[7], failed=None, head_updates=60000, T=0, processor_seconds=1)
@@ -187,7 +191,7 @@ class Runner(unittest.TestCase):
                 return bytes([int(command[4]) % 251]*10)
             ran.append(command)
             failed = 2 if "supplied" in command else None
-            return json.dumps(dict(stream_digest=hashlib.md5(input).hexdigest(), failed=failed, head_updates=failed or 4, final=None, blocks=[], checks=[[0, 1]],
+            return json.dumps(dict(stream_digest=hashlib.md5(input).hexdigest(), failed=failed, head_updates=failed or 4, final=None, blocks=[], checks=[],
                                    processor_seconds=1, **dict.fromkeys(("T", "fine", "finest")))).encode()
 
         def go(program="p", steps=4):
@@ -322,7 +326,8 @@ class Collect(unittest.TestCase):
                 self.put(seed, source, self.result())
 
     def result(self, **change):
-        return dict(stream_digest="d", failed=None, head_updates=study.pulls, T=1, fine=1, finest=1, blocks=[[0, .5]], checks=[[0, .5]]) | change
+        return dict(stream_digest="d", failed=None, head_updates=study.pulls, T=1000, fine=1000, finest=1000, blocks=[[1000, .001]],
+                    checks=[[at, .001] for at in study.dense_grid(study.pulls)]) | change
 
     def put(self, seed, name, result, program="p", other=None):
         own = study.generator(256, seed, study.pulls) if name == "stream" else study.command(256, seed, other or name, study.pulls)
@@ -341,7 +346,7 @@ class Collect(unittest.TestCase):
     def test_refused(self):
         own = self.root/"series/20305/supplied.json"
         text = own.read_text()
-        for damage in (lambda: own.unlink(), lambda: own.write_text(text[:-9]), lambda: own.write_text(text.replace('"T":1', '"T":2').replace('"T": 1', '"T": 2')),
+        for damage in (lambda: own.unlink(), lambda: own.write_text(text[:-9]), lambda: own.write_text(text.replace('"fine": 1000', '"fine": 2000')),
                        lambda: self.put(20305, "supplied", self.result(), other="oracle"), lambda: self.put(20305, "supplied", self.result(), program="q"),
                        lambda: self.put(20305, "supplied", self.result(stream_digest="e")), lambda: self.put(20305, "supplied", self.result(failed=9)),
                        lambda: (self.root/"series/20305/more.json").write_text("{}")):
@@ -385,7 +390,7 @@ class Learners(unittest.TestCase):
             self.assertEqual(set(new) - set(old), set(study.new_fields), "MISMATCH fields")
             self.assertEqual(new["ocaml"], old["ocaml"], "MISMATCH compiler")
             self.assertTrue(study.repeats(new, old, steps, True), f"MISMATCH the grid changed {source}")
-            study.nested(new)
+            study.nested(new, 16, steps)
             self.assertTrue(study.repeats(new, study.centre.saved(16, 20031, source, "centred"), steps, False), f"MISMATCH {source} left its record")
             self.assertEqual([c[0] for c in new["checks"]], check.starts(16, steps), "MISMATCH checks")
 

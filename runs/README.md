@@ -957,7 +957,7 @@ python3 -B runs/e2-256/check.py
   [rule.py](e2-256/rule.py) applies the rule.
 * **Replay.** The program must first repeat the records of `e2-centre` on the development seeds:
   whole at 16 and 64 drawers and on one seed at 256, and the first 4,194,304 pulls on the other
-  two. Each receipt keeps the checks of the finer grid. The series refuses a program without them.
+  two. Another build has another checksum, so remove `replay` and `series` before it runs them. Each receipt keeps the checks of the finer grid. The series refuses a program without them.
 * **Resuming.** A run that is there with the same program is kept. `--sources` and `--seeds` run a
   part. `--workers-file` names a file with the number of processes, read before each run starts.
 * **Records.** They follow the rules of `e2-fresh`. `checks` has a row for each of 16 checks per

@@ -21,6 +21,7 @@ import argparse
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import hashlib
 import importlib.util
+from itertools import count, takewhile
 import json
 from pathlib import Path
 import platform
@@ -77,21 +78,32 @@ def path(phase, drawers, seed, source):
     return root / phase / (str(seed) if phase == "series" else f"{drawers}-{seed}") / f"{source}.json"
 
 
-def nested(result):
-    """The denser grid holds every check of the usual one, with the same error to the last bit."""
+def dense_grid(steps):
+    """The checks of the finest grid that fit so many pulls."""
+    every = (round(1000*2**(j/16)) for j in count())
+    return [*takewhile(lambda at: at + centre.block <= steps, every)]
+
+
+def nested(result, drawers, steps):
+    """The denser grid is whole, gives the arrival that was saved, and holds every check of the
+    usual one, with the same error to the last bit."""
     dense = {row[0]: row[1] for row in result["checks"]}
-    if not result["checks"] or any(dense.get(b[0]) != b[1] for b in result["blocks"]):
+    if [row[0] for row in result["checks"]] != dense_grid(steps):
+        raise ValueError("MISMATCH checks of the denser grid")
+    if any(dense.get(b[0]) != b[1] for b in result["blocks"]):
         raise ValueError("MISMATCH checks of the two grids")
+    if centre.arrives(result["checks"], centre.pin(drawers)) != result["finest"]:
+        raise ValueError("MISMATCH arrival on the denser grid")
 
 
-def acceptable(result, md5, steps):
+def acceptable(result, md5, steps, drawers=n):
     """Refuse a run of another stream or one that says neither that it ended nor that it failed."""
     if result["stream_digest"] != md5:
         raise ValueError("MISMATCH stream digest")
     if result["failed"] is None:
         if result["head_updates"] != steps:
             raise ValueError("MISMATCH an unfinished run")
-        nested(result)
+        nested(result, drawers, steps)
     elif any(result[grid] is not None for grid in settings["grids"]):
         raise ValueError("MISMATCH a failed run that arrives")
 
@@ -145,7 +157,7 @@ def work(phase, job, stream, made_by):
         if hashlib.sha256(data).hexdigest() != sha:
             raise ValueError("MISMATCH stream")
         result = fresh.learn(own, data)
-        acceptable(result, md5, steps)
+        acceptable(result, md5, steps, drawers)
         return result
 
     kept = path(phase, drawers, seed, source)
