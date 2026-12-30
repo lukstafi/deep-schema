@@ -1,0 +1,40 @@
+{
+  "seeds": [20031, 20032, 20033],
+  "pulls": {"16": 1048576, "64": 4194304, "256": 67108864},
+  "usual": 16777216,
+  "added": {"centred": "step=centred"},
+  "sources": {
+    "oracle": "The exact beliefs of the filter. The heads still have to learn.",
+    "supplied": "The handed items: one for each hidden cause, from the start.",
+    "first-half": "Items the learner finds itself, at most N/2, copies removed by the rule first of runs/e2-copies.",
+    "found-wide": "Items the learner finds itself, at most 2N, copies kept."
+  },
+  "steps": {
+    "today": "The step of the recorded arms. It is divided by the squared length of the input.",
+    "centred": "The head learns on each input less its running mean, and the squared length is that of what is left."
+  },
+  "phases": {
+    "exact": "oracle, centred, at 256",
+    "handed": "supplied, centred, at 256. Needs the yes of exact.",
+    "small": "All sources, centred, at 16 and 64.",
+    "found": "first-half and found-wide, centred, at 256. Needs the yes of handed.",
+    "control": "first-half, today, at 256. Only if all core-hours then stay under 13.5.",
+    "replay": "Today's step again with this program: all sources at 16 and 64, and exact beliefs and handed items at 256 on the first seed. Each must repeat its committed record."
+  },
+  "rules": {
+    "exact": {
+      "from": 16384000,
+      "final_ratio": 0.5,
+      "yes": "On every seed the error is below the target at each check of the doubling grid from this one on, and the mean final error is at most this share of that with today's step.",
+      "no": "The mean final error is above this share. Then the study stops, and the step is not the cause."
+    },
+    "handed": {"yes": "They arrive on the doubling grid on more than half of the seeds."},
+    "no_worse": {
+      "sources": ["supplied", "first-half", "found-wide"],
+      "ratio": 1.1,
+      "yes": "At 16 and at 64, for each of these sources: as many seeds arrive, the median arrival is no later on either grid, and the geometric means over the seeds of the ratios of the final and of the second-half error, centred over today, are at most this."
+    }
+  },
+  "same": "On one stream both steps must give the same items: the same admissions, looks, choices, removals and item errors.",
+  "decides": "Nothing. These are development seeds, spent on earlier choices, and there are three of them."
+}
