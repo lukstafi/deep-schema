@@ -874,7 +874,8 @@ record folders to make them again. `--drawers`, `--sources` and `--seeds` run a 
 * **Records.** They follow the rules of `e2-fresh`. The runs with today's step are not
   copied. They stay in `e2-look`, `e2-fresh/trial` and `e2-copies/trial`, and `replay` has a
   receipt for each one that ran again. At 256 drawers a replay covers the first
-  4,194,304 pulls of one stream and must repeat every block that ends there.
+  4,194,304 pulls of one stream and must repeat every block that ends there, those after an
+  admission or a look included. Its receipt has the digest of these pulls alone.
 * **Errors.** [lengths.csv](e2-centre/lengths.csv) has a row for each length at which a run
   could have stopped, with the errors of the last check on the doubling grid that fits.
   [seeds.csv](e2-centre/seeds.csv) has the last 10,000 pulls, the items' own errors and the
@@ -882,8 +883,8 @@ record folders to make them again. `--drawers`, `--sources` and `--seeds` run a 
   of pulls between two steps at which items arrive.
 * **Prediction.** [predicted.csv](e2-centre/predicted.csv) has what the step alone leaves at 256
   drawers. `wait` is the number of pulls for which the heads were taken to learn nothing.
-  [window.csv](e2-centre/window.csv) has the share of a new item's weight that a waiting
-  candidate takes up over 512 labels.
+  [window.csv](e2-centre/window.csv) has the share of an item's weight that a waiting
+  candidate would take up over 512 labels, if the item already knew its cause.
 * **Hours.** [hours.csv](e2-centre/hours.csv) scales the time per pull of the whole runs to ten
   seeds. Its columns are pulls per drawer.
 * **Checks.** After a build, `python3 -B runs/e2-centre/check.py` makes every stream again,

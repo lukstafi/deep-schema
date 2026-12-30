@@ -2681,10 +2681,11 @@ length. Nothing gets worse at 16 and 64. Items that the learner finds itself rea
 drawers too, within twice the usual length at a limit of N/2. This is exploratory
 and gives no verdict.
 
-**The step.** A head's step is divided by the squared length of its input. Most of
-that length says nothing. A sticking drawer's item sits near one nearly all the
-time, and it adds that one to the length of every head's input. What a head has to
-learn from is only how far an item moves from its usual value.
+**The step.** A head's step is divided by the squared length of its input. Much of
+that length says nothing. An item moves between zero and one, and its mean is about
+one half. That mean alone adds a quarter to the squared length, for every item and in
+every head. At 256 drawers the 96 items add 24 in this way, out of 37. What a head has
+to learn from is only how far an item moves from its mean.
 
 So a *centred* head takes the mean of each input out before it learns, and divides
 by the squared length of what is left.
@@ -2749,7 +2750,7 @@ the three streams, centred over today, and at most 1.1 was
 | 16 | Found, at most 2N | 1.02 | 0.98 | 256,000, 256,000 | 181,019, 152,219 |
 | 64 | Handed | 0.29 | 0.26 | 2,048,000, 1,024,000 | 1,722,156, 724,077 |
 | 64 | Found, at most N/2, copies removed | 0.54 | 0.52 | 2,048,000, 2,048,000 | 2,048,000, 1,722,156 |
-| 64 | Found, at most 2N | 0.71 | 0.68 | 4,096,000, 4,096,000 | 2,435,496, 2,435,496 |
+| 64 | Found, at most 2N | 0.71 | 0.69 | 4,096,000, 4,096,000 | 2,435,496, 2,435,496 |
 
 All 18 centred runs arrive. At 64 drawers the handed items gain far more than the
 found ones, which wait for their last item and not for their heads. That matters for
@@ -2789,14 +2790,23 @@ after 22 to 24 million pulls, and both factors grow with N. With copies kept the
 heads are quick.
 
 **The creation test has a long input too.** A waiting handle fits its outcome from
-the items before it asks what they miss, by the same kind of step. By the
-[calculation](../runs/e2-centre/window.csv) such a fit takes up 90% of the weight of a new
-convention item within 512 labels at 16 drawers, 57% at 64 and 21% at 256. For a
-sticking drawer's item it is 57%, 28% and 9%. The second fit, on the handle's
-history, is spared, because the length of its input has a bound that does not grow
-with N. We left the test alone, since the found items arrive without a change. We had
-expected more copies at 256 for this reason, and with copies removed that did not
-happen. The learner made 9 to 12 for 96 causes, against 5 to 11 for 24 at 64 drawers.
+the items before it asks what they miss, by the same kind of step. Two things keep it
+from using a new item.
+
+- *The item has nothing to say yet.* It answers one half until it has watched 1,024
+  pulls of its own handle, about 524,000 pulls at 256 drawers. That is about two
+  windows of evidence, and more items arrive meanwhile. The step is not to blame for
+  this wait, which the test has at every size.
+- *Then the step is small.* Suppose an item already knows its cause. By the
+  [calculation](../runs/e2-centre/window.csv) a waiting handle's fit would take up 90% of a
+  convention item's weight within 512 labels at 16 drawers, 57% at 64 and 21% at 256.
+  For a sticking drawer's item it would be 57%, 28% and 9%.
+
+The second fit, on the handle's history, is spared the small step, because the length
+of its input has a bound that does not grow with N. We left the test alone, since the
+found items arrive without a change. We had expected more copies at 256 for the second
+reason, and with copies removed that did not happen. The learner made 9 to 12 for 96
+causes, against 5 to 11 for 24 at 64 drawers.
 
 **What this means for the length of a run at 256.** The table gives core-hours for ten
 seeds with centred heads, without the two trained cells. They are

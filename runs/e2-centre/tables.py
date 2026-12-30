@@ -7,7 +7,8 @@ there on some of the seeds alone.
 lengths.csv says what each run would have shown had it stopped earlier, since a run never looks at
 its own length while it learns. Its errors are those of the last check of the doubling grid that
 fits. seeds.csv has the final 10,000 pulls. predicted.csv sets the errors beside what the step alone
-leaves, and window.csv says how much of a new item a waiting candidate of the creation test takes up.
+leaves, and window.csv says how much of an item that has learned its cause a waiting candidate of the
+creation test would take up.
 """
 import csv
 from statistics import mean, median
@@ -135,9 +136,10 @@ def predicted(runs):
 
 
 def window():
-    """Of a new item's weight, the share that a fit takes up over one evidence window of 512 labels
-    after an admission, when its step starts again. Before that the fit is right on average and
-    knows every other cause."""
+    """Of the weight on one more item, the share that a fit takes up over one evidence window of 512
+    labels when its step starts again. The item is taken to answer as the exact belief from the first
+    of these labels on. A real one answers one half until its look, and has nothing to take up before.
+    At the start the fit is right on average and knows every other cause."""
     for n in (*study.small, study.big):
         level, _, size = world(n)
         for step in steps:

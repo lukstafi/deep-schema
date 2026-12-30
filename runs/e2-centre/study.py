@@ -148,9 +148,19 @@ def jobs(phase):
 
 def begins(result, old, steps):
     """Whether a run of so many pulls came to its end and did what the longer one did in every
-    block that fits."""
-    return (result["failed"], result["head_updates"]) == (None, steps) and result["blocks"] == [
-        b for b in old["blocks"] if b[0] + block <= steps]
+    block that fits, those after an admission or a look included."""
+    return (result["failed"], result["head_updates"]) == (None, steps) and all(
+        result.get(k) == (None if k not in old else [b for b in old[k] if b[0] + block <= steps]) for k in ("blocks", "after"))
+
+
+def acceptable(name, result, n, digest, old):
+    """Refuse a new run that is of another stream, did not finish or changed the items."""
+    if result["stream_digest"] != digest:
+        raise ValueError(f"MISMATCH stream digest {name}")
+    if (result["failed"], result["head_updates"]) != (None, pulls[n]):
+        raise ValueError(f"MISMATCH an unfinished run {name}")
+    if old is not None and made(old) != made(result):
+        raise ValueError(f"MISMATCH items under the two steps {name}")
 
 
 def work(phase, job, made_by):
@@ -166,10 +176,11 @@ def work(phase, job, made_by):
         raise ValueError(f"MISMATCH stream digest {name}")
     if phase == "replay":
         there, steps = path(*job), settings["prefix"] if n == big else pulls[n]
-        own = command(*job, steps)
+        own, data = command(*job, steps), data[:len(data)//(pulls[n] + 1)*(steps + 1)]
+        sha = hashlib.sha256(data).hexdigest()
 
         def produce():
-            result = fresh.learn(own, data[:len(data)//(pulls[n] + 1)*(steps + 1)])
+            result = fresh.learn(own, data)
             if not (begins(result, old, steps) if n == big else fresh.plain(result) == fresh.plain(old)):
                 raise ValueError(f"MISMATCH replay of {there}")
             return dict(repeats=str(there), pulls=steps, plain=fresh.plain(old), processor_seconds=result["processor_seconds"])
@@ -184,12 +195,7 @@ def work(phase, job, made_by):
             return fresh.learn(own, data)
 
         def valid(result):
-            if result["stream_digest"] != hashlib.md5(data).hexdigest():
-                raise ValueError(f"MISMATCH stream digest {name}")
-            if (result["failed"], result["head_updates"]) != (None, pulls[n]):
-                raise ValueError(f"MISMATCH an unfinished run {name}")
-            if old is not None and made(old) != made(result):
-                raise ValueError(f"MISMATCH items under the two steps {name}")
+            acceptable(name, result, n, hashlib.md5(data).hexdigest(), old)
 
         kept = path(*job)
     fresh.directory(kept.parent)

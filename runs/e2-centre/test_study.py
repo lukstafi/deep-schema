@@ -43,11 +43,36 @@ class Rules(unittest.TestCase):
 
 
     def test_begins(self):
-        old, whole = dict(blocks=[[0, .1], [20000, .2], [50000, .3]]), [[0, .1], [20000, .2]]
+        after = [[5000, .4], [25000, .5], [31000, .6]]
+        old, whole = dict(blocks=[[0, .1], [20000, .2], [50000, .3]], after=after), [[0, .1], [20000, .2]]
         for blocks, updates, failed, yes in ((whole, 40000, None, True), ([[0, .1]], 40000, None, False), ([[0, .1], [20000, .3]], 40000, None, False),
                                              ([[0, .1]], 15000, None, False), (whole, 40000, 39000, False)):
-            r = dict(blocks=blocks, head_updates=updates, failed=failed)
+            r = dict(blocks=blocks, after=after[:2], head_updates=updates, failed=failed)
             self.assertEqual(study.begins(r, old, 40000), yes, "MISMATCH a prefix")
+
+    def test_begins_after(self):
+        """Only a block after an admission differs, or is not there."""
+        old = dict(blocks=[[0, .1]], after=[[5000, .4], [25000, .5]])
+        for after, yes in (([[5000, .4], [25000, .5]], True), ([[5000, .4], [25000, .6]], False), ([[5000, .4]], False)):
+            r = dict(blocks=[[0, .1]], after=after, head_updates=40000, failed=None)
+            self.assertEqual(study.begins(r, old, 40000), yes, "MISMATCH a block after an admission")
+
+    def test_acceptable(self):
+        good = dict(stream_digest="d", failed=None, head_updates=study.pulls[256], items=[1], growth=dict(events=[]), blocks=[[0, .1, 0, 0, 0, 0, [], []]],
+                    final=[0, .1, 0, 0, 0, 0, [], []])
+        study.acceptable("", good, 256, "d", None)
+        for says, change, old in (("stream", dict(stream_digest="e"), None), ("unfinished", dict(failed=7, head_updates=7, final=None), None),
+                                  ("unfinished", dict(head_updates=7), None), ("items", dict(items=[2]), good)):
+            with self.assertRaisesRegex(ValueError, "MISMATCH .*" + says, msg=f"MISMATCH accepted {change}"):
+                study.acceptable("", good | change, 256, "d", old)
+
+    def test_gate(self):
+        """One centred record of another program stops the phases that rest on it."""
+        with patch.object(study.fresh, "load", lambda path: dict(program="old" if "20032" in str(path) else "new")):
+            with self.assertRaisesRegex(ValueError, "MISMATCH program", msg="MISMATCH accepted another program"):
+                study.made_by_this("oracle", "new")
+        with patch.object(study.fresh, "load", lambda path: dict(program="new")):
+            study.made_by_this("oracle", "new")
 
 
 class Commands(unittest.TestCase):

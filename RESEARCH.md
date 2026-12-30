@@ -347,7 +347,7 @@ slowly.
 
 The [step of the heads](docs/experiments.md#why-do-accurate-items-miss-at-256-drawers) is
 the cause. It is divided by the squared length of the input, and most of that length is
-items that hardly ever move. Take the mean of each input out, and on the same three
+the items' means, which say nothing. Take the mean of each input out, and on the same three
 streams the supplied items [end at 0.00135](runs/e2-centre/seeds.csv) and reach the target
 at about the usual length. At 16 and 64 drawers nothing gets worse. With such heads
 the learner's own items reach the target at 256 drawers too, on all three streams, and
