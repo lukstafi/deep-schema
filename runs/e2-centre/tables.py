@@ -10,7 +10,6 @@ fits. seeds.csv has the final 10,000 pulls. predicted.csv sets the errors beside
 leaves, and window.csv says how much of a new item a waiting candidate of the creation test takes up.
 """
 import csv
-from math import exp
 from statistics import mean, median
 
 import study
@@ -90,27 +89,32 @@ def world(n):
     return 1 - closed, dict(convention=bit, sticking=refill), dict(centred=size, today=size + n/8*.25 + n/4*(1 - closed)**2)
 
 
-def alone(n, kind, step, labels, late):
-    """The mean squared error of a head on one kind of cause after each number of labels, had it
-    nothing but exact beliefs and its step to go by, and learned nothing for the first `late` labels.
-    It follows the mean of the update, as expected() in runs/e2-look/tables.py does for today's step.
-    Centred, every weight goes its own way and only that of the head's own cause has anything to
-    learn, beside the answer at the mean input."""
+def follow(n, kind, step, labels, bias, late=0):
+    """What a head still lacks after each number of labels, by the mean of its update on exact beliefs,
+    if it learns nothing for the first `late` labels: the distance of its answer at the mean input and
+    the weights on its own cause, on any other convention and on any other sticking drawer. It starts
+    without its own cause's weight and with `bias` as the lack of the bias. See expected() in
+    runs/e2-look/tables.py. Centred, every weight goes its own way."""
     level, variance, size = world(n)
     own = kind == "convention"
     v, m = (variance[kind], variance["convention"], variance["sticking"]), (.5 if own else level, .5, level)
-    count, bias, lack, out = (1, n//8 - own, n//4 - (not own)), -.5, [1., 0., 0.], []
+    count, lack = (1, n//8 - own, n//4 - (not own)), [1., 0., 0.]
     if step == "centred":
         bias += m[0]
     for k in range(max(labels) + 1):
         shift = bias if step == "centred" else bias + sum(c*a*e for c, a, e in zip(count, m, lack))
         if k in labels:
-            out.append(shift**2 + sum(c*a*e*e for c, a, e in zip(count, v, lack)))
+            yield shift, lack, count, v
         if k >= late:
             part = .1/(1 + (k + 1)/1000)/size[step]
             bias -= part*shift
             lack = [e - part*(a*e + (0 if step == "centred" else b*shift)) for e, a, b in zip(lack, v, m)]
-    return out
+
+
+def alone(n, kind, step, labels, late):
+    """The mean squared error of a head on one kind of cause after each number of labels, had it
+    nothing but exact beliefs and its step to go by. It starts at one half, as every head does."""
+    return [shift**2 + sum(c*a*e*e for c, a, e in zip(count, v, lack)) for shift, lack, count, v in follow(n, kind, step, labels, -.5, late)]
 
 
 def predicted(runs):
@@ -132,12 +136,13 @@ def predicted(runs):
 
 def window():
     """Of a new item's weight, the share that a fit takes up over one evidence window of 512 labels
-    after an admission, when its step starts again. By the mean of its update on exact beliefs."""
+    after an admission, when its step starts again. Before that the fit is right on average and
+    knows every other cause."""
     for n in (*study.small, study.big):
-        _, variance, size = world(n)
+        level, _, size = world(n)
         for step in steps:
-            total = sum(.1/(1 + k/1000) for k in range(1, 513))/size[step]
-            yield dict(drawers=n, step=step, squared_length=size[step], **{kind: 1 - exp(-total*v) for kind, v in variance.items()})
+            share = {kind: 1 - next(follow(n, kind, step, [512], -(.5 if kind == "convention" else level)))[1][0] for kind in kinds[:2]}
+            yield dict(drawers=n, step=step, squared_length=size[step], **share)
 
 
 def hours(rows):

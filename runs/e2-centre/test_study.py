@@ -43,9 +43,11 @@ class Rules(unittest.TestCase):
 
 
     def test_begins(self):
-        old = dict(blocks=[[0, .1], [20000, .2], [50000, .3]])
-        for blocks, updates, yes in (([[0, .1], [20000, .2]], 40000, True), ([[0, .1]], 40000, False), ([[0, .1], [20000, .3]], 40000, False), ([], 5000, False)):
-            self.assertEqual(study.begins(dict(blocks=blocks, head_updates=updates), old), yes, "MISMATCH a prefix")
+        old, whole = dict(blocks=[[0, .1], [20000, .2], [50000, .3]]), [[0, .1], [20000, .2]]
+        for blocks, updates, failed, yes in ((whole, 40000, None, True), ([[0, .1]], 40000, None, False), ([[0, .1], [20000, .3]], 40000, None, False),
+                                             ([[0, .1]], 15000, None, False), (whole, 40000, 39000, False)):
+            r = dict(blocks=blocks, head_updates=updates, failed=failed)
+            self.assertEqual(study.begins(r, old, 40000), yes, "MISMATCH a prefix")
 
 
 class Commands(unittest.TestCase):

@@ -87,6 +87,14 @@ def doubling(r):
     return [b for b in r["blocks"] if b[0] % 1000 == 0 and (b[0]//1000).bit_count() == 1]
 
 
+def made_by_this(source, made_by):
+    """Refuse to go on from centred records of another program."""
+    for seed in seeds:
+        record = fresh.load(path(big, seed, source, "centred"))
+        if record is not None and record["program"] != made_by:
+            raise ValueError(f"MISMATCH program of {path(big, seed, source, 'centred')}")
+
+
 def exact_beliefs():
     """The first rule of settings.json."""
     rule, today, new = rules["exact"], *(all_saved(big, "oracle", step) for step in ("today", "centred"))
@@ -138,11 +146,11 @@ def jobs(phase):
     return [(big, seed, source, "centred") for source in own for seed in seeds]
 
 
-def begins(result, old):
-    """Whether a shorter run did what the longer one did in every block that it finished."""
-    ends = {b[0]: b for b in old["blocks"]}
-    return bool(result["blocks"]) and all(b == ends[b[0]] for b in result["blocks"]) and [b[0] for b in result["blocks"]] == [
-        at for at in ends if at + block <= result["head_updates"]]
+def begins(result, old, steps):
+    """Whether a run of so many pulls came to its end and did what the longer one did in every
+    block that fits."""
+    return (result["failed"], result["head_updates"]) == (None, steps) and result["blocks"] == [
+        b for b in old["blocks"] if b[0] + block <= steps]
 
 
 def work(phase, job, made_by):
@@ -162,7 +170,7 @@ def work(phase, job, made_by):
 
         def produce():
             result = fresh.learn(own, data[:len(data)//(pulls[n] + 1)*(steps + 1)])
-            if not (begins(result, old) if n == big else fresh.plain(result) == fresh.plain(old)):
+            if not (begins(result, old, steps) if n == big else fresh.plain(result) == fresh.plain(old)):
                 raise ValueError(f"MISMATCH replay of {there}")
             return dict(repeats=str(there), pulls=steps, plain=fresh.plain(old), processor_seconds=result["processor_seconds"])
 
@@ -178,6 +186,8 @@ def work(phase, job, made_by):
         def valid(result):
             if result["stream_digest"] != hashlib.md5(data).hexdigest():
                 raise ValueError(f"MISMATCH stream digest {name}")
+            if (result["failed"], result["head_updates"]) != (None, pulls[n]):
+                raise ValueError(f"MISMATCH an unfinished run {name}")
             if old is not None and made(old) != made(result):
                 raise ValueError(f"MISMATCH items under the two steps {name}")
 
@@ -210,6 +220,8 @@ def main():
     if fresh.git("status", "--porcelain", "--", *inputs):
         parser.error("commit inputs first")
     fresh.commit, made_by = fresh.git("rev-parse", "HEAD"), fresh.program()
+    for source in {"handed": ["oracle"], "found": ["oracle", "supplied"]}.get(args.phase, []):
+        made_by_this(source, made_by)
     if args.phase in ("handed", "found") and not exact_beliefs()["yes"]:
         parser.error("exact beliefs do not meet their rule, so the study stops here")
     if args.phase == "found" and not handed_items()["yes"]:

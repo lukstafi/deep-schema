@@ -151,6 +151,23 @@ def alone(n, kind, step, labels, late):
     return out
 
 
+def taken_up(n, kind, step):
+    """The share of a new item's weight after 512 labels, with one number for every weight."""
+    p, r = 1/n, (1 - .32/n)**2
+    closed, square = p*(1 - p)/(1 - (1 - p)**2), p*(1 - p)**2/(1 - (1 - p)**3)
+    bit = 4/n*r/(1 - (1 - 4/n)*r)/4
+    m = [1.] + [.5]*(n//8) + [1 - closed]*(n//4)
+    v = [0.] + [bit]*(n//8) + [square - closed**2]*(n//4)
+    own = 1 if kind == "convention" else 1 + n//8
+    lack = [0.]*len(m)
+    lack[own], lack[0] = 1., -m[own]
+    size = 1 + sum(v) + (sum(a*a for a in m[1:]) if step == "today" else 0)
+    for k in range(1, 513):
+        off = sum(a*e for a, e in zip(m, lack)) if step == "today" else 0
+        lack = [e - .1/(1 + k/1000)/size*(b*e + a*off) for e, a, b in zip(lack, m, v)]
+    return 1 - lack[own]
+
+
 def geometric(ratios):
     return prod(ratios)**(1/len(ratios))
 
@@ -261,6 +278,8 @@ def main():
             expected = alone(256, row["kind"], "centred", [int(row["check"])//512], int(row["wait"])//512)[0]
             if not isclose(expected, float(row["step_alone"]), rel_tol=1e-6, abs_tol=1e-12):
                 raise ValueError(f"MISMATCH predicted {row}: {expected}")
+    for row in rows("window"):
+        same(row, {k: taken_up(int(row["drawers"]), k, row["step"]) for k in ("convention", "sticking")}, "window")
     saved = json.loads((root / "verdict.json").read_text())
     if {k: v["yes"] for k, v in saved.items()} != verdicts(records):
         raise ValueError("MISMATCH verdict")

@@ -2790,9 +2790,9 @@ heads are quick.
 
 **The creation test has a long input too.** A waiting handle fits its outcome from
 the items before it asks what they miss, by the same kind of step. By the
-[calculation](../runs/e2-centre/window.csv) such a fit takes up 93% of the weight of a new
-convention item within 512 labels at 16 drawers, 59% at 64 and 21% at 256. For a
-sticking drawer's item it is 62%, 29% and 9%. The second fit, on the handle's
+[calculation](../runs/e2-centre/window.csv) such a fit takes up 90% of the weight of a new
+convention item within 512 labels at 16 drawers, 57% at 64 and 21% at 256. For a
+sticking drawer's item it is 57%, 28% and 9%. The second fit, on the handle's
 history, is spared, because the length of its input has a bound that does not grow
 with N. We left the test alone, since the found items arrive without a change. We had
 expected more copies at 256 for this reason, and with copies removed that did not
