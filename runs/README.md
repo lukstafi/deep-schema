@@ -27,6 +27,7 @@ continuous integration.
 | [e2-heads](e2-heads/table.csv) | [How the heads learn when an item comes late](../docs/experiments.md#how-should-the-heads-learn-when-an-item-comes-late) at 16 and 64 drawers | `nice -n 15 sh runs/e2-heads/regenerate.sh --phase report --resume` |
 | [e2-clock](e2-clock/table.csv) | [The step of a waiting candidate](../docs/experiments.md#should-a-waiting-candidates-step-start-again), kept or started again, at 16 and 64 drawers | `nice -n 15 sh runs/e2-clock/regenerate.sh --phase report --resume` |
 | [e2-fresh](e2-fresh/table.csv) | [The fresh series](../docs/experiments.md#do-the-verdicts-change-on-fresh-streams), 30 seeds at 16 and 64 drawers with the learner of `e2-clock` and the rule of `e2` | `nice -n 15 sh runs/e2-fresh/regenerate.sh --phase series` |
+| [e2-change](e2-change/trial-table.csv) | [A change of structure](../docs/experiments.md#q3--a-change-of-structure) at 16 and 64 drawers, the trial only | `nice -n 15 sh runs/e2-change/regenerate.sh --phase trial` |
 | [e2-copies](e2-copies/table.csv) | [Removing copies](../docs/experiments.md#can-a-learner-manage-with-n2-items), ten seeds at 16 and 64 drawers with the learner of `e2-fresh`, today's and one that drops items it has already | `nice -n 15 sh runs/e2-copies/regenerate.sh --phase series`, then `python3 -B runs/e2-copies/tables.py` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
@@ -623,6 +624,64 @@ The whole series takes about 36 core-hours. The two cells at 64 drawers are
   check also refuses found arms that differ in any item or scored block
   before the smaller limit first turns an item away. Hand checks are in
   `python3 -B runs/e2-fresh/test_study.py`.
+
+## A change of structure
+
+The workshop changes once, after the usual stream, and learners that go on
+are set beside new ones that start at the change.
+[E2](../docs/experiments.md#q3--a-change-of-structure) has the protocol and the
+rule. So far there is a **trial on seeds 20031 to 20033, which concludes
+nothing**.
+
+Run the command above under `opam exec --`, then
+`python3 -B runs/e2-change/tables.py --phase trial` to write the tables from
+the records. `--phase series` is refused until the arm that deletes every item
+is in the settings.
+
+* **Cost.** A seed takes about 10 processor minutes at 16 drawers, most of it
+  for the GRU, and 8 at 64, most of it for the found items. No learner's OCaml
+  heap grew past 50 MiB. Thirty seeds at both sizes would take about 9
+  core-hours, or 4.5 hours with two workers. Each further arm of found items
+  that goes on would add about 1.8 core-hours.
+* **Pieces, programs and settings** work as in the section above. The commands
+  must be those of `e2-fresh` with room for the items handed over later, and
+  without its blocks after each admission.
+* **Streams.** `e2.exe --generate-change N 4 SEED BEFORE AFTER` writes the
+  usual stream of BEFORE pulls after the first one, then the change, then again
+  a first pull and AFTER more. The first pull after the change is never scored.
+  A learner that goes on trains on it. A new one takes it as its history.
+* **Places.** `places` gives for each drawer the drawer whose place it takes. A
+  place fixes the kind, the group and the mark. Drawers 0 to 3 were the first
+  group, with marks 0, 1, 0 and 1. `e2.exe --places N 4 SEED` prints it.
+* **Records.** Blocks count from the change. Steps of admissions and looks, and
+  counts of updates and fits, run from the learner's own start. `before` is the
+  whole record of a learner that goes on as it stood at the change. A new
+  learner has none.
+* **Adding an arm.** An entry under `arms` in
+  [settings.json](e2-change/settings.json) is enough. `source` names the
+  learner, `start` is what `change=` does in `bin/e2.ml`, and `words` holds
+  further settings of that program. The tables and the rule set the arm beside
+  the fresh start of its source.
+* **Tables.** [seeds](e2-change/trial-seeds.csv) has a row for each run,
+  [table](e2-change/trial-table.csv) one for each arm, and
+  [pairs](e2-change/trial-pairs.csv) sets each arm beside its fresh start.
+  `fine` is the grid that decides and `T` the doubling one. With `before_`
+  they speak of the time before the change. `D` is the error over the last
+  10,000 pulls and `first_D` that over the 10,000 from the first check on. The
+  names of the five kinds of drawer end in `stayed` or `new`. With `missed_`
+  they are means over the streams that do not recover. `mates` is how many of
+  its three group mates a convention drawer keeps. `items_since` counts items
+  made after the change. `stale` counts older ones on a handle whose drawer
+  changed. `new_covered` counts the `new_causes` that have an item made after
+  the change. `fewest_free` is the least number of handles without an item in
+  any new group at the change.
+* **Checks.** After a build, `python3 -B runs/e2-change/check.py --phase trial`
+  makes every stream again. It works out the exact filter from the recorded
+  places and the closed form alone. It then compares the outcomes with it, and
+  so does it with the constant answer's error in every block. It rebuilds the
+  items' looks and computes the tables again.
+  `python3 -B runs/e2-change/test_study.py` compares learners across a change
+  with usual ones on short streams.
 
 ## Removing copies
 

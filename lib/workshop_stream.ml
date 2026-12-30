@@ -10,9 +10,8 @@ let table p state action =
   let d = Z.to_int (World.denominator row) in
   Array.init d (fun i -> World.choose row (Z.of_int i))
 
-let sampler w seed =
-  let rng = Random.State.make [| seed |] in
-  let state = start rng w in
+(* Moves [state] on in place. *)
+let sampler_from rng w state =
   let rows =
     Array.map
       (fun p ->
@@ -34,16 +33,23 @@ let sampler w seed =
       w.parts;
     Items.pair_index ~action ~obs:!obs
 
+let sampler w seed =
+  let rng = Random.State.make [| seed |] in
+  sampler_from rng w (start rng w)
+
 let bytes_per_pull w = if 2 * n_actions w <= 256 then 1 else 2
 
-let generate w seed length =
-  let next = sampler w seed and width = bytes_per_pull w in
+(** The next [length] pairs of a sampler, packed. *)
+let pack w next length =
+  let width = bytes_per_pull w in
   let stream = Bytes.create (width * length) in
   for i = 0 to length - 1 do
     if width = 1 then Bytes.set_uint8 stream i (next ())
     else Bytes.set_uint16_le stream (2 * i) (next ())
   done;
   Bytes.unsafe_to_string stream
+
+let generate w seed length = pack w (sampler w seed) length
 
 let reader w stream =
   if bytes_per_pull w = 1 then String.get_uint8 stream
