@@ -3216,7 +3216,7 @@ In the workshop the two are close. In the long run a convention drawer is at one
 drawer at 16/31 with 16 drawers and at 64/127 with 64. Over the 12 runs of the pair 204 items went by
 their own look. The change had made 202 of them stale, and two stood for a cause that had not
 changed. Their means were within 0.023 of one half. At one removal, moving the weight in at the mean
-would have changed the heads' answers by at most 0.0052 as a root mean square over the heads. We had
+would have changed the heads' answers by at most about 0.0052 as a root mean square over the heads. We had
 expected no single answer to change by more than about 0.02. That was not measured. The root mean
 square only says that none could change by more than 0.033. Where causes are far from even, the mean
 would keep a head's average answer in place and one half would not. So look at this again before such
@@ -3224,18 +3224,16 @@ a world.
 
 **Old means hold nobody back here.** In one more arm every mean starts again at the change, which
 only that learner is told of. Its errors differ from the pair's by less than 0.01%, and it recovers
-at the same check on all 12 streams. Two things explain it.
+at the same check on all 12 streams. So the old means did no harm. This is how far they were off.
 
 - *The inputs that last keep their means.* Over the inputs that were there at the change and at the
   end, none had a mean after it more than 0.013 from the one before.
-- *Stale items do move, but not far enough to matter, and they go.* From the change until it went, a
-  stale item's mean was up to 0.113 from its old one at 16 drawers and up to 0.070 at 64. An old
-  mean that is off by some distance adds the square of that distance to the length of the input.
-  That is 0.013 at most, and the whole length at 16 drawers is about 1.7.
+- *Stale items do move, and then they go.* From the change until it went, a stale item's mean was up
+  to about 0.113 from its old one at 16 drawers and about 0.070 at 64.
 
-Were a mean off by one half, the input would count as in today's heads. So in a world where the means
-of lasting inputs move far, the most direct help is a mean that forgets old pulls. We did not add
-one, since nothing here could test it.
+We did not measure what all these old means together add to the length of a head's input. In a world
+where the means of lasting inputs move far, the most direct help is a mean that forgets old pulls. We
+did not add one, since nothing here could test it.
 
 **What does hold heads back is their small step.** Exact beliefs show it, because they are right
 from the first pull after the change. At 64 drawers, centred heads that go on now recover on all
