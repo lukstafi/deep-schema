@@ -633,6 +633,11 @@ Run the command above under `opam exec --`, then
 the records. `--phase series` is refused until the arm that deletes every item
 is in the settings.
 
+* **Cost.** A seed takes about 10 processor minutes at 16 drawers, most of it
+  for the GRU, and 8 at 64, most of it for the found items. No run needs more
+  than 50 MB. Thirty seeds at both sizes would take about 9 core-hours, or 4.5
+  hours with two workers. Each further arm of found items that goes on would
+  add about 1.8 core-hours.
 * **Pieces, programs and settings** work as in the section above. The commands
   must be those of `e2-fresh` with room for the items handed over later, and
   without its blocks after each admission.
@@ -657,8 +662,8 @@ is in the settings.
   [pairs](e2-change/trial-pairs.csv) sets each arm beside its fresh start.
   `fine` is the grid that decides and `T` the doubling one. With `before_` they
   speak of the time before the change. `D` is the error over the last 10,000
-  pulls and `first_D` that over the 10,000 from the first check on. The names of the five kinds of drawer
-  end in `stayed` or `new`. With `missed_` they are means over the streams that
+  pulls and `first_D` that over the 10,000 from the first check on. The names
+  of the five kinds of drawer end in `stayed` or `new`. With `missed_` they are means over the streams that
   do not recover. `mates` is how many of its three group mates a convention
   drawer keeps. `items_since` counts items made after the change. `stale` counts
   older ones on a handle whose drawer changed. `new_covered` counts the
