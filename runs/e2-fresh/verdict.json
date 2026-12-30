@@ -1,0 +1,44 @@
+{
+  "16": {
+    "keeping": "fails",
+    "finding with at most N/2 items": "fails",
+    "finding with at most 2N items": "holds",
+    "arrivals": {
+      "supplied": 30,
+      "found-half": 0,
+      "found-wide": 30,
+      "trace": 30,
+      "gru": 25,
+      "oracle": 30
+    },
+    "medians": {
+      "supplied": 128000.0,
+      "found-half": null,
+      "found-wide": 256000.0,
+      "trace": 256000.0,
+      "gru": 1024000.0,
+      "oracle": 32000.0
+    }
+  },
+  "64": {
+    "keeping": "holds",
+    "finding with at most N/2 items": "fails",
+    "finding with at most 2N items": "holds",
+    "arrivals": {
+      "supplied": 30,
+      "found-half": 14,
+      "found-wide": 30,
+      "trace": 0,
+      "gru": 0,
+      "oracle": 30
+    },
+    "medians": {
+      "supplied": 2048000.0,
+      "found-half": 4096000.0,
+      "found-wide": 4096000.0,
+      "trace": null,
+      "gru": null,
+      "oracle": 512000.0
+    }
+  }
+}
