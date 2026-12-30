@@ -402,9 +402,12 @@ but by more than that rule allows. In the last 90 a count changes too: how
 often an item's value left the unit interval, or its line was cut.
 
 **Where the larger moves come from.** Every arm that moved by more than
-rounding fits an item's line to the item's own earlier values. With exact
-values in their place, all 25 arms moved by rounding only. So a last digit
-seems to grow by passing through the item's own fit again and again. The rule
+rounding fits an item's line by least squares to the item's own earlier
+values. With exact values in their place, all 25 least-squares arms moved by
+rounding only. So a last digit seems to grow by passing through the item's
+own fit again and again. The five other arms with exact values, `step-input`,
+use the gradient step. They diverge on both machines at the same steps, and
+what they saved until then moved by rounding only. The rule
 chosen for the late climb, which later studies use, moved by rounding only
 in 85 of its 86 arms, and by 2 · 10⁻⁸ in the other. That may be why later
 studies move less.
