@@ -355,6 +355,14 @@ N/2 slots suffice. They take about twice the supplied items' time, because the
 creation test finds its items one after another. So the time to find them all
 grows with both the number of causes and the number of handles.
 
+The two trained memories [do not gain](docs/experiments.md#do-the-trained-cells-gain-from-centred-heads-too)
+from such heads. We tried them on the same three streams, at 16 and 64 drawers. At 64 neither
+reaches the target with either step. The trace cell gets worse and [ends at](runs/e2-centre/cells.csv)
+0.0199 instead of 0.0126, and the GRU stays at about 0.04. The finding that items are worth
+keeping at 64 drawers rests on both memories missing the target. On these streams the better
+step for the items does not change that. Each memory kept the step of its own that was chosen
+for the old heads, and another might suit the new ones better.
+
 On these streams the learner needed twice the usual length with N/2 slots, and more than
 that with 2N on one of the three. Ten seeds of exact beliefs, supplied items and both found
 arms would cost about 13 core-hours at twice the usual length and 26 at four times. The

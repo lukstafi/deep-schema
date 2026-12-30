@@ -8,7 +8,8 @@ lengths.csv says what each run would have shown had it stopped earlier, since a 
 its own length while it learns. Its errors are those of the last check of the doubling grid that
 fits. seeds.csv has the final 10,000 pulls. predicted.csv sets the errors beside what the step alone
 leaves, and window.csv says how much of an item that has learned its cause a waiting candidate of the
-creation test would take up.
+creation test would take up. cells.csv has the final 10,000 pulls of the trained cells and
+cells-climb.csv their errors at each check of the doubling grid. cells.json is what their rule says.
 """
 import csv
 from statistics import mean, median
@@ -60,7 +61,7 @@ def shown(n, seed, source, step, r, end):
 def seed_row(n, seed, source, step, r):
     out = dict(drawers=n, seed=seed, source=source, step=step, T=r["T"], fine=r["fine"], D=r["final"][1], second_half=r["selection"],
                **by_kind(n, r["final"]))
-    if source != "oracle":
+    if r["growth"] is not None:
         chosen = [v for v in r["items"] if v["looked"] is not None]
         errors = {(host, at): d for host, at, _, d in r["final"][7]}
         kind = [k for k, _ in layout(n, 4)]
@@ -165,6 +166,27 @@ def write(name, rows):
     print(name, len(rows), flush=True)
 
 
+def trained():
+    """The two trained cells, once every run of theirs is there."""
+    keys = [(n, seed, source, step) for n in study.small for source in study.cells for step in steps for seed in study.seeds]
+    runs = {key: study.saved(*key) for key in keys}
+    if None in runs.values():
+        print("the cells are not all there", flush=True)
+        return
+    if len({fresh.load(study.path(*key))["program"] for key in keys if study.root in study.path(*key).parents}) != 1:
+        raise ValueError("MISMATCH programs of the cells")
+    def learned(n, r):
+        """The sticking drawers with less than half the error of a constant answer, which is about 0.08."""
+        return sum(d < .04 for d, (kind, _) in zip(r["final"][6], layout(n, 4), strict=True) if kind == "sticking")
+    write("cells", [dict(seed_row(*key, r), over_target=r["final"][1]/float(study.pin(key[0])), sticking_learned=learned(key[0], r))
+                    for key, r in runs.items()])
+    write("cells-climb", [dict(zip(("drawers", "seed", "source", "step"), key), check=b[0], D=b[1], **by_kind(key[0], b))
+                          for key, r in runs.items() for b in study.doubling(r)])
+    verdict = study.trained_cells()
+    fresh.save(study.root / "cells.json", verdict)
+    print(verdict, flush=True)
+
+
 def main():
     runs = {}
     for n in (*study.small, study.big):
@@ -193,6 +215,7 @@ def main():
             verdict[name] = rule()
     fresh.save(study.root / "verdict.json", verdict)
     print(verdict, flush=True)
+    trained()
 
 
 if __name__ == "__main__":

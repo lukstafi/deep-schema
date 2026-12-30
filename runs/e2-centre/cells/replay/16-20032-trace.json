@@ -1,0 +1,14 @@
+{
+  "commit": "01b4185614ce291b9fbb1ee9db4210bb0f4ef9c1",
+  "program": "cb402614a2986e7697d22f669a0744ea10d68392f437d7e6cd5ddc79e400084c",
+  "command": ["_build/default/bin/e2.exe","16","4","20032","1048576","trace","fixed","8","visits","pair","3","1965683281/310078105120"],
+  "inputs": "056beb76762cad8c25fd48d28b49ed68adf46b81d4466e694b861b18280e3636",
+  "sha256": "2326eec5e49af4becf486029fe7c5ba032c62ba1e9a3373a04a37ab48263b8cf",
+  "checksum": "3bb509839b63e5bd46d9bf5ce35e30434e17e9a0d5a42db816fcb3d816214f65",
+  "result": {
+    "repeats": "runs/e2-fresh/trial/16-20032/trace.json",
+    "pulls": 1048576,
+    "plain": "a5d73e779b3ba75455da772b05ac5eccf67edfc56a0fe8ddef6ef5ac39e0021c",
+    "processor_seconds": 15.668736
+  }
+}

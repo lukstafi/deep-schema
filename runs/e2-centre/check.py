@@ -4,9 +4,10 @@ Make each stream again and compare its digest. Compute lengths.csv, the errors a
 seeds.csv and verdict.json from the saved blocks, events and items. Hold the items of the two steps
 against each other. Learn the heads again with exact beliefs at 16 drawers, in plain code and with
 either step, and compare every block of the doubling grid. Compute predicted.csv from a product over
-the labels where tables.py follows the weights.
+the labels where tables.py follows the weights. Do the same for cells.csv, cells-climb.csv and
+cells.json from the runs of the trained cells, and hold the receipts of their replays to the records.
 
-What the found items did has no second learner here. Their heads are checked only by the tests of
+What the found items and the cells did has no second learner here. Their heads are checked only by the tests of
 lib/workshop_heads.ml and by the fact that both steps see the same items. Reads fixed records and
 writes nothing. Runs only the generator built in this checkout.
 """
@@ -14,9 +15,10 @@ from concurrent.futures import ProcessPoolExecutor
 import csv
 import hashlib
 import json
-from math import isclose, prod
+from math import exp, isclose, log, prod
 from pathlib import Path
 import runpy
+from statistics import stdev
 import subprocess
 
 root, block, seeds = Path("runs/e2-centre"), 10000, (20031, 20032, 20033)
@@ -202,9 +204,135 @@ def verdicts(records):
     return out
 
 
-def digest(job):
+def cell_place(n, seed, source, step):
+    """Where a run of a cell must be. Today's step has its records in three places."""
+    if step == "today" and n == 16:
+        return where(n, seed, source, step)
+    if step == "today" and seed == seeds[0]:
+        return Path(f"runs/e2/development/64-4-{seed}/q1-{source}-fixed-visits-pair-{dict(trace=24, gru=.1)[source]}.json")
+    return root / "cells" / f"{n}-{seed}" / f"{source}-{step}.json"
+
+
+def cell_runs():
+    """The runs of the trained cells, each under the command it must have, and what each stream or
+    part of one hashed to."""
+    records, programs, hashes = {}, set(), {}
+    for n in (16, 64):
+        for seed in seeds:
+            for source in ("trace", "gru"):
+                for step in ("today", "centred"):
+                    path = cell_place(n, seed, source, step)
+                    record = json.loads(path.read_text())
+                    r = record["result"]
+                    if record["command"] != [generator, str(n), "4", str(seed), str(length[n]), *words(n, source, step)]:
+                        raise ValueError(f"MISMATCH command of {path}")
+                    if (r["failed"], r["head_updates"], r["source_updates"]) != (None, length[n], length[n]):
+                        raise ValueError(f"MISMATCH an unfinished run {path}")
+                    if root in path.parents:
+                        programs.add(record["program"])
+                    # The records of runs/e2 have the learner's own digest alone.
+                    if "sha256" in record:
+                        hashes[path] = (n, seed, length[n]), record["sha256"]
+                    records[n, seed, source, step] = r
+    replays = [(n, s, c) for c in ("trace", "gru") for n, own in ((16, seeds), (64, seeds[:1])) for s in own]
+    if {p.stem for p in (root / "cells/replay").glob("*.json")} != {f"{n}-{s}-{c}" for n, s, c in replays}:
+        raise ValueError("MISMATCH replays of the cells")
+    for n, seed, source in replays:
+        path, there = root / "cells/replay" / f"{n}-{seed}-{source}.json", cell_place(n, seed, source, "today")
+        record, steps = json.loads(path.read_text()), 524288 if (n, source) == (64, "gru") else length[n]
+        if (record["result"]["repeats"], record["result"]["pulls"], record["command"]) != (
+                str(there), steps, [generator, str(n), "4", str(seed), str(steps), *words(n, source, "today")]):
+            raise ValueError(f"MISMATCH replay of another run {path}")
+        programs.add(record["program"])
+        hashes[path] = (n, seed, steps), record["sha256"]
+        old = json.loads(there.read_text())["result"]
+        plain = {k: v for k, v in old.items() if k not in ("ocaml", "host_id", "processor_seconds", "steps_per_second", "peak_heap_bytes")}
+        if record["result"]["plain"] != hashlib.sha256(json.dumps(plain, sort_keys=True).encode()).hexdigest():
+            raise ValueError(f"MISMATCH receipt {path}")
+    if len(programs) != 1:
+        raise ValueError("MISMATCH programs of the cells")
+    return records, hashes
+
+
+def within_twice(cell, handed):
+    """Whether the cell's median arrival is at most twice the handed items', where both arrive on two
+    streams or three."""
+    cell, handed = (sorted(t for t in own if t is not None) for own in (cell, handed))
+    if min(len(cell), len(handed)) < 2:
+        return None
+    a, b = (own[len(own)//2] + own[~(len(own)//2)] for own in (cell, handed))
+    return a <= 2*b
+
+
+def cell_verdicts(records, handed):
+    """The rule for the cells, written again."""
+    fresh_rows, out = list(csv.DictReader(open("runs/e2-fresh/seeds.csv", newline=""))), {}
+    for n in (16, 64):
+        for source in ("trace", "gru"):
+            old, new = ([records[n, s, source, step] for s in seeds] for step in ("today", "centred"))
+            errors = [log(float(r["second_half"])) for r in fresh_rows if r["drawers"] == str(n) and r["arm"] == source]
+            room = max(log(1.1), 2*stdev(errors)*(2/3)**.5)
+            moved = [log(b["selection"]) - log(a["selection"]) for a, b in zip(old, new)]
+            last = sum(log(b["final"][1]) - log(a["final"][1]) for a, b in zip(old, new))/3
+            ratio = sum(moved)/3
+            came = [sum(arrives(doubling(r["blocks"]), pin[n]) is not None for r in own) for own in (old, new)]
+            says = "no clear difference"
+            if ratio <= -room and all(m < 0 for m in moved) and last < 0 and came[1] >= came[0]:
+                says = "gain"
+            if ratio >= room and all(m > 0 for m in moved) and last > 0:
+                says = "loss"
+            own = out[f"{n} {source}"] = dict(
+                says=says, second_half=exp(ratio), final=exp(last), factor=exp(room), chance=exp(2*stdev(errors)*(2/3)**.5),
+                by_seed=[exp(m) for m in moved], arrivals=dict(today=[r["T"] for r in old], centred=[r["T"] for r in new]))
+            if n == 64:
+                own["over_target"] = [r["final"][1]/float(pin[n]) for r in new]
+                own["arrival"] = {0: "none", 1: "one"}.get(came[1], "most")
+                own["within_twice"] = within_twice([arrives(doubling(r["blocks"]), pin[n]) for r in new], handed)
+    return out
+
+
+def check_cells(made, handed):
+    records, hashes = cell_runs()
+    for path, ((n, seed, steps), sha) in hashes.items():
+        own = made[n, seed][0] if steps == length[n] else digest((n, seed), steps)[1]
+        if own != sha:
+            raise ValueError(f"MISMATCH hash of the stream of {path}")
+    for (n, seed, source, step), r in records.items():
+        if made[n, seed][1] != r["stream_digest"]:
+            raise ValueError(f"MISMATCH stream of {n}-{seed} {source} {step}")
+        if r["T"] != arrives(doubling(r["blocks"]), pin[n]):
+            raise ValueError(f"MISMATCH arrival of {n}-{seed} {source} {step}")
+    want = set(records)
+    for row in rows("cells"):
+        key = n, seed, source, step = int(row["drawers"]), int(row["seed"]), row["source"], row["step"]
+        want.remove(key)
+        r = records[key]
+        same(row, dict(T=r["T"], fine=arrives(r["blocks"], pin[n]), D=r["final"][1], second_half=r["selection"], over_target=r["final"][1]/float(pin[n]),
+                       sticking_learned=sum(kind == "sticking" and d < .04 for kind, d in zip(kinds(n), r["final"][6])),
+                       processor_seconds=r["processor_seconds"], **group(n, r["final"][6])), f"cells {key}")
+    climb = {(*key, b[0]): b for key, r in records.items() for b in doubling(r["blocks"])}
+    for row in rows("cells-climb"):
+        key = int(row["drawers"]), int(row["seed"]), row["source"], row["step"], int(row["check"])
+        b = climb.pop(key)
+        same(row, dict(D=b[1], **group(key[0], b[6])), f"cells-climb {key}")
+    if want or climb:
+        raise ValueError(f"MISMATCH rows of the cells: {want} {list(climb)[:3]}")
+    saved = json.loads((root / "cells.json").read_text())
+    for name, own in cell_verdicts(records, handed).items():
+        if saved[name].keys() != own.keys():
+            raise ValueError(f"MISMATCH fields of cells {name}")
+        for k, v in own.items():
+            numbers = v if isinstance(v, list) else [v]
+            told = saved[name][k] if isinstance(v, list) else [saved[name][k]]
+            if not (len(told) == len(numbers) and all(isclose(a, b, rel_tol=1e-9) for a, b in zip(told, numbers))
+                    if type(numbers[0]) is float else saved[name][k] == v):
+                raise ValueError(f"MISMATCH {k} of cells {name}: {saved[name][k]}, {v}")
+    return f"{len(records)} runs of the cells and their verdict hold"
+
+
+def digest(job, steps=None):
     n, seed = job
-    data = subprocess.check_output([generator, "--generate", str(n), "4", str(seed), str(length[n])])
+    data = subprocess.check_output([generator, "--generate", str(n), "4", str(seed), str(steps or length[n])])
     return job, hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest()
 
 
@@ -283,6 +411,7 @@ def main():
     saved = json.loads((root / "verdict.json").read_text())
     if {k: v["yes"] for k, v in saved.items()} != verdicts(records):
         raise ValueError("MISMATCH verdict")
+    print(check_cells(made, [records[64, seed, "supplied", "centred"]["T"] for seed in seeds]))
     print(f"{len(records)} runs, {len(rows('lengths'))} rows of lengths and the verdict hold")
 
 

@@ -30,7 +30,7 @@ continuous integration.
 | [e2-change](e2-change/table.csv) | [A change of structure](../docs/experiments.md#q3--a-change-of-structure) at 16 and 64 drawers | `nice -n 15 sh runs/e2-change/regenerate.sh --phase series` |
 | [e2-copies](e2-copies/table.csv) | [Removing copies](../docs/experiments.md#can-a-learner-manage-with-n2-items), ten seeds at 16 and 64 drawers with the learner of `e2-fresh`, today's and one that drops items it has already | `nice -n 15 sh runs/e2-copies/regenerate.sh --phase series`, then `python3 -B runs/e2-copies/tables.py` |
 | [e2-look](e2-look/lengths.csv) | [A first look at 256 drawers](../docs/experiments.md#does-the-learner-reach-the-target-at-256-drawers), exact beliefs and handed items on three development seeds, four times the usual length | `nice -n 15 sh runs/e2-look/regenerate.sh --phase first --workers 3` |
-| [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
+| [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds, and [the two trained cells](../docs/experiments.md#do-the-trained-cells-gain-from-centred-heads-too) with them at [16 and 64](e2-centre/cells.csv) | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
 | [e2-pair](e2-pair/table.csv) | [Centred heads and removal together](../docs/experiments.md#do-centred-heads-and-the-removal-of-stale-items-work-together), in a world that changes and one that does not, at 16 and 64 drawers on three development seeds | `nice -n 15 sh runs/e2-pair/regenerate.sh` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
@@ -902,6 +902,9 @@ record folders to make them again. `--drawers`, `--sources` and `--seeds` run a 
 | `small` | All sources at 16 and 64 | 0.1 |
 | `replay` | Today's step again, which must repeat its records | 0.2 |
 | `found` | Found items at 256, if the handed items arrive | 6.9 |
+| `cells` | The trace cell and the GRU at 16 and 64 | 3.5 |
+| `cells-today` | Both with today's step at 64, on the two seeds that had no whole record | 2.2 |
+| `cells-replay` | Both with today's step again, which must repeat its records | 0.4 |
 
 * **Settings.** [settings.json](e2-centre/settings.json) holds the seeds, the lengths, the
   rules and what each phase needs before it may run. A centred run has the command of
@@ -916,6 +919,15 @@ record folders to make them again. `--drawers`, `--sources` and `--seeds` run a 
   [seeds.csv](e2-centre/seeds.csv) has the last 10,000 pulls, the items' own errors and the
   cost. `made` and `copies_made` count items that went again too. `gap` is the median number
   of pulls between two steps at which items arrive.
+* **Trained cells.** Another build of the program ran them, so their records have a
+  [folder](e2-centre/cells) of their own. Those with today's step are in `e2-fresh/trial`
+  at 16 drawers. At 64 the first seed's are in `e2/development` and the other two seeds' in
+  this folder. The replay at 64 covers the trace cell's whole stream and the GRU's first
+  524,288 pulls. [cells.csv](e2-centre/cells.csv) has the last 10,000 pulls, where
+  `over_target` is the error over the target and `sticking_learned` the number of sticking
+  drawers with an error below 0.04, half that of a constant answer. [cells-climb.csv](e2-centre/cells-climb.csv)
+  has every check of the doubling grid, and [cells.json](e2-centre/cells.json) what the
+  rule says.
 * **Prediction.** [predicted.csv](e2-centre/predicted.csv) has what the step alone leaves at 256
   drawers. `wait` is the number of pulls for which the heads were taken to learn nothing.
   [window.csv](e2-centre/window.csv) has the share of an item's weight that a waiting
@@ -924,7 +936,8 @@ record folders to make them again. `--drawers`, `--sources` and `--seeds` run a 
   seeds. Its columns are pulls per drawer.
 * **Checks.** After a build, `python3 -B runs/e2-centre/check.py` makes every stream again,
   works out the tables and the verdict anew, holds the items of both steps against each
-  other and learns the heads again at 16 drawers with exact beliefs. Hand checks are in
+  other and learns the heads again at 16 drawers with exact beliefs. It works out the cells'
+  tables and what their rule says from their records, and learns no cell again. Hand checks are in
   `python3 -B runs/e2-centre/test_study.py`.
 
 ## Centred heads and removal together
