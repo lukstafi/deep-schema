@@ -653,9 +653,10 @@ to 400 MB for each process and as much again in the script that feeds it.
   The learner does not print this. `replay.py` learns every item again from the
   stream and refuses one that differs from the learner's record. Its head says
   why rounding needs some room at 256 drawers.
-* **Heads.** [decay.csv](e2-look/decay.csv) gives the power of 1 + k/1,000 with which
-  the heads' error fell between two checks, k being a head's labels, beside the
-  one their step alone would give.
+* **Heads.** [heads.csv](e2-look/heads.csv) has the heads' error on each kind of
+  cause at the last five checks of the doubling grid, with exact beliefs and with
+  handed items. `step_alone` is what the heads' step would leave with exact
+  beliefs and no noise. `labels` counts the pulls of one handle.
 * **Checks.** After a build, `python3 -B runs/e2-look/check.py` makes every stream
   again and works out the tables anew without the study's code, in about two
   minutes on three processes. For `gaps.csv` it learns all items again pull by

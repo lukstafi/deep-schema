@@ -2463,32 +2463,37 @@ is 0.00015.
 run has tested it. After k labels a head learns with a step of
 0.1/(1 + k/1,000), divided by the squared length of its input. The input reads
 every cause at once, so with exact beliefs its mean squared length is 3.3 at 16
-drawers, 10.1 at 64 and 37.3 at 256. A shrinking step adds up only like a
-logarithm. So a weight closes its gap as a power of 1 + k/1,000, and the longer
-the input, the smaller the power. The last column gives that power for the
-squared error. It takes the beliefs as exact and independent, leaves out noise
-and fits nothing.
+drawers, 10.1 at 64 and 37.3 at 256. The heads get no more labels for it. So the
+same labels move a head about eleven times less at 256 drawers than at 16.
 
-| Cause | Source | [Measured power](../runs/e2-look/decay.csv), 8 to 16, 16 to 33 and 33 to 66 million pulls | From the step alone |
-|---|---|---|---:|
-| Sticking | Exact beliefs | 0.45, 0.43, 0.44 | 0.45 |
-| Sticking | Handed items | 0.45, 0.43, 0.47 | 0.45 |
-| Conventions | Exact beliefs | 1.04, 0.87, 0.74 | 1.16 |
-| Conventions | Handed items | 1.16, 1.05, 1.04 | 1.16 |
+One can compute what error [such a step alone](../runs/e2-look/heads.csv) leaves.
+Start a head at one half, feed it exact beliefs and follow the mean of its
+updates. This takes the beliefs as independent, uses the mean squared length and
+leaves out noise. Nothing is fitted to the runs. Beside it is the error measured
+with exact beliefs.
 
-The same sum gives 1.62 for sticking drawers and 4.26 for conventions at 64
-drawers, and 4.71 and 12.98 at 16. At 256 drawers four times the pulls therefore
-do not even halve the error on a sticking drawer.
+| Drawers | Pulls | Conventions: step alone, measured | Sticking: step alone, measured |
+|---|---:|---:|---:|
+| 16 | 1,024,000 | 0.00000, 0.00006 | 0.00001, 0.00024 |
+| 64 | 4,096,000 | 0.00128, 0.00123 | 0.00190, 0.00203 |
+| 256 | 4,096,000 | 0.01818, 0.02111 | 0.03178, 0.03280 |
+| 256 | 16,384,000 | 0.00484, 0.00547 | 0.01823, 0.01836 |
+| 256 | 65,536,000 | 0.00174, 0.00183 | 0.01036, 0.01015 |
+
+At 64 and 256 drawers the step alone accounts for nearly all of the error that
+exact beliefs leave. At 16 it leaves next to none, and the rest is likely noise.
 
 Handed items end with about three times the error of exact beliefs on both
-kinds. Their heads face the same slow step. But the items need several million
-pulls to become accurate, and by then a head's step has shrunk more than
-tenfold.
+kinds. Their heads have the same step. But the items need several million pulls
+to become accurate, and by then a head's step has shrunk more than tenfold.
 
-**A longer stream alone may not bring the handed items in.** Carry the measured
-powers on, 1.04 for conventions and 0.45 for sticking drawers. Then the handed
-items would stand at about 0.0066 at the last check of a stream twice as long
-again, just above the target. At four times as long they would be near 0.0045.
+**A longer stream alone may not bring the handed items in.** From the check at
+32,768,000 pulls to the one at 65,536,000 their error on conventions fell to
+0.49 of what it was, and on sticking drawers to 0.72. If each further doubling
+did the same, they would stand at about 0.0065 at the last check of a stream
+twice as long again, just above the target, and near 0.0044 after another
+doubling. The heads slow down as they go, so this is more likely too hopeful than
+too gloomy.
 The last two rows are this estimate and not a run. The core-hours are for ten
 seeds of these two sources, rough, since other work shared the machine.
 
