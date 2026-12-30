@@ -2351,8 +2351,8 @@ takes [1.19 times](../runs/e2-fresh/ratios.csv) as long as they do. At 64
 drawers they arrive on all 30 streams and the cells on none.
 With at most N/2 items they never arrive at 16, where most streams of both
 cells do. At 64 they arrive on 14 streams and the cells on none. There the
-trace cell learns the conventions, with an error of 0.00097, and little of
-the sticking drawers. The GRU learns neither well.
+trace cell learns the conventions, with an error of 0.00097, and only part of
+the sticking drawers, with 0.053. The GRU learns neither well.
 
 **What this means next.**
 
