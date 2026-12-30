@@ -1,0 +1,14 @@
+{
+  "commit": "01b4185614ce291b9fbb1ee9db4210bb0f4ef9c1",
+  "program": "cb402614a2986e7697d22f669a0744ea10d68392f437d7e6cd5ddc79e400084c",
+  "command": ["_build/default/bin/e2.exe","16","4","20033","1048576","gru","fixed","8","visits","pair","1","1965683281/310078105120"],
+  "inputs": "377a23037b0e82633e57a9512d17b2d8359f670aa4a0b112c0f26afe7be06910",
+  "sha256": "d3022f796e3be2e2b95d5269bbf3bbdeb00e13c2a70be9720b291d72b0e83364",
+  "checksum": "17ae39799cadf4b7c34435564a50bf4643dcebb824e9550e11436d6f7e1f9b0f",
+  "result": {
+    "repeats": "runs/e2-fresh/trial/16-20033/gru.json",
+    "pulls": 1048576,
+    "plain": "a9d4419407a774dc51e9c66244584930403cccad4c7844edf8933286a94efe4d",
+    "processor_seconds": 54.531009
+  }
+}
