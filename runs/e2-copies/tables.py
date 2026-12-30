@@ -1,0 +1,142 @@
+"""Write the tables of runs/e2-copies from its records, choose the rule on the trial seeds and
+put the series to the test. No learner runs.
+
+Rows, means and ratios are those of runs/e2-fresh/tables.py, with columns for what was made and
+removed. Nothing is written unless every run of the phase is there, whole, with its command, on
+one stream a seed and from one program. For the series, settings.json and selection.json must
+also have been the same at every record's commit as they are now. Writes fixed paths in
+runs/e2-copies only, under the rules of runs/e2-fresh/study.py. The only argument is the phase.
+"""
+import argparse
+import importlib.util
+from math import sqrt
+from statistics import median
+import subprocess
+import sys
+
+import study
+
+# The tables of the fresh series ask the module "study" for their folder and their runs.
+sys.modules["study"] = study.fresh
+spec = importlib.util.spec_from_file_location("fresh_tables", "runs/e2-fresh/tables.py")
+fresh = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fresh)
+sys.modules["study"] = study
+owners = study.fresh.found.owners
+fresh.item_arms = study.arms
+fresh.comparisons = [(arm, "supplied") for arm in study.arms if arm != "supplied"]
+row_of, mean_of = fresh.seed_row, fresh.summarise
+
+
+def lives(r):
+    """Every item there was as host, admission, removal and speaker, in the order of admission."""
+    gone = {(host, born): (at, by) for at, host, born, by in r.get("removals", [])}
+    if not r["growth"]["events"]:
+        return [(v["host"], v["born"], None, None) for v in r["items"]]
+    return [(host, at, *gone.get((host, at), (None, None))) for at, host, *_ in r["growth"]["events"]]
+
+
+def removal_rows(n, seed, arm, r):
+    """Each removed item. It was a copy if the item that spoke for it has the same cause."""
+    owner, parts, seen, out = owners(n), list(study.fresh.found.layout["layout"](n, 4)), set(), []
+    for host, born, at, by in lives(r):
+        part = owner[host]
+        if at is not None:
+            out.append(dict(drawers=n, seed=seed, arm=arm, host=host, part=part, kind=parts[part][0], admitted=born, removed=at,
+                            speaker=by, copy=int(owner[by] == part), first=int(part not in seen)))
+        seen.add(part)
+    return out
+
+
+def seed_row(n, seed, arm, r, items, causes):
+    out = row_of(n, seed, arm, r, items, causes)
+    if r["failed"] is not None:
+        return out
+    every, removed, owner = lives(r), removal_rows(n, seed, arm, r), owners(n)
+    looks = [min((v["looked"] for v in items if v["part"] == c["part"] and v["looked"] is not None), default=None) for c in causes]
+    out.update(made=len(every), copies_made=len(every) - len({owner[host] for host, *_ in every}), removed=len(removed),
+               wrongly_removed=sum(not v["copy"] for v in removed), firsts_removed=sum(v["first"] for v in removed),
+               most_alive=max(sum(born <= t and (at is None or at > t) for _, born, at, _ in every) for _, t, *_ in every),
+               silenced=sum(r.get("silenced_by_host", [])), silenced_hosts=sum(map(bool, r.get("silenced_by_host", []))),
+               looked_covered=sum(t is not None for t in looks), all_looked_at=None if None in looks else max(looks))
+    return out
+
+
+def summarise(rows):
+    """all_looked_at has no mean if a stream lacks it, so the table leaves it out."""
+    out = mean_of([{k: v for k, v in r.items() if k != "all_looked_at"} for r in rows])
+    if not out["failed"]:
+        out.update(seeds_all_looked=sum(r["all_looked_at"] is not None for r in rows))
+    return out
+
+
+fresh.seed_row, fresh.summarise = seed_row, summarise
+
+
+def choose(rows, faster):
+    """The rule for the series by the lines of settings.json, from rows of seeds.csv."""
+    figures = {}
+    for rule in study.settings["added"]:
+        own = [r for r in rows if r["arm"] == f"{rule}-half"]
+        done = [r for r in own if r["failed_at"] is None]
+        times = [[r["fine"] for r in own if r["drawers"] == n and r["fine"] is not None] for n in study.sizes]
+        figures[rule] = dict(
+            streams=len(own), whole=sum(r["T"] is not None and r["all_looked_at"] is not None for r in done),
+            wrong=sum(r["wrongly_removed"] for r in done), time=sqrt(median(times[0])*median(times[1])) if all(times) else None)
+    first, both = figures["first"], figures["both"]
+    if first["whole"] != both["whole"]:
+        winner, line = max(figures, key=lambda k: figures[k]["whole"]), "whole"
+    elif first["wrong"] != both["wrong"]:
+        winner, line = min(figures, key=lambda k: figures[k]["wrong"]), "wrong"
+    else:
+        quick = None not in (first["time"], both["time"]) and first["time"] <= faster*both["time"]
+        winner, line = "first" if quick else "both", "time"
+    return dict(winner=winner, line=line, figures=figures)
+
+
+def judge(table):
+    """The test of settings.json for every arm that finds its items, from rows of table.csv."""
+    test, out = study.settings["test"], {}
+    for n in study.sizes:
+        own = {r["arm"]: r for r in table if r["drawers"] == n}
+        if any(r["seeds"] != test["seeds"] for r in own.values()):
+            raise ValueError("MISMATCH number of seeds")
+        handed = own.pop("supplied")["T_median"]
+        out[str(n)] = dict(handed=handed, arms={})
+        for arm, r in own.items():
+            looked, middle = r.get("seeds_all_looked"), r["T_median"]
+            covered = looked is not None and 2*looked > test["seeds"]
+            arrived = 2*r["T_arrivals"] > test["seeds"] and handed is not None and middle <= test["factor"]*handed
+            out[str(n)]["arms"][arm] = dict(covered=covered, arrived=arrived, met=covered and arrived, streams_covered=looked,
+                                            arrivals=r["T_arrivals"], median=middle)
+    return out
+
+
+def frozen(commits):
+    """Refuse a test, an arm, a seed or a choice that was not in force when a run was made."""
+    for path in (study.root / "settings.json", study.root / "selection.json"):
+        for commit in commits:
+            if subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True).stdout != path.read_bytes():
+                raise ValueError(f"MISMATCH {path.name} at {commit}")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--phase", choices=["trial", "series"], default="series")
+    phase = parser.parse_args().phase
+    runs, commits = fresh.collect(phase)
+    if phase == "series":
+        frozen(commits)
+    out = fresh.build(runs)
+    out["ratios"] = [r for r in out["ratios"] if r["arm"] in study.ran(phase)]
+    out["removals"] = [row for (n, seed, arm), r in sorted(runs.items()) for row in removal_rows(n, seed, arm, r)]
+    for name, rows in out.items():
+        fresh.write(f"{'trial-' if phase == 'trial' else ''}{name}.csv", rows)
+    name, made = (("selection", choose(out["seeds"], study.settings["choice"]["faster"])) if phase == "trial"
+                  else ("verdict", judge(out["table"])))
+    study.fresh.save(study.root / f"{name}.json", made)
+    print(made, flush=True)
+
+
+if __name__ == "__main__":
+    main()
