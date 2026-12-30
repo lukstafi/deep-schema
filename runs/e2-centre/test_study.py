@@ -1,0 +1,85 @@
+"""Hand checks of runs/e2-centre. No learner runs and nothing under runs/ is written."""
+import unittest
+from unittest.mock import patch
+
+import study
+import tables
+
+
+def run(errors, final=0., half=0., T=None):
+    """A made-up record of blocks on the doubling grid."""
+    return dict(blocks=[[at, d] for at, d in errors], final=[0, final], selection=half, T=T, fine=T)
+
+
+class Rules(unittest.TestCase):
+    def given(self, today, new, rule):
+        with patch.object(study, "all_saved", lambda n, source, step: today if step == "today" else new):
+            return rule()
+
+    def test_exact(self):
+        old = [run([], final=.004)]*3
+        good = run([(8192000, .1), (16384000, .001), (32768000, .001)], final=.001)
+        relapse = run([(16384000, .001), (32768000, .01)], final=.001)
+        self.assertTrue(self.given(old, [good]*3, study.exact_beliefs)["yes"])
+        self.assertFalse(self.given(old, [good, good, relapse], study.exact_beliefs)["yes"], "MISMATCH a relapse")
+        weak = self.given(old, [dict(good, final=[0, .003])]*3, study.exact_beliefs)
+        self.assertEqual((weak["yes"], weak["no"]), (False, True), "MISMATCH a clear no")
+
+    def test_handed(self):
+        for times, yes in (((1, 1, None), True), ((1, None, None), False)):
+            self.assertEqual(self.given(None, [run([], T=t) for t in times], study.handed_items)["yes"], yes, "MISMATCH most")
+
+    def test_no_worse(self):
+        old = [run([], .001, .001, t) for t in (1000, 2000, 4000)]
+        for new, yes in (((.00109, .001, 2000), True), ((.00112, .001, 2000), False), ((.001, .00112, 2000), False), ((.0005, .0005, 4000), False)):
+            self.assertEqual(self.given(old, [run([], *new)]*3, study.no_worse)["yes"], yes, f"MISMATCH {new}")
+        missed = [run([], .0005, .0005, t) for t in (1000, 1000, None)]
+        self.assertFalse(self.given(old, missed, study.no_worse)["yes"], "MISMATCH an arrival lost")
+
+    def test_items(self):
+        r = dict(items=[1], growth=dict(events=[]), blocks=[[0, .1, 0, 0, 0, 0, [], [[0, 0, 5, .2]]]], final=[0, .3, 0, 0, 0, 0, [], []])
+        self.assertEqual(study.made(r), study.made(dict(r, T=5, blocks=[[0, .9, *r["blocks"][0][2:]]])), "MISMATCH heads count")
+        self.assertNotEqual(study.made(r), study.made(dict(r, removals=[[1, 2, 3, 4]])), "MISMATCH a removal")
+
+
+    def test_begins(self):
+        old = dict(blocks=[[0, .1], [20000, .2], [50000, .3]])
+        for blocks, updates, yes in (([[0, .1], [20000, .2]], 40000, True), ([[0, .1]], 40000, False), ([[0, .1], [20000, .3]], 40000, False), ([], 5000, False)):
+            self.assertEqual(study.begins(dict(blocks=blocks, head_updates=updates), old), yes, "MISMATCH a prefix")
+
+
+class Commands(unittest.TestCase):
+    def test_words(self):
+        for n in (16, 64, 256):
+            for source in study.sources:
+                today, new = (study.command(n, 20031, source, step) for step in ("today", "centred"))
+                self.assertEqual(new, [*today, "step=centred"], "MISMATCH one word more")
+        self.assertEqual(study.command(16, 20031, "first-half", "today")[-1], "copies=first")
+        self.assertEqual(study.command(256, 20031, "first-half", "today")[7], "128", "MISMATCH limit")
+        self.assertEqual(study.command(256, 20031, "found-wide", "today")[7], "512", "MISMATCH limit")
+
+
+class Tables(unittest.TestCase):
+    def test_grown(self):
+        """At 16 drawers handles 0 to 3 and 4 to 7 are two groups of drawers' left and right pulls."""
+        owner = study.fresh.found.owners(16)
+        a, b = [h for h in range(32) if owner[h] == 0][:2]
+        c = next(h for h in range(32) if owner[h] == 1)
+        r = dict(growth=dict(events=[[1000, a, 0, .1, None], [1000, b, 1, .1, None], [3000, c, 2, .1, None]]),
+                 removals=[[2000, b, 1000, a]], items=[dict(host=a, looked=2000), dict(host=c, looked=None)])
+        early, late = (tables.grown(16, r, end) for end in (1500, 5000))
+        self.assertEqual((early["made"], early["copies_made"], early["removed"], early["missed"], early["not_ready"]), (2, 1, 0, 5, 6))
+        self.assertEqual((late["made"], late["removed"], late["wrongly_removed"], late["missed"], late["not_ready"], late["admission_steps"]),
+                         (3, 1, 0, 4, 5, 2))
+
+    def test_today_is_the_look(self):
+        """Today's step gives the figures that the first look wrote down before."""
+        for kind, text in (("convention", .00484), ("sticking", .01823)):
+            self.assertAlmostEqual(tables.alone(256, kind, "today", [32000], 0)[0], text, 5, "MISMATCH the look")
+
+    def test_lengths(self):
+        self.assertEqual([round(tables.world(n)[2]["today"], 1) for n in (16, 64, 256)], [3.3, 10.1, 37.3], "MISMATCH the look")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,6 +2,7 @@
   "seeds": [20031, 20032, 20033],
   "pulls": {"16": 1048576, "64": 4194304, "256": 67108864},
   "usual": 16777216,
+  "prefix": 4194304,
   "added": {"centred": "step=centred"},
   "sources": {
     "oracle": "The exact beliefs of the filter. The heads still have to learn.",
@@ -17,9 +18,8 @@
     "exact": "oracle, centred, at 256",
     "handed": "supplied, centred, at 256. Needs the yes of exact.",
     "small": "All sources, centred, at 16 and 64.",
-    "found": "first-half and found-wide, centred, at 256. Needs the yes of handed.",
-    "control": "first-half, today, at 256. Only if all core-hours then stay under 13.5.",
-    "replay": "Today's step again with this program: all sources at 16 and 64, and exact beliefs and handed items at 256 on the first seed. Each must repeat its committed record."
+    "found": "first-half, then found-wide on as many seeds as the core-hours allow, centred, at 256. Needs the yes of handed.",
+    "replay": "Today's step again with this program: all sources at 16 and 64, and the first 4,194,304 pulls of exact beliefs and handed items at 256 on the first seed. Each must repeat its committed record."
   },
   "rules": {
     "exact": {

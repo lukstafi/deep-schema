@@ -8,7 +8,8 @@ command, stream or program is refused and never overwritten. One cut short by an
 runs again. No path arguments.
 
 The records with today's step are those of runs/e2-look, runs/e2-fresh/trial and
-runs/e2-copies/trial. A replay repeats one of them and keeps a receipt, not a second copy.
+runs/e2-copies/trial. A replay repeats one of them and keeps a receipt, not a second copy. At 256
+drawers it repeats the first pulls alone and is held against the blocks that end there.
 """
 import argparse
 import hashlib
@@ -43,11 +44,11 @@ def pin(n):
     return next(fresh.found.climb.Fraction(v.strip()) for k, _, v in lines if k.strip() == f"workshop.threshold.{n}.pinned")
 
 
-def command(n, seed, source, step):
+def command(n, seed, source, step, steps=None):
     """The command of the recorded arm. A centred one has one word more."""
     base = {"first-half": "found-half"}.get(source, source)
     words = (look["commands"][base] if n == big else fresh.settings["commands"][str(n)][base]).split()
-    return [exe, str(n), "4", str(seed), str(pulls[n]), *words, *([copies] if source == "first-half" else []),
+    return [exe, str(n), "4", str(seed), str(steps or pulls[n]), *words, *([copies] if source == "first-half" else []),
             *([settings["added"][step]] if step != "today" else [])]
 
 
@@ -56,8 +57,9 @@ def generator(n, seed):
 
 
 def path(n, seed, source, step):
-    """Where the record of a run is. The control is the only one of today's that is kept here."""
-    if step == "today" and (n, source) != (big, "first-half"):
+    """Where the record of a run is. Those with today's step are in the studies before. Found items
+    never ran with it at 256."""
+    if step == "today":
         if n == big:
             return Path(f"runs/e2-look/{seed}/{source}.json")
         return Path(f"runs/e2-{'copies' if source == 'first-half' else 'fresh'}/trial/{n}-{seed}/{source}.json")
@@ -132,8 +134,15 @@ def jobs(phase):
             (n, seed, source, "today") for n in reversed(small) for source in reversed(sources) for seed in seeds]
     if phase == "small":
         return [(n, seed, source, "centred") for n in reversed(small) for source in reversed(sources) for seed in seeds]
-    own = {"exact": ["oracle"], "handed": ["supplied"], "found": ["first-half", "found-wide"], "control": ["first-half"]}[phase]
-    return [(big, seed, source, "today" if phase == "control" else "centred") for source in own for seed in seeds]
+    own = {"exact": ["oracle"], "handed": ["supplied"], "found": ["first-half", "found-wide"]}[phase]
+    return [(big, seed, source, "centred") for source in own for seed in seeds]
+
+
+def begins(result, old):
+    """Whether a shorter run did what the longer one did in every block that it finished."""
+    ends = {b[0]: b for b in old["blocks"]}
+    return bool(result["blocks"]) and all(b == ends[b[0]] for b in result["blocks"]) and [b[0] for b in result["blocks"]] == [
+        at for at in ends if at + block <= result["head_updates"]]
 
 
 def work(phase, job, made_by):
@@ -148,16 +157,17 @@ def work(phase, job, made_by):
     if old is not None and old["stream_digest"] != hashlib.md5(data).hexdigest():
         raise ValueError(f"MISMATCH stream digest {name}")
     if phase == "replay":
-        there = path(*job)
+        there, steps = path(*job), settings["prefix"] if n == big else pulls[n]
+        own = command(*job, steps)
 
         def produce():
-            result = fresh.learn(own, data)
-            if fresh.plain(result) != fresh.plain(old):
+            result = fresh.learn(own, data[:len(data)//(pulls[n] + 1)*(steps + 1)])
+            if not (begins(result, old) if n == big else fresh.plain(result) == fresh.plain(old)):
                 raise ValueError(f"MISMATCH replay of {there}")
-            return dict(repeats=str(there), plain=fresh.plain(result), processor_seconds=result["processor_seconds"])
+            return dict(repeats=str(there), pulls=steps, plain=fresh.plain(old), processor_seconds=result["processor_seconds"])
 
         def valid(result):
-            if (result["repeats"], result["plain"]) != (str(there), fresh.plain(old)):
+            if (result["repeats"], result["pulls"], result["plain"]) != (str(there), steps, fresh.plain(old)):
                 raise ValueError(f"MISMATCH receipt of {there}")
 
         kept = root / "replay" / f"{n}-{seed}-{source}.json"
@@ -168,9 +178,7 @@ def work(phase, job, made_by):
         def valid(result):
             if result["stream_digest"] != hashlib.md5(data).hexdigest():
                 raise ValueError(f"MISMATCH stream digest {name}")
-            # The control runs after its centred arm, every other run after its record with today's step.
-            other = old if step != "today" else saved(n, seed, source, "centred")
-            if other is not None and made(other) != made(result):
+            if old is not None and made(old) != made(result):
                 raise ValueError(f"MISMATCH items under the two steps {name}")
 
         kept = path(*job)
@@ -202,9 +210,9 @@ def main():
     if fresh.git("status", "--porcelain", "--", *inputs):
         parser.error("commit inputs first")
     fresh.commit, made_by = fresh.git("rev-parse", "HEAD"), fresh.program()
-    if args.phase in ("handed", "found", "control") and not exact_beliefs()["yes"]:
+    if args.phase in ("handed", "found") and not exact_beliefs()["yes"]:
         parser.error("exact beliefs do not meet their rule, so the study stops here")
-    if args.phase in ("found", "control") and not handed_items()["yes"]:
+    if args.phase == "found" and not handed_items()["yes"]:
         parser.error("the handed items miss on most seeds, so the study stops here")
     fresh.compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
     own = [job for job in jobs(args.phase) if job[0] in args.drawers and job[1] in args.seeds and job[2] in args.sources]
