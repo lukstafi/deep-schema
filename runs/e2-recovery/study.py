@@ -158,11 +158,14 @@ def module(path):
 def saved(selection, record, inputs, compiler):
     """The committed choice, unless an input changed since the code that made it. A module of
     lib/ counts only if a program of the study uses it. The record of a choosing run names a
-    commit with that code, and the digest saved with the choice must be that commit's."""
+    commit with that code, and the digest saved with the choice must be that commit's. The
+    record is read as it was committed with the choice, since a pilot or a run of one seed can
+    replace it later and leave the choice alone."""
     if git("status", "--porcelain", "--", str(selection)):
         raise ValueError("MISMATCH commit the choice before reporting")
     choice = json.loads(selection.read_text())
-    made = json.loads(record.read_text())["commit"]
+    chosen = git("log", "-1", "--format=%H", "--", str(selection))
+    made = json.loads(git("show", f"{chosen}:{record}"))["commit"]
     before, now = (git("ls-tree", "-r", commit, "--", *inputs) for commit in (made, "HEAD"))
     if digest([before, compiler]) != choice["code"]:
         raise ValueError(f"MISMATCH choice is not from the code at {made} with this compiler")

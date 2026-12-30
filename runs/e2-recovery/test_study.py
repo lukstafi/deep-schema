@@ -1,6 +1,9 @@
-"""Exact fixtures only. No learner jobs or output files."""
+"""Exact fixtures only. No learner jobs, and output files only in a temporary directory."""
+import contextlib
 import json
+import os
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -31,17 +34,27 @@ class Study(unittest.TestCase):
         trees = {}
 
         def git(verb, *args):
-            return trees["status"] if verb == "status" else "\n".join(f"100644 blob {v}\t{p}" for p, v in trees[args[1]].items())
+            if verb == "ls-tree":
+                return "\n".join(f"100644 blob {v}\t{p}" for p, v in trees[args[1]].items())
+            return {("status", "selection"): trees["status"], ("log", "selection"): "chosen",
+                    ("show", "chosen:record"): json.dumps(dict(commit="made"))}[verb, args[-1]]
 
         def saved(status="", compiler="5", **edits):
             old = dict.fromkeys(inputs, "a")
             new = {**old, **edits.get("to", {})}
             trees.update(made=old, HEAD={p: v for p, v in new.items() if v}, status=status)
             choice = dict(code=s.digest([git("ls-tree", "-r", "made"), "5"]))
-            files = [Mock(read_text=Mock(return_value=json.dumps(v))) for v in (choice, dict(commit="made"))]
-            self.assertEqual(s.saved(*files, inputs, compiler), choice, "MISMATCH saved choice")
+            Path("selection").write_text(json.dumps(choice))
+            # A pilot on later code left this one.
+            Path("record").write_text(json.dumps(dict(commit="HEAD")))
+            self.assertEqual(s.saved(Path("selection"), Path("record"), inputs, compiler), choice, "MISMATCH saved choice")
 
-        with patch.object(s, "git", git):
+        def used(files, programs, real=s.used):
+            with contextlib.chdir(root):
+                return real(files, programs)
+
+        root = os.getcwd()
+        with (tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder), patch.object(s, "git", git), patch.object(s, "used", used)):
             saved()
             for path, version in (("lib/speech.ml", "b"), ("lib/drawer.ml", None), ("lib/new.ml", "b"), ("lib/new.mli", "b")):
                 saved(to={path: version})
