@@ -404,12 +404,13 @@ the choice. The checker of later code can still test the records, with
   drawers take up to 52 minutes a seed. A replay leaves them out and says how
   many, unless `--cells` asks for them.
 * **Replays in pieces.** `--quick` reruns only the first seed of each phase
-  and size, or of each phase and world in `e1-startup`. `--seeds 20031 20081` reruns only the seeds given. A piece ends
-  by counting the arms it skipped and naming their seeds, which `--seeds`
-  takes for the next piece. Records repeat only when every seed has run, in
-  one replay or in pieces, all with the same build, and the slow cells too. The comparison is
-  exact, and these records were made on a Mac with Apple silicon. An x86
-  Linux machine rounds differently, and nearly every arm differs there.
+  and size, or of each phase and world in `e1-startup`. `--seeds 20031 20081`
+  reruns only the seeds given. A piece ends by counting the arms it skipped
+  and naming their seeds, which `--seeds` takes for the next piece. Records
+  repeat only when every seed has run, in one replay or in pieces, all with
+  the same build, and the slow cells too. The comparison is exact, and these
+  records were made on a Mac with Apple silicon. An x86 Linux machine rounds
+  differently, and nearly every arm differs there.
 * **An arm that differs.** The lines under it count the rounded numbers
   that moved, give the largest move as a share of the recorded number, and
   count every other change: a step, a count, an event, its place in a list
