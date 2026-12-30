@@ -65,6 +65,21 @@ let statistics n =
   let error = mean (fun (_, e, _) -> e) and constant = mean (fun (_, _, c) -> c) in
   let distance = Q.sub constant error in
   pin ("threshold" ^ suffix) (Q.div distance (Q.of_int 20));
+  (* No answer without a history can be better after the change than before it, and the
+     threshold is a share of what such an answer misses. *)
+  let changed = (Workshop_change.draw w 1).after in
+  let moved = Array.map moments changed.parts in
+  let distances =
+    Array.map
+      (fun (i, a) ->
+        let _, e, c = moved.(i) a in
+        Q.sub c e)
+      changed.routes
+  in
+  require
+    ("a change keeps the threshold" ^ suffix)
+    (changed.routes <> w.routes
+    && Q.equal distance (Rational.sum (Array.map2 Q.mul changed.policy distances)));
   if n = 64 then
     List.iter
       (fun k ->

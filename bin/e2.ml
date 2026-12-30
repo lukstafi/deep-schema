@@ -19,7 +19,24 @@
      fits=restart              the creation test's fits start their step again when
                                items arrive, for the residual sources alone
      after=EVERY               also score a block after each admission and each look,
-                               reading the heads at one pull in EVERY *)
+                               reading the heads at one pull in EVERY
+     change=BEFORE:HOW         the workshop changes once, as drawn by Workshop_change,
+                               after BEFORE scored pulls, one or more
+
+   With a change, stdin is what --generate-change writes: two packed streams end to end,
+   the initial pair and BEFORE transitions, then the change, then another initial pair and
+   the requested transitions. The second initial pair is never scored. A learner that goes
+   on trains on it, since leaving it out would tell the learner of the change. HOW is
+     kept                      the learner goes on with everything it has. Handed items
+                               stay too, and each cause that the change makes gets a new
+                               one, on its first handle that has none
+     fresh                     a new learner starts at the change
+     steps                     like kept, but the steps of the heads and of a cell start
+                               again. For sources without items alone
+   A record then describes the time after the change. Its blocks count from there, while
+   steps of events, births, looks and updates count from the learner's own start. For a
+   learner that goes on, "before" is the whole record as it stood at the change. This key
+   does not add the records per item. *)
 open Deep_schema
 open Workshop_stream
 open Workshop_heads
@@ -137,8 +154,10 @@ let growth_record (t : R.t) =
 (* Whose step starts again when an item has looked. *)
 type target = Every | Touched | Weights
 type heads_rule = Keep | At_admission | At_look of target
+type how = Kept | Fresh | Steps
 
 type settings = {
+  change : (int * how) option;
   update : R.update;
   schedule : (int * int) list;
   heads_rule : heads_rule;
@@ -167,7 +186,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
     List.exists
       (fun k ->
         not
-          (List.mem k [ "update"; "group"; "look"; "schedule"; "heads"; "fits"; "after" ]))
+          (List.mem k
+             [ "update"; "group"; "look"; "schedule"; "heads"; "fits"; "after"; "change" ]))
       keys
     || List.length (List.sort_uniq compare keys) <> List.length keys
   then invalid_arg "setting: unknown or repeated";
@@ -236,9 +256,57 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
         invalid_arg "setting: after needs a divisor of the block"
     | after -> after
   in
-  { update; schedule; heads_rule; restart_fits; after; detailed = words <> [] }
+  let change =
+    match Option.map (String.split_on_char ':') (find "change") with
+    | None -> None
+    | Some [ at; how ] ->
+        let how =
+          match how with
+          | "kept" -> Kept
+          | "fresh" -> Fresh
+          | "steps" -> Steps
+          | _ -> invalid_arg "setting: change"
+        in
+        if number at = 0 then
+          invalid_arg "setting: no change before the first scored pull";
+        Some (number at, how)
+    | Some _ -> invalid_arg "setting: change"
+  in
+  if change <> None && (after <> None || List.mem name [ "late"; "scheduled" ]) then
+    invalid_arg "setting: no change with after or a schedule";
+  let detailed = List.exists (fun key -> key <> "change") keys in
+  { change; update; schedule; heads_rule; restart_fits; after; detailed }
 
 let selected (m : Recovery.t) a = m.by_pair.(2 * a).touch
+
+(* The blocks of one stretch of the stream. [origin] is the learner's step at its first
+   scored prediction. *)
+type stretch = {
+  origin : int;
+  length : int;
+  digest : string;
+  blocks : tally list;
+  final : tally;
+  mutable waiting : tally list;
+  mutable current : tally list;
+  mutable selection_sum : float;
+  mutable samples : int;
+}
+
+let stretch parts actions ~origin ~length ~digest =
+  let blocks = List.map (tally parts actions) (checkpoints length) in
+  let final = tally parts actions (length - block, false) in
+  {
+    origin;
+    length;
+    digest;
+    blocks;
+    final;
+    waiting = blocks @ [ final ];
+    current = [];
+    selection_sum = 0.;
+    samples = 0;
+  }
 
 (* What each item had to learn from and what it made of it. The layout adds the
    pulls that touch its cause. A coin has none. *)
@@ -277,20 +345,40 @@ let item_record w (r : R.item) =
     @ learned)
 
 let run w seed steps name parallel cap head_clock item_clock initial threshold
-    { update; schedule; heads_rule; restart_fits; after; detailed } stream =
-  let actions = Workshop.n_actions w and filter = tracker w in
+    { change; update; schedule; heads_rule; restart_fits; after; detailed } stream =
+  let actions = Workshop.n_actions w in
+  let change =
+    Option.map (fun (at, how) -> (at, how, Workshop_change.draw w seed)) change
+  in
+  let packed = reader w stream in
+  (* The world as it is now is the filter's own. *)
+  let filter = ref (tracker w) in
+  let w, skipped =
+    match change with
+    | Some (at, Fresh, c) ->
+        for i = 0 to at do
+          let pair = packed i in
+          advance !filter ~action:(pair / 2) ~obs:(pair mod 2)
+        done;
+        filter := Workshop_change.tracker c !filter;
+        (c.after, at + 1)
+    | _ -> (w, 0)
+  in
   let causes = hosts w in
   let parts = Array.length w.parts in
-  let supply = Array.of_list causes in
+  (* One belief for each cause, in the order of the parts. A change moves handles only. *)
+  let hidden =
+    List.init parts Fun.id
+    |> List.filter (fun i -> w.parts.(i).kind <> Workshop.Coin)
+    |> Array.of_list
+  in
   let passive dim read = { dim; parameters = 0; read; advance = (fun _ _ _ -> ()) } in
   let source, growth =
     match name with
     | "trace" | "gru" -> (cell ~gru:(name = "gru") ~actions ~seed ~initial, None)
     | "oracle" ->
         ( passive (List.length causes) (fun x ->
-              Array.iteri
-                (fun i a -> x.(1 + i) <- filter.belief.(fst w.routes.(a)))
-                supply),
+              Array.iteri (fun i part -> x.(1 + i) <- !filter.belief.(part)) hidden),
           None )
     | "traces" ->
         let h = Discovery.traces actions in
@@ -325,6 +413,15 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           Some t )
   in
   if detailed && growth = None then invalid_arg "settings without items";
+  (match change with
+  | Some (_, Steps, _) when growth <> None || head_clock <> Visits ->
+      invalid_arg "only heads and cells can start their steps again"
+  | Some (_, Kept, c)
+    when name = "supplied"
+         && List.length causes + List.length (Workshop_change.handles c ~taken:causes)
+            > cap ->
+      invalid_arg "no room for the items handed over at the change"
+  | _ -> ());
   let schedule =
     ref
       (match name with
@@ -338,21 +435,29 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   let heads = create ~each actions source.dim head_clock in
   let x = Array.make (source.dim + 1) 0. in
   x.(0) <- 1.;
-  let pair = reader w stream in
+  let pair i = packed (skipped + i) in
   let consume i =
     let action = pair i / 2 and obs = pair i mod 2 in
-    advance filter ~action ~obs;
+    advance !filter ~action ~obs;
     Option.iter
       (fun (t : R.t) ->
         if i = 0 then R.prime t ~action ~obs;
         if t.rule = Residual then R.remember t ~action ~obs)
       growth
   in
-  let blocks = List.map (tally parts actions) (checkpoints steps) in
-  let final = tally parts actions (steps - block, false) in
-  let waiting = ref (blocks @ [ final ]) and current = ref [] in
-  let extra = ref [] in
-  let selection_sum = ref 0. and samples = ref 0 and failed = ref None in
+  let digest = Digest.to_hex (Digest.string stream) in
+  let last_stretch origin = stretch parts actions ~origin ~length:steps ~digest in
+  let now =
+    ref
+      (match change with
+      | Some (at, (Kept | Steps), _) ->
+          let digest =
+            Digest.to_hex (Digest.substring stream 0 (bytes_per_pull w * (at + 1)))
+          in
+          stretch parts actions ~origin:0 ~length:at ~digest
+      | _ -> last_stretch 0)
+  in
+  let extra = ref [] and failed = ref None in
   let recurrent = name = "trace" || name = "gru" in
   let started = Sys.time () in
   let rec supply t time =
@@ -377,27 +482,29 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   let exception Failed in
   let check v = if not (Float.is_finite v) then raise Failed in
   let score step action obs =
+    let now = !now and routes = !filter.w.routes in
     let rec start () =
-      match !waiting with
+      match now.waiting with
       | b :: rest when b.at = step ->
-          current := b :: !current;
-          waiting := rest;
+          now.current <- b :: now.current;
+          now.waiting <- rest;
           start ()
       | _ -> ()
     in
     start ();
-    if !current <> [] then current := List.filter (fun b -> step < b.at + block) !current;
-    let select = selection steps step in
+    if now.current <> [] then
+      now.current <- List.filter (fun b -> step < b.at + block) now.current;
+    let select = selection now.length step in
     (* A sparse block reads the heads at one pull in [every] and leaves the items out. *)
-    let due = List.filter (fun b -> (step - b.at) mod b.every = 0) !current in
+    let due = List.filter (fun b -> (step - b.at) mod b.every = 0) now.current in
     if select || due <> [] then (
-      let truth = Array.init actions (answer filter) in
+      let truth = Array.init actions (answer !filter) in
       let ys = Array.map (fun row -> Gq.answer row x) heads.rows in
       let d = Score.actions ys ~truth in
       check d.mean;
       if select then (
-        incr samples;
-        selection_sum := !selection_sum +. d.mean);
+        now.samples <- now.samples + 1;
+        now.selection_sum <- now.selection_sum +. d.mean);
       let wrong, loss = Score.call ys.(action) ~obs in
       List.iter
         (fun b ->
@@ -414,7 +521,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
                 else 0.5
               in
               b.baseline <- b.baseline +. (Score.squared base truth.(a) /. float actions))
-            w.routes;
+            routes;
           if b.every = 1 then
             Option.iter
               (fun (t : R.t) ->
@@ -443,121 +550,141 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     | _ -> ()
   in
   let completed = ref 0 in
-  (try
-     for time = 1 to steps do
-       let p = pair time and last = pair (time - 1) in
-       let action = p / 2 and obs = p mod 2 in
-       source.read x;
-       let row = heads.rows.(action) in
-       let error = Gq.answer row x -. float obs in
-       check error;
-       score (time - 1) action obs;
-       let dh = if recurrent then derivative row error else [||] in
-       Option.iter
-         (fun (t : R.t) ->
-           if t.rule = Prune then
-             Array.iteri (fun i r -> R.contribute r heads.magnitude.(i)) t.rows;
-           R.observe t ~time ~last ~pair:p ~x)
-         growth;
-       learn heads ~time ~action ~obs ~x ~prune:(name = "prune");
-       source.advance time p dh;
-       consume time;
-       Option.iter
-         (fun (t : R.t) ->
-           let before = t.events in
-           (match t.rule with
-           | Supplied | Delayed -> supply t time
-           | _ ->
-               if time mod Discovery.cadence = 0 then
-                 R.decide t heads time (R.proposals t));
-           let changed = ref (t.events != before) in
-           if !changed && heads_rule = At_admission then restart heads;
-           if looks then
-             Array.iteri
-               (fun slot (r : R.item) ->
-                 (* Only a label of its own can end an item's watch. *)
-                 if r.host = action && r.looked = Some time then (
-                   changed := true;
-                   finished_watching slot r))
-               t.rows;
-           match after with
-           | Some every when !changed && time + block <= steps ->
-               let b = tally ~every parts actions (time, false) in
-               current := b :: !current;
-               extra := b :: !extra
-           | _ -> ())
-         growth;
-       completed := time
-     done
-   with Failed -> failed := Some !completed);
-  let seconds = Sys.time () -. started in
-  (* On a stream shorter than a block the final one would start before the stream. *)
-  let complete b = b.at >= 0 && b.at + block <= !completed in
-  let reached fine =
-    if !failed <> None then Null
-    else
-      option
-        (arrival ~threshold
-           (List.filter_map
-              (fun b -> if fine || b.doubling then Some (b.at, mean b) else None)
-              blocks))
+  (* The step at which the steps of the heads and of a cell last started. *)
+  let started_at = ref 0 in
+  let before = ref None in
+  let cross (c : Workshop_change.t) at how report =
+    before := Some (report ());
+    filter := Workshop_change.tracker c !filter;
+    now := last_stretch (at + 1);
+    match (how, growth) with
+    | Steps, _ ->
+        restart heads;
+        started_at := at
+    | _, Some t when t.rule = Supplied ->
+        R.supply t heads at (Workshop_change.handles c ~taken:causes);
+        if heads_rule = At_admission then restart heads
+    | _ -> ()
   in
-  let test_weights n =
-    match growth with
-    | Some t when t.rule = Residual ->
-        (actions - n) * ((7 * actions) + Array.length t.slow + 3 + n)
-    | _ -> 0
+  let run_to total report =
+    for time = 1 to total do
+      let p = pair time and last = pair (time - 1) in
+      let action = p / 2 and obs = p mod 2 in
+      source.read x;
+      let row = heads.rows.(action) in
+      let error = Gq.answer row x -. float obs in
+      check error;
+      if time > !now.origin then score (time - 1 - !now.origin) action obs;
+      let dh = if recurrent then derivative row error else [||] in
+      Option.iter
+        (fun (t : R.t) ->
+          if t.rule = Prune then
+            Array.iteri (fun i r -> R.contribute r heads.magnitude.(i)) t.rows;
+          R.observe t ~time ~last ~pair:p ~x)
+        growth;
+      learn heads ~time ~action ~obs ~x ~prune:(name = "prune");
+      source.advance (time - !started_at) p dh;
+      consume time;
+      Option.iter
+        (fun (t : R.t) ->
+          let before = t.events in
+          (match t.rule with
+          | Supplied | Delayed -> supply t time
+          | _ ->
+              if time mod Discovery.cadence = 0 then R.decide t heads time (R.proposals t));
+          let changed = ref (t.events != before) in
+          if !changed && heads_rule = At_admission then restart heads;
+          if looks then
+            Array.iteri
+              (fun slot (r : R.item) ->
+                (* Only a label of its own can end an item's watch. *)
+                if r.host = action && r.looked = Some time then (
+                  changed := true;
+                  finished_watching slot r))
+              t.rows;
+          match after with
+          | Some every when !changed && time + block <= steps ->
+              let b = tally ~every parts actions (time, false) in
+              !now.current <- b :: !now.current;
+              extra := b :: !extra
+          | _ -> ())
+        growth;
+      completed := time;
+      match change with
+      | Some (at, ((Kept | Steps) as how), c) when time = at -> cross c at how report
+      | _ -> ()
+    done
   in
-  let dim, items, auxiliary, updates, fits, test, reserved =
-    match growth with
-    | None ->
-        ( source.dim,
-          source.parameters,
-          0,
-          (if recurrent then !completed else 0),
-          0,
-          0,
-          source.parameters )
-    | Some t ->
-        let n = Array.length t.rows in
-        let sum f = Array.fold_left (fun total r -> total + f (R.weights r)) 0 t.rows in
-        (* An item with every pull separate still keeps its unused pooled line. *)
-        let most =
-          match update with Pairs -> 4 * actions | Lines _ -> (4 * actions) + 2
-        in
-        (n, sum fst, sum snd, t.labels, t.fits, test_weights n, cap * most)
-  in
-  let fields =
-    [
-      ("ocaml", String Sys.ocaml_version);
-      ("stream_digest", String (Digest.to_hex (Digest.string stream)));
-      ("processor_seconds", Float seconds);
-      ("steps_per_second", Float (float !completed /. seconds));
-      ("peak_heap_bytes", Int ((Gc.quick_stat ()).top_heap_words * (Sys.word_size / 8)));
-      ("failed", option !failed);
-      ("T", reached false);
-      ("fine", reached true);
-      ("head_updates", Int !completed);
-      ("source_updates", Int updates);
-      ("test_fits", Int fits);
-      ("head_weights", Int ((1 + dim) * actions));
-      ("head_reserved", Int (Array.length x * actions));
-      ("source_weights", Int items);
-      ("source_reserved", Int reserved);
-      ("test_weights", Int test);
-      ("test_initial", Int (test_weights 0));
-      ("head_auxiliary", Int ((if each then 2 else 1) * (1 + dim) * actions));
-      ("source_auxiliary", Int auxiliary);
-      ("selection_samples", Int !samples);
-      ( "selection",
-        if !failed = None then Float (!selection_sum /. float !samples) else Null );
-      ("blocks", list (describe w) (List.filter complete blocks));
-      ("final", if complete final then describe w final else Null);
-      ("growth", match growth with None -> Null | Some t -> growth_record t);
-    ]
-  in
-  Object
-    (fields
+  let report () =
+    let { origin; blocks; final; selection_sum; samples; digest; _ } = !now in
+    let w = !filter.w in
+    let seconds = Sys.time () -. started in
+    (* On a stretch shorter than a block the final one would start before the stretch. *)
+    let complete b = b.at >= 0 && origin + b.at + block <= !completed in
+    let reached fine =
+      if !failed <> None then Null
+      else
+        option
+          (arrival ~threshold
+             (List.filter_map
+                (fun b -> if fine || b.doubling then Some (b.at, mean b) else None)
+                blocks))
+    in
+    let test_weights n =
+      match growth with
+      | Some t when t.rule = Residual ->
+          (actions - n) * ((7 * actions) + Array.length t.slow + 3 + n)
+      | _ -> 0
+    in
+    let dim, items, auxiliary, updates, fits, test, reserved =
+      match growth with
+      | None ->
+          ( source.dim,
+            source.parameters,
+            0,
+            (if recurrent then !completed else 0),
+            0,
+            0,
+            source.parameters )
+      | Some t ->
+          let n = Array.length t.rows in
+          let sum f = Array.fold_left (fun total r -> total + f (R.weights r)) 0 t.rows in
+          (* An item with every pull separate still keeps its unused pooled line. *)
+          let most =
+            match update with Pairs -> 4 * actions | Lines _ -> (4 * actions) + 2
+          in
+          (n, sum fst, sum snd, t.labels, t.fits, test_weights n, cap * most)
+    in
+    let fields =
+      [
+        ("ocaml", String Sys.ocaml_version);
+        ("stream_digest", String digest);
+        ("processor_seconds", Float seconds);
+        ("steps_per_second", Float (float !completed /. seconds));
+        ("peak_heap_bytes", Int ((Gc.quick_stat ()).top_heap_words * (Sys.word_size / 8)));
+        ("failed", option !failed);
+        ("T", reached false);
+        ("fine", reached true);
+        ("head_updates", Int !completed);
+        ("source_updates", Int updates);
+        ("test_fits", Int fits);
+        ("head_weights", Int ((1 + dim) * actions));
+        ("head_reserved", Int (Array.length x * actions));
+        ("source_weights", Int items);
+        ("source_reserved", Int reserved);
+        ("test_weights", Int test);
+        ("test_initial", Int (test_weights 0));
+        ("head_auxiliary", Int ((if each then 2 else 1) * (1 + dim) * actions));
+        ("source_auxiliary", Int auxiliary);
+        ("selection_samples", Int samples);
+        ( "selection",
+          if !failed = None then Float (selection_sum /. float samples) else Null );
+        ("blocks", list (describe w) (List.filter complete blocks));
+        ("final", if complete final then describe w final else Null);
+        ("growth", match growth with None -> Null | Some t -> growth_record t);
+      ]
+    in
+    fields
     @
     match growth with
     | Some t when detailed ->
@@ -566,7 +693,29 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
         (if after <> None then
            [ ("after", list (describe_kinds w) (List.filter complete (List.rev !extra))) ]
          else [])
-    | _ -> [])
+    | _ -> []
+  in
+  let total =
+    match change with Some (at, (Kept | Steps), _) -> at + 1 + steps | _ -> steps
+  in
+  (try run_to total report with Failed -> failed := Some !completed);
+  match change with
+  | Some (at, how, c) ->
+      (* A learner that failed before the change has no time after it. *)
+      if how <> Fresh && !before = None then (
+        before := Some (report ());
+        now := last_stretch (at + 1));
+      let places = ("places", ints c.places) in
+      let earlier = match !before with None -> Null | Some fields -> Object fields in
+      Object (report () @ [ places; ("before", earlier) ])
+  | None -> Object (report ())
+
+let change_of n g seed =
+  let drawers = int_of_string n in
+  if not (List.mem drawers [ 16; 64; 256 ]) then invalid_arg "size";
+  Workshop_change.draw
+    (Workshop.make ~drawers ~group:(int_of_string g) ())
+    (int_of_string seed)
 
 let () =
   match Array.to_list Sys.argv with
@@ -583,6 +732,13 @@ let () =
       if not (List.mem drawers [ 16; 64; 256 ]) then invalid_arg "size";
       let w = Workshop.make ~drawers ~group:(int_of_string g) () in
       print_string (generate w (int_of_string seed) (1 + int_of_string steps))
+  | [ _; "--generate-change"; n; g; seed; before; after ] ->
+      let c = change_of n g seed in
+      print_string
+        (Workshop_change.generate c (int_of_string seed) ~before:(int_of_string before)
+           ~after:(int_of_string after))
+  | [ _; "--places"; n; g; seed ] ->
+      print_endline (to_string (ints (change_of n g seed).places))
   | _ :: n :: g :: seed :: length :: name :: mode :: cap :: h :: i :: initial :: delta
     :: words ->
       let drawers = int_of_string n in
@@ -597,7 +753,8 @@ let () =
         settings ~name ~clock_of_heads:(clock h) ~clock:item_clock ~initial ~steps
           ~actions ~cap words
       in
-      let stream = really_input_string stdin (bytes_per_pull w * (steps + 1)) in
+      let earlier = match settings.change with None -> 0 | Some (at, _) -> at + 1 in
+      let stream = really_input_string stdin (bytes_per_pull w * (earlier + steps + 1)) in
       let result =
         run w (int_of_string seed) steps name (mode = "parallel") cap (clock h) item_clock
           initial (Q.of_string delta) settings stream
