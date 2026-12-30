@@ -127,6 +127,11 @@ class Learners(unittest.TestCase):
             other = ("both" if arm.startswith("first") else "first") + arm[-5:]
             refuses(self, "removal", self.lawful, other, r)
 
+    def test_nothing_removed(self):
+        """Today's learner keeps items that either rule would have removed."""
+        for rule in check.rules:
+            refuses(self, "removal of", self.lawful, f"{rule}-half", dict(self.runs["found-half"], removals=[]))
+
     def test_looks(self):
         """A look that the stream does not give is refused in every arm."""
         for arm in s.arms:
