@@ -14,13 +14,23 @@ type heads = {
   clock : clock;
   magnitude : float array;
   since : int array array;
+  mean : float array;
+  seen : int array;
 }
 (** A head's step shrinks with [visits], the pulls of its handle since its clock last
     started. [since] is empty unless every weight has its own clock. It then keeps, for
-    each head and weight, the visits at which that clock started. *)
+    each head and weight, the visits at which that clock started.
 
-let create ?(each = false) actions dim clock =
+    [mean] and [seen] are empty unless the heads are centred. They then hold the mean of
+    each input over the pulls since it took its place, and the number of these pulls. A
+    centred head learns on its inputs less their means. That shortens the input, whose
+    squared length divides the step, by what never tells the head anything. The weights
+    still read the plain inputs, so no answer moves when a mean does. A new start of the
+    steps leaves the means alone. *)
+
+let create ?(each = false) ?(centred = false) actions dim clock =
   if each && clock <> Visits then invalid_arg "a clock for each weight counts visits";
+  if each && centred then invalid_arg "centred heads have one clock each";
   let rows =
     Array.init actions (fun _ ->
         let h = Gq.create (dim + 1) in
@@ -33,6 +43,8 @@ let create ?(each = false) actions dim clock =
     clock;
     magnitude = Array.make dim 0.;
     since = (if each then Array.init actions (fun _ -> Array.make (dim + 1) 0) else [||]);
+    mean = (if centred then Array.make dim 0. else [||]);
+    seen = (if centred then Array.make dim 0 else [||]);
   }
 
 (* A weight's clock counts from a number of visits, so it has to go back with them. *)
@@ -57,33 +69,61 @@ let reset h i =
       row.theta.(i + 1) <- 0.;
       row.w.(i + 1) <- 0.)
     h.rows;
-  h.magnitude.(i) <- 0.
+  h.magnitude.(i) <- 0.;
+  if h.mean <> [||] then (
+    h.mean.(i) <- 0.;
+    h.seen.(i) <- 0)
 
 (** Take out input [i], which has had the same [value] at every step it was read. Its
     share of each answer goes to the bias, and the inputs after it move up by one. *)
 let drop h i ~value =
   if h.since <> [||] then invalid_arg "a clock for each weight stays with its input";
-  let close a i =
+  let close a i ~empty =
     let last = Array.length a - 1 in
     Array.blit a (i + 1) a i (last - i);
-    a.(last) <- 0.
+    a.(last) <- empty
   in
   let fold w =
     w.(0) <- w.(0) +. (value *. w.(i + 1));
-    close w (i + 1)
+    close w (i + 1) ~empty:0.
   in
   Array.iter
     (fun (row : Gq.t) ->
       fold row.theta;
       fold row.w)
     h.rows;
-  close h.magnitude i
+  close h.magnitude i ~empty:0.;
+  if h.mean <> [||] then (
+    close h.mean i ~empty:0.;
+    close h.seen i ~empty:0)
+
+(* The one-step update on the bias and the inputs less their means, written for weights
+   that read the plain inputs. What the centring takes from an input goes to the bias. *)
+let learn_centred h (row : Gq.t) ~x ~c ~step =
+  let size = ref 1. and bias = ref 1. in
+  Array.iteri
+    (fun i m ->
+      h.seen.(i) <- h.seen.(i) + 1;
+      let m = m +. ((x.(i + 1) -. m) /. float h.seen.(i)) in
+      h.mean.(i) <- m;
+      let d = x.(i + 1) -. m in
+      size := !size +. (d *. d);
+      bias := !bias -. (m *. d);
+      row.e.(i + 1) <- d)
+    h.mean;
+  row.e.(0) <- !bias;
+  let alpha = step !size in
+  let delta = c -. Gq.answer row x and auxiliary = Gq.dot row.w x in
+  Array.iteri
+    (fun i e ->
+      row.theta.(i) <- row.theta.(i) +. (alpha *. delta *. e);
+      row.w.(i) <- row.w.(i) +. (alpha *. (delta -. auxiliary) *. e))
+    row.e
 
 let learn h ~time ~action ~obs ~x ~prune =
   let row = h.rows.(action) in
   h.visits.(action) <- h.visits.(action) + 1;
-  let size = max 1. (Gq.dot x x) in
-  let step visits = rate h.clock ~initial:0.1 ~time ~visits ~pair:0 /. size in
+  let rate visits = rate h.clock ~initial:0.1 ~time ~visits ~pair:0 in
   let account sign =
     if prune then
       Array.iteri
@@ -92,15 +132,20 @@ let learn h ~time ~action ~obs ~x ~prune =
   in
   account (-1.);
   let c = float obs in
-  (if h.since = [||] then
-     let alpha = step h.visits.(action) in
-     ignore (Gq.one_step row ~x ~c ~alpha ~alpha_w:alpha)
+  (if h.mean <> [||] then
+     learn_centred h row ~x ~c ~step:(fun size -> rate h.visits.(action) /. size)
    else
-     let since = h.since.(action) in
-     let alpha i = step (h.visits.(action) - since.(i)) in
-     Gq.trace row ~x ~gamma:0. ~lambda:0. ~rho:0.;
-     ignore
-       (Gq.update_each row ~x ~x_next:x ~c ~gamma_next:0. ~lambda:0. ~alpha ~alpha_w:alpha));
+     let size = max 1. (Gq.dot x x) in
+     if h.since = [||] then
+       let alpha = rate h.visits.(action) /. size in
+       ignore (Gq.one_step row ~x ~c ~alpha ~alpha_w:alpha)
+     else
+       let since = h.since.(action) in
+       let alpha i = rate (h.visits.(action) - since.(i)) /. size in
+       Gq.trace row ~x ~gamma:0. ~lambda:0. ~rho:0.;
+       ignore
+         (Gq.update_each row ~x ~x_next:x ~c ~gamma_next:0. ~lambda:0. ~alpha
+            ~alpha_w:alpha));
   account 1.
 
 type source = {
