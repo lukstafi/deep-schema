@@ -98,21 +98,21 @@ let centred () =
   let theta (h : H.heads) a = h.rows.(a).theta in
   let same expected found = Array.for_all2 close expected found in
   (* The first pull is the mean itself, so only the bias learns, and by the whole step. The
-     second is 1/2 away from the mean 1/2, at a squared length of 5/4. *)
+     second is 1/2 away from the mean 5/2, at a squared length of 5/4. *)
   let h = H.create ~centred:true 2 1 Visits in
-  learn h 1 [| 0. |];
+  learn h 1 [| 2. |];
   let bias = 0.5 +. (0.1 /. 1.001 *. 0.5) in
   require "a first input is its own mean" (same [| bias; 0. |] (theta h 0));
-  learn h 0 [| 1. |];
+  learn h 0 [| 3. |];
   let move = -.(0.1 /. 1.002 /. 1.25 *. bias) in
   require "a step on the input less its mean"
-    (same [| bias +. (0.75 *. move); 0.5 *. move |] (theta h 0));
-  (* The other head reads the same mean, now 2/3, and has a step of its own. Its input is
+    (same [| bias -. (0.25 *. move); 0.5 *. move |] (theta h 0));
+  (* The other head reads the same mean, now 8/3, and has a step of its own. Its input is
      1/3 away, and the squared length is 10/9. *)
-  learn h ~action:1 1 [| 1. |];
+  learn h ~action:1 1 [| 3. |];
   let move = 0.1 /. 1.001 *. 0.9 *. 0.5 in
   require "one mean for all heads"
-    (same [| 0.5 +. (7. /. 9. *. move); move /. 3. |] (theta h 1));
+    (same [| 0.5 +. (move /. 9.); move /. 3. |] (theta h 1));
   let train shift =
     let h = H.create ~centred:true 2 2 Visits and rng = Random.State.make [| 5 |] in
     let answer x = Array.map (fun row -> Gq.answer row x) h.rows in
@@ -137,7 +137,9 @@ let centred () =
       ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
   and h = H.create ~centred:true 6 4 Visits in
   learn h 1 [| 0.; 0.; 0.; 0. |];
-  R.decide t h 1000 [ (0, 0.5); (1, 0.5); (2, 0.5) ];
+  R.decide t h 1000 [ (0, 0.5); (1, 0.5) ];
+  learn h 0 [| 0.5; 0.5; 0.; 0. |];
+  R.decide t h 1200 [ (2, 0.5) ];
   List.iter
     (fun (obs, v) -> learn h obs [| 0.5; 0.5; v; 0. |])
     [ (1, 0.2); (0, 0.6); (1, 1.) ];
@@ -152,7 +154,7 @@ let centred () =
     (Array.map (fun (r : R.item) -> r.host) t.rows = [| 1; 2 |]
     && same [| w.(0); 0.; w.(3); 0.; 0. |] (theta h 0)
     && same [| 0.5; 0.6; 0.; 0. |] h.mean
-    && Array.sub h.seen 0 2 = [| 3; 3 |]);
+    && Array.sub h.seen 0 2 = [| 4; 3 |]);
   R.decide t h 2000 [ (3, 0.5) ];
   learn h 1 [| 0.5; 0.9; 0.5; 0. |];
   require "an item in a new place starts its own mean"
