@@ -269,13 +269,15 @@ To check the switch from watching to learning, build and run
 `python3 -B runs/e2-recovery/check.py`. It regenerates the five
 reporting streams and trains nothing. It rebuilds each action's
 examples from the 16 pulls before each label, then compares the
-selected actions and the update counts with the records. With
-`--replay` it reruns every recorded recovery command instead. Its
+selected actions and the update counts with the records. Its
 hand checks are in `test_check.py` beside it.
 
 The saved choice belongs to the code at commit `d247d18`. Regenerate
 the report from a checkout of that commit. On later code the runner
-refuses the choice, and `--replay` is the way to test the records.
+refuses the choice. Test the records there with
+`python3 -B runs/e2-grouping/check.py --replay e2-recovery`.
+[On another machine](#the-last-two-studies-on-another-machine) says
+how far the figures hold.
 
 * **File names** give the settings of a choosing run.
 
@@ -360,6 +362,57 @@ the choice. Test the records there with
   [verdict.json](e2-climb/verdict.json) applies the decision rule in
   [settings.json](e2-climb/settings.json).
 
+### The last two studies on another machine
+
+[Learning recovery](#learning-recovery) and
+[the late climb](#the-late-climb) were recorded on a Mac with Apple
+silicon. All 329 arms of the two were rerun on rog-nv-linux, an x86 Linux
+machine with an Intel processor, with the code of commit `277ff40`. The
+choices, verdicts and tables were then built again from those runs with
+each study's own functions. The records here did not change.
+
+**The conclusions hold.** Every choice is the same: the fit, the constant
+step and the grouping test of the first study, and the limit of the
+second. So are both verdicts. Every arrival comes at the same step, every
+failure too, and every item selects the same pulls.
+
+**The counts hold, except one.** In [choose.csv](e2-climb/choose.csv) the
+choosing arm `fit-200-true` has 12 items that find the climb, not 13. No
+document quotes that count, and the arm was not chosen.
+
+**Six quoted means differ in their last digits.** None of them belongs to
+the rule chosen for the late climb. Its rows are the same to every printed
+digit.
+
+| Quoted figure | Mac | rog-nv-linux |
+|---|---:|---:|
+| Recovery, grouping given: sticking item | 0.07221 | 0.07220 |
+| Climb, choosing, earlier rule: sticking item | 0.05442 | 0.05423 |
+| Climb, choosing, earlier rule: overall D | 0.00625 | 0.00621 |
+| Climb, reporting, earlier rule, grouping learned: sticking | 0.02207 | 0.02208 |
+| The same, item error 17 to 64 steps after a pull | 0.04877 | 0.04882 |
+| The same, over 64 steps after a pull | 0.11268 | 0.11276 |
+
+**Single runs move more.** The final error of one choosing run,
+`e2-recovery/choose/20031/fit-800-1`, falls from 0.00815 to 0.00784. No
+reporting run moves by more than 0.2%, and none crosses the target.
+No arm repeats exactly. In 205 of the 329 only rounding differs, by the
+rule [below](#which-pulls-matter). In 34 more only rounded numbers differ,
+but by more than that rule allows. In the last 90 a count changes too: how
+often an item's value left the unit interval, or its line was cut.
+
+**Where the larger moves come from.** Every arm that moved by more than
+rounding fits an item's line to the item's own earlier values. With exact
+values in their place, all 25 arms moved by rounding only. So a last digit
+seems to grow by passing through the item's own fit again and again. The rule
+chosen for the late climb, which later studies use, moved by rounding only
+in 85 of its 86 arms, and by 2 · 10⁻⁸ in the other. That may be why later
+studies move less.
+
+The first seeds had been rerun before on minix-amd-linux, another x86
+machine. On those seeds rog-nv-linux gives the same number of arms of each
+kind, and the same figures where both were written down.
+
 ## Which pulls matter
 
 Run `--phase choose`, commit [selection](e2-grouping/selection.json),
@@ -423,8 +476,9 @@ the choice. The checker of later code can still test the records, with
 
   `ROUNDING ONLY` clears an arm, but its absence does not convict one. On
   x86 Linux the first seeds of `e2-grouping` and `e2-heads` moved by
-  rounding only. In `e2-climb` and `e2-recovery` 31 of 65 arms moved
-  further, 17 of them in a count, although the same records repeat on a
+  rounding only. In `e2-climb` and `e2-recovery`
+  [124 of 329 arms](#the-last-two-studies-on-another-machine) moved
+  further, 90 of them in a count, although the same records repeat on a
   Mac. Settle such an arm on the kind of machine that made the records.
 
 ## Items the learner finds

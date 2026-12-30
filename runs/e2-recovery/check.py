@@ -1,15 +1,13 @@
-"""Check the learned recovery records against their streams. By default no learner
-runs: rebuild the switch from watching to learning straight from its definition and
-compare every selected action, example count and update count of the `learned` and
-`delayed` arms. With --replay rerun every recorded recovery command instead and compare
-the results without times or heap.
+"""Check the learned recovery records against their streams. No learner runs: rebuild
+the switch from watching to learning straight from its definition and compare every
+selected action, example count and update count of the `learned` and `delayed` arms.
+runs/e2-grouping/check.py --replay e2-recovery reruns the learners.
 
-Reads the fixed records beside this file and writes nothing. No path arguments. Runs
-only the generator and learner commands that the settings and the committed choice
-give, and refuses a record that names another one.
+Reads the fixed records beside this file and writes nothing. Takes no arguments. Runs
+only the generator command that the settings give, and refuses a record that names
+another command than the settings and the committed choice do.
 """
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 import hashlib
 import json
@@ -125,37 +123,11 @@ def stream(phase, seed):
     return pairs
 
 
-def replay():
-    def run(job):
-        path, command = job
-        record = load(path, command)
-        result = json.loads(subprocess.check_output(command, input=pairs))
-        print(path, result["processor_seconds"], flush=True)
-        return study["e2"]["checksum"](result) != record["checksum"]
-
-    count, wrong = 0, []
-    for phase in ("choose", "report"):
-        for seed in settings[phase]:
-            pairs = stream(phase, seed)
-            jobs = [(root / phase / str(seed) / f"{name}.json", command)
-                    for name, command in commands(phase, seed).items()]
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                wrong += [str(p) for (p, _), bad in zip(jobs, pool.map(run, jobs)) if bad]
-            count += len(jobs)
-    if wrong:
-        raise ValueError("MISMATCH replay " + ", ".join(wrong))
-    print(count, "recorded runs repeat")
-
-
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--replay", action="store_true")
-    if parser.parse_args().replay:
-        replay()
-    else:
-        for seed in settings["report"]:
-            data = stream("report", seed)
-            for arm in ("learned", "delayed"):
-                path = root / "report" / str(seed) / f"{arm}.json"
-                compare(data, load(path, commands("report", seed)[arm]))
-                print(seed, arm, "agrees", flush=True)
+    argparse.ArgumentParser().parse_args()
+    for seed in settings["report"]:
+        data = stream("report", seed)
+        for arm in ("learned", "delayed"):
+            path = root / "report" / str(seed) / f"{arm}.json"
+            compare(data, load(path, commands("report", seed)[arm]))
+            print(seed, arm, "agrees", flush=True)

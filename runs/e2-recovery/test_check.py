@@ -66,12 +66,16 @@ class Check(unittest.TestCase):
         for name in ("delayed", "stream"):
             with self.assertRaisesRegex(ValueError, "MISMATCH .* command", msg="MISMATCH command"):
                 check.load(folder / f"{name}.json", command)
-        # Every recorded recovery run has its command, and no other file does.
+        # Every recorded recovery run has the command that the settings give, and no other
+        # file has one. The replay in runs/e2-grouping takes its commands from the records.
         for phase in ("choose", "report"):
             for seed in check.settings[phase]:
                 files = {p.stem for p in (check.root / phase / str(seed)).glob("*.json")
                          if "e2_recovery" in json.loads(p.read_text()).get("command", [""])[0]}
-                self.assertEqual(set(check.commands(phase, seed)), files, "MISMATCH runs")
+                jobs = check.commands(phase, seed)
+                self.assertEqual(set(jobs), files, "MISMATCH runs")
+                for name, command in jobs.items():
+                    check.load(check.root / phase / str(seed) / f"{name}.json", command)
 
 
 if __name__ == "__main__":
