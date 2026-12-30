@@ -137,6 +137,51 @@ def committed(choice, code, clean):
         raise ValueError("MISMATCH commit matching choices before reporting")
 
 
+def used(files, programs):
+    """The names of all modules that the programs refer to, through other modules too. The
+    programs open Deep_schema. A module named as Deep_schema.Growth would not be seen."""
+    refers = {}
+    for line in subprocess.check_output(["ocamldep", "-modules", *files], text=True).splitlines():
+        path, _, names = line.partition(":")
+        refers.setdefault(path if path in programs else module(path), set()).update(names.split())
+    found, todo = set(), list(programs)
+    while todo:
+        new = refers.get(todo.pop(), set()) - found
+        found |= new
+        todo += new
+    return found
+
+
+def module(path):
+    return Path(path).stem.capitalize()
+
+
+def saved(selection, inputs, compiler):
+    """The committed choice, unless an input changed since the code that made it. A module of
+    lib/ counts only if a program of the study uses it. The choice holds one digest over all of
+    that code, so look for a commit that has it. Neither the commit that brought the choice nor
+    a record beside it need have that code, since each can come after a later change."""
+    if git("status", "--porcelain", "--", str(selection)):
+        raise ValueError("MISMATCH commit the choice before reporting")
+    choice = json.loads(selection.read_text())
+    # Without --full-history git leaves out a branch whose changes a merge did not keep.
+    for made in git("rev-list", "--full-history", "HEAD", "--", *inputs).split():
+        before = git("ls-tree", "-r", made, "--", *inputs)
+        if digest([before, compiler]) == choice["code"]:
+            break
+    else:
+        raise ValueError("MISMATCH no commit has the code of the choice, with this compiler")
+    now = git("ls-tree", "-r", "HEAD", "--", *inputs)
+    old, new = (dict(line.split("\t")[::-1] for line in tree.splitlines()) for tree in (before, now))
+    sources = [p for p in new if p.startswith(("lib/", "bin/")) and p.endswith((".ml", ".mli"))]
+    needed = used(sources, [p for p in sources if p.startswith("bin/")])
+    changed = [p for p in sorted(old.keys() | new.keys()) if old.get(p) != new.get(p)
+               and not (p.startswith("lib/") and p.endswith((".ml", ".mli")) and module(p) not in needed)]
+    if changed:
+        raise ValueError(f"MISMATCH choice from the code at {made}, since when these changed: " + " ".join(changed))
+    return choice
+
+
 def comparisons(seed, choice):
     fit = choice["fit"]["parameters"]
     delay, threshold = choice["group"]["parameters"]
@@ -237,8 +282,7 @@ if __name__ == "__main__":
     compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
     code = digest([git("ls-tree", "-r", "HEAD", "--", *inputs), compiler])
     if args.phase == "report":
-        choice = json.loads(selection.read_text())
-        committed(choice, code, not git("status", "--porcelain", "--", str(selection)))
+        choice = saved(selection, inputs, compiler)
         tables([(s, batch("report", s, comparisons(s, choice), args.resume))
                 for s in settings["report"]])
     else:

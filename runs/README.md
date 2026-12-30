@@ -29,6 +29,7 @@ continuous integration.
 | [e2-fresh](e2-fresh/table.csv) | [The fresh series](../docs/experiments.md#do-the-verdicts-change-on-fresh-streams), 30 seeds at 16 and 64 drawers with the learner of `e2-clock` and the rule of `e2` | `nice -n 15 sh runs/e2-fresh/regenerate.sh --phase series` |
 | [e2-change](e2-change/trial-table.csv) | [A change of structure](../docs/experiments.md#q3--a-change-of-structure) at 16 and 64 drawers, the trial only | `nice -n 15 sh runs/e2-change/regenerate.sh --phase trial` |
 | [e2-copies](e2-copies/table.csv) | [Removing copies](../docs/experiments.md#can-a-learner-manage-with-n2-items), ten seeds at 16 and 64 drawers with the learner of `e2-fresh`, today's and one that drops items it has already | `nice -n 15 sh runs/e2-copies/regenerate.sh --phase series`, then `python3 -B runs/e2-copies/tables.py` |
+| [e2-look](e2-look/lengths.csv) | [A first look at 256 drawers](../docs/experiments.md#does-the-learner-reach-the-target-at-256-drawers), exact beliefs and handed items on three development seeds, four times the usual length | `nice -n 15 sh runs/e2-look/regenerate.sh --phase first --workers 3` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -260,7 +261,7 @@ Under `opam exec --` at the checkout root use the command above
 with `--phase choose` first. The pilot runs the first seed's fit
 and constant grids. Keep the checkout exclusive and records
 unedited. Commit [selection](e2-recovery/selection.json) before
-reporting. The code key covers all of lib and the compiler version.
+reporting. The key of a run covers all of lib and the compiler version.
 Resume regenerates streams from each seed's command and checks
 the digest and completed jobs. Use tables only after success.
 Run hand checks with `python3 -B runs/e2-recovery/test_study.py`.
@@ -272,9 +273,13 @@ examples from the 16 pulls before each label, then compares the
 selected actions and the update counts with the records. Its
 hand checks are in `test_check.py` beside it.
 
-The saved choice belongs to the code at commit `d247d18`. Regenerate
-the report from a checkout of that commit. On later code the runner
-refuses the choice. Test the records there with
+The saved choice belongs to the code at commit `d247d18`. The runner
+refuses it once a module that `bin/e2.ml` or `bin/e2_recovery.ml` uses
+has changed, through other modules too, or a script or setting of the
+study. It names the files, and a commit that has the code of the choice.
+The rest of `lib/` may change, and the choice and its records may be
+committed apart. Today's code is refused. Regenerate the report from a
+checkout of `d247d18`. Test the records on later code with
 `python3 -B runs/e2-grouping/check.py --replay e2-recovery`.
 [On another machine](#the-last-two-studies-on-another-machine) says
 how far the figures hold.
@@ -453,15 +458,20 @@ the choice. The checker of later code can still test the records, with
   rebuilds every reporting selection from the streams, independently of
   the OCaml code. With `--replay` and the name of a study it reruns every
   recorded arm of that study instead and compares the results. It knows
-  `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found` and
-  `e2-heads`.
+  `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found`,
+  `e2-heads`, `e2-clock`, `e2/confirmation` and `e1-startup`.
+* **The slow cells.** In `e2/confirmation` the trace cell and the GRU at 64
+  drawers take up to 52 minutes a seed. A replay leaves them out and says how
+  many, unless `--cells` asks for them. The other arms take about 38
+  core-minutes a seed, and 19 core-hours for all 30 seeds.
 * **Replays in pieces.** `--quick` reruns only the first seed of each phase
-  and size. `--seeds 20031 20081` reruns only the seeds given. A piece ends
-  by counting the arms it skipped and naming their seeds, which `--seeds`
-  takes for the next piece. Records repeat only when every seed has run, in
-  one replay or in pieces, all with the same build. The comparison is
-  exact, and these records were made on a Mac with Apple silicon. An x86
-  Linux machine rounds differently, and nearly every arm differs there.
+  and size, or of each phase and world in `e1-startup`. `--seeds 20031 20081`
+  reruns only the seeds given. A piece ends by counting the arms it skipped
+  and naming their seeds, which `--seeds` takes for the next piece. Records
+  repeat only when every seed has run, in one replay or in pieces, all with
+  the same build, and the slow cells too. The comparison is exact, and these
+  records were made on a Mac with Apple silicon. An x86 Linux machine rounds
+  differently, and nearly every arm differs there.
 * **An arm that differs.** The lines under it count the rounded numbers
   that moved, give the largest move as a share of the recorded number, and
   count every other change: a step, a count, an event, its place in a list
@@ -483,6 +493,13 @@ the choice. The checker of later code can still test the records, with
   [124 of 329 arms](#the-last-two-studies-on-another-machine) moved
   further, 90 of them in a count, although the same records repeat on a
   Mac. Settle such an arm on the kind of machine that made the records.
+  In `e1-startup` no step, count or creation differed on x86 in any of the
+  1,848 arms. There 566 moved further. In each the number that moved most
+  was the `head_error` of a candidate, always below 10⁻¹⁷. On the first seed
+  of `e2/confirmation` 61 of 62 arms moved by rounding only. The GRU at 16
+  drawers drifted apart by up to a sixth of an error, with the same arrivals
+  and counts. On a Mac with Apple silicon all these arms repeat exactly, and
+  so do the 12 arms that `--quick` runs of `e2-clock`.
 
 ## Items the learner finds
 
@@ -536,10 +553,12 @@ Run `--phase choose`, commit the choice, then run `--phase report`, both
 under `opam exec --`, two learners at a time. They take about 0.45 and 0.9
 core-hours. The rules above for a clean checkout, resuming, pieces and
 unedited records hold here too. The report refuses a choice that is not
-committed or that other code made.
+committed or that other code made, by the rule of
+[the recovery study](#learning-recovery).
 
-The saved choice belongs to the code at commit `c6de72b`. Regenerate the
-report from a checkout of that commit. Test the records on later code with
+The saved choice belongs to the code at commit `c6de72b`, and today's code is
+refused. Regenerate the report from a checkout of that commit. Test the
+records on later code with
 `python3 -B runs/e2-grouping/check.py --replay e2-heads`, whole or
 [in pieces](#which-pulls-matter).
 
@@ -798,6 +817,52 @@ whose runner this is.
   removal that the rule does not ask for, one that is missing, and an item for a
   handle that was spoken for. Hand checks are in
   `python3 -B runs/e2-copies/test_study.py`.
+
+## A first look at 256 drawers
+
+Run the command above under `opam exec --`, then
+`python3 -B runs/e2-look/tables.py`. The runs take about 0.9 core-hours, and up
+to 400 MB for each process and as much again in the script that feeds it. With
+the records there and the same program, the command checks them and runs nothing.
+It refuses records of another program. To make them again after a change to the
+learner, or on another machine, first remove the folders `20031`, `20032` and
+`20033` in `runs/e2-look`. `--seeds` runs some of them alone.
+
+* **What ran.** [settings.json](e2-look/settings.json) holds the seeds, the length,
+  the commands and the rule for stopping. `--phase found` has the two arms that
+  find their items. The runner refuses it, because the handed items miss.
+* **Records.** They follow the rules of `e2-fresh`. Each names the program, its
+  command and its stream, and a whole one is never replaced. A stream takes two
+  bytes a pull and 134 MB, so only its command and digest are kept.
+* **Lengths.** [lengths.csv](e2-look/lengths.csv) has a row for each length at which
+  a run could have stopped. `check` is the last check on the doubling grid that
+  fits, and the errors are from there. The rows at 16 and 64 drawers come from
+  `e2-fresh/trial` on the same seeds. [seeds.csv](e2-look/seeds.csv) has the full
+  runs with their weights and cost.
+* **Items.** [items.csv](e2-look/items.csv) and [causes.csv](e2-look/causes.csv) have
+  the columns of `e2-found` and these. `waited` counts a handle's labels until
+  its item came. `watched_fewest` is the smallest number of examples that the
+  look had for an outcome of a pull that matters. `own_fewest` is the smallest
+  number of labels among the item's own lines, and `own_fewest_usual` the same
+  at the usual length. `window_error` is the item's error over the last 512 × N
+  pulls.
+* **Time since the last pull.** [gaps.csv](e2-look/gaps.csv) sorts the items' error,
+  mean answer and exact belief by it, over the last 512 × N pulls of each length.
+  The learner does not print this. `replay.py` learns every item again from the
+  stream. It compares the error in every scored block after an item's look with
+  the learner's record. Its head says why rounding needs some room at 256
+  drawers.
+* **Heads.** [heads.csv](e2-look/heads.csv) has the heads' error on each kind of
+  cause at the last five checks of the doubling grid, with exact beliefs and with
+  handed items. `step_alone` is what the heads' step would leave with exact
+  beliefs and no noise. `labels` counts the pulls of one handle.
+* **Checks.** After a build, `python3 -B runs/e2-look/check.py` makes every stream
+  again and works out the tables anew without the study's code, in about three
+  minutes on three processes. It learns every item again in its own way. It holds
+  that against a plain pass, pull by pull, for all items at 16 drawers and the
+  first of each arm at 64. At 256 drawers rounding can move an item's error, so
+  there the errors and answers in `gaps.csv` are held to 1% and `window_error`
+  to 10%. Hand checks are in `python3 -B runs/e2-look/test_study.py`.
 
 ## Drawer decisions
 
