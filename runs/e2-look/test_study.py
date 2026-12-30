@@ -1,0 +1,156 @@
+"""Hand checks of runs/e2-look. No learner runs and nothing under runs/ is written."""
+from array import array
+import copy
+import random
+import unittest
+from unittest.mock import patch
+
+import check
+import look
+import replay
+import tables
+
+
+def refuses(test, says, f, *args):
+    with test.assertRaisesRegex(ValueError, "MISMATCH " + says, msg=f"MISMATCH accepted {says}"):
+        f(*args)
+
+
+def made_up(n, steps, seed):
+    """Pulls and outcomes drawn at random. An item learns something from them whatever they mean."""
+    rng = random.Random(seed)
+    return array("B", (2*rng.randrange(2*n) + (rng.random() < .6) for _ in range(steps + 1)))
+
+
+def block(at, d, n=16):
+    return [at, d, 0, 0, 0, 0, [d]*(n//8 + n//4) + [0.]*(n//4), []]
+
+
+class Item(unittest.TestCase):
+    def test_after(self):
+        for a, b in ((.02, .97), (.05, .97), (-.01, .9), (.3, -.2), (0., 1.), (.1, 1.2)):
+            for k in (0, 1, 7, 400):
+                v = .3
+                for _ in range(k):
+                    v = min(1, max(0, a + b*v))
+                self.assertAlmostEqual(replay.after(.3, k, a, b), v, 12, f"MISMATCH {k} steps of {a} + {b}v")
+
+    def test_belief(self):
+        def exact(n, host, action, obs, k):
+            size, rate, base = replay.belief(n, host, action, obs)
+            return base + size*rate**k
+        # A drawer that was just pulled opens again with probability 1/N, then 1 - (1 - 1/N)^2.
+        self.assertAlmostEqual(exact(16, 16, 17, 0, 1), 1/16, msg="MISMATCH sticking")
+        self.assertAlmostEqual(exact(16, 16, 17, 1, 2), 1 - (15/16)**2, msg="MISMATCH sticking")
+        # Drawers 0 and 1 have different marks, so left on one goes with right on the other.
+        self.assertAlmostEqual(exact(16, 0, 3, 1, 1), .99, msg="MISMATCH convention")
+        self.assertAlmostEqual(exact(16, 0, 2, 1, 1), .01, msg="MISMATCH convention")
+        self.assertAlmostEqual(exact(16, 0, 0, 0, 1), .01, msg="MISMATCH convention")
+
+    def test_parts(self):
+        for n in (16, 64, 256):
+            for host in range(2*n):
+                self.assertEqual(replay.part(n, host)[0], check.cause(n, host), "MISMATCH cause")
+
+    def test_two_ways(self):
+        """From label to label and pull by pull give the same item, whatever its look chose."""
+        n, steps = 16, 40000
+        stream = made_up(n, steps, 1)
+        where = replay.places(n, stream)
+        for host, chosen in ((16, [16, 17]), (0, list(range(8))), (18, [18]), (4, [1, 4, 30])):
+            v = dict(host=host, looked=1500, selected=chosen)
+            again = replay.item(n, stream, where, v, [(steps//2 - 512*n + 1, steps//2 + 1), (steps - 512*n + 1, steps + 1)], [2000, 12000])
+            windows, had = check.plainly(n, stream, dict(v, line=again["line"]), [steps//2, steps])
+            self.assertEqual(again["had"], had, "MISMATCH labels")
+            for a, b in zip(again["windows"], windows, strict=True):
+                for x, y in zip(a, b, strict=True):
+                    self.assertEqual(x[0], y[0], "MISMATCH steps")
+                    for p, q in zip(x[1:], y[1:]):
+                        self.assertAlmostEqual(p, q, 6, "MISMATCH window")
+
+    def test_agree(self):
+        record = dict(host=16, line=[.1, .9], trained=7)
+        again = dict(line=[.1, .9], labels=3, own=[2, 2], errors=[.5])
+        replay.agree(16, record, again, [1000], {(1000, 16): .5})
+        refuses(self, "line", replay.agree, 16, dict(record, line=[.1, .91]), again, [1000], {(1000, 16): .5})
+        refuses(self, "labels", replay.agree, 16, dict(record, trained=8), again, [1000], {(1000, 16): .5})
+        refuses(self, "error", replay.agree, 16, record, again, [1000], {(1000, 16): .51})
+        replay.agree(256, record, again, [1000], {(1000, 16): .51})
+        refuses(self, "error", replay.agree, 256, record, again, [1000], {(1000, 16): .53})
+
+    def test_watched(self):
+        # Handle 16 is labelled at steps 3, 6 and 12. A pull four steps back still counts at 16 drawers.
+        pairs = [0]*16
+        for t, p in ((1, 34), (3, 32), (5, 35), (6, 33), (8, 33), (12, 32)):
+            pairs[t] = p
+        stream = array("B", pairs)
+        where = replay.places(16, stream)
+        # Handle 16 itself failed at 3, seen from 6, and opened at 8, seen from 12.
+        # Handle 17 failed at 1, seen from 3, and opened at 5, seen from 6.
+        v = dict(host=16, born=0, looked=12)
+        self.assertEqual(replay.watched(16, stream, where, v), 1, "MISMATCH examples")
+        self.assertEqual(replay.watched(16, stream, where, dict(v, looked=7)), 0, "MISMATCH examples")
+
+
+class Lengths(unittest.TestCase):
+    def shown(self, blocks, end, items=()):
+        r = dict(blocks=[block(*b) for b in blocks], items=[])
+        return tables.shown(16, 1, "oracle", r, list(items), end)
+
+    def test_shorter(self):
+        # The error falls under 0.0063 at the check at 32,000, returns and falls again at 128,000.
+        blocks = [(16000, .1), (32000, .001), (38054, .1), (64000, .1), (128000, .001), (152218, .001)]
+        for end, T, fine, last in ((42000, 32000, 32000, 32000), (48054, 32000, None, 32000), (138000, 128000, 128000, 128000),
+                                   (137999, None, None, 64000)):
+            out = self.shown(blocks, end)
+            self.assertEqual((out["T"], out["fine"], out["check"]), (T, fine, last), f"MISMATCH at {end}")
+
+    def test_grown(self):
+        def v(part, kind, copy, admitted, looked):
+            return dict(part=part, kind=kind, copy=copy, admitted=admitted, looked=looked)
+        items = [v(0, "convention", 0, 1000, 5000), v(0, "convention", 1, 1000, 4000), v(2, "sticking", 0, 3000, None)]
+        out = tables.grown(16, items, 4500)
+        self.assertEqual((out["items"], out["convention_copies"], out["missed"], out["not_ready"], out["admission_steps"], out["last_admission"]),
+                         (3, 1, 4, 5, 2, 3000), "MISMATCH counts")
+        self.assertEqual(tables.grown(16, items, 2999)["items"], 2, "MISMATCH an item from later")
+        self.assertEqual(tables.grown(16, items, 3999)["not_ready"], 6, "MISMATCH a look from later")
+
+
+class Decay(unittest.TestCase):
+    def test_powers(self):
+        """The sums in closed form against every gap added up, and the size of the input."""
+        for n in (16, 256):
+            for kind, power in check.allowed(n).items():
+                self.assertAlmostEqual(tables.exponents(n)[kind], power, 9, "MISMATCH power")
+
+    def test_decay(self):
+        # An error that falls as 1/(1 + k/1000), with 512 pulls to a label.
+        blocks = [block(4096000*2**k, 1/(1 + 8*2**k), 256) for k in range(5)]
+        rows = tables.decay({arm: [dict(blocks=blocks)] for arm in ("supplied", "oracle")})
+        self.assertEqual(len(rows), 16, "MISMATCH rows")
+        for r in rows:
+            self.assertAlmostEqual(r["power"], 1, 9, "MISMATCH decay")
+
+
+class Runner(unittest.TestCase):
+    def test_commands(self):
+        look.check_commands()
+        for arm in look.arms:
+            self.assertEqual(look.settings["commands"][arm].split(), check.words(arm), f"MISMATCH command of {arm}")
+        for arm, old, new in (("found-half", " 128 ", " 512 "), ("supplied", "look=1024", "look=512"), ("oracle", "38935", "38936")):
+            changed = copy.deepcopy(look.settings)
+            changed["commands"][arm] = changed["commands"][arm].replace(old, new)
+            with patch.object(look, "settings", changed):
+                refuses(self, "command", look.check_commands)
+
+    def test_stop(self):
+        def ready(*times):
+            with patch.object(look.fresh, "load", side_effect=[None if t == "none" else dict(result=dict(T=t)) for t in times]):
+                return look.ready()
+        self.assertTrue(ready(5, None, 5), "MISMATCH two of three arrive")
+        self.assertFalse(ready(None, 5, None), "MISMATCH one of three arrives")
+        refuses(self, "the handed items", ready, 5, 5, "none")
+
+
+if __name__ == "__main__":
+    unittest.main()
