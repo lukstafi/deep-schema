@@ -402,7 +402,8 @@ the choice. The checker of later code can still test the records, with
   `e2-heads`, `e2-clock`, `e2/confirmation` and `e1-startup`.
 * **The slow cells.** In `e2/confirmation` the trace cell and the GRU at 64
   drawers take up to 52 minutes a seed. A replay leaves them out and says how
-  many, unless `--cells` asks for them.
+  many, unless `--cells` asks for them. The other arms take about 38
+  core-minutes a seed, and 19 core-hours for all 30 seeds.
 * **Replays in pieces.** `--quick` reruns only the first seed of each phase
   and size, or of each phase and world in `e1-startup`. `--seeds 20031 20081`
   reruns only the seeds given. A piece ends by counting the arms it skipped
@@ -431,6 +432,12 @@ the choice. The checker of later code can still test the records, with
   rounding only. In `e2-climb` and `e2-recovery` 31 of 65 arms moved
   further, 17 of them in a count, although the same records repeat on a
   Mac. Settle such an arm on the kind of machine that made the records.
+  In `e1-startup` no step, count or creation differed on x86 in any of the
+  1,848 arms. There 566 moved further. In each the number that moved most
+  was the `head_error` of a candidate, always below 10⁻¹⁷. On the first seed
+  of `e2/confirmation` 61 of 62 arms moved by rounding only. The GRU at 16
+  drawers drifted apart by up to a sixth of an error, with the same arrivals
+  and counts.
 
 ## Items the learner finds
 
