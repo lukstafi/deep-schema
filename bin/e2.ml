@@ -16,6 +16,9 @@
                                found to matter
      heads=weights             then in every head, but only for the bias and the weight
                                that reads the item
+     step=centred              every head learns on its inputs less their means, which
+                               shortens its input. For any source, with one step for
+                               each head. It adds no record per item
      fits=restart              the creation test's fits start their step again when
                                items arrive, for the residual sources alone
      copies=first|both         a handle that a looked item chose gets no item, and an
@@ -180,6 +183,7 @@ type settings = {
   update : R.update;
   schedule : (int * int) list;
   heads_rule : heads_rule;
+  centred : bool;
   restart_fits : bool;
   copies : R.copies;
   weed : bool;
@@ -214,6 +218,7 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
                "look";
                "schedule";
                "heads";
+               "step";
                "fits";
                "copies";
                "stale";
@@ -274,6 +279,14 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   (match (heads_rule, update) with
   | At_look _, Pairs -> invalid_arg "setting: items that learn by pairs never look"
   | _ -> ());
+  let centred =
+    match find "step" with
+    | None -> false
+    | Some "centred" -> true
+    | Some _ -> invalid_arg "setting: step"
+  in
+  if centred && heads_rule = At_look Weights then
+    invalid_arg "setting: centred heads have one step each";
   let restart_fits =
     match find "fits" with
     | None -> false
@@ -331,8 +344,19 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
          || heads_rule = At_look Weights ->
       invalid_arg "setting: these items cannot be deleted and made again"
   | _ -> ());
-  let detailed = List.exists (fun key -> key <> "change") keys in
-  { change; update; schedule; heads_rule; restart_fits; copies; weed; after; detailed }
+  let detailed = List.exists (fun key -> not (List.mem key [ "change"; "step" ])) keys in
+  {
+    change;
+    update;
+    schedule;
+    heads_rule;
+    centred;
+    restart_fits;
+    copies;
+    weed;
+    after;
+    detailed;
+  }
 
 (* The blocks of one stretch of the stream. [origin] is the learner's step at its first
    scored prediction. *)
@@ -400,8 +424,18 @@ let item_record w (r : R.item) =
     @ learned)
 
 let run w seed steps name parallel cap head_clock item_clock initial threshold
-    { change; update; schedule; heads_rule; restart_fits; copies; weed; after; detailed }
-    stream =
+    {
+      change;
+      update;
+      schedule;
+      heads_rule;
+      centred;
+      restart_fits;
+      copies;
+      weed;
+      after;
+      detailed;
+    } stream =
   let actions = Workshop.n_actions w in
   let change =
     Option.map (fun (at, how) -> (at, how, Workshop_change.draw w seed)) change
@@ -491,7 +525,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       | _ -> schedule)
   in
   let each = heads_rule = At_look Weights in
-  let heads = create ~each actions source.dim head_clock in
+  let heads = create ~each ~centred actions source.dim head_clock in
   let x = Array.make (source.dim + 1) 0. in
   x.(0) <- 1.;
   let pair i = packed (skipped + i) in
@@ -738,7 +772,10 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
         ("source_reserved", Int reserved);
         ("test_weights", Int test);
         ("test_initial", Int (test_weights 0));
-        ("head_auxiliary", Int ((if each then 2 else 1) * (1 + dim) * actions));
+        ( "head_auxiliary",
+          Int
+            (((if each then 2 else 1) * (1 + dim) * actions)
+            + if centred then 2 * dim else 0) );
         ("source_auxiliary", Int auxiliary);
         ("selection_samples", Int samples);
         ( "selection",

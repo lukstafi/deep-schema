@@ -1,0 +1,119 @@
+{
+  "exact": {
+    "yes": true,
+    "no": false,
+    "below": [true,true,true],
+    "final_ratio": 0.04340000925330104
+  },
+  "handed": {
+    "yes": true,
+    "arrivals": [32768000,16384000,16384000]
+  },
+  "no_worse": {
+    "yes": true,
+    "arms": {
+      "16 supplied": {
+        "T": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 128000,
+          "centred_median": 128000
+        },
+        "fine": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 107635,
+          "centred_median": 76109
+        },
+        "final": 0.9626594301215512,
+        "second_half": 0.9095727528798053,
+        "yes": true
+      },
+      "16 first-half": {
+        "T": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 256000,
+          "centred_median": 128000
+        },
+        "fine": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 152219,
+          "centred_median": 128000
+        },
+        "final": 0.9839244076706344,
+        "second_half": 0.949819468409563,
+        "yes": true
+      },
+      "16 found-wide": {
+        "T": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 256000,
+          "centred_median": 256000
+        },
+        "fine": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 181019,
+          "centred_median": 152219
+        },
+        "final": 1.0202735786774169,
+        "second_half": 0.9835156039886612,
+        "yes": true
+      },
+      "64 supplied": {
+        "T": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 2048000,
+          "centred_median": 1024000
+        },
+        "fine": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 1722156,
+          "centred_median": 724077
+        },
+        "final": 0.2896359456176202,
+        "second_half": 0.25913569463072167,
+        "yes": true
+      },
+      "64 first-half": {
+        "T": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 2048000,
+          "centred_median": 2048000
+        },
+        "fine": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 2048000,
+          "centred_median": 1722156
+        },
+        "final": 0.5372135678523041,
+        "second_half": 0.5191508394332478,
+        "yes": true
+      },
+      "64 found-wide": {
+        "T": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 4096000,
+          "centred_median": 4096000
+        },
+        "fine": {
+          "today": 3,
+          "centred": 3,
+          "today_median": 2435496,
+          "centred_median": 2435496
+        },
+        "final": 0.7144103329201759,
+        "second_half": 0.685094800577964,
+        "yes": true
+      }
+    }
+  }
+}

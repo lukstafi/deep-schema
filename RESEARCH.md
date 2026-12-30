@@ -263,7 +263,8 @@ large step.
 So at both sizes a learner can invent the state it needs here and predict
 well with it, provided that whatever reads a new item is still able to
 learn. The price is noise in every head for as long as items keep coming.
-Whether that ends at 256 drawers is open.
+At 256 drawers it [ended](docs/experiments.md#why-do-accurate-items-miss-at-256-drawers)
+after 22 to 34 million pulls on three development streams.
 
 The creation test has the same weakness. It fits predictions of its own
 before it makes an item, and their steps shrink while a handle waits. A
@@ -342,8 +343,23 @@ length even exact beliefs miss the target. They [arrive](runs/e2-look/lengths.cs
 at 32,768,000 pulls, about twice that length. Supplied items miss it at four times
 the usual length, with an error of 0.01024 against 0.0064. The items themselves
 are accurate, with an error of about 0.0005. The heads that read them all at once learn too
-slowly. So a longer stream alone may not be enough, and found items were not run.
-Whether items can be dropped without loss at that size is still open.
+slowly.
+
+The [step of the heads](docs/experiments.md#why-do-accurate-items-miss-at-256-drawers) is
+the cause. It is divided by the squared length of the input, and most of that length is
+the items' means, which say nothing. Take the mean of each input out, and on the same three
+streams the supplied items [end at 0.00135](runs/e2-centre/seeds.csv) and reach the target
+at about the usual length. At 16 and 64 drawers nothing gets worse. With such heads
+the learner's own items reach the target at 256 drawers too, on all three streams, and
+N/2 slots suffice. They take about twice the supplied items' time, because the
+creation test finds its items one after another. So the time to find them all
+grows with both the number of causes and the number of handles.
+
+On these streams the learner needed twice the usual length with N/2 slots, and more than
+that with 2N on one of the three. Ten seeds of exact beliefs, supplied items and both found
+arms would cost about 13 core-hours at twice the usual length and 26 at four times. The
+length is not chosen yet, and these runs give no verdict. Dropping items still waits for
+that size.
 
 At the two smaller sizes, items have to be dropped once the world changes. We
 regrouped the drawers partway through 30 [fresh streams](runs/e2-change/table.csv)
