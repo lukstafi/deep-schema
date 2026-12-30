@@ -1,0 +1,182 @@
+"""Exact fixtures only. Learners run on one short stream to compare one account of a run with
+another, never to judge an error. Nothing is written."""
+import copy
+import csv
+import io
+import itertools
+import subprocess
+import unittest
+from unittest.mock import patch
+
+import check
+import study as s
+import tables as t
+
+STEPS, GROUP, LOOK = 100000, "evidence:0.001:A/8", 512
+
+
+def refuses(test, says, f, *args):
+    with test.assertRaisesRegex(ValueError, "MISMATCH " + says, msg=f"MISMATCH accepted {says}"):
+        f(*args)
+
+
+def told(arm, whole, Ts, wrong=0, n=16, fine=None):
+    """Rows of streams, the first of them with every cause covered."""
+    return [dict(drawers=n, seed=i, arm=arm, failed_at=None, T=T, fine=T if fine is None else fine, D=.1, below=0, wrongly_removed=wrong*(i == 0),
+                 all_looked_at=1 if i < whole else None) for i, T in enumerate(Ts)]
+
+
+class Rule(unittest.TestCase):
+    def met(self, whole, Ts, handed=(128,)*10):
+        rows = [*told("supplied", 10, handed), *told("first-half", whole, Ts)]
+        table = [t.summarise([dict(r, drawers=n) for r in rows if r["arm"] == arm]) for n in s.sizes for arm in ("supplied", "first-half")]
+        out = t.judge(table)
+        again = check.judge({arm: [r for r in rows if r["arm"] == arm] for arm in ("supplied", "first-half")})
+        self.assertEqual([out["16"], out["64"]], [again]*2, "MISMATCH two judgements")
+        return [again["arms"]["first-half"][k] for k in ("covered", "arrived", "met")]
+
+    def test_edges(self):
+        miss = [None]
+        for whole, Ts, says in ((6, [256]*6 + miss*4, [True, True, True]), (5, [256]*10, [False, True, False]),
+                                (10, [256]*5 + miss*5, [True, False, False]), (10, [257]*10, [True, False, False]),
+                                # An even count averages the two middle times.
+                                (10, [128]*5 + [384]*5, [True, True, True]), (10, [128]*5 + [385]*5, [True, False, False]),
+                                (10, miss*10, [True, False, False]), (0, miss*10, [False, False, False])):
+            self.assertEqual(self.met(whole, Ts), says, f"MISMATCH test on {whole} {Ts}")
+        self.assertEqual(self.met(10, [1]*10, miss*10), [True, False, False], "MISMATCH no handed time")
+
+    def test_seeds(self):
+        rows = told("supplied", 9, [1]*9)
+        refuses(self, "number of seeds", check.judge, dict(supplied=rows))
+        refuses(self, "number of seeds", t.judge, [dict(t.summarise(rows), drawers=n) for n in s.sizes])
+
+    def test_failed(self):
+        rows = told("first-half", 10, [128]*10)
+        rows[9] = dict(drawers=16, seed=9, arm="first-half", failed_at=7, T=None, fine=None)
+        out = t.judge([dict(t.summarise(own), drawers=n) for n in s.sizes for own in (told("supplied", 10, [128]*10), rows)])
+        again = check.judge({"supplied": told("supplied", 10, [128]*10), "first-half": rows})
+        self.assertEqual(out["16"], again, "MISMATCH failed run")
+        self.assertFalse(again["arms"]["first-half"]["met"], "MISMATCH failed run met")
+
+    def test_choice(self):
+        """Each line decides only where those before it tie."""
+        def chosen(first, both):
+            rows = [r for rule, (whole, wrong, times) in (("first", first), ("both", both))
+                    for n, T in zip(s.sizes, times) for r in told(f"{rule}-half", whole, [T]*3, wrong, n)]
+            out = t.choose(rows, s.settings["choice"]["faster"])
+            by = {(n, f"{rule}-half"): [r for r in rows if (r["drawers"], r["arm"]) == (n, f"{rule}-half")] for n in s.sizes for rule in check.rules}
+            self.assertEqual(out, check.choose(by), "MISMATCH two choices")
+            return out["winner"], out["line"]
+        for first, both, says in (((3, 1, (100, 100)), (2, 0, (1, 1)), ("first", "whole")), ((2, 0, (1, 1)), (3, 1, (9, 9)), ("both", "whole")),
+                                  ((3, 1, (1, 1)), (3, 0, (9, 9)), ("both", "wrong")), ((3, 0, (9, 9)), (3, 1, (1, 1)), ("first", "wrong")),
+                                  ((3, 0, (94, 100)), (3, 0, (100, 100)), ("both", "time")), ((3, 0, (90, 100)), (3, 0, (100, 100)), ("first", "time")),
+                                  ((3, 0, (100, 100)), (3, 0, (100, 100)), ("both", "time"))):
+            self.assertEqual(chosen(first, both), says, "MISMATCH choice")
+        for a, b in itertools.product(((0, 0), (0, 1), (3, 0), (3, 1)), repeat=2):
+            chosen((*a, (100, 100)), (*b, (100, 100)))
+
+
+class Plan(unittest.TestCase):
+    def test_seeds(self):
+        self.assertEqual(s.seeds("series"), list(range(20231, 20241)), "MISMATCH series")
+        for change in (dict(series=[20231, 20241]), dict(series=[20230, 20239]), dict(trial=[20031, 20032, 20231])):
+            with patch.dict(s.settings, change):
+                refuses(self, "seeds", s.seeds, "series")
+
+    def test_jobs(self):
+        with patch.object(s, "ran", lambda phase: (*s.old, "first-half", "first-wide")):
+            own = s.jobs("series")
+        self.assertEqual((len(own), len(set(own)), own[0][0]), (100, 100, 64), "MISMATCH number of runs")
+        self.assertEqual(len(s.jobs("trial")), 42, "MISMATCH number of trial runs")
+
+    def test_commands(self):
+        for n, (rule, word), limit in itertools.product(s.sizes, s.settings["added"].items(), s.limits):
+            own, base = (s.fresh.command(n, 1, f"{name}-{limit}") for name in (rule, "found"))
+            self.assertEqual(own, [*base, word], "MISMATCH more than one word added")
+
+
+class Learners(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = subprocess.check_output([str(s.fresh.exe), "--generate", "16", "4", "20031", str(STEPS)])
+        cls.runs = {arm: cls.learn(arm) for arm in s.arms}
+
+    @classmethod
+    def learn(cls, arm):
+        command = [w.replace("look=1024", f"look={LOOK}") for w in s.fresh.command(16, 20031, arm, STEPS)]
+        return s.fresh.learn(command, cls.data)
+
+    def lawful(self, arm, r):
+        return check.lawful(arm.split("-")[0], 16, r, self.data, GROUP, LOOK)
+
+    def test_fixture(self):
+        """The two rules part here, and each of them removes something."""
+        gone = {arm: self.runs[arm]["removals"] for arm in check.new}
+        self.assertTrue(all(gone.values()), "MISMATCH fixture removes nothing")
+        self.assertNotEqual(gone["first-half"], gone["both-half"], "MISMATCH the rules agree")
+
+    def test_lawful(self):
+        for arm in check.new:
+            r = self.runs[arm]
+            self.assertEqual(self.lawful(arm, r), len(r["growth"]["events"]), "MISMATCH lives")
+            at, host, born, by = r["removals"][0]
+            for change in ([at + 1, host, born, by], [at, host, born + 1, by], [at, host, born, host]):
+                refuses(self, "", self.lawful, arm, dict(r, removals=[change, *r["removals"][1:]]))
+            refuses(self, "", self.lawful, arm, dict(r, removals=r["removals"][1:]))
+            other = ("both" if arm.startswith("first") else "first") + arm[-5:]
+            refuses(self, "removal", self.lawful, other, r)
+
+    def test_same_start(self):
+        for arm in check.new:
+            today = self.runs[f"found-{arm.split('-')[1]}"]
+            check.same_start(today, self.runs[arm])
+            changed = copy.deepcopy(self.runs[arm])
+            changed["blocks"][0][1] += 1e-9
+            refuses(self, "before the first look", check.same_start, today, changed)
+
+    def test_counts(self):
+        """Counts of the learner that differ from what the lives of its items give."""
+        for arm in check.new:
+            r, cap = self.runs[arm], check.fresh.limits[arm](16)
+            g = r["growth"]
+            for k, v in (("full_checks", g["full_checks"] + 1), ("first_full", 999), ("asked", g["asked"] + 1), ("refusing_checks", g["refused"] + 1)):
+                refuses(self, "", check.grown, 16, dict(r, growth={**g, k: v}), cap)
+            refuses(self, "limit", check.grown, 16, r, max(v["beside"] for v in check.lives(r)) - 1)
+            for k in check.weighed(16, arm, r, self.data):
+                refuses(self, k, check.weighed, 16, arm, {**r, k: r[k] + 1}, self.data)
+
+    def test_columns(self):
+        """The study's rows are the check's rows, and a change in any column is refused."""
+        reads, listed = {}, {}
+        for arm, r in self.runs.items():
+            reads[arm] = {**check.fresh.read(16, arm, r, t.fresh.pins[16], self.data),
+                          **check.life_counts(16, r)}
+            if arm in check.new:
+                reads[arm]["asked"] = r["growth"]["asked"]
+            listed[arm] = (*check.fresh.listed(16, r), check.removed(16, r))
+        runs = {(16, 20031, arm): r for arm, r in self.runs.items()}
+        made = t.fresh.build(runs)
+        made["removals"] = [row for arm, r in self.runs.items() for row in t.removal_rows(16, 20031, arm, r)]
+        own = dict(seeds=lambda row: reads[row["arm"]], table=lambda row: check.total([reads[row["arm"]]]),
+                   items=lambda row: listed[row["arm"]][0][int(row["host"])], causes=lambda row: listed[row["arm"]][1][int(row["part"])],
+                   removals=lambda row: listed[row["arm"]][2][int(row["host"]), int(row["admitted"])],
+                   ratios=lambda row: check.fresh.beside([reads[row["arm"]]], [reads[row["against"]]], row["grid"]))
+        self.assertEqual(len(made["removals"]), sum(len(v[2]) for v in listed.values()), "MISMATCH number of removals")
+        for name, rows in made.items():
+            f = io.StringIO()
+            writer = csv.DictWriter(f, dict.fromkeys(k for row in rows for k in row))
+            writer.writeheader()
+            writer.writerows(rows)
+            f.seek(0)
+            for row in csv.DictReader(f):
+                mine = own[name](row)
+                if name == "removals":
+                    row.pop("admitted")
+                check.compare(row, mine, name)
+                for k in row:
+                    if k in mine or k not in check.fresh.names:
+                        refuses(self, "", check.compare, {**row, k: "9e9"}, mine, f"{k} in {name}")
+
+
+if __name__ == "__main__":
+    unittest.main()
