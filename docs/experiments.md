@@ -1229,7 +1229,9 @@ among arrivals on the doubling grid. A dash means no median.
 At 16 drawers either trained cell suffices to show that keeping
 fails. At 64 neither cell reaches the target on any seed. Finding
 stays undecided at both sizes because even the supplied items
-miss. The rule draws no conclusion across all sizes.
+miss. The rule draws no conclusion across all sizes. A
+[second series](#do-the-verdicts-change-on-fresh-streams) later put a
+changed learner to the same rule on fresh streams.
 
 The [arrival and growth table](../runs/e2/confirmation/table.csv)
 gives both grids, the spread of T and log T, and mean final D.
@@ -2176,6 +2178,205 @@ the doubling grid, and that is still exactly at its limit.
 - **For 256 drawers.** Candidates wait longer there and their step shrinks
   further, so the difference may grow. No run here says so.
 - **The stage 1 verdicts stand.** These are development streams.
+
+### Do the verdicts change on fresh streams?
+
+**Yes. Finding is judged now, and it depends on how many items the learner may
+keep.** With room for copies it finds the state it needs at both sizes. With
+at most N/2 items, as many as the cells have channels, it does not at either.
+Keeping holds at 64 drawers, where neither cell reaches the target. At 16 it
+fails again, now on a tie.
+
+The [first series](#stage-1-results) could not judge finding, because even
+the handed items missed the target. Four of the studies above then changed how
+an item learns, how it finds the pulls that matter, and what starts learning
+afresh when an item arrives. All of that was done on development streams.
+This series puts the learner they left to the same rule on fresh ones.
+
+**Protocol.** Everything here was fixed before the first of these streams
+ran. Use seeds **20201 to 20230** for every arm at both sizes, with groups
+of four and 65,536 × N pulls. The [settings](../runs/e2-fresh/settings.json)
+hold each arm's command.
+
+| Arm | State | Limit or width |
+|---|---|---|
+| Handed items | One item for each hidden cause, from the start | N/8 + N/4 items |
+| Found items, narrow | Items the learner makes, as [chosen last](#should-a-waiting-candidates-step-start-again) | At most N/2 |
+| Found items, wide | The same | At most 2N, one for each handle |
+| Trace cell, GRU | Trained memory, with the [steps chosen before](#steps-chosen-on-the-workshop) | N/2 channels |
+| Exact beliefs | The filter's own, one for each cause | |
+
+**Two limits.** The first series let the learner keep N/2 items, as many as
+the cells have channels. Every development stream since then allowed 2N,
+because the learner makes several items for one cause, which we call copies.
+So the maintainer [chose](https://github.com/lukstafi/deep-schema/issues/92#issuecomment-8188337722)
+to judge finding twice, and each verdict is named with its limit.
+
+- **Finding with at most N/2 items** is the first series' question. Only
+  this one compares sources of equal width.
+- **Finding with at most 2N items** asks whether the learner can find what
+  it needs when copies cannot use up the room.
+
+Neither verdict replaces the other. If they differ, the limit is what
+separates them.
+
+**The rule** is that of [stage 1](#stage-1--frozen-comparison-at-16-and-64-drawers),
+with nothing in it changed. A stream arrives at the first check on the
+doubling grid from which its error stays below the target. Most means more
+than 15 of 30, a failed run counts as a miss, and medians are over the
+streams that arrive. Two cases were left open there and are settled here. A
+cell that arrives on most streams, but takes more than twice as long as the
+handed items, does not make keeping fail. Exactly 15 arrivals are neither
+most arriving nor most missing, so where no line of the rule applies there
+is no verdict.
+
+**Result.** Here are the [verdicts](../runs/e2-fresh/verdict.json) beside
+those of the first series, which this one does not change.
+
+| Drawers | Series | Keeping | Finding with at most N/2 items | Finding with at most 2N items |
+|---|---|---|---|---|
+| 16 | First | Fails | Undecided | Not judged |
+| 16 | **Fresh** | **Fails** | **Fails** | **Holds** |
+| 64 | First | No verdict | Undecided | Not judged |
+| 64 | **Fresh** | **Holds** | **Fails** | **Holds** |
+
+All 360 runs finished and none failed. Handed items now reach the target on
+every stream at both sizes. Each entry gives [arrivals](../runs/e2-fresh/table.csv)
+out of 30 and median T in steps among them. A dash means no median.
+
+| Drawers | Arm | Doubling grid | Finer grid |
+|---|---|---|---|
+| 16 | Handed items | 30, 128,000 | 30, 107,635 |
+| 16 | Found, at most 8 | 0, — | 0, — |
+| 16 | Found, at most 32 | 30, 256,000 | 30, 181,019 |
+| 16 | Trace cell | 30, 256,000 | 30, 215,269 |
+| 16 | GRU | 25, 1,024,000 | 25, 608,874 |
+| 16 | Exact beliefs | 30, 32,000 | 30, 26,909 |
+| 64 | Handed items | 30, 2,048,000 | 30, 1,448,155 |
+| 64 | Found, at most 32 | 14, 4,096,000 | 14, 2,896,309 |
+| 64 | Found, at most 128 | 30, 4,096,000 | 30, 2,435,496 |
+| 64 | Trace cell | 0, — | 0, — |
+| 64 | GRU | 0, — | 0, — |
+| 64 | Exact beliefs | 30, 512,000 | 30, 362,039 |
+
+The mean error over the last 10,000 steps, by kind of cause. Coins have
+nothing to learn, so theirs is noise. The target is about 0.0063 at 16
+drawers and 0.0064 at 64.
+
+| Drawers | Arm | Conventions | Sticking | Coins | Overall |
+|---|---|---:|---:|---:|---:|
+| 16 | Handed items | 0.00073 | 0.00136 | 0.00042 | 0.00081 |
+| 16 | Found, at most 8 | 0.00041 | 0.06280 | 0.00041 | 0.01600 |
+| 16 | Found, at most 32 | 0.00040 | 0.00105 | 0.00045 | 0.00058 |
+| 16 | Trace cell | 0.00046 | 0.00254 | 0.00039 | 0.00096 |
+| 16 | GRU | 0.00116 | 0.01508 | 0.00040 | 0.00445 |
+| 16 | Exact beliefs | 0.00006 | 0.00028 | 0.00042 | 0.00020 |
+| 64 | Handed items | 0.00219 | 0.00528 | 0.00046 | 0.00253 |
+| 64 | Found, at most 32 | 0.00071 | 0.02564 | 0.00067 | 0.00693 |
+| 64 | Found, at most 128 | 0.00072 | 0.00249 | 0.00085 | 0.00119 |
+| 64 | Trace cell | 0.00097 | 0.05271 | 0.00048 | 0.01378 |
+| 64 | GRU | 0.04089 | 0.08186 | 0.00043 | 0.04102 |
+| 64 | Exact beliefs | 0.00127 | 0.00210 | 0.00047 | 0.00128 |
+
+**Three of the six fresh verdicts sit exactly at a limit, and a fourth is
+one stream from another answer.**
+
+- *Keeping at 16 drawers fails on a tie.* The trace cell takes 256,000 steps
+  and handed items 128,000. That is exactly twice, the most the rule allows
+  it. On the finer grid the ratio of medians is 2.00 as well, and 21 of 30
+  streams stay within twice. The first series failed keeping there because
+  the handed items never arrived. Now they always do, and they end with a
+  little less error than the trace cell.
+- *Finding with at most 2N items holds at exactly twice, at both sizes.* At
+  16 drawers every stream takes twice the handed items' time. At 64 it is 19
+  of 30, and the other 11 arrive together with the handed items. The finer
+  grid leaves some slack, with a ratio of 1.68 at both sizes.
+- *Finding with at most N/2 items fails at 64 drawers by one stream.* 16 of
+  30 miss, the fewest that count as most. With 15 there would be no verdict.
+  At 16 drawers all 30 miss.
+
+**The limit separates the two verdicts on finding.** The learner makes the
+same items in the same order under both limits. The smaller one only cuts
+them short. These are [means per stream](../runs/e2-fresh/table.csv).
+
+| Drawers | Limit | Items | Copies | Causes covered | Causes missed | Requests refused | Handles refused |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 16 | 8 | 8.0 | 5.2 | 2.8 of 6 | 3.2 | 6,566 | 15.5 |
+| 16 | 32 | 18.8 | 12.8 | 6 of 6 | 0 | 0 | 0 |
+| 64 | 32 | 32.0 | 12.3 | 19.7 of 24 | 4.3 | 25,588 | 13.5 |
+| 64 | 128 | 42.4 | 18.4 | 24 of 24 | 0 | 0 | 0 |
+
+The conventions show themselves first, and the learner makes several items
+for each before the first of them has learned enough to explain the rest. At
+the smaller limit these copies use up the room, and every cause left out is a
+sticking drawer. An item is never removed, so none of them can come in
+later. No coin gets an item under either limit.
+
+What the learner does keep, it learns well. On conventions the narrow arm is
+as good as the wide one. A sticking drawer left out has an error of about
+0.08, that of a constant answer. So the
+[number of causes left out](../runs/e2-fresh/seeds.csv) decides which streams
+arrive at 64: all ten with two or three, four of the eleven with four, and
+none of the nine with more.
+
+**Against a memory of N/2 channels** the picture is another one. The verdict
+sets found items beside handed ones and says nothing about the cells. With as
+many slots as the cells have channels, found items lose to both cells at 16
+drawers. At 64 they do better than either, although most streams miss. They
+arrive on 14 streams and the cells on none, and their mean error is 0.00693
+against 0.01378 for the trace cell and 0.04102 for the GRU. Copies are what
+they lose by. About two thirds of the 8 slots at 16 and a third of the 32 at
+64 go to them. Given room, the learner fills 15 to 24 slots at 16 and 38 to 49
+at 64, and finds everything.
+
+The weights differ more than the slots. These are means at the end of a run.
+
+| Drawers | Arm | Weights in the state | Reserved for it | Weights in the heads | Weights in the creation test, at the start |
+|---|---|---:|---:|---:|---:|
+| 16 | Handed items | 108 | 1,040 | 224 | 0 |
+| 16 | Found, at most 8 | 252 | 1,040 | 288 | 7,264 |
+| 16 | Found, at most 32 | 459 | 4,160 | 634 | 7,264 |
+| 16 | Trace cell | 1,040 | 1,040 | 288 | 0 |
+| 16 | GRU | 1,752 | 1,752 | 288 | 0 |
+| 16 | Exact beliefs | 0 | 0 | 224 | 0 |
+| 64 | Handed items | 432 | 16,448 | 3,200 | 0 |
+| 64 | Found, at most 32 | 728 | 16,448 | 4,224 | 115,072 |
+| 64 | Found, at most 128 | 835 | 65,792 | 5,551 | 115,072 |
+| 64 | Trace cell | 16,448 | 16,448 | 4,224 | 0 |
+| 64 | GRU | 27,744 | 27,744 | 4,224 | 0 |
+| 64 | Exact beliefs | 0 | 0 | 3,200 | 0 |
+
+An item in use needs few weights, because it shares one line among all the
+pulls that do not concern it. The search for items is what costs: at 64
+drawers its test starts with four times the weights of the larger cell.
+
+**With room for copies** found items at 16 drawers arrive at the same check
+as the trace cell and at a quarter of the GRU's time. On the finer grid the
+trace cell takes [1.19 times](../runs/e2-fresh/ratios.csv) as long as they
+do. At 64 drawers they arrive on all 30 streams and the cells on none.
+There the trace cell learns the conventions, with an error of 0.00097, and
+only part of the sticking drawers, with 0.053. The GRU learns neither well.
+The rule draws no verdict from any comparison of found items with the
+cells.
+
+**What this means next.**
+
+- **Can a learner invent the state it needs?** In this world, yes, if it may
+  keep more items than there are causes. It takes up to twice as long as a
+  learner that is handed them. This learner was developed on this world, on
+  other streams. The cells kept the steps chosen for the first series and got
+  no such work, so their miss at 64 speaks for these two cells as they are.
+- **Copies are what stands in the way at equal width.** A learner that
+  noticed that two items say the same, or gave up one for a new cause, might
+  do with N/2. No run here says so.
+- **For 256 drawers.** The causes take 3N/8 of the N/2 slots, which leaves
+  room for 2 copies at 16 drawers, 8 at 64 and 32 at 256. The learner made
+  12.8 and 18.4 with room to spare. If copies go on growing more slowly than
+  the room, the smaller limit may pinch less there. With the larger limit
+  19 of 30 runs at 64 arrive only at the last check of the doubling grid,
+  though all 30 are there by 2,435,496 steps on the finer one. If more time
+  per drawer is needed at 256, that check may come too early for most and
+  finding could fail. Neither is decided here, and neither is dropping items.
 
 ### Q3 · A change of structure
 

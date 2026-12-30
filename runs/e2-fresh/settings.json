@@ -1,0 +1,49 @@
+{
+  "trial": [20031, 20032, 20033],
+  "trial_prefix": 524288,
+  "series": [20201, 20230],
+  "arms": {
+    "supplied": "The handed items: one for each hidden cause, from the start.",
+    "found-half": "Items the learner finds itself, at most N/2, as in the first series.",
+    "found-wide": "The same, at most 2N, one for each handle.",
+    "trace": "The trace cell with N/2 channels.",
+    "gru": "The GRU with N/2 channels.",
+    "oracle": "The exact beliefs of the filter. The heads still have to learn."
+  },
+  "commands": {
+    "16": {
+      "supplied": "supplied fixed 8 visits pair 0.1 1965683281/310078105120 update=squares:0:value group=evidence:0.001:A/8 look=1024 heads=restart after=10",
+      "found-half": "residual-age parallel 8 visits pair 0.1 1965683281/310078105120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart after=10",
+      "found-wide": "residual-age parallel 32 visits pair 0.1 1965683281/310078105120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart after=10",
+      "trace": "trace fixed 8 visits pair 3 1965683281/310078105120",
+      "gru": "gru fixed 8 visits pair 1 1965683281/310078105120",
+      "oracle": "oracle fixed 8 visits pair 0 1965683281/310078105120"
+    },
+    "64": {
+      "supplied": "supplied fixed 32 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 heads=restart after=10",
+      "found-half": "residual-age parallel 32 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart after=10",
+      "found-wide": "residual-age parallel 128 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart after=10",
+      "trace": "trace fixed 32 visits pair 24 9198447273073/1435559825648800",
+      "gru": "gru fixed 32 visits pair 0.1 9198447273073/1435559825648800",
+      "oracle": "oracle fixed 32 visits pair 0 9198447273073/1435559825648800"
+    }
+  },
+  "same": "The learner of runs/e2-clock with its restart, and the cells and steps of runs/e2. Nothing is tuned. The two found arms differ in the limit on items alone. After the drawers, the group of four, the seed and the length of 65536N pulls, each command goes on as written here.",
+  "rule": {
+    "source": "https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8119139971",
+    "seeds": 30,
+    "most": 15,
+    "factor": 2,
+    "arrival": "T is the first check on the doubling grid from which the error stays under the threshold. Most means more than 15 of the 30 seeds. A failed run counts as a miss. Medians are over the seeds that arrive, and an even count averages the middle two.",
+    "keeping": "If most supplied seeds miss, keeping fails where most seeds of either cell arrive, and there is no verdict where most seeds of both cells miss. If most supplied seeds arrive, keeping fails where a cell also arrives on most seeds with a median T at most twice the supplied median. Otherwise it holds.",
+    "finding": "Judged only where most supplied seeds arrive, elsewhere undecided. It fails where most seeds of the found arm miss, or where its median T is more than twice the supplied median. It holds where most arrive and the median is at most twice.",
+    "limits": {
+      "found-half": "finding with at most N/2 items",
+      "found-wide": "finding with at most 2N items"
+    },
+    "both_limits": "https://github.com/lukstafi/deep-schema/issues/92#issuecomment-8188337722",
+    "added": "Written before any seed of this series. The maintainer chose to judge finding at both limits, each verdict named with its own. Neither replaces the other. A cell that arrives on most seeds but takes more than twice as long does not make keeping fail. Exactly 15 arrivals are neither most arriving nor most missing, so where no line above applies there is no verdict.",
+    "decides_nothing": "The finer grid, paired ratios, final error, and found items against the cells."
+  },
+  "trials": "The trial seeds test the runner and repeat old records. Nothing is chosen on them. There the cells at 64 drawers run on the first seed's first 524288 pulls only, as in runs/e2/bracket."
+}
