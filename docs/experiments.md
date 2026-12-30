@@ -3138,7 +3138,9 @@ Here the test that made an item was enough to retire it.
 
 **What this does not show.** There was one change, at one moment, and no old
 group stayed whole. The rule notices a cause that loses a pull, and no other kind
-of change was tried. The length of a look was counted on this workshop.
+of change was tried. The length of a look was counted on this workshop. The heads
+are those of the fresh series. [Centred heads](#why-do-accurate-items-miss-at-256-drawers)
+were not run across a change.
 
 ### A decision readout
 
