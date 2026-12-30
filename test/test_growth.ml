@@ -91,6 +91,73 @@ let restarts () =
   require "one head and its weights start again"
     (same [| input; all fresh |] (train (after (fun h -> H.restart_head h 1)) true))
 
+let centred () =
+  let learn h ?(action = 0) obs x =
+    H.learn h ~time:1 ~action ~obs ~x:(Array.append [| 1. |] x) ~prune:false
+  in
+  let theta (h : H.heads) a = h.rows.(a).theta in
+  let same expected found = Array.for_all2 close expected found in
+  (* The first pull is the mean itself, so only the bias learns, and by the whole step. The
+     second is 1/2 away from the mean 1/2, at a squared length of 5/4. *)
+  let h = H.create ~centred:true 2 1 Visits in
+  learn h 1 [| 0. |];
+  let bias = 0.5 +. (0.1 /. 1.001 *. 0.5) in
+  require "a first input is its own mean" (same [| bias; 0. |] (theta h 0));
+  learn h 0 [| 1. |];
+  let move = -.(0.1 /. 1.002 /. 1.25 *. bias) in
+  require "a step on the input less its mean"
+    (same [| bias +. (0.75 *. move); 0.5 *. move |] (theta h 0));
+  (* The other head reads the same mean, now 2/3, and has a step of its own. Its input is
+     1/3 away, and the squared length is 10/9. *)
+  learn h ~action:1 1 [| 1. |];
+  let move = 0.1 /. 1.001 *. 0.9 *. 0.5 in
+  require "one mean for all heads"
+    (same [| 0.5 +. (7. /. 9. *. move); move /. 3. |] (theta h 1));
+  let train shift =
+    let h = H.create ~centred:true 2 2 Visits and rng = Random.State.make [| 5 |] in
+    let answer x = Array.map (fun row -> Gq.answer row x) h.rows in
+    List.init 300 (fun _ ->
+        let a = Random.State.float rng 1. and b = Random.State.float rng 1. in
+        let x = [| a +. shift; b -. (2. *. shift) |] in
+        learn h ~action:(Random.State.int rng 2) (Random.State.int rng 2) x;
+        answer (Array.append [| 1. |] x))
+  in
+  require "a constant added to an input changes no answer"
+    (List.for_all2 (Array.for_all2 close) (train 0.) (train 3.));
+  require "a clock for each weight is refused"
+    (match H.create ~each:true ~centred:true 2 1 Visits with
+    | exception Invalid_argument _ -> true
+    | _ -> false);
+  (* The items at 0 and 1 watch, so they say nothing. The look of the one at 2 removes the
+     first. The next item comes to a new place and has a mean of its own. *)
+  let fit = Recovery.(Squares (0., limit "value")) in
+  let update = R.Lines { fit; rule = Recovery.rule "evidence:3:A/2"; look = 60 } in
+  let t =
+    R.create_with_history ~update ~copies:First Standard ~actions:6 ~cap:4 ~clock:Pair
+      ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
+  and h = H.create ~centred:true 6 4 Visits in
+  learn h 1 [| 0.; 0.; 0.; 0. |];
+  R.decide t h 1000 [ (0, 0.5); (1, 0.5); (2, 0.5) ];
+  List.iter
+    (fun (obs, v) -> learn h obs [| 0.5; 0.5; v; 0. |])
+    [ (1, 0.2); (0, 0.6); (1, 1.) ];
+  let w = Array.copy (theta h 0) in
+  require "an input that never moves gets no weight" (w.(1) = 0. && w.(2) = 0.);
+  require "a mean starts with its item" (same [| 0.5; 0.5; 0.6; 0. |] h.mean);
+  let mask = Array.init 6 (fun a -> a = 0 || a = 2) in
+  t.rows.(2).stage <- Learning (Recovery.create fit 2 mask);
+  t.rows.(2).looked <- Some 1500;
+  R.yield t h 1500;
+  require "the means move up with their inputs"
+    (Array.map (fun (r : R.item) -> r.host) t.rows = [| 1; 2 |]
+    && same [| w.(0); 0.; w.(3); 0.; 0. |] (theta h 0)
+    && same [| 0.5; 0.6; 0.; 0. |] h.mean
+    && Array.sub h.seen 0 2 = [| 3; 3 |]);
+  R.decide t h 2000 [ (3, 0.5) ];
+  learn h 1 [| 0.5; 0.9; 0.5; 0. |];
+  require "an item in a new place starts its own mean"
+    (same [| 0.5; 0.675; 0.5; 0. |] h.mean)
+
 let diagonal () =
   let r = R.item 2 0 and old = Items.graded ~host:0 ~actions:2 in
   let last = ref 0 in
@@ -519,6 +586,7 @@ let () =
   filter 16 4;
   heads ();
   restarts ();
+  centred ();
   diagonal ();
   carry ();
   clocks ();

@@ -371,9 +371,10 @@ let admit t heads at slot (host, score) =
     else
       let old = t.rows.(slot).host in
       t.rows.(slot) <- r;
-      reset heads slot;
       Some old
   in
+  (* A new slot has no weights yet, but centred heads have to start its mean. *)
+  reset heads slot;
   t.events <- { at; host; slot; score; removed } :: t.events;
   t.candidates.(host) <- None;
   if t.first_full = None && Array.length t.rows = t.cap then t.first_full <- Some at
