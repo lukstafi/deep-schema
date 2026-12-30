@@ -175,7 +175,11 @@ def trained():
         return
     if len({fresh.load(study.path(*key))["program"] for key in keys if study.root in study.path(*key).parents}) != 1:
         raise ValueError("MISMATCH programs of the cells")
-    write("cells", [dict(seed_row(*key, r), over_target=r["final"][1]/float(study.pin(key[0]))) for key, r in runs.items()])
+    def learned(n, r):
+        """The sticking drawers with less than half the error of a constant answer, which is about 0.08."""
+        return sum(d < .04 for d, (kind, _) in zip(r["final"][6], layout(n, 4), strict=True) if kind == "sticking")
+    write("cells", [dict(seed_row(*key, r), over_target=r["final"][1]/float(study.pin(key[0])), sticking_learned=learned(key[0], r))
+                    for key, r in runs.items()])
     write("cells-climb", [dict(zip(("drawers", "seed", "source", "step"), key), check=b[0], D=b[1], **by_kind(key[0], b))
                           for key, r in runs.items() for b in study.doubling(r)])
     verdict = study.trained_cells()

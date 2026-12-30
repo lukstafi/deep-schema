@@ -300,6 +300,7 @@ def check_cells(made, handed):
         want.remove(key)
         r = records[key]
         same(row, dict(T=r["T"], fine=arrives(r["blocks"], pin[n]), D=r["final"][1], second_half=r["selection"], over_target=r["final"][1]/float(pin[n]),
+                       sticking_learned=sum(kind == "sticking" and d < .04 for kind, d in zip(kinds(n), r["final"][6])),
                        processor_seconds=r["processor_seconds"], **group(n, r["final"][6])), f"cells {key}")
     climb = {(*key, b[0]): b for key, r in records.items() for b in doubling(r["blocks"])}
     for row in rows("cells-climb"):

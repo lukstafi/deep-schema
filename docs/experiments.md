@@ -2844,7 +2844,7 @@ that length has no room at this limit. No length is chosen here.
 #### Do the trained cells gain from centred heads too?
 
 **No, and at 64 drawers neither of them reaches the target.** There the trace cell gets
-worse with centred heads and ends at 3.1 times the target, where today's step leaves it
+worse with centred heads and ends on average at 3.1 times the target, where today's step leaves it
 at 2.0. The GRU stays at more than six times. The
 [verdict](#do-the-verdicts-change-on-fresh-streams) that keeping items holds at 64 rests
 on the cells missing the target with today's step. On these three streams they miss it with
@@ -2897,8 +2897,10 @@ The [rule](../runs/e2-centre/cells.json) reads these runs as follows.
 and slightly better with centred heads. The loss is all on the sticking drawers. With
 today's step their error is 0.080 after a million pulls and
 [then falls](../runs/e2-centre/cells-climb.csv), to 0.065 after two million and 0.048 after
-four. With centred heads it is still 0.079 after four. A constant answer has an error of
-about 0.08 there. The GRU does not learn the sticking drawers with either step.
+four. With centred heads the mean is still 0.079 after four, close to the 0.08 of a constant
+answer. Yet the cell does learn a few drawers. With today's step 9, 8 and 5 of the 16
+sticking drawers end below half the constant answer's error on the three streams. With
+centred heads it is 1, 0 and 0. For the GRU it is none with either step.
 
 **How close they come.** With centred heads the trace cell ends at 2.8 to 3.3 times the
 target at 64 drawers, and the GRU at 6.3 to 6.7 times. With today's step it was 1.8 to 2.1

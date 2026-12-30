@@ -924,7 +924,8 @@ record folders to make them again. `--drawers`, `--sources` and `--seeds` run a 
   at 16 drawers. At 64 the first seed's are in `e2/development` and the other two seeds' in
   this folder. The replay at 64 covers the trace cell's whole stream and the GRU's first
   524,288 pulls. [cells.csv](e2-centre/cells.csv) has the last 10,000 pulls, where
-  `over_target` is the error over the target. [cells-climb.csv](e2-centre/cells-climb.csv)
+  `over_target` is the error over the target and `sticking_learned` the number of sticking
+  drawers with an error below 0.04, half that of a constant answer. [cells-climb.csv](e2-centre/cells-climb.csv)
   has every check of the doubling grid, and [cells.json](e2-centre/cells.json) what the
   rule says.
 * **Prediction.** [predicted.csv](e2-centre/predicted.csv) has what the step alone leaves at 256
