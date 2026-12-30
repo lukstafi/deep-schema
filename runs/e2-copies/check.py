@@ -126,9 +126,10 @@ def life_counts(n, r):
     for v in r["items"]:
         if v["looked"] is not None and cause(n, v["host"]) is not None:
             looks.setdefault(cause(n, v["host"]), []).append(v["looked"])
-    drawers = {cause(n, v["host"]) if cause(n, v["host"]) is not None else ("coin", v["host"]//2) for v in every}
+    made = Counter(cause(n, v["host"]) for v in every)
+    made.pop(None, None)
     silenced = r.get("silenced_by_host", [])
-    return dict(made=len(every), copies_made=len(every) - len(drawers), removed=len(gone),
+    return dict(made=len(every), copies_made=sum(made.values()) - len(made), removed=len(gone),
                 wrongly_removed=sum(v["copy"] == 0 for v in gone.values()), firsts_removed=sum(v["first"] for v in gone.values()),
                 most_alive=max((v["beside"] for v in every), default=0), silenced=sum(silenced), silenced_hosts=sum(v > 0 for v in silenced),
                 looked_covered=len(looks), all_looked_at=max(map(min, looks.values())) if len(looks) == n//8 + n//4 else None)

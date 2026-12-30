@@ -166,6 +166,13 @@ class Learners(unittest.TestCase):
         self.assertEqual({k: row[k] for k in mine}, mine, "MISMATCH a coin's items")
         self.assertEqual((row["copy"], t.seed_row(16, 1, "first-half", r, [], [])["wrongly_removed"]), (0, 1), "MISMATCH a coin has no copies")
         early = dict(r, failed=None, blocks=[], T=None, fine=None)
+        # Beside the coin's two, one cause gets two items and another one.
+        early["growth"] = dict(r["growth"], events=[*r["growth"]["events"], [6, 0, 1, 1, None], [6, 1, 2, 1, None], [6, 16, 3, 1, None]])
+        early["items"] = [*r["items"], *(dict(host=host, born=6, looked=None) for host in (0, 1, 16))]
+        with patch.object(t, "row_of", lambda *_: {}):
+            row = t.seed_row(16, 1, "first-half", early, [], [dict(part=p) for p in range(6)])
+        for own in (row, check.life_counts(16, early)):
+            self.assertEqual((own["made"], own["copies_made"], own["wrongly_removed"]), (5, 1, 1), "MISMATCH copies made beside a coin")
         both = [f["first_look"] for f in (t.time_row(16, 1, "first-half", early, dict(T=1)), check.timed(16, early, dict(T=1)))]
         self.assertEqual(both, [5, 5], "MISMATCH first look of a coin's item")
 

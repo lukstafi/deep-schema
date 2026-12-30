@@ -322,7 +322,7 @@ and at most N/2 items the learner reaches the target on all
 exactly one item for each cause, 6 at 16 drawers and 24 at 64. Without the rule
 it covers every cause on none of them. It takes twice the supplied items' median
 time at 16 drawers and the same time at 64. It removed 177 items in these runs,
-and each was a second item for a cause.
+and each time another item for the same cause stayed.
 
 So in this world N/2 slots are enough to invent the state. The rule relies on
 causes that share no pulls, and no item here chose a wrong pull, so a mistake of
