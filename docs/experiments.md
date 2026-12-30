@@ -2631,17 +2631,28 @@ twice as long again, just above the target, and near 0.0044 after another
 doubling. The heads slow down as they go, so this is more likely too hopeful than
 too gloomy.
 
-The last two rows of this table are such estimates and not runs. The core-hours
-are for ten seeds of these two sources. They are rough, since other work shared
-the machine.
+**What a full series would cost.** The table gives core-hours for ten seeds at
+each length, without the two cells. What it says of arrival in the last two rows
+is the estimate above and not a run.
 
-| Pulls per drawer | Exact beliefs | Handed items | Core-hours |
-|---|---|---|---:|
-| 65,536 | Miss | Miss | 1.0 |
-| 131,072 | Arrive | Miss | 1.6 |
-| 262,144 | Arrive | Miss | 2.8 |
-| 524,288 | Would arrive | Too close to call | 5 |
-| 1,048,576 | Would arrive | Would arrive | 10 |
+| Pulls per drawer | Exact beliefs | Handed items | Hours, these two | Found, at most N/2 | Found, at most 2N | Hours, all four |
+|---|---|---|---:|---:|---:|---:|
+| 65,536 (usual) | Miss | Miss | 1 | 3 | 5 | 9 |
+| 131,072 | Arrive | Miss | 2 | 6 | 9 | 17 |
+| 262,144 | Arrive | Miss | 3 | 11 | 19 | 33 |
+| 524,288 | Would arrive | Too close to call | 5 | 22 | 37 | 64 |
+| 1,048,576 | Would arrive | Would arrive | 10 | 44 | 73 | 127 |
+
+Only the 3 hours for the first two sources at 262,144 rest on whole runs. The
+other figures for these two follow from the time that each further pull took. The
+found arms never ran at any of these lengths. Their hours come from two short
+timing runs of each on one seed, of 1,048,576 and 4,194,304 pulls, which were not
+kept. We carried on the time per pull between the two. An
+[earlier estimate](https://github.com/lukstafi/deep-schema/pull/97) from shorter
+runs gives 23 hours for the two found arms at 262,144, where this table has 30.
+The timing runs had made only 18 items when they ended, and other work shared the
+machine. So the found arms may cost a third more or less than this, and the
+longer the stream, the less sure the figure.
 
 **What this leaves open.**
 

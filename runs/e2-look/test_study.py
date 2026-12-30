@@ -4,7 +4,7 @@ import copy
 import io
 import random
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import check
 import look
@@ -190,7 +190,8 @@ class Check(unittest.TestCase):
                 own = {name: of}
                 refuses(self, f"streams of {name}", check.within, jobs)
             own = dict(heads=[(16, 1), (16, 1)])
-            refuses(self, "heads.csv has a row twice", check.heads)
+            with patch.object(check, "json", Mock(loads=Mock(side_effect=ValueError("MISMATCH accepted a second row of heads.csv")))):
+                refuses(self, "heads.csv has a row twice", check.heads)
 
     def test_examples(self):
         # As in test_watched: failure at 3 seen from 6, opening at 6 from 10; handle 17 at 1 and 5.

@@ -733,8 +733,12 @@ whose runner this is.
 ## A first look at 256 drawers
 
 Run the command above under `opam exec --`, then
-`python3 -B runs/e2-look/tables.py`. The runs take about 0.85 core-hours, and up
-to 400 MB for each process and as much again in the script that feeds it.
+`python3 -B runs/e2-look/tables.py`. The runs take about 0.9 core-hours, and up
+to 400 MB for each process and as much again in the script that feeds it. With
+the records there and the same program, the command checks them and runs nothing.
+It refuses records of another program. To make them again after a change to the
+learner, or on another machine, first remove the folders `20031`, `20032` and
+`20033` in `runs/e2-look`. `--seeds` runs some of them alone.
 
 * **What ran.** [settings.json](e2-look/settings.json) holds the seeds, the length,
   the commands and the rule for stopping. `--phase found` has the two arms that
@@ -757,8 +761,9 @@ to 400 MB for each process and as much again in the script that feeds it.
 * **Time since the last pull.** [gaps.csv](e2-look/gaps.csv) sorts the items' error,
   mean answer and exact belief by it, over the last 512 × N pulls of each length.
   The learner does not print this. `replay.py` learns every item again from the
-  stream and refuses one that differs from the learner's record. Its head says
-  why rounding needs some room at 256 drawers.
+  stream. It compares the error in every scored block after an item's look with
+  the learner's record. Its head says why rounding needs some room at 256
+  drawers.
 * **Heads.** [heads.csv](e2-look/heads.csv) has the heads' error on each kind of
   cause at the last five checks of the doubling grid, with exact beliefs and with
   handed items. `step_alone` is what the heads' step would leave with exact
