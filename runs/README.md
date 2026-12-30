@@ -705,10 +705,12 @@ to 400 MB for each process and as much again in the script that feeds it.
   handed items. `step_alone` is what the heads' step would leave with exact
   beliefs and no noise. `labels` counts the pulls of one handle.
 * **Checks.** After a build, `python3 -B runs/e2-look/check.py` makes every stream
-  again and works out the tables anew without the study's code, in about two
-  minutes on three processes. For `gaps.csv` it learns all items again pull by
-  pull at 16 drawers, and up to two on each stream at the larger sizes. Hand
-  checks are in `python3 -B runs/e2-look/test_study.py`.
+  again and works out the tables anew without the study's code, in about three
+  minutes on three processes. It learns every item again in its own way. It holds
+  that against a plain pass, pull by pull, for all items at 16 drawers and the
+  first of each arm at 64. At 256 drawers rounding can move an item's error, so
+  there the errors and answers in `gaps.csv` are held to 1% and `window_error`
+  to 10%. Hand checks are in `python3 -B runs/e2-look/test_study.py`.
 
 ## Drawer decisions
 

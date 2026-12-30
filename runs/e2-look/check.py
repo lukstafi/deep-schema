@@ -8,11 +8,10 @@ away. At 256 drawers no found arm may be there unless the handed items arrive on
 Compute heads.csv from the blocks, and what a head's step alone leaves with one number for every
 weight and moments that add up every gap between pulls.
 
-For gaps.csv and the examples of an item's own lines, learn items again by one plain step per
-pull, where replay.py jumps from label to label. At 16 drawers this covers every row. At 64 and
-256 it covers a handed item for a sticking drawer and a found one for a convention on each
-stream. The other rows are held to the items' errors in items.csv, and the steps in each are
-counted from the pulls of each cause.
+For gaps.csv and the columns of items.csv on its learning, learn every item again with `jumped`,
+which goes pull by pull inside the windows and from event to event elsewhere. Hold that against
+`plainly`, one plain step per pull, for every item at 16 drawers and for the first of each arm at
+64. At 256 a plain pass takes over a minute an item and is left out.
 
 The learner's errors in each block, its requests and refusals, and the machine's time, speed and
 memory exist only in what it printed, and here the tables are only held against that.
@@ -58,10 +57,12 @@ def pins():
     return {n: Fraction(rows[f"workshop.threshold.{n}.pinned"]) for n in (16, 64, big)}
 
 
-def words(arm):
-    """The command of the look, written from its description: the learner of the fresh series at
-    64 drawers with the limit and threshold of 256."""
-    own = json.loads(Path("runs/e2-fresh/settings.json").read_text())["commands"]["64"][arm].split()
+def words(n, arm):
+    """The command of an arm. At 256 drawers it is written from the look's description: the learner
+    of the fresh series at 64 with the limit and threshold of 256."""
+    own = json.loads(Path("runs/e2-fresh/settings.json").read_text())["commands"][str(min(n, 64))][arm].split()
+    if n < big:
+        return own
     pin = pins()[big]
     return [*own[:2], str({"found-wide": 512}.get(arm, 128)), *own[3:6], f"{pin.numerator}/{pin.denominator}", *own[7:]]
 
@@ -177,13 +178,112 @@ def plainly(n, data, v, ends):
     return windows, had
 
 
+def views(n, data, host, ends):
+    """For each window the bin of the time since the last pull of the cause and the exact belief,
+    step by step, from powers of the chance that nothing changed."""
+    sticks, out = host >= n, []
+    at = sorted((t, p) for a in range(2*n) if cause(n, a) == cause(n, host) for p in (2*a, 2*a + 1) for t in data.where[p])
+    names = [0 if 4*g <= n else 1 if 2*g <= n else 2 if g <= n else 3 if g <= 2*n else 4 if g <= 4*n else 5 for g in range(100*n)]
+    for end in ends:
+        low, view = end - 512*n + 1, []
+        i = bisect_left(at, (low + 1,)) - 1
+        while len(view) < 512*n:
+            t, pair = at[i]
+            until = min(at[i+1][0] if i + 1 < len(at) else end + 1, end + 1)
+            action, obs = pair >> 1, pair & 1
+            same = (obs == 1) == ((action ^ action >> 1 ^ host ^ host >> 1) & 1 == 0)
+            for g in range(max(t, low) - t + 1, until - t + 1):
+                view.append((names[g], 1 - (1 - 1/n)**g if sticks else .5 + (.5 if same else -.5)*(1 - .32/n)**g))
+            i += 1
+        out.append(view)
+    return out
+
+
+def jumped(n, data, v, ends):
+    """What plainly gives, faster: outside the windows it goes from one pull of the item's own or
+    chosen handles to the next. In between the shared line alone moves the answer."""
+    own = {p: [.5, 0., 0] for a in v["selected"] for p in (2*a, 2*a + 1)}
+    pooled, host = [.5, 0.], v["host"]
+    p11, p12, p22, y, x, at = 10., 0., 10., .5, .5, v["looked"]
+    view = views(n, data, host, ends)
+    windows, had = [[[0, 0., 0., 0.] for _ in bins] for _ in ends], []
+
+    def move(steps):
+        """That many steps of the shared line, none of them in a window."""
+        nonlocal x, y
+        c, m = pooled
+        if steps > 1 and 0 < m < 1:
+            # With a slope between zero and one the answer goes one way, so only its end can be cut.
+            level = c/(1 - m)
+            x, y = (min(1., max(0., level + m**k*(y - level))) for k in (steps - 1, steps))
+        else:
+            for _ in range(steps):
+                x, y = y, min(1., max(0., c + m*y))
+
+    def note(i, t):
+        j, truth = view[i][t - ends[i] + 512*n - 1]
+        row = windows[i][j]
+        row[0] += 1
+        row[1] += (y - truth)**2
+        row[2] += y
+        row[3] += truth
+
+    def until(stop):
+        """Bring the answer to this step by the shared line."""
+        nonlocal x, y, at
+        for i, end in enumerate(ends):
+            low = end - 512*n + 1
+            if at < end and stop >= low:
+                if at < low - 1:
+                    move(low - 1 - at)
+                    at = low - 1
+                c, m = pooled
+                for t in range(at + 1, min(stop, end) + 1):
+                    x, y = y, min(1., max(0., c + m*y))
+                    note(i, t)
+                at = min(stop, end)
+        move(stop - at)
+        at = stop
+
+    marks = sorted(t for p in {2*host, 2*host + 1, *own} for t in data.where[p][bisect_left(data.where[p], at + 1):])
+    for t in [*marks, len(data)]:
+        while len(had) < len(ends) and ends[len(had)] < t:
+            had.append([w[2] for w in own.values()] if ends[len(had)] >= v["looked"] else None)
+        until(t - 1)
+        if t == len(data):
+            break
+        pair = data[t]
+        if pair >> 1 == host:
+            obs, line = pair & 1, own.get(data[t-1])
+            if line:
+                line[2] += 1
+                step = .1/(1 + line[2]/1000)*(obs - line[0] - line[1]*x)
+                line[0], line[1] = line[0] + step, line[1] + step*x
+            else:
+                g1, g2 = p11 + p12*x, p12 + p22*x
+                s = 1 + g1 + g2*x
+                miss = (obs - pooled[0] - pooled[1]*x)/s
+                pooled = [pooled[0] + g1*miss, pooled[1] + g2*miss]
+                p11, p12, p22 = p11 - g1*g1/s, p12 - g1*g2/s, p22 - g2*g2/s
+        line = own.get(pair, pooled)
+        x, y, at = y, min(1., max(0., line[0] + line[1]*y)), t
+        for i, end in enumerate(ends):
+            if end - 512*n < t <= end:
+                note(i, t)
+    if not all(isclose(a, b, rel_tol=0, abs_tol=1e-5 if n == big else 1e-8) for a, b in zip(pooled, v["line"], strict=True)):
+        raise ValueError(f"MISMATCH line of {host}")
+    return windows, had
+
+
 def close(value, text, room=1e-6):
     """A figure of a table against the same one worked out again."""
     return isclose(float(text), value, rel_tol=room, abs_tol=1e-9)
 
 
 def binned(n, arm, runs, ends, made, table):
-    """Compare rows of gaps.csv with items learned plainly, all of an arm at once."""
+    """Compare rows of gaps.csv with items learned again, all of an arm at once. At 256 drawers
+    rounding alone moves a single item's error by a few percent and a mean over a bin by 0.2."""
+    room = .01 if n == big else 1e-6
     for i, end in enumerate(ends):
         for k in ("convention", "sticking"):
             own = [made[v["host"]][0][i] for v in runs[arm]["items"]
@@ -194,45 +294,29 @@ def binned(n, arm, runs, ends, made, table):
                     continue
                 row = table.pop((arm, str(end), k, name))
                 if (int(row["items"]), int(row["steps"])) != (len(own), steps) or not all(
-                        close(s/steps, row[c]) for s, c in zip(sums, ("error", "answer", "belief"))):
+                        close(s/steps, row[c], m) for s, c, m in zip(sums, ("error", "answer", "belief"), (room, room, 1e-6))):
                     raise ValueError(f"MISMATCH gaps of {arm} at {n}, {end}, {k}, {name}")
 
 
-def apart(n, data, part, end):
-    """How many of the last 512N steps lie in each bin of the time since a cause's last pull."""
-    low, out = end - 512*n + 1, [0]*len(bins)
-    at = sorted(t for a in range(2*n) if cause(n, a) == part for p in (2*a, 2*a + 1) for t in data.where[p] if low - 100*n < t <= end)
-    limits = [0, n//4, n//2, n, 2*n, 4*n, len(data)]
-    for a, b in zip(at, [*at[1:], end + 1]):
-        # The first step after a pull at a is a itself, so the time since it runs from 1 to b - a.
-        first, last = max(low - a, 0), b - a
-        for j in range(len(bins)):
-            out[j] += max(0, min(last, limits[j+1]) - max(first, limits[j]))
-    if sum(out) != 512*n:
-        raise ValueError(f"MISMATCH pulls of cause {part}")
-    return out
+def examples(n, data, v):
+    """The fewest examples of an outcome of a pull that matters, looking back from each label of the
+    item's watch."""
+    matter = {a for a in range(2*n) if cause(n, a) == cause(n, v["host"])}
+    counts, host = dict.fromkeys((p for a in matter for p in (2*a, 2*a + 1)), 0), v["host"]
+    for t in (t for p in (2*host, 2*host + 1) for t in data.where[p] if v["born"] < t <= v["looked"]):
+        seen = set()
+        for pair in reversed(data[max(0, t - n//4):t]):
+            if pair >> 1 in matter and pair >> 1 not in seen:
+                seen.add(pair >> 1)
+                counts[pair] += 1
+    return min(counts.values())
 
 
-def held(n, arm, runs, ends, items, table, data):
-    """Rows of gaps.csv at 64 and 256 drawers: the steps in each bin follow from the pulls, and at
-    the full length the errors add up to those of the items."""
-    known = {}
-    for end in ends:
-        for k in ("convention", "sticking"):
-            own = [v for v in runs[arm]["items"] if cause(n, v["host"]) is not None and kinds(n)[cause(n, v["host"])] == k
-                   and v["looked"] is not None and v["looked"] < end - 512*n + 1]
-            steps = [0]*len(bins)
-            for part in (cause(n, v["host"]) for v in own):
-                if (part, end) not in known:
-                    known[part, end] = apart(n, data, part, end)
-                steps = [a + b for a, b in zip(steps, known[part, end])]
-            rows = {name: table.pop((arm, str(end), k, name)) for name, count in zip(bins, steps) if count}
-            if [int(rows[name]["steps"]) if name in rows else 0 for name in bins] != steps or any(int(r["items"]) != len(own) for r in rows.values()):
-                raise ValueError(f"MISMATCH steps in gaps of {arm} at {end}, {k}")
-            if end == ends[-1] and own:
-                total = sum(float(r["error"])*int(r["steps"]) for r in rows.values())/(512*n)
-                if not close(total, sum(float(items[arm, str(v["host"])]["window_error"]) for v in own)):
-                    raise ValueError(f"MISMATCH errors in gaps of {arm}, {k}")
+def same(n, one, other):
+    """Hold the two ways to learn an item against each other."""
+    if one[1] != other[1] or any(a[0] != b[0] or not all(isclose(x, y, rel_tol=1e-6, abs_tol=1e-9) for x, y in zip(a, b))
+                                 for v, w in zip(one[0], other[0], strict=True) for a, b in zip(v, w, strict=True)):
+        raise ValueError(f"MISMATCH jumps at {n}")
 
 
 def rows(name, n, seed, *keys):
@@ -261,13 +345,15 @@ def one(job):
     for arm, r in runs.items():
         if records[arm]["sha256"] != records["stream"]["sha256"] or r["stream_digest"] != md5 or r["failed"] is not None:
             raise ValueError(f"MISMATCH run of {arm} on {n}-{seed}")
+        if records[arm]["command"] != [generator, str(n), "4", str(seed), str(ends[-1]), *words(n, arm)]:
+            raise ValueError(f"MISMATCH command of {arm} at {n}")
         for end in ends:
             compare(table.pop((arm, str(end))), shown(n, arm, r, end, pin), f"{arm} on {seed} at {end}")
     if "found-wide" in runs:
         fresh["cut_short"](runs["found-half"], runs["found-wide"], n//2)
     kept(n, seed, runs, data, ends, gaps)
     if n == big:
-        largest(seed, records, runs, data, pin, ends)
+        largest(seed, runs, data, pin, ends)
     if table or gaps:
         raise ValueError("MISMATCH rows of no run")
     return n, seed, programs.pop(), sum(len(r.get("items", [])) for r in runs.values())
@@ -275,7 +361,7 @@ def one(job):
 
 def kept(n, seed, runs, data, ends, gaps):
     """Every look, item and cause, and what items.csv and gaps.csv say of their learning."""
-    items, looks, count = rows("items", n, seed, "arm", "host"), {}, 0
+    items, looks, made, count = rows("items", n, seed, "arm", "host"), {}, {}, 0
     for arm in runs.keys() & limits.keys():
         for v in runs[arm]["items"]:
             key = v["host"], v["born"]
@@ -285,27 +371,31 @@ def kept(n, seed, runs, data, ends, gaps):
                 raise ValueError(f"MISMATCH look of {key} in {arm}")
         expected, _ = fresh["listed"](n, runs[arm])
         for v in runs[arm]["items"]:
+            row, key = items[arm, str(v["host"])], (v["host"], v["born"])
             extra = dict(waited=sum(data.count(2*v["host"] + bit, 1, v["born"] + 1) for bit in (0, 1)))
-            compare(items[arm, str(v["host"])], {**expected[v["host"]], **extra}, f"item {v['host']} in {arm}",
-                    ("watched_fewest", "own_fewest", "own_fewest_usual", "window_error"))
+            if v["looked"] is not None:
+                if key not in made:
+                    made[key] = jumped(n, data, v, ends), examples(n, data, v)
+                    if n == 16 or n == 64 and v is runs[arm]["items"][0]:
+                        same(n, made[key][0], plainly(n, data, v, ends))
+                (windows, had), fewest = made[key]
+                extra.update(watched_fewest=fewest, own_fewest=min(had[-1]), own_fewest_usual=had[0] and min(had[0]))
+                whole = v["looked"] < ends[-1] - 512*n + 1
+                error = sum(w[1] for w in windows[-1])/(512*n)
+                if (row["window_error"] != "") != whole or whole and not close(error, row["window_error"], .1 if n == big else 1e-6):
+                    raise ValueError(f"MISMATCH error of item {v['host']} in {arm}")
+            compare(row, {**expected[v["host"]], **extra}, f"item {v['host']} in {arm}", ("window_error",))
             count += 1
-        if arm == "found-half":
-            continue
-        if n == 16:
-            binned(n, arm, runs, ends, {v["host"]: plainly(n, data, v, ends) for v in runs[arm]["items"] if v["looked"] is not None}, gaps)
-        else:
-            held(n, arm, runs, ends, items, gaps, data)
-            learned(n, data, arm, runs[arm], ends, items, "sticking" if arm == "supplied" else "convention")
+        if arm != "found-half":
+            binned(n, arm, runs, ends, {v["host"]: made[v["host"], v["born"]][0] for v in runs[arm]["items"] if v["looked"] is not None}, gaps)
     if count != len(items):
         raise ValueError("MISMATCH rows of no item")
 
 
-def largest(seed, records, runs, data, pin, ends):
-    """What only the runs at 256 drawers have: their commands, costs and causes."""
+def largest(seed, runs, data, pin, ends):
+    """What only the runs at 256 drawers have: their costs and causes."""
     n, by_seed, causes = big, rows("seeds", big, seed, "arm"), rows("causes", big, seed, "arm", "part")
     for arm, r in runs.items():
-        if records[arm]["command"] != [generator, str(n), "4", str(seed), str(ends[-1]), *words(arm)]:
-            raise ValueError(f"MISMATCH command of {arm}")
         own = fresh["read"](n, arm, r, pin, data)
         if arm in limits:
             own.update(counted(n, r, ends[-1]))
@@ -316,20 +406,6 @@ def largest(seed, records, runs, data, pin, ends):
         compare(row, {k: v for k, v in own.items() if k in row}, f"{arm} on {seed}")
     if by_seed or causes:
         raise ValueError("MISMATCH rows of no run")
-
-
-def learned(n, data, arm, r, ends, items, kind):
-    """The first item of a kind that looked, one plain step per pull."""
-    v = next((v for v in r["items"] if v["looked"] is not None and cause(n, v["host"]) is not None and kinds(n)[cause(n, v["host"])] == kind), None)
-    if v is None:
-        return
-    windows, had = plainly(n, data, v, ends)
-    row = items[arm, str(v["host"])]
-    if row["window_error"] and not close(sum(w[1] for w in windows[-1])/(512*n), row["window_error"], .1 if n == big else 1e-6):
-        raise ValueError(f"MISMATCH error of item {v['host']} in {arm}")
-    for text, own in ((row["own_fewest"], had[-1]), (row["own_fewest_usual"], had[0])):
-        if text != ("" if own is None else str(min(own))):
-            raise ValueError(f"MISMATCH examples of item {v['host']} in {arm}")
 
 
 def alone(n, kind, labels):
@@ -381,9 +457,18 @@ def heads():
     print("heads agree", flush=True)
 
 
+def within(jobs):
+    """No table may have a row for a stream that is not in the study."""
+    for name in ("lengths", "seeds", "items", "causes", "gaps"):
+        with open(root / f"{name}.csv", newline="") as f:
+            if {(int(r["drawers"]), int(r["seed"])) for r in csv.DictReader(f)} - {*jobs}:
+                raise ValueError(f"MISMATCH streams of {name}")
+
+
 def main():
-    heads()
     jobs, programs = [(n, seed) for n in (big, 64, 16) for seed in seeds], {}
+    within(jobs)
+    heads()
     with ProcessPoolExecutor(max_workers=3) as pool:
         for n, seed, program, items in pool.map(one, jobs):
             programs.setdefault(n == big, set()).add(program)

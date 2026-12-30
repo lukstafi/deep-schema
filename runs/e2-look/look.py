@@ -118,6 +118,8 @@ def main():
     parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=2)
     parser.add_argument("--seeds", type=int, nargs="+", choices=seeds(), default=seeds())
     args = parser.parse_args()
+    if len({*args.seeds}) != len(args.seeds):
+        parser.error("name each seed once")
     check_commands()
     if fresh.git("status", "--porcelain", "--", *inputs):
         parser.error("commit inputs first")

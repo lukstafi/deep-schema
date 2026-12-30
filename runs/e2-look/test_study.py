@@ -137,28 +137,58 @@ class Heads(unittest.TestCase):
         tables.one({"a"})
         refuses(self, "programs", tables.one, {"a", "b"})
 
-    def test_apart(self):
+
+class Check(unittest.TestCase):
+    def test_views(self):
         # Handle 16 at 16 drawers, pulled every ten steps. The last pull before each step
         # is 1 to 10 steps back: four of them to N/4, four to N/2 and two to N.
         data = check.Pulls("B", [32 if t % 10 == 0 else 0 for t in range(20001)])
         data.index()
-        part, end = check.cause(16, 16), 19999
-        whole = check.apart(16, data, part, end)
-        self.assertEqual(sum(whole), 512*16, "MISMATCH steps")
+        view = check.views(16, data, 16, [19999])[0]
         # The window begins eight steps after a pull, so two of its 8,192 steps are left over.
-        self.assertEqual(whole, [4*819, 4*819, 2*819 + 2, 0, 0, 0], "MISMATCH bins")
+        self.assertEqual([sum(j == k for j, _ in view) for k in range(6)], [4*819, 4*819, 2*819 + 2, 0, 0, 0], "MISMATCH bins")
+        self.assertAlmostEqual(view[2][1], 1/16, 12, "MISMATCH belief after one step")
+
+    def test_jumps(self):
+        """The fast way against the plain one, for a sticking drawer and a convention."""
+        data = check.Pulls("B", made_up(16, 40000, 7))
+        data.index()
+        for host, chosen in ((16, [16, 17]), (3, [0, 1, 5]), (3, [])):
+            v = dict(host=host, looked=5000, selected=chosen, line=[0., 0.])
+            with patch.object(check, "isclose", return_value=True):
+                one, other = check.jumped(16, data, v, [20000, 40000]), check.plainly(16, data, v, [20000, 40000])
+            check.same(16, one, other)
+            self.assertGreater(sum(w[0] for w in one[0][1]), 8000, "MISMATCH steps")
+            one[0][0][0][1] *= 1.001
+            refuses(self, "jumps", check.same, 16, one, other)
+
+    def test_examples(self):
+        # As in test_watched: failure at 3 seen from 6, opening at 6 from 10; handle 17 at 1 and 5.
+        pairs = [0]*12
+        for t, p in ((1, 34), (3, 32), (5, 35), (6, 33), (10, 32)):
+            pairs[t] = p
+        data = check.Pulls("B", pairs)
+        data.index()
+        v = dict(host=16, born=0, looked=10)
+        self.assertEqual(check.examples(16, data, v), 1, "MISMATCH examples")
+        self.assertEqual(check.examples(16, data, dict(v, looked=7)), 0, "MISMATCH examples")
 
 
 class Runner(unittest.TestCase):
     def test_commands(self):
         look.check_commands()
         for arm in look.arms:
-            self.assertEqual(look.settings["commands"][arm].split(), check.words(arm), f"MISMATCH command of {arm}")
+            self.assertEqual(look.settings["commands"][arm].split(), check.words(256, arm), f"MISMATCH command of {arm}")
         for arm, old, new in (("found-half", " 128 ", " 512 "), ("supplied", "look=1024", "look=512"), ("oracle", "38935", "38936")):
             changed = copy.deepcopy(look.settings)
             changed["commands"][arm] = changed["commands"][arm].replace(old, new)
             with patch.object(look, "settings", changed):
                 refuses(self, "command", look.check_commands)
+
+    def test_seeds_once(self):
+        with patch("sys.argv", ["look.py", "--phase", "first", "--seeds", "20031", "20031"]), patch("sys.stderr"), \
+                patch.object(look, "check_commands", side_effect=AssertionError("MISMATCH accepted a seed twice")):
+            self.assertRaises(SystemExit, look.main)
 
     def test_stop(self):
         def record(command, result, program="p", sha="s"):
