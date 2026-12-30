@@ -1,6 +1,6 @@
 """Exact fixtures only. No learner jobs, and output files only in a temporary directory."""
-import contextlib
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -59,7 +59,9 @@ class Study(unittest.TestCase):
         inputs = ["lib", "bin/dune", "bin/e2.ml", "bin/e2_recovery.ml", "study.py"]
         selection = Path("selection.json")
         root = Path.cwd()
-        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+        self.addCleanup(os.chdir, root)
+        with tempfile.TemporaryDirectory() as folder:
+            os.chdir(folder)
             for path in (*root.glob("lib/*.ml"), *root.glob("lib/*.mli"), *(root / p for p in ("lib/dune", *inputs[1:4]))):
                 target = path.relative_to(root)
                 target.parent.mkdir(exist_ok=True)

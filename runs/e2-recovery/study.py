@@ -138,7 +138,8 @@ def committed(choice, code, clean):
 
 
 def used(files, programs):
-    """The names of all modules that the programs refer to, through other modules too."""
+    """The names of all modules that the programs refer to, through other modules too. Every
+    source opens Deep_schema. A module named as Deep_schema.Growth would not be seen."""
     refers = {}
     for line in subprocess.check_output(["ocamldep", "-modules", *files], text=True).splitlines():
         path, _, names = line.partition(":")
