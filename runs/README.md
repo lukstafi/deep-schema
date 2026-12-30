@@ -624,6 +624,50 @@ The whole series takes about 36 core-hours. The two cells at 64 drawers are
   before the smaller limit first turns an item away. Hand checks are in
   `python3 -B runs/e2-fresh/test_study.py`.
 
+## Removing copies
+
+[E2](../docs/experiments.md#can-a-learner-manage-with-n2-items) says what came
+out. Run the command in the table above under `opam exec --`, then `tables.py`.
+The series takes about 0.9 core-hours and `--phase trial` about 0.4. Pieces,
+programs and kept records work as in [the fresh series](#the-fresh-series),
+whose runner this is.
+
+* **Arms.** `supplied`, `found-half` and `found-wide` have the commands of
+  `e2-fresh`. In `first-half` and `first-wide` a handle that a looked item chose
+  gets no item, and an item that watches there goes at that look. In `both-half`
+  and `both-wide` it goes at its own look, if both items chose the other's
+  handle. `half` allows N/2 items and `wide` 2N.
+* **Seeds.** The trial, 20031 to 20033, chooses between the two rules and writes
+  [selection.json](e2-copies/selection.json). There the first three arms must
+  repeat their records in `e2-fresh/trial`. The series, 20231 to 20240, runs
+  the chosen rule. The tables refuse it if the settings or the choice differ
+  from those at a record's commit.
+* **Items left.** [items.csv](e2-copies/items.csv) and
+  [causes.csv](e2-copies/causes.csv) list the items at the end, with the columns
+  of `e2-found`. In [seeds.csv](e2-copies/seeds.csv) `items`, `copies`, `covered`
+  and `all_covered_at` count these alone.
+* **Items made and removed.** `made`, `copies_made` and `removed` count every
+  item there was. `wrongly_removed` are those with another cause than the item
+  that spoke for them, and `firsts_removed` those that were the first for their
+  cause. `most_alive` is the most at one time. `silenced` counts the checks at
+  which a handle passed its test while an item spoke for it, and
+  `silenced_hosts` counts such handles. `all_looked_at` is the step by which every
+  cause has an item that has looked, blank if one never has.
+  [removals.csv](e2-copies/removals.csv) has a row for each removed item, and
+  `speaker` is the handle of the item that spoke for it.
+* **Times.** [times.csv](e2-copies/times.csv) follows the cause whose item looks
+  last: its first item, the item that looked (`item`), the look and the arrival.
+  `limit` is twice the handed items' time on that stream and `error_at_limit`
+  the error at that check.
+* **Test.** [verdict.json](e2-copies/verdict.json) puts every found arm to the
+  test in [settings.json](e2-copies/settings.json).
+* **Checks.** After a build, `python3 -B runs/e2-copies/check.py` makes the
+  streams again and compares every column of every table, as for `e2-fresh`. It
+  replays each item's life, rebuilds every look from the stream and refuses a
+  removal that the rule does not ask for, one that is missing, and an item for a
+  handle that was spoken for. Hand checks are in
+  `python3 -B runs/e2-copies/test_study.py`.
+
 ## Drawer decisions
 
 Run under `opam exec --` with Python 3.10 or newer. The

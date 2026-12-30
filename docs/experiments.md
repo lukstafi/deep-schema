@@ -2368,7 +2368,8 @@ cells.
   no such work, so their miss at 64 speaks for these two cells as they are.
 - **Copies are what stands in the way at equal width.** A learner that
   noticed that two items say the same, or gave up one for a new cause, might
-  do with N/2. No run here says so.
+  do with N/2. No run here says so. A [later study](#can-a-learner-manage-with-n2-items)
+  does.
 - **For 256 drawers.** The causes take 3N/8 of the N/2 slots, which leaves
   room for 2 copies at 16 drawers, 8 at 64 and 32 at 256. The learner made
   12.8 and 18.4 with room to spare. If copies go on growing more slowly than
@@ -2377,6 +2378,141 @@ cells.
   though all 30 are there by 2,435,496 steps on the finer one. If more time
   per drawer is needed at 256, that check may come too early for most and
   finding could fail. Neither is decided here, and neither is dropping items.
+
+### Can a learner manage with N/2 items?
+
+**Yes, at 16 and at 64 drawers, if it drops the items it has already.** On
+[ten fresh streams](../runs/e2-copies/seeds.csv) at each size, a learner that
+may keep at most N/2 items ends with exactly one item for every cause and
+reaches the target on all ten. At 16 drawers it takes twice the handed items'
+median time on the doubling grid, and at 64 the same time. The
+[learner before it](#do-the-verdicts-change-on-fresh-streams) covers every
+cause on no stream under this limit. The verdicts of that series do not
+change. They need fresh seeds, and these ten do not make a new verdict.
+
+**The rule.** An item first watches 1,024 pulls of its handle, then looks once
+and chooses the pulls that matter to it. From then on it *speaks for* those
+pulls.
+
+- A handle that an item speaks for gets no item of its own.
+- An item that is still watching at such a handle is removed at once. Its
+  place is free from the next check on.
+
+The learner reads only its own items' choices. It does not see which handles
+share a cause.
+
+**Removing an item disturbs nothing.** An item that watches has always answered
+one half. So half of its weight goes to the bias in every head, and in every
+prediction that the creation test fits. No answer changes, no step starts
+again and no evidence is lost. The handle gets a new creation test. That test
+starts from nothing but the handle's last pull, and it stays silent for as long
+as an item speaks for the handle. An item that has looked and stayed is never
+removed.
+
+**What the rule assumes.** Causes share no pulls. A pull that tells an item
+about its cause has an outcome that depends on that cause alone. The workshop
+is built that way. Where a pull belongs to two causes, the rule could leave one
+of them without an item.
+
+**Protocol.** We built two forms. *First* is the rule above. *Both* waits
+until the second item has looked too, and removes it if each of the two chose
+the other's handle. It assumes a little less and frees the places later. The
+[settings](../runs/e2-copies/settings.json) fixed how to choose between them
+before their runs. On seeds 20031 to 20033, with at most N/2 items, both forms
+covered every cause and arrived on all six streams, and neither removed an item
+that was no copy. First took 0.92 of the time of both on the finer grid, where
+0.95 was asked, so [first was chosen](../runs/e2-copies/selection.json). Then
+the choice and the program were committed, and the arms below ran on seeds
+**20231 to 20240** at both sizes. Everything else is as in the fresh series.
+
+The test has two conditions at each size. At the end every cause has an item
+that has looked, on more than half the streams. And more than half the streams
+arrive, with a median on the doubling grid of at most twice the handed items'.
+
+**Result.** The rule [meets both](../runs/e2-copies/verdict.json) at both sizes.
+Each entry gives [figures](../runs/e2-copies/table.csv) over ten streams. The
+target is about 0.0063 at 16 drawers and 0.0064 at 64.
+
+| Drawers | Items | Limit | All causes covered | Arrived | Median, doubling grid | Median, finer grid | Error at the end |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 16 | Handed | 8 | 10 | 10 | 128,000 | 107,635 | 0.00079 |
+| 16 | Found, copies kept | 8 | 0 | 1 | 512,000 | 724,077 | 0.01645 |
+| 16 | **Found, copies removed** | 8 | 10 | 10 | 256,000 | 181,019 | 0.00083 |
+| 16 | Found, copies kept | 32 | 10 | 10 | 256,000 | 181,019 | 0.00061 |
+| 16 | Found, copies removed | 32 | 10 | 10 | 256,000 | 166,619 | 0.00082 |
+| 64 | Handed | 32 | 10 | 10 | 2,048,000 | 1,448,155 | 0.00261 |
+| 64 | Found, copies kept | 32 | 0 | 5 | 4,096,000 | 2,435,496 | 0.00655 |
+| 64 | **Found, copies removed** | 32 | 10 | 10 | 2,048,000 | 2,048,000 | 0.00145 |
+| 64 | Found, copies kept | 128 | 10 | 10 | 4,096,000 | 2,435,496 | 0.00118 |
+| 64 | Found, copies removed | 128 | 10 | 10 | 2,048,000 | 2,048,000 | 0.00145 |
+
+**What was made and what went.** Means per stream, except the last column,
+which counts [removed items](../runs/e2-copies/removals.csv) over all ten.
+
+| Drawers | Limit | Items made | Copies made | Removed | Left at the end | Most at once | Removed, but no copy |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 16 | 8 | 15.6 | 9.6 | 9.6 | 6 | 7.8 | 0 of 96 |
+| 16 | 32 | 16.3 | 10.3 | 10.3 | 6 | 10.5 | 0 of 103 |
+| 64 | 32 | 32.1 | 8.1 | 8.1 | 24 | 25.1 | 0 of 81 |
+| 64 | 128 | 32.1 | 8.1 | 8.1 | 24 | 25.1 | 0 of 81 |
+
+Every copy went, and nothing else did. At 64 drawers the rule prevents most of
+the rest. Copies kept make 18.3 items too many with room to spare, and here
+only 8.1 are made. On average 15 handles a stream passed the creation test
+while an item spoke for them.
+
+**A weak point that these runs did not test.** A pull chosen by mistake would
+silence a handle that needs its own item. No item in the found arms chose a
+wrong pull or missed one, so this never came up. Four handed items did choose
+one pull too many, so it can happen. Every cause here has at least two
+handles, and another could still ask.
+
+**Where the time goes.** These are [medians](../runs/e2-copies/times.csv) over
+the ten streams, for the cause whose item looks last.
+
+| Drawers | Items | Limit | First look of any item | Last cause's item admitted | Its look | Arrival, finer grid |
+|---|---|---:|---:|---:|---:|---:|
+| 16 | Found, copies removed | 8 | 51,787 | 92,000 | 124,903 | 181,019 |
+| 16 | Found, copies kept | 32 | 51,787 | 100,000 | 132,973 | 181,019 |
+| 64 | Found, copies removed | 32 | 202,651 | 1,409,000 | 1,545,256 | 2,048,000 |
+| 64 | Found, copies kept | 128 | 202,651 | 1,775,500 | 1,905,088 | 2,435,496 |
+
+- **At 16 drawers** the limit binds mostly early. On seven of ten streams the
+  eight places are full by step 36,000, before any item has looked. The first
+  looks then free some of them. The tie with the limit of the test is mostly
+  one of the coarse grid. On the finer one the
+  ratio of medians is [1.68](../runs/e2-copies/ratios.csv). At twice the
+  handed items' time the error is at most 0.0032 on every stream, half of the
+  target.
+- **At 64 drawers** the limit never binds. Runs under both limits are the same
+  to the last digit. The rule is also faster there. Each step at which items
+  arrive empties the evidence of all waiting handles, and there are 24 such
+  steps in place of 31. A likely effect is that the last cause gets its item
+  about 370,000 pulls sooner. Eight of ten streams arrive together with the
+  handed items.
+
+**With at most 2N items** the rule passes the same test. It leaves 6 and 24
+items in place of 20.1 and 42.3. The error at the end is a little higher, 0.00082
+against 0.00061 at 16 and 0.00145 against 0.00118 at 64. Both are far below
+the target. We did not look for the reason. Fewer arrivals of items also mean
+fewer fresh starts for the heads, which helped before.
+
+**What this means next.**
+
+- **At equal width.** With as many slots as the cells have channels, found
+  items now reach the target on these streams at both sizes. A new verdict on
+  finding with N/2 items would need its own confirmation series.
+- **For a world that changes.** Add `copies=first` to the command of a residual
+  source in `bin/e2.ml`. A handle's test comes back when its item is removed,
+  but stays silent while an item speaks for it. Silence follows the items that
+  are alive. So if a later rule removes an item that has learned, the handles
+  it spoke for may ask again from the next check on, once their tests pass. An
+  item whose cause has changed keeps speaking for its old pulls until then.
+  Taking out an item that has learned also changes predictions, which removing
+  a watching one does not. That case has not been tried.
+- **For 256 drawers.** The room that N/2 leaves grows with the world, and at 64
+  the rule needed at most two places more than there are causes. No run here
+  says what happens at 256.
 
 ### Q3 · A change of structure
 
