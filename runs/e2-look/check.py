@@ -303,7 +303,7 @@ def learned(n, data, arm, r, ends, items, kind):
         return
     windows, had = plainly(n, data, v, ends)
     row = items[arm, str(v["host"])]
-    if row["window_error"] and not close(sum(w[1] for w in windows[-1])/(512*n), row["window_error"], .05 if n == big else 1e-6):
+    if row["window_error"] and not close(sum(w[1] for w in windows[-1])/(512*n), row["window_error"], .1 if n == big else 1e-6):
         raise ValueError(f"MISMATCH error of item {v['host']} in {arm}")
     for text, own in ((row["own_fewest"], had[-1]), (row["own_fewest_usual"], had[0])):
         if text != ("" if own is None else str(min(own))):

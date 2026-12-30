@@ -1812,8 +1812,9 @@ the next pull. So chance produces more evidence than the formula allows.
 - **A fresh confirmation series** at 16 and 64 drawers no longer waits
   for a grouping test. These are development streams, so the stage 1
   verdicts stand until such a series runs.
-- **At 256** the test can be tried. Whether an item learns the climb
-  there, four times slower than at 64, is still unknown.
+- **At 256** the test can be tried. An item [does learn the climb
+  there](#does-the-learner-reach-the-target-at-256-drawers), four times
+  slower than at 64.
 
 ### Do items the learner finds reach the target?
 
@@ -2377,6 +2378,143 @@ cells.
   though all 30 are there by 2,435,496 steps on the finer one. If more time
   per drawer is needed at 256, that check may come too early for most and
   finding could fail. Neither is decided here, and neither is dropping items.
+
+### Does the learner reach the target at 256 drawers?
+
+**Not at four times the usual length, even when it is handed its items. The
+items are good. The heads that read them learn too slowly at this size.** This
+is a first look on [three development streams](../runs/e2-look/lengths.csv). It
+gives no verdict.
+
+**Protocol.** Use the learner of the [fresh series](#do-the-verdicts-change-on-fresh-streams)
+with its [settings](../runs/e2-look/settings.json) unchanged, on seeds 20031 to
+20033. Each stream has 262,144 pulls per drawer, 67,108,864 in all. That is
+four times the usual length. Run exact beliefs and handed items first. Run
+found items only if the handed items arrive on most streams. They arrive on
+none, so **no found item ran**, and the two trained cells were left out from
+the start.
+
+A run never looks at its own length while it learns. So a long one also shows
+what a shorter one would have shown. The table gives the last check on the
+doubling grid that fits each length. Errors are means over the three streams
+and the 10,000 pulls of that check. The target is about 0.0064.
+
+| Pulls per drawer | Source | Conventions | Sticking | Overall | Below at this check | First check of the doubling grid, finer grid |
+|---|---|---:|---:|---:|---:|---|
+| 65,536 (usual) | Exact beliefs | 0.00547 | 0.01836 | 0.00751 | 0 of 3 | — |
+| 65,536 (usual) | Handed items | 0.02659 | 0.05058 | 0.02605 | 0 of 3 | — |
+| 131,072 | Exact beliefs | 0.00304 | 0.01371 | 0.00506 | 3 of 3 | 32,768,000, 23,170,475 to 27,554,494 |
+| 131,072 | Handed items | 0.01307 | 0.03787 | 0.01607 | 0 of 3 | — |
+| 262,144 | Exact beliefs | 0.00183 | 0.01015 | 0.00353 | 3 of 3 | The same |
+| 262,144 | Handed items | 0.00639 | 0.02745 | 0.01010 | 0 of 3 | — |
+
+**The usual length is too short here even for exact beliefs.** With 65,536
+pulls per drawer they miss on all three streams. They arrive at the check at
+32,768,000 pulls, and the usual stream ends at 16,777,216. On the same seeds
+they arrive at 32,000 pulls at 16 drawers and at 512,000 at 64, and
+[handed items](../runs/e2-fresh/trial-seeds.csv) at 128,000 and 2,048,000.
+From 16 to 64 drawers the arrival of exact beliefs on the finer grid grew about
+13 times. From 64 to 256 it grew about 64 times.
+
+**An item does learn the slower recovery.** At 256 drawers a sticking drawer
+takes four times as many pulls to refill as at 64. The table looks at the handed
+items themselves, before any head reads them. It gives their mean squared error
+by the [time since the last pull](../runs/e2-look/gaps.csv) of the drawer, over
+the last 512 × N pulls of each length.
+
+| Pulls since the last one | 16 drawers, usual length | 64, usual | 256, usual | 256, four times |
+|---|---:|---:|---:|---:|
+| Up to N/4 | 0.00265 | 0.00123 | 0.00123 | 0.00049 |
+| N/4 to N/2 | 0.00173 | 0.00075 | 0.00107 | 0.00036 |
+| N/2 to N | 0.00098 | 0.00051 | 0.00130 | 0.00035 |
+| N to 2N | 0.00033 | 0.00032 | 0.00120 | 0.00025 |
+| 2N to 4N | 0.00021 | 0.00050 | 0.00209 | 0.00057 |
+| Over 4N | 0.00047 | 0.00045 | 0.00111 | 0.00028 |
+
+At four times the usual length the items at 256 are as good as those at 64. More
+than 4N pulls after the last one they answer 0.992 on average, where the exact
+belief is 0.991. At the usual length they are two to four times worse than at
+64 in the later part of the recovery, but still far below the target.
+
+**Which stage gets enough examples.** All figures are for the
+[288 handed items](../runs/e2-look/items.csv).
+
+- *The look at which pulls matter does.* It had at least 34 examples of each
+  outcome of each pull that matters, against 39 at 64 drawers. It missed no
+  such pull and added one that does not matter.
+- *The shared line does.* Every item trained on at least 128,825 labels in
+  all. A handle gets the same number of labels per 65,536 pulls per drawer at
+  every size.
+- *The lines for the pulls that matter get few.* An item keeps one for each
+  outcome of such a pull, and it learns only from a label that comes right after
+  that pull. This is four times rarer at 256 drawers than at 64. The line with
+  the fewest had 10 to 36 labels at the usual length and 84 to 138 at four
+  times that. At 64 drawers it is 93 to 129. The figures above show that the
+  items manage with this.
+- *The heads do not.* They get as many labels as at 16 drawers and need more.
+
+So the miss is in the heads. On sticking drawers the items are off by 0.00037 at
+the end and the heads that read them by 0.02807. On conventions it is 0.00054
+and 0.00638. It is not noise: on coins, which have nothing to learn, the error
+is 0.00015.
+
+**Why the heads may be slow.** We worked this out after seeing the errors, and no
+run has tested it. After k labels a head learns with a step of
+0.1/(1 + k/1,000), divided by the squared length of its input. The input reads
+every cause at once, so with exact beliefs its mean squared length is 3.3 at 16
+drawers, 10.1 at 64 and 37.3 at 256. A shrinking step adds up only like a
+logarithm. So a weight closes its gap as a power of 1 + k/1,000, and the longer
+the input, the smaller the power. The last column gives that power for the
+squared error. It takes the beliefs as exact and independent, leaves out noise
+and fits nothing.
+
+| Cause | Source | [Measured power](../runs/e2-look/decay.csv), 8 to 16, 16 to 33 and 33 to 66 million pulls | From the step alone |
+|---|---|---|---:|
+| Sticking | Exact beliefs | 0.45, 0.43, 0.44 | 0.45 |
+| Sticking | Handed items | 0.45, 0.43, 0.47 | 0.45 |
+| Conventions | Exact beliefs | 1.04, 0.87, 0.74 | 1.16 |
+| Conventions | Handed items | 1.16, 1.05, 1.04 | 1.16 |
+
+The same sum gives 1.62 for sticking drawers and 4.26 for conventions at 64
+drawers, and 4.71 and 12.98 at 16. At 256 drawers four times the pulls therefore
+do not even halve the error on a sticking drawer.
+
+Handed items end with about three times the error of exact beliefs on both
+kinds. Their heads face the same slow step. But the items need several million
+pulls to become accurate, and by then a head's step has shrunk more than
+tenfold.
+
+**A longer stream alone may not bring the handed items in.** Carry the measured
+powers on, 1.04 for conventions and 0.45 for sticking drawers. Then the handed
+items would stand at about 0.0066 at the last check of a stream twice as long
+again, just above the target. At four times as long they would be near 0.0045.
+The last two rows are this estimate and not a run. The core-hours are for ten
+seeds of these two sources, rough, since other work shared the machine.
+
+| Pulls per drawer | Exact beliefs | Handed items | Core-hours |
+|---|---|---|---:|
+| 65,536 | Miss | Miss | 1.0 |
+| 131,072 | Arrive | Miss | 1.6 |
+| 262,144 | Arrive | Miss | 2.8 |
+| 524,288 | Would arrive | Too close to call | 5 |
+| 1,048,576 | Would arrive | Would arrive | 10 |
+
+**What this leaves open.**
+
+- **Whether found items reach the target at 256.** The stage 1 rule judges finding
+  only where handed items arrive. How many copies there are, which causes are
+  missed and whether N/2 items suffice were not seen either. Two things pull in
+  opposite directions. The heads start their step again at each admission, which
+  might help them here. But the creation test needs 512 labels of a handle,
+  about 262,000 pulls, and collects them anew after each admission.
+- **Whether the heads' step is the cause.** A step that shrinks later, or does not
+  shrink with the length of the input, would test it, on development streams and
+  at all three sizes.
+- **How far three streams reach.** They agree closely: the handed items end
+  between 0.01023 and 0.01027. So other streams of this world would very likely
+  miss at this length too. These seeds were also used for earlier choices, all
+  of them at 16 and 64 drawers. Nothing here speaks for another learner, for the
+  trained cells or for a verdict.
 
 ### Q3 · A change of structure
 

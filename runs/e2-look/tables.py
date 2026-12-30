@@ -131,7 +131,7 @@ def study(job):
         blocks = [*(b for b in r["blocks"] if (b[0]//1000).bit_count() == 1 and b[0] % 1000 == 0), r["final"]]
         saved = {(b[0], host): d for b in blocks for host, _, _, d in b[7]}
         records = {v["host"]: v for v in r["items"]}
-        tables = {}
+        tables, offs = {}, []
         for row in rows:
             v = records[row["host"]]
             row.update(waited=sum(replay.between(where[2*v["host"] + bit], 1, v["born"] + 1) for bit in (0, 1)))
@@ -143,11 +143,12 @@ def study(job):
             if key not in known or arm == "supplied":
                 known[key] = replay.item(n, stream, where, v, windows, at), replay.watched(n, stream, where, v)
             again, fewest = known[key]
-            replay.agree(n, v, again, at, saved)
+            offs.append(replay.agree(n, v, again, at, saved))
             tables[row["host"]] = again
             row.update(watched_fewest=fewest, own_fewest=min(again["own"], default=None),
                        own_fewest_usual=min(again["had"][0], default=None) if v["looked"] <= ends[0] else None,
                        window_error=sum(b[1] for b in again["windows"][-1])/(512*n) if v["looked"] < windows[-1][0] else None)
+        replay.mostly(offs)
         out["items"] += rows
         if n == look.n:
             out["causes"] += found.cause_rows(n, seed, arm, r, rows)

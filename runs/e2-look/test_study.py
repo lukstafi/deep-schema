@@ -75,8 +75,12 @@ class Item(unittest.TestCase):
         refuses(self, "line", replay.agree, 16, dict(record, line=[.1, .91]), again, [1000], {(1000, 16): .5})
         refuses(self, "labels", replay.agree, 16, dict(record, trained=8), again, [1000], {(1000, 16): .5})
         refuses(self, "error", replay.agree, 16, record, again, [1000], {(1000, 16): .51})
-        replay.agree(256, record, again, [1000], {(1000, 16): .51})
-        refuses(self, "error", replay.agree, 256, record, again, [1000], {(1000, 16): .53})
+        # At 256 drawers rounding needs room, and less once the items have settled.
+        for at, fine, wrong in ((4096000, .4, .33), (8192000, .46, .45)):
+            replay.agree(256, record, again, [at], {(at, 16): fine})
+            refuses(self, "error", replay.agree, 256, record, again, [at], {(at, 16): wrong})
+        replay.mostly([{5: 0.}, {5: 1e-9}, {5: .09}])
+        refuses(self, "most items", replay.mostly, [{5: 0.}, {5: .01}, {5: .02}])
 
     def test_watched(self):
         # Handle 16 is labelled at steps 3, 6 and 12. A pull four steps back still counts at 16 drawers.

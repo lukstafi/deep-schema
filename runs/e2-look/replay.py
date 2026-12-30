@@ -12,14 +12,19 @@ labels only, so between two pulls of the cause the answer has a closed form.
 Nothing here is trusted on its own word. An item whose shared line, number of labels or error in
 any scored block differs from the learner's record is refused.
 
-How near is near enough depends on the size. At 16 and 64 drawers six digits agree. At 256 some
-items for sticking drawers pass a stretch in which they blow up rounding: moving each answer by
-one unit in its last place moves such an item's error at one check by up to 3%, and less later.
-There a line may differ by 0.00001 and an error by a twentieth of its size.
+How near is near enough depends on the size. At 16 and 64 drawers six digits agree. At 256 an
+item for a sticking drawer can pass a stretch, around four million pulls, in which its shared
+line has a slope near or above one and blows up rounding. That is so in the learner too: its own
+code repeats a record exactly, and with every answer moved by one unit in its last place it misses
+the same item's error by up to 40% at that check. Here, over the 192 such items of the look, a move
+like that changed a line by at most 0.000006 and an error from 8,192,000 pulls on by at most 4%. The
+limits below are about twice that. Most items never do this, so half of an arm's items must also
+agree to six digits at every check.
 """
 from array import array
 from bisect import bisect_left
 from math import isclose
+from statistics import median
 import sys
 
 block = 10000
@@ -170,21 +175,32 @@ def item(n, stream, where, record, windows, blocks):
     return dict(line=[a, b], labels=labels, own=[line[2] for line in lines.values()], windows=tables, had=had, errors=[s/block for s in sums])
 
 
-def near(n):
-    """The tolerance for a line and that for an error."""
-    return (dict(rel_tol=0, abs_tol=1e-5), dict(rel_tol=.05)) if n > 64 else (dict(rel_tol=1e-6, abs_tol=1e-9),)*2
+def room(n, at):
+    """How far an item's error at a check may be off, as a part of it."""
+    return 1e-6 if n <= 64 else .5 if at < 8192000 else .1
 
 
 def agree(n, record, again, blocks, saved):
-    """Hold an item against the learner's own record of it."""
-    lines, errors = near(n)
-    if not all(isclose(x, y, **lines) for x, y in zip(record["line"], again["line"], strict=True)):
+    """Hold an item against the learner's own record of it. Return how far each error is off."""
+    line = dict(rel_tol=0, abs_tol=1e-5) if n > 64 else dict(rel_tol=1e-6, abs_tol=1e-9)
+    if not all(isclose(x, y, **line) for x, y in zip(record["line"], again["line"], strict=True)):
         raise ValueError(f"MISMATCH line of item {record['host']}")
     if again["labels"] + sum(again["own"]) != record["trained"]:
         raise ValueError(f"MISMATCH labels of item {record['host']}")
+    off = {}
     for at, own in zip(blocks, again["errors"], strict=True):
-        if not isclose(own, saved[at, record["host"]], **errors):
+        true = saved[at, record["host"]]
+        off[at] = abs(own - true)/true
+        if off[at] > room(n, at):
             raise ValueError(f"MISMATCH error of item {record['host']} at {at}")
+    return off
+
+
+def mostly(offs):
+    """At every check half of the items agree to six digits."""
+    for at in {at for off in offs for at in off}:
+        if median(off[at] for off in offs if at in off) > 1e-6:
+            raise ValueError(f"MISMATCH most items at {at}")
 
 
 def watched(n, stream, where, record):
