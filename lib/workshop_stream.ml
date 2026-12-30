@@ -1,8 +1,9 @@
 open Workshop
-(** E2 uses one byte per action/outcome pair (at most 64 drawers). [sampler] gives the
-    same pairs as integers at any size. Sampling tabulates the kernel in its original
-    order. The tracker sees only pairs. Its marginals are for the scorer and the oracle,
-    never for discovery. *)
+(** E2 packs each action/outcome pair in one byte up to 64 drawers, where every pair fits,
+    and in two bytes, low byte first, above that. [generate] writes this format and
+    [reader] reads it. [sampler] gives the same pairs as integers at any size. Sampling
+    tabulates the kernel in its original order. The tracker sees only pairs. Its marginals
+    are for the scorer and the oracle, never for discovery. *)
 
 let table p state action =
   let row = List.map (fun (s, o, q) -> ((s, o), q)) (p.world.kernel state action) in
@@ -33,9 +34,20 @@ let sampler w seed =
       w.parts;
     Items.pair_index ~action ~obs:!obs
 
+let bytes_per_pull w = if 2 * n_actions w <= 256 then 1 else 2
+
 let generate w seed length =
-  let next = sampler w seed in
-  String.init length (fun _ -> Char.chr (next ()))
+  let next = sampler w seed and width = bytes_per_pull w in
+  let stream = Bytes.create (width * length) in
+  for i = 0 to length - 1 do
+    if width = 1 then Bytes.set_uint8 stream i (next ())
+    else Bytes.set_uint16_le stream (2 * i) (next ())
+  done;
+  Bytes.unsafe_to_string stream
+
+let reader w stream =
+  if bytes_per_pull w = 1 then String.get_uint8 stream
+  else fun i -> String.get_uint16_le stream (2 * i)
 
 let hosts w =
   Array.to_list
