@@ -233,17 +233,25 @@ class Saved(unittest.TestCase):
         def git(*args):
             return "" if args[0] == "status" else s.e2["git"](*args)
 
-        real = subprocess.check_output
+        real, saved, asked = subprocess.check_output, s.climb.recovery["saved"], []
 
         def output(command, **options):
             # The compiler of the choice, so that the modules decide on every other one too.
             return "5.5.1\n" if command == ["ocamlc", "-version"] else real(command, **options)
 
-        with (patch.object(subprocess, "check_output", output), patch.object(s, "git", git), patch.dict(s.climb.recovery["saved"].__globals__, git=git), patch("sys.argv", ["study.py", "--phase", "report"]),
+        def noted(*args):
+            asked[:] = args
+            return saved(*args)
+
+        with (patch.object(subprocess, "check_output", output), patch.object(s, "git", git), patch.dict(saved.__globals__, git=git), patch.dict(s.climb.recovery, saved=noted),
+              patch("sys.argv", ["study.py", "--phase", "report"]),
               patch.object(s.climb, "batch", side_effect=AssertionError("MISMATCH a run started on an old choice")),
-              self.assertRaisesRegex(ValueError, "MISMATCH choice from the code at 1ef68b3.*lib/growth.ml", msg="MISMATCH accepted an old choice") as refusal):
+              self.assertRaisesRegex(ValueError, "MISMATCH choice from the code at .*lib/growth.ml", msg="MISMATCH accepted an old choice") as refusal):
             s.main()
         self.assertNotIn("lib/drawer", str(refusal.exception), "MISMATCH named a module that the study does not use")
+        selection, inputs, compiler = asked
+        made = str(refusal.exception).split("the code at ")[1].split(",")[0]
+        self.assertEqual(s.digest([git("ls-tree", "-r", made, "--", *inputs), compiler]), json.loads(selection.read_text())["code"], "MISMATCH named a commit without the choice's code")
 
 
 class Check(unittest.TestCase):
