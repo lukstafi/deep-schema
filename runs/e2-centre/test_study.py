@@ -103,7 +103,7 @@ class Commands(unittest.TestCase):
         self.assertEqual(study.command(256, 20031, "found-wide", "today")[7], "512", "MISMATCH limit")
 
 
-    def test_cells(self):
+    def test_cell_records(self):
         """The commands are those of the recorded arms, and a replay is held to a record that exists."""
         for n in study.small:
             for source in study.cells:
