@@ -204,19 +204,24 @@ def verdicts(records):
     return out
 
 
+def cell_place(n, seed, source, step):
+    """Where a run of a cell must be. Today's step has its records in three places."""
+    if step == "today" and n == 16:
+        return where(n, seed, source, step)
+    if step == "today" and seed == seeds[0]:
+        return Path(f"runs/e2/development/64-4-{seed}/q1-{source}-fixed-visits-pair-{dict(trace=24, gru=.1)[source]}.json")
+    return root / "cells" / f"{n}-{seed}" / f"{source}-{step}.json"
+
+
 def cell_runs():
-    """The runs of the trained cells, each under the command it must have. Today's step has its
-    records in three places."""
-    records, programs, chosen = {}, set(), {"trace": 24, "gru": .1}
+    """The runs of the trained cells, each under the command it must have, and what each stream or
+    part of one hashed to."""
+    records, programs, hashes = {}, set(), {}
     for n in (16, 64):
         for seed in seeds:
             for source in ("trace", "gru"):
                 for step in ("today", "centred"):
-                    path = root / "cells" / f"{n}-{seed}" / f"{source}-{step}.json"
-                    if step == "today" and n == 16:
-                        path = where(n, seed, source, step)
-                    elif step == "today" and seed == seeds[0]:
-                        path = Path(f"runs/e2/development/64-4-{seed}/q1-{source}-fixed-visits-pair-{chosen[source]}.json")
+                    path = cell_place(n, seed, source, step)
                     record = json.loads(path.read_text())
                     r = record["result"]
                     if record["command"] != [generator, str(n), "4", str(seed), str(length[n]), *words(n, source, step)]:
@@ -225,20 +230,28 @@ def cell_runs():
                         raise ValueError(f"MISMATCH an unfinished run {path}")
                     if root in path.parents:
                         programs.add(record["program"])
+                    # The records of runs/e2 have the learner's own digest alone.
+                    if "sha256" in record:
+                        hashes[path] = (n, seed, length[n]), record["sha256"]
                     records[n, seed, source, step] = r
-    receipts = sorted((root / "cells/replay").glob("*.json"))
-    if [p.stem for p in receipts] != sorted(f"{n}-{s}-{c}" for c in ("trace", "gru") for n, own in ((16, seeds), (64, seeds[:1])) for s in own):
+    replays = [(n, s, c) for c in ("trace", "gru") for n, own in ((16, seeds), (64, seeds[:1])) for s in own]
+    if {p.stem for p in (root / "cells/replay").glob("*.json")} != {f"{n}-{s}-{c}" for n, s, c in replays}:
         raise ValueError("MISMATCH replays of the cells")
-    for path in receipts:
-        record = json.loads(path.read_text())
+    for n, seed, source in replays:
+        path, there = root / "cells/replay" / f"{n}-{seed}-{source}.json", cell_place(n, seed, source, "today")
+        record, steps = json.loads(path.read_text()), 524288 if (n, source) == (64, "gru") else length[n]
+        if (record["result"]["repeats"], record["result"]["pulls"], record["command"]) != (
+                str(there), steps, [generator, str(n), "4", str(seed), str(steps), *words(n, source, "today")]):
+            raise ValueError(f"MISMATCH replay of another run {path}")
         programs.add(record["program"])
-        old = json.loads(Path(record["result"]["repeats"]).read_text())["result"]
+        hashes[path] = (n, seed, steps), record["sha256"]
+        old = json.loads(there.read_text())["result"]
         plain = {k: v for k, v in old.items() if k not in ("ocaml", "host_id", "processor_seconds", "steps_per_second", "peak_heap_bytes")}
         if record["result"]["plain"] != hashlib.sha256(json.dumps(plain, sort_keys=True).encode()).hexdigest():
             raise ValueError(f"MISMATCH receipt {path}")
     if len(programs) != 1:
         raise ValueError("MISMATCH programs of the cells")
-    return records
+    return records, hashes
 
 
 def cell_verdicts(records, handed):
@@ -258,8 +271,11 @@ def cell_verdicts(records, handed):
                 says = "gain"
             if ratio >= room and all(m > 0 for m in moved) and last > 0:
                 says = "loss"
-            own = out[f"{n} {source}"] = dict(says=says, second_half=exp(ratio), final=exp(last), factor=exp(room))
+            own = out[f"{n} {source}"] = dict(
+                says=says, second_half=exp(ratio), final=exp(last), factor=exp(room), chance=exp(2*stdev(errors)*(2/3)**.5),
+                by_seed=[exp(m) for m in moved], arrivals=dict(today=[r["T"] for r in old], centred=[r["T"] for r in new]))
             if n == 64:
+                own["over_target"] = [r["final"][1]/float(pin[n]) for r in new]
                 own["arrival"] = {0: "none", 1: "one"}.get(came[1], "most")
                 times = sorted(t for r in new if (t := arrives(doubling(r["blocks"]), pin[n])) is not None)
                 middle_time = times and (times[len(times)//2] + times[~(len(times)//2)])/2
@@ -268,7 +284,11 @@ def cell_verdicts(records, handed):
 
 
 def check_cells(made, handed):
-    records = cell_runs()
+    records, hashes = cell_runs()
+    for path, ((n, seed, steps), sha) in hashes.items():
+        own = made[n, seed][0] if steps == length[n] else digest((n, seed), steps)[1]
+        if own != sha:
+            raise ValueError(f"MISMATCH hash of the stream of {path}")
     for (n, seed, source, step), r in records.items():
         if made[n, seed][1] != r["stream_digest"]:
             raise ValueError(f"MISMATCH stream of {n}-{seed} {source} {step}")
@@ -290,15 +310,20 @@ def check_cells(made, handed):
         raise ValueError(f"MISMATCH rows of the cells: {want} {list(climb)[:3]}")
     saved = json.loads((root / "cells.json").read_text())
     for name, own in cell_verdicts(records, handed).items():
+        if saved[name].keys() != own.keys():
+            raise ValueError(f"MISMATCH fields of cells {name}")
         for k, v in own.items():
-            if not (isclose(saved[name][k], v, rel_tol=1e-9) if type(v) is float else saved[name][k] == v):
+            numbers = v if isinstance(v, list) else [v]
+            told = saved[name][k] if isinstance(v, list) else [saved[name][k]]
+            if not (len(told) == len(numbers) and all(isclose(a, b, rel_tol=1e-9) for a, b in zip(told, numbers))
+                    if type(numbers[0]) is float else saved[name][k] == v):
                 raise ValueError(f"MISMATCH {k} of cells {name}: {saved[name][k]}, {v}")
     return f"{len(records)} runs of the cells and their verdict hold"
 
 
-def digest(job):
+def digest(job, steps=None):
     n, seed = job
-    data = subprocess.check_output([generator, "--generate", str(n), "4", str(seed), str(length[n])])
+    data = subprocess.check_output([generator, "--generate", str(n), "4", str(seed), str(steps or length[n])])
     return job, hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest()
 
 

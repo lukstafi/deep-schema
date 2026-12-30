@@ -172,10 +172,12 @@ def trained_cells():
             own = dict(says="gain" if gain else "loss" if loss else "no clear difference", second_half=ratio, final=last, factor=factor,
                        chance=by_chance, by_seed=half, arrivals=times)
             if n == 64:
-                handed = median(r["T"] for r in all_saved(n, "supplied", "centred"))
                 there = [t for t in times["centred"] if t is not None]
-                own["arrival"] = ("none", "one", "most", "most")[len(there)]
-                own["within_twice"] = median(there) <= 2*handed if len(there) > 1 else None
+                own["arrival"], own["within_twice"] = ("none", "one", "most", "most")[len(there)], None
+                if len(there) > 1:
+                    # As in the fresh series, this is asked only where most handed items arrive.
+                    handed = [r["T"] for r in all_saved(n, "supplied", "centred") if r["T"] is not None]
+                    own["within_twice"] = median(there) <= 2*median(handed) if len(handed) > 1 else None
                 own["over_target"] = [r["final"][1]/float(pin(n)) for r in new]
             out[f"{n} {source}"] = own
     return out

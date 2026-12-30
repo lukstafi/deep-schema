@@ -36,10 +36,10 @@ class Rules(unittest.TestCase):
         missed = [run([], .0005, .0005, t) for t in (1000, 1000, None)]
         self.assertFalse(self.given(old, missed, study.no_worse)["yes"], "MISMATCH an arrival lost")
 
-    def cells(self, new, today=(.01, .01, .01), T=None, handed=1000):
+    def cells(self, new, today=(.01, .01, .01), T=None, handed=(1000,)*3):
         """The rule for the trace cell at 64 with a factor of 1.2, on second-half errors."""
         runs = {"today": [run([], e, e) for e in today], "centred": [run([], e, e, t) for e, t in zip(new, T or (None,)*3)]}
-        given = lambda n, source, step: [run([], T=handed)]*3 if source == "supplied" else runs[step]
+        given = lambda n, source, step: [run([], T=t) for t in handed] if source == "supplied" else runs[step]
         with patch.object(study, "all_saved", given), patch.object(study, "chance", lambda *_: 1.2):
             return study.trained_cells()["64 trace"]
 
@@ -52,6 +52,8 @@ class Rules(unittest.TestCase):
         for T, arrival, twice in ((None, "none", None), ((None, 5, None), "one", None), ((1000, 3000, None), "most", True), ((2001, 2001, 1), "most", False)):
             own = self.cells((.001,)*3, T=T)
             self.assertEqual((own["arrival"], own["within_twice"]), (arrival, twice), f"MISMATCH arrival {T}")
+        for handed, twice in (((1000, 1000, None), True), ((1000, None, None), None)):
+            self.assertEqual(self.cells((.001,)*3, T=(2000,)*3, handed=handed)["within_twice"], twice, f"MISMATCH handed {handed}")
 
     def test_items(self):
         r = dict(items=[1], growth=dict(events=[]), blocks=[[0, .1, 0, 0, 0, 0, [], [[0, 0, 5, .2]]]], final=[0, .3, 0, 0, 0, 0, [], []])
