@@ -2,7 +2,9 @@
 step in runs/e2-change/trial. No learner runs.
 
 Read the fixed records that study.py names and write fixed paths in runs/e2-pair only, under the
-rules at the head of study.py. Nothing is written unless every run is there.
+rules at the head of study.py. Nothing is written unless every run is there, receipts included, on
+the one stream of its seed and from one program, and settings.json was the same at every record's
+commit as it is now.
 
 seeds.csv has a row for each run and world. The world "ordinary" is the part of a run before the
 change, which is the usual stream. table.csv has one for each arm. verdict.json applies the rule of
@@ -13,6 +15,7 @@ import csv
 import importlib.util
 from math import inf, prod
 from statistics import mean, median
+import subprocess
 import sys
 
 import study
@@ -27,14 +30,38 @@ rule, seeds = study.settings["rule"], study.seeds
 classes, structure = change_tables.classes, change_tables.structure
 
 
-def result(n, seed, source, arm, world):
-    if not study.centred(arm):
-        return study.older(n, seed, source, arm)
-    job = (n, seed, source, arm, world)
-    record = study.fresh.load(study.path(*job))
-    if record is None or not study.fresh.matches(record, record["program"], study.command(*job), record["sha256"]):
-        raise ValueError(f"MISMATCH record of {job}")
-    return record["result"]
+def whole(path, command, sha=None):
+    record = study.fresh.load(path)
+    if record is None or not study.fresh.matches(record, record["program"], command, sha or record["sha256"]):
+        raise ValueError(f"MISMATCH record {path}")
+    return record
+
+
+def collect():
+    """The result of every run, after checking them all. An arm with today's step has a receipt
+    here and its result in runs/e2-change/trial."""
+    out, records, streams = {}, [], {}
+    for job in sorted(study.jobs()):
+        n, seed, source, arm, world = job
+        key = (n, seed, world)
+        if key not in streams:
+            made = whole(study.root / f"{n}-{seed}" / f"stream-{world}.json", study.generator(*key))
+            records.append(made)
+            streams[key] = made["sha256"]
+        record = whole(study.path(*job), study.command(*job), streams[key])
+        records.append(record)
+        out[job] = record["result"]
+        if not study.centred(arm):
+            out[job] = study.older(n, seed, source, arm)
+            if record["result"]["plain"] != study.plain(out[job]):
+                raise ValueError(f"MISMATCH receipt of {job}")
+    if len({r["program"] for r in records}) != 1:
+        raise ValueError("MISMATCH programs")
+    path = study.root / "settings.json"
+    for commit in {r["commit"] for r in records}:
+        if subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True).stdout != path.read_bytes():
+            raise ValueError(f"MISMATCH settings at {commit}")
+    return out
 
 
 def by_class(names, r):
@@ -66,8 +93,7 @@ def mean_columns(r):
     return out
 
 
-def seed_rows(n, seed, source, arm, world):
-    r = result(n, seed, source, arm, world)
+def seed_rows(n, seed, source, arm, world, r):
     restarted = study.arms[arm]["start"] == "means"
 
     def row(world, r, names, gone):
@@ -160,7 +186,7 @@ def write(name, rows):
 
 
 def main():
-    rows = [row for job in sorted(study.jobs()) for row in seed_rows(*job)]
+    rows = [row for job, r in collect().items() for row in seed_rows(*job, r)]
     groups = defaultdict(list)
     for r in rows:
         groups[r["drawers"], r["source"], r["arm"], r["world"]].append(r)

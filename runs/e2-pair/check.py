@@ -5,13 +5,16 @@ must name the record in runs/e2-change/trial. A run with them must have made,
 watched and removed the same items as the one with today's step in those records, whose own check
 replays the life of every item. Its folds must be those of its stale items, step by step. On the
 part before the change every arm of a source with the same step must agree while nothing has gone.
-Compute every arrival, mean error, median and ratio again from the saved blocks, then the verdict.
+Compute every column of both tables again from the saved records, then the verdict. Each table must
+have one row for each run and world, or each arm, and no other. settings.json must have been the same
+at every record's commit as it is now.
 
 Boundary: nothing here learns. What the heads of the pair did is checked by the tests of
-lib/workshop_heads.ml and lib/growth.ml, and by the fact that they read the same items. The means and
-the folds are held against the tables only. Reads fixed records and writes nothing. Runs only the
+lib/workshop_heads.ml and lib/growth.ml, and by the fact that they read the same items. Their errors,
+means and folds are what the runs printed. Reads fixed records and writes nothing. Runs only the
 generator built in this checkout, for up to three streams at once.
 """
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import csv
 from fractions import Fraction
@@ -114,12 +117,72 @@ def read(n, seed, source, arm, world, digests):
     need((r["failed"], r["stream_digest"]) == (None, digests[1]), f"end or stream of {where}")
     if "folds" in r:
         need([f[:2] for f in r["folds"]] == [[at, host] for at, host, _, by in r["removals"] if by is None], f"folds of {where}")
-    return record["program"], r
+    return record["program"], record["commit"], r
 
 
-def figures(r, pin):
+def classes(n, places, errors):
+    """The mean error of each kind over its causes: N/8 groups of four, N/4 sticking drawers and as many
+    coins, in this order. A sticking drawer or a coin that kept its own place stayed."""
+    out = {"convention": errors[:n//8]}
+    for i in range(n//2):
+        name = ("sticking" if i < n//4 else "coin") + ("_stayed" if places[n//2 + i] == n//2 + i else "_new")
+        out.setdefault(name, []).append(errors[n//8 + i])
+    return {k: sum(v)/len(v) for k, v in out.items()}
+
+
+def far(means):
+    return max(abs(m - 0.5) for m in means)
+
+
+def furthest_move(before, r):
+    """An input's mean since the change, from its two means and the pulls each covers."""
+    def told(x):
+        items = x["items"] if "items" in x else [dict(host=i, born=0) for i, _ in enumerate(x["means"])]
+        return {(v["host"], v["born"]): (m*(x["head_updates"] - v["born"]), x["head_updates"] - v["born"]) for v, m in zip(items, x["means"], strict=True)}
+    old, new, out = told(before), told(r), []
+    for key, (total, count) in new.items():
+        if key in old:
+            was, pulls = old[key]
+            out.append(abs((total - was)/(count - pulls) - was/pulls))
+    return max(out, default=None)
+
+
+def figures(n, r, pin, before, places, restarted):
     out = dict(T=arrival(r["blocks"], pin, False), fine=arrival(r["blocks"], pin, True), D=r["final"][1], second_half=r["selection"])
     need((out["T"], out["fine"]) == (r["T"], r["fine"]), "arrivals")
+    out.update(classes(n, places, r["final"][6]))
+    if r["growth"] is not None:
+        out.update(items=r["growth"]["alive"] if "items" in r else None, made=len(r["growth"]["events"]))
+    if "removals" in r:
+        out["stale_removed"] = sum(by is None for *_, by in r["removals"]) - (sum(by is None for *_, by in before["removals"]) if before else 0)
+    if "means" in r and not restarted:
+        out["mean_off"] = far(r["means"])
+        if r.get("folds"):
+            out.update(folds=len(r["folds"]), fold_off=far(f[2] for f in r["folds"]), fold_apart=max(f[3] for f in r["folds"]))
+        if before:
+            out["moved"] = furthest_move(before, r)
+    return out
+
+
+def hold(row, own, where):
+    """Every column of a table's row against its own value. One that has none must be blank."""
+    for k, text in row.items():
+        v = own.get(k)
+        if isinstance(v, (int, float)) and text:
+            need(isclose(float(text), v, rel_tol=1e-9, abs_tol=1e-12), f"{k} of {where}")
+        else:
+            need(text == ("" if v is None else str(v)), f"{k} of {where}")
+    need(all(k in row for k, v in own.items() if v is not None), f"columns of {where}")
+
+
+def table_row(own):
+    out = {}
+    for g in ("T", "fine"):
+        out[f"{g}_arrivals"], out[f"{g}_median"] = sum(r[g] is not None for r in own), middle([r[g] for r in own])
+    for k in set().union(*own) - {"T", "fine"}:
+        there = [r[k] for r in own if r.get(k) is not None]
+        if there:
+            out[k] = sum(there) if k == "folds" else max(there) if k in ("mean_off", "fold_off", "fold_apart", "moved") else sum(there)/len(there)
     return out
 
 
@@ -128,40 +191,43 @@ def main():
     keys = [(n, seed, world) for n in sizes for seed in seeds for world in ("changed", "steady")]
     with ThreadPoolExecutor(3) as pool:
         digests = dict(zip(keys, pool.map(streams, keys)))
-    runs, programs, raw = {}, set(), {}
+    runs, programs, commits, raw = {}, set(), set(), {}
     for n, seed, world in keys:
         for source in sources:
             for arm in sources[source] if world == "changed" else settings["steady_arms"] if source != "oracle" else ():
-                program, r = read(n, seed, source, arm, world, digests[n, seed, world])
+                program, commit, r = read(n, seed, source, arm, world, digests[n, seed, world])
                 programs.add(program)
+                commits.add(commit)
                 raw[n, seed, source, arm, world] = r
-                runs[n, seed, source, arm, world] = figures(r, pin[n])
-                if world == "changed" and r["before"] is not None and settings["arms"][arm]["start"] != "means":
-                    runs[n, seed, source, arm, "ordinary"] = figures(r["before"], pin[n])
+                before, still, restarted = r.get("before"), list(range(n)), settings["arms"][arm]["start"] == "means"
+                runs[n, seed, source, arm, world] = dict(
+                    figures(n, r, pin[n], before, r.get("places", still), restarted), processor_seconds=r["processor_seconds"])
+                if before is not None and not restarted:
+                    runs[n, seed, source, arm, "ordinary"] = figures(n, before, pin[n], None, still, False)
     need(len(programs) == 1, "programs")
+    for commit in commits:
+        then = subprocess.run(["git", "show", f"{commit}:{root / 'settings.json'}"], capture_output=True).stdout
+        need(then == (root / "settings.json").read_bytes(), f"settings at {commit}")
     for (n, seed, source, arm, world), r in raw.items():
         if arm == "weeded-centred" and world == "changed" and not any(by is None for *_, by in r["before"]["removals"]):
             alone = raw[n, seed, source, "kept-centred", "changed"]["before"]
             need(all(r["before"][k] == v for k, v in alone.items() if k not in MACHINE and k not in ("removals", "silenced_by_host", "source_auxiliary")),
                  f"a pair without a stale item is centred heads alone, {n} {seed} {source}")
-    with (root / "seeds.csv").open() as f:
-        rows = list(csv.DictReader(f))
-    need(len(rows) == len(runs), "rows of seeds.csv")
-    for row in rows:
-        own = runs[int(row["drawers"]), int(row["seed"]), row["source"], row["arm"], row["world"]]
-        for k, v in own.items():
-            need(row[k] == ("" if v is None else str(v)), f"{k} of {row['source']} {row['arm']} in seeds.csv")
+    groups = defaultdict(list)
+    for (n, seed, source, arm, world), own in sorted(runs.items()):
+        groups[n, source, arm, world].append(own)
+    for name, expected, by in (("seeds.csv", runs, ("drawers", "seed", "source", "arm", "world")),
+                               ("table.csv", {k: table_row(own) for k, own in groups.items()}, ("drawers", "source", "arm", "world"))):
+        with (root / name).open() as f:
+            rows = {tuple(int(row.pop(k)) if k in ("drawers", "seed") else row.pop(k) for k in by): row for row in csv.DictReader(f)}
+        with (root / name).open() as f:
+            need(rows.keys() == expected.keys() and len(list(csv.DictReader(f))) == len(expected), f"rows of {name}")
+        for key, row in rows.items():
+            hold(row, expected[key], f"{key} in {name}")
 
     def of(n, source, arm, world="changed"):
         return [runs[n, seed, source, arm, world] for seed in seeds]
 
-    with (root / "table.csv").open() as f:
-        for row in csv.DictReader(f):
-            own = of(int(row["drawers"]), row["source"], row["arm"], row["world"])
-            for g in ("T", "fine"):
-                m = middle([r[g] for r in own])
-                need(int(row[f"{g}_arrivals"]) == sum(r[g] is not None for r in own) and (float(row[f"{g}_median"]) if row[f"{g}_median"] else None) == m, "medians")
-            need(all(isclose(float(row[k]), sum(r[k] for r in own)/3, rel_tol=1e-9) for k in ("D", "second_half")), "mean errors")
     out = {}
     for n in sizes:
         for source in sources:
@@ -183,7 +249,7 @@ def main():
             earlier = sum((x["fine"] or inf) < (y["fine"] or inf) for x, y in zip(new, p))
             own["old_means"] = dict(share, earlier=earlier, hold_back=earlier >= 2 or min(share.values()) < 0.9)
     same(json.loads((root / "verdict.json").read_text()), out, "verdict")
-    print(f"{len(raw)} runs on {len(keys)} streams, {len(rows)} rows and the verdict: ok")
+    print(f"{len(raw)} runs on {len(keys)} streams, {len(runs)} and {len(groups)} rows and the verdict: ok")
 
 
 if __name__ == "__main__":

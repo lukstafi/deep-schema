@@ -3202,9 +3202,9 @@ The target is about 0.0063 at 16 drawers and 0.0064 at 64.
   the excess looks like the price of centring at this size and not of the pair. We looked at
   that only after the miss.
 
-**Without a change** no item went on these streams, neither on the usual one nor on the long one.
-The pair is then centred heads alone, figure by figure. So removal costs nothing here, but these
-streams do not show an item that goes by mistake.
+**Without a change** no item went as stale on these streams, neither on the usual one nor on the
+long one. Copies went as they do without weeding. The pair is then centred heads alone, figure by
+figure. So weeding costs nothing here, but these streams do not show an item that goes by mistake.
 
 **One half is still the right place for the weight.** Centring changes what a head learns on. Its
 weights still read the plain inputs, so the weight of an item that goes has the same meaning as in
