@@ -79,11 +79,11 @@ def mates(n, places):
     return mean(sum(d != e and d//4 == e//4 and places[d]//4 == places[e]//4 for e in range(n//2)) for d in range(n//2))
 
 
-def item_columns(n, r, speak=False):
+def item_columns(n, r, own):
     """What the items at the end and at the change have to do with the changed causes. An
     item is older than the change if the record at the change has it. Its step alone would
-    not tell, since items handed over at the change have the change's own step. With speak an
-    item keeps the handles it chose from getting another."""
+    not tell, since items handed over at the change have the change's own step. In the source
+    lean an item keeps the handles it chose from getting another."""
     names, _, new = structure(n, r["places"])
     before = r["before"]
     held = {(v["host"], v["born"]) for v in before["items"]} if before else set()
@@ -102,15 +102,15 @@ def item_columns(n, r, speak=False):
         taken = {host for host, _ in held}
         free = [sum(new[a] == i and a not in taken for a in new) for i, name in enumerate(names) if name == "convention"]
         out.update(before_items=len(held), fewest_free=min(free))
-        if speak:
+        if own["source"] == "lean":
             taken |= {a for v in before["items"] for a in v.get("selected", ())}
             out.update(fewest_open=min(sum(new[a] == i and a not in taken for a in new) for i, name in enumerate(names) if name == "convention"))
     if "removals" in r:
-        out.update(removal_columns(r, names, new, held))
+        out.update(removal_columns(r, names, new, held, own["start"] == "deleted"))
     return out
 
 
-def removal_columns(r, names, new, held):
+def removal_columns(r, names, new, held, deleted):
     """What went. A copy names the item that spoke for its handle. Where the change deletes
     every item nothing else goes. Else an item without a speaker went by its own look, and it
     was stale if it was there at the change, which then moved its drawer or its group."""
@@ -118,7 +118,7 @@ def removal_columns(r, names, new, held):
     earlier = before["removals"] if before else []
     since = r["removals"][len(earlier):]
     out = dict(removed_before=len(earlier), removed=len(since), copies_removed=sum(by is not None for *_, by in since))
-    if before and since and {at for at, *_ in since} == {before["head_updates"]}:
+    if deleted:
         return out
     stale = [at for at, host, born, by in since if by is None and (host, born) in held and name_is_new(names[new[host]])]
     return dict(out, stale_removed=len(stale), sound_removed=sum(v[3] is None for v in r["removals"]) - len(stale),
@@ -143,7 +143,7 @@ def seed_row(n, seed, arm, r):
     out.update((name, mean(d for d, k in zip(r["final"][6], names, strict=True) if k == name)) for name in classes)
     out.update((k, r[k]) for k in costs)
     if r["growth"] is not None:
-        out.update(item_columns(n, r, own["source"] == "lean"))
+        out.update(item_columns(n, r, own))
     return out
 
 

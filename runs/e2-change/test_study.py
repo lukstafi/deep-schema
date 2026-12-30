@@ -246,12 +246,12 @@ class Learners(unittest.TestCase):
 
     def lawful(self, arm, r):
         own = s.arms[arm]
-        weed, copies = own.get("words") == "stale=remove", own["source"] == "lean"
+        weed = own.get("words") == "stale=remove"
         pulls = self.pulls["fresh" if own["start"] == "fresh" else "kept"]
         if own["start"] != "fresh":
             check.weigh(16, own["source"], r["before"], self.data[:BEFORE+1], pulls, weed)
         check.weigh(16, own["source"], r, pulls.data, pulls, weed)
-        return check.lawful(r, pulls, copies, weed, BEFORE if own["start"] == "deleted" else None)
+        return check.audit(r, own, self.pulls, BEFORE)
 
     def test_removals(self):
         """The rules hold on every arm that removes items, and an altered record is refused."""
@@ -295,11 +295,29 @@ class Learners(unittest.TestCase):
         refuses(self, "removal of", check.lawful, r, self.pulls["kept"], False, False)
         refuses(self, "removal of", check.lawful, kept, self.pulls["kept"], False, True)
 
+    def test_removals_of_a_failed_run(self):
+        """A run that stops early stands in for one that failed there."""
+        for arm, after in (("found-weeded", 60000), ("found-deleted", 100)):
+            own = s.arms[arm]
+            words = self.words("found", after, *own.get("words", "").split(), f"change={BEFORE}:{own['start']}")
+            r = learn(words, self.data[:BEFORE + after + 2])
+            r["failed"] = r["head_updates"]
+            self.assertGreater(len(r["removals"]), 0, f"MISMATCH nothing went in {arm}")
+            check.audit(r, own, self.pulls, BEFORE)
+            r["removals"][-1][0] -= 1
+            refuses(self, "", check.audit, r, own, self.pulls, BEFORE)
+        # One that fails before the change has deleted nothing. Only copies went.
+        r = learn(self.words("lean", BEFORE - 1), self.data[:BEFORE])
+        r.update(failed=BEFORE - 1, before=copy.deepcopy(r))
+        check.audit(r, dict(s.arms["found-deleted"], source="lean"), self.pulls, BEFORE)
+
     def test_nothing_to_delete(self):
         """Before its first item a learner loses nothing, so deleting must be keeping."""
         data = subprocess.check_output([str(s.exe), "--generate-change", "16", "4", str(self.seed), "9000", "30000"])
         a, b = (learn(self.words("found", 30000, f"change=9000:{how}"), data) for how in ("kept", "deleted"))
         self.assertEqual((a["before"]["items"], b["removals"], len(a["items"]) > 0), ([], [], True))
+        columns = t.item_columns(16, b, s.arms["found-deleted"])
+        self.assertEqual(columns.keys(), t.item_columns(16, self.out["found-deleted"], s.arms["found-deleted"]).keys(), "MISMATCH columns")
         self.same({k: v for k, v in a.items() if k != "before"}, b, (), "deleting nothing")
 
     def test_steps(self):
@@ -351,14 +369,15 @@ class Learners(unittest.TestCase):
                     v["born"] = BEFORE
                 for run in (r, r["before"]):
                     run["growth"]["events"][0][0] = BEFORE
-            ours, theirs = t.item_columns(16, r), check.items_of(16, r, self.places, check.layout(16, self.places), source, BEFORE)
+            ours, theirs = t.item_columns(16, r, s.arms[f"{source}-kept"]), check.items_of(16, r, self.places, check.layout(16, self.places), source, BEFORE)
             self.assertEqual(ours, theirs, f"MISMATCH items of {source}")
             self.assertEqual(ours["items_since"], len(r["items"]) - len(r["before"]["items"]), f"MISMATCH new items of {source}")
         for arm, own in s.arms.items():
             if own["source"] in ("handed", *check.seekers):
                 r = self.out[arm]
-                ours = t.item_columns(16, r, own["source"] == "lean")
-                theirs = check.items_of(16, r, self.places, check.layout(16, self.places), own["source"], None if own["start"] == "fresh" else BEFORE)
+                ours = t.item_columns(16, r, own)
+                theirs = check.items_of(16, r, self.places, check.layout(16, self.places), own["source"],
+                                        None if own["start"] == "fresh" else BEFORE, own["start"] == "deleted")
                 self.assertEqual(ours, theirs, f"MISMATCH items of {arm}")
                 if own.get("words"):
                     self.assertTrue(ours["stale_removed"] and not ours["sound_removed"], f"MISMATCH what went in {arm}")

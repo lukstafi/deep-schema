@@ -182,7 +182,7 @@ def expected(n, settings, phase):
     return out
 
 
-def items_of(n, r, places, names, source, change):
+def items_of(n, r, places, names, source, change, deleted=False):
     """Counts of items by what the change did to the drawer they sit on. [change] is its step,
     or None for a new learner. A test admits found items on the last pull before the change
     at the latest, while handed ones arrive with the change, under the same step."""
@@ -213,8 +213,7 @@ def items_of(n, r, places, names, source, change):
         gone = [(at, host, born, by) for at, host, born, by in r["removals"]]
         late = [v for v in gone if kept and v not in map(tuple, r["before"]["removals"])] if kept else gone
         out.update(removed_before=len(gone) - len(late), removed=len(late), copies_removed=len([v for v in late if v[3] is not None]))
-        # Only the deletion takes items at the change that were still there in the record made then.
-        if not kept or not any(v[0] == change for v in late):
+        if not deleted:
             stale = [at - change for at, host, born, by in late if by is None and born < since and names[host//2] in
                      ("convention", "sticking_new", "coin_new")] if kept else []
             out.update(stale_removed=len(stale), sound_removed=len([v for v in gone if v[3] is None]) - len(stale),
@@ -336,6 +335,16 @@ def lawful(r, pulls, copies, weed, change=None):
     return len(every)
 
 
+def audit(r, own, stretches, change):
+    """Hold the removals of a run against the rules of its arm. One that failed saw the pulls up
+    to its last whole step, and deleted its items only if it came to the change."""
+    pulls = stretches["fresh" if own["start"] == "fresh" else "kept"]
+    if r["failed"] is not None:
+        pulls = Pulls(pulls.n, pulls.data[:r["failed"]+1])
+    deleted = own["start"] == "deleted" and (r["failed"] is None or r["failed"] >= change)
+    return lawful(r, pulls, own["source"] == "lean", own.get("words") == "stale=remove", change if deleted else None)
+
+
 def weigh(n, source, r, data, pulls=None, weed=False):
     """Weights, updates and fits. While a handle has an item it has no creation test, and gets
     one again when the item goes. An item that went had trained after its look, on its last
@@ -406,7 +415,7 @@ def read(n, own, r, pin, data, places, names, pulls=None):
     out.update((k, r[k]) for k in ("head_weights", "source_weights", "source_auxiliary", "test_weights", "head_updates", "source_updates",
                                    "test_fits", "processor_seconds", "steps_per_second", "peak_heap_bytes"))
     if own["source"] in ("handed", *seekers):
-        out.update(items_of(n, r, places, names, own["source"], before*n if kept else None))
+        out.update(items_of(n, r, places, names, own["source"], before*n if kept else None, own["start"] == "deleted"))
     return out
 
 
@@ -453,8 +462,8 @@ def one(job):
         commits.add(record["commit"])
         pulls, runs[arm] = stretches["fresh" if own["start"] == "fresh" else "kept"], r
         rows[arm] = read(n, own, r, pin, data, places, names, pulls)
-        if "removals" in r and r["failed"] is None:
-            lived += lawful(r, pulls, own["source"] == "lean", own.get("words") == "stale=remove", split - 1 if own["start"] == "deleted" else None)
+        if "removals" in r:
+            lived += audit(r, own, stretches, split - 1)
         constant_errors(r, total, split)
         if r["before"]:
             constant_errors(r["before"], total, 0)
