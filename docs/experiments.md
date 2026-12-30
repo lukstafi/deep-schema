@@ -2944,11 +2944,13 @@ head's answer. The item's handle gets a new creation test. Nothing else starts
 again: no step, and no evidence of another handle. So the deleted arm differs
 from the one that keeps its items in those items alone.
 
-**Why 1,024 pulls.** We counted on seeds 20031 to 20033, for every handle that
-has a cause. In 34,021 looks of 1,024 pulls at a cause that did not change, no
-pull that matters failed the test. In 68,589 looks of 512 pulls, 586 looks
-lost one. After the change every handle whose cause had changed lost a pull by
-its second look at the latest, with either length.
+**Why 1,024 pulls.** We [counted](../runs/e2-change/looks.csv) on seeds 20031 to
+20033, without a learner, for every handle that has a cause. In 34,021 looks of
+1,024 pulls at a cause that did not change, no pull that matters failed the
+test. In 68,588 looks of 512 pulls, 586 looks lost one. A look that was under way
+at the change is in neither number. After the change every handle whose cause had
+changed lost a pull by its second look at the latest, with either length. The
+look under way at the change is the first of these.
 
 **It also corrects a wrong choice.** A first look now and then chooses a pull
 too many by chance. The next look most likely finds nothing there, and the
@@ -3078,8 +3080,9 @@ them had chosen a wrong pull. No item with the right pulls was dropped.
 something about its old drawers, and the creation test sees only the error that is
 left. At 16 drawers one new group never got an item of its own on 27 of 30
 streams. At 64 the last new group got its first item after a median of 2.02
-million pulls, and on 12 streams some group never did. In the fresh and deleted
-arms that median is 0.72 and 0.71 million, and no group was left out. These times
+million pulls. That is over all 30 streams, with the 12 on which some group never
+did counted as later than any other. In the fresh and deleted arms that median is
+0.72 and 0.71 million, and no group was left out. These times
 come from the items in the [records](../runs/e2-change/series). At the end the
 kept items' error is 0.0061 on convention drawers at 16 drawers and 0.0057 at
 64. The fresh start has 0.0003 and 0.0005.
@@ -3119,12 +3122,12 @@ above.
 
 | Drawers | Arm | Streams that miss | All | Conventions | Sticking, stayed | Sticking, new | Coin, stayed | Coin, new |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| 16 | Found without copies, kept | 24 | 0.0338 | 0.0670 | 0.0008 | 0.0011 | 0.0002 | 0.0008 |
+| 16 | Found without copies, kept | 24 | 0.0339 | 0.0670 | 0.0008 | 0.0011 | 0.0002 | 0.0008 |
 | 16 | Trace cell, kept | 30 | 0.0199 | 0.0192 | 0.0055 | 0.0763 | 0.0001 | 0.0008 |
 | 16 | Trace cell, steps again | 24 | 0.0102 | 0.0016 | 0.0022 | 0.0724 | 0.0002 | 0.0003 |
 | 16 | GRU, kept | 30 | 0.0165 | 0.0104 | 0.0117 | 0.0770 | 0.0001 | 0.0016 |
-| 16 | GRU, fresh | 5 | 0.0104 | 0.0016 | 0.0406 | 0.0355 | 0.0002 | 0.0002 |
-| 16 | GRU, steps again | 18 | 0.0093 | 0.0023 | 0.0018 | 0.0625 | 0.0002 | 0.0003 |
+| 16 | GRU, fresh | 5 | 0.0104 | 0.0016 | 0.0405 | 0.0355 | 0.0002 | 0.0002 |
+| 16 | GRU, steps again | 18 | 0.0093 | 0.0023 | 0.0018 | 0.0624 | 0.0002 | 0.0003 |
 | 64 | Exact beliefs, kept | 30 | 0.0071 | 0.0070 | 0.0013 | 0.0157 | 0.0002 | 0.0120 |
 | 64 | Found items, kept | 1 | 0.0063 | 0.0090 | 0.0026 | 0.0036 | 0.0030 | 0.0052 |
 

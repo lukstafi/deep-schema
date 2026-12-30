@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 import check
+import looks
 import study as s
 import tables as t
 
@@ -161,6 +162,40 @@ class World(unittest.TestCase):
 
 def learn(words, data):
     return json.loads(subprocess.run(words, input=data, capture_output=True, check=True).stdout)
+
+
+class Looks(unittest.TestCase):
+    def test_count(self):
+        """The counter of looks.py and the evidence of check.py agree, also about the change."""
+        n, seed = 16, 20031
+        data = subprocess.check_output([str(s.exe), "--generate-change", str(n), "4", str(seed), str(BEFORE), str(AFTER)])
+        own, pulls = looks.places(n, seed), check.Pulls(n, data)
+        cause = lambda d: ("group", d//4) if d < n//2 else ("sticks", d) if d < 3*n//4 else None
+        worlds = [{h: cause(h//2) for h in range(2*n)}, {h: cause(own[h//2]) for h in range(2*n)}]
+        mates = lambda world, h: [a for a in world if world[a] == world[h]] if world[h] else []
+        for labels in (1024, 512):
+            seen = lossy = 0
+            noticed = {}
+            changed = [h for h in range(2*n) if worlds[0][h] and mates(worlds[0], h) != mates(worlds[1], h)]
+            for h in range(2*n):
+                steps, late = pulls.of(h, 0), 0
+                for i in range(0, len(steps) - labels + 1, labels):
+                    look = steps[i:i+labels]
+                    # The look before took the pulls up to its last one.
+                    first = steps[i-1] + 1 if i else 0
+                    world = worlds[0] if look[-1] <= BEFORE else worlds[1] if first > BEFORE else None
+                    if world and world[h]:
+                        seen += 1
+                        lossy += not all(pulls.passes(look, mates(world, h)))
+                    if h in changed and look[-1] > BEFORE:
+                        late += 1
+                        if h not in noticed and not all(pulls.passes(look, mates(worlds[0], h))):
+                            noticed[h] = late, look[-1] - BEFORE
+            got = looks.count(n, own, BEFORE, labels, data)
+            self.assertEqual([int(got[k]) for k in ("looks", "with_a_loss", "changed_handles", "noticed", "by_first_look", "by_second_look", "last_noticed_at")],
+                             [seen, lossy, len(changed), len(noticed), *(sum(k == look for look, _ in noticed.values()) for k in (1, 2)),
+                              max(at for _, at in noticed.values())], f"MISMATCH count of {labels}")
+            self.assertGreater(seen, 0)
 
 
 class Learners(unittest.TestCase):

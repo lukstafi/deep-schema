@@ -372,8 +372,8 @@ from the test that makes items.
 
 A simple rule is enough. Each item goes on testing the pulls it chose and goes
 when one fails. Nobody tells the learner of the change. At 16 drawers it then
-recovers as fast as a new learner. At 64 it is faster, because the items that
-still hold stay. The trace cell and the GRU, trained on at 16 drawers, do not
+shows no clear difference from a new learner. At 64 it is faster, because the
+items that still hold stay. The trace cell and the GRU, trained on at 16 drawers, do not
 recover on any stream. With their steps started again they do on 6 and 12 of 30.
 
 So what a learner built is worth keeping in a changing world, provided that it
