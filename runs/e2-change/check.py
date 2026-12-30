@@ -216,7 +216,7 @@ def items_of(n, r, places, names, source, change, deleted=False):
         if not deleted:
             stale = [at - change for at, host, born, by in late if by is None and born < since and names[host//2] in
                      ("convention", "sticking_new", "coin_new")] if kept else []
-            out.update(stale_removed=len(stale), sound_removed=len([v for v in gone if v[3] is None]) - len(stale),
+            out.update(stale_removed=len(stale), unchanged_removed=len([v for v in gone if v[3] is None]) - len(stale),
                        last_stale_gone=max(stale, default=0))
     return out
 
@@ -345,6 +345,20 @@ def audit(r, own, stretches, change):
     return lawful(r, pulls, own["source"] == "lean", own.get("words") == "stale=remove", change if deleted else None)
 
 
+def mistaken(n, r, places, pulls, split):
+    """Of the items that went by their own look though their cause had not changed, how many
+    there were and how many had chosen a pull that does not touch the cause."""
+    kept, out = r["before"] is not None, []
+    for at, host, born, by in r["removals"]:
+        new = born >= split - 1 if kept else True
+        if by is not None or (kept and not new and at > split - 1 and (host//2 < n//2 or places[host//2] != host//2)):
+            continue
+        at_place = places if new else range(n)
+        cause = lambda a: at_place[a//2]//4 if at_place[a//2] < n//2 else at_place[a//2]
+        out.append(any(cause(a) != cause(host) for a in pulls.looks(host, born)[1]))
+    return len(out), sum(out)
+
+
 def weigh(n, source, r, data, pulls=None, weed=False):
     """Weights, updates and fits. While a handle has an item it has no creation test, and gets
     one again when the item goes. An item that went had trained after its look, on its last
@@ -450,6 +464,7 @@ def one(job):
     for e in errors:
         total.append(total[-1] + e)
     rows, programs, commits, items, crossed, runs, lived = {}, {stream["program"]}, set(), {}, 0, {}, 0
+    odd = [0, 0]
     stretches = dict(kept=Pulls(n, data), fresh=Pulls(n, data[split:]))
     for arm, words in expected(n, settings, phase).items():
         record, own = json.loads((folder / f"{arm}.json").read_text()), settings["arms"][arm]
@@ -464,6 +479,8 @@ def one(job):
         rows[arm] = read(n, own, r, pin, data, places, names, pulls)
         if "removals" in r:
             lived += audit(r, own, stretches, split - 1)
+            if own.get("words"):
+                odd = [a + b for a, b in zip(odd, mistaken(n, r, places, pulls, split))]
         constant_errors(r, total, split)
         if r["before"]:
             constant_errors(r["before"], total, 0)
@@ -480,7 +497,7 @@ def one(job):
                     raise ValueError(f"MISMATCH item {key} of {arm}")
                 crossed += v["looked"] is not None and end == len(data) and not offset and v["born"] < split <= v["looked"]
     beside_kept(runs, split)
-    return n, seed, rows, programs, commits, len(items), crossed, lived, max(max(map(abs, t)) for t in tests.values())
+    return n, seed, rows, programs, commits, len(items), crossed, lived, odd, max(max(map(abs, t)) for t in tests.values())
 
 
 def total_row(arm, own, runs):
@@ -561,13 +578,14 @@ def main(phase):
     arms, runs, programs, commits = settings["arms"], defaultdict(list), set(), set()
     own = [(phase, n, seed, settings, pin[n]) for n in (64, 16) for seed in seeds]
     with ProcessPoolExecutor(max_workers=2) as pool:
-        for n, seed, rows, made_by, at, count, crossed, lived, worst in pool.map(one, own):
+        for n, seed, rows, made_by, at, count, crossed, lived, odd, worst in pool.map(one, own):
             programs |= made_by
             commits |= at
             for arm, row in rows.items():
                 runs[n, arm].append(row)
             print(f"{n}-{seed}: stream, filter and {len(rows)} runs agree, {count} items rebuilt, {crossed} looks across the change, "
                   f"{lived} items came and went as they should, "
+                  f"{odd[0]} went from an unchanged cause and {odd[1]} of them had chosen a wrong pull, "
                   f"outcomes within {worst:.1f} standard deviations", flush=True)
     if len(programs) != 1:
         raise ValueError("MISMATCH programs")

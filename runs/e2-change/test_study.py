@@ -380,7 +380,7 @@ class Learners(unittest.TestCase):
                                         None if own["start"] == "fresh" else BEFORE, own["start"] == "deleted")
                 self.assertEqual(ours, theirs, f"MISMATCH items of {arm}")
                 if own.get("words"):
-                    self.assertTrue(ours["stale_removed"] and not ours["sound_removed"], f"MISMATCH what went in {arm}")
+                    self.assertTrue(ours["stale_removed"] and not ours["unchanged_removed"], f"MISMATCH what went in {arm}")
 
     def test_truth(self):
         places = self.places

@@ -2618,6 +2618,11 @@ pull that matters failed the test. In 68,589 looks of 512 pulls, 586 looks
 lost one. After the change every handle whose cause had changed lost a pull by
 its second look at the latest, with either length.
 
+**It also corrects a wrong choice.** A first look now and then chooses a pull
+too many by chance. The next look most likely finds nothing there, and the
+item goes although its cause is the same. Its handle can then ask for
+another. The tables count such items apart from the stale ones.
+
 **What the rule assumes.** A pull belongs to one cause, as for
 [copies](#can-a-learner-manage-with-n2-items). It notices a cause that lost a
 pull. It does not notice one that only gained pulls, or that keeps its pulls

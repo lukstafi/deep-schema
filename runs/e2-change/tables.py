@@ -113,7 +113,8 @@ def item_columns(n, r, own):
 def removal_columns(r, names, new, held, deleted):
     """What went. A copy names the item that spoke for its handle. Where the change deletes
     every item nothing else goes. Else an item without a speaker went by its own look, and it
-    was stale if it was there at the change, which then moved its drawer or its group."""
+    was stale if it was there at the change, which then moved its drawer or its group. The
+    others are on a cause that had not changed. Most often such an item chose a pull too many."""
     before = r["before"]
     earlier = before["removals"] if before else []
     since = r["removals"][len(earlier):]
@@ -121,7 +122,7 @@ def removal_columns(r, names, new, held, deleted):
     if deleted:
         return out
     stale = [at for at, host, born, by in since if by is None and (host, born) in held and name_is_new(names[new[host]])]
-    return dict(out, stale_removed=len(stale), sound_removed=sum(v[3] is None for v in r["removals"]) - len(stale),
+    return dict(out, stale_removed=len(stale), unchanged_removed=sum(v[3] is None for v in r["removals"]) - len(stale),
                 last_stale_gone=max(stale) - before["head_updates"] if stale else 0)
 
 
