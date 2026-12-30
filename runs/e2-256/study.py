@@ -167,7 +167,8 @@ def work(phase, job, stream, made_by):
                 raise ValueError(f"MISMATCH receipt of {there}")
 
         result, new = fresh.keep("series", kept, made_by, own, sha, produce, valid)
-    print(*job, *(("failed at", result["failed"]) if result["failed"] is not None else (k for grid in settings["grids"] for k in (grid, result[grid]))), "seconds", round(result["processor_seconds"]), "new" if new else "kept", flush=True)
+    told = (k for grid in settings["grids"] for k in (grid, result[grid])) if result["failed"] is None else ("failed at", result["failed"])
+    print(*job, *told, "seconds", round(result["processor_seconds"]), "new" if new else "kept", flush=True)
     return result["processor_seconds"] if new else 0
 
 
