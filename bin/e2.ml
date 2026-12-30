@@ -17,6 +17,10 @@
                                that reads the item
      fits=restart              the creation test's fits start their step again when
                                items arrive, for the residual sources alone
+     copies=first|both         a handle that a looked item chose gets no item, and an
+                               item that watches there goes: at that look, or at its
+                               own if both items chose the other's handle. For the
+                               residual sources with squares, and not with heads=weights
      after=EVERY               also score a block after each admission and each look,
                                reading the heads at one pull in EVERY *)
 open Deep_schema
@@ -133,6 +137,13 @@ let growth_record (t : R.t) =
       ("remaining", List remaining);
     ]
 
+(* Only for a learner that may remove items: each removal and the passes it silenced. *)
+let removal_record (t : R.t) =
+  let removal (r : R.removal) = ints [| r.at; r.host; r.born; r.by |] in
+  [
+    ("removals", list removal (List.rev t.removals)); ("silenced_by_host", ints t.silenced);
+  ]
+
 (* Whose step starts again when an item has looked. *)
 type target = Every | Touched | Weights
 type heads_rule = Keep | At_admission | At_look of target
@@ -142,6 +153,7 @@ type settings = {
   schedule : (int * int) list;
   heads_rule : heads_rule;
   restart_fits : bool;
+  copies : R.copies;
   after : int option;
   detailed : bool;
 }
@@ -166,7 +178,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
     List.exists
       (fun k ->
         not
-          (List.mem k [ "update"; "group"; "look"; "schedule"; "heads"; "fits"; "after" ]))
+          (List.mem k
+             [ "update"; "group"; "look"; "schedule"; "heads"; "fits"; "copies"; "after" ]))
       keys
     || List.length (List.sort_uniq compare keys) <> List.length keys
   then invalid_arg "setting: unknown or repeated";
@@ -229,15 +242,22 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   in
   if restart_fits && not (String.starts_with ~prefix:"residual" name) then
     invalid_arg "setting: only the residual test fits predictions";
+  let copies =
+    match find "copies" with
+    | None -> R.Keep
+    | Some "first" -> First
+    | Some "both" -> Both
+    | Some _ -> invalid_arg "setting: copies"
+  in
+  if copies <> Keep && heads_rule = At_look Weights then
+    invalid_arg "setting: a weight's clock cannot move with its input";
   let after =
     match Option.map number (find "after") with
     | Some every when every = 0 || block mod every <> 0 ->
         invalid_arg "setting: after needs a divisor of the block"
     | after -> after
   in
-  { update; schedule; heads_rule; restart_fits; after; detailed = words <> [] }
-
-let selected (m : Recovery.t) a = m.by_pair.(2 * a).touch
+  { update; schedule; heads_rule; restart_fits; copies; after; detailed = words <> [] }
 
 (* What each item had to learn from and what it made of it. The layout adds the
    pulls that touch its cause. A coin has none. *)
@@ -259,7 +279,7 @@ let item_record w (r : R.item) =
         let a, b = Recovery.pooled_line m in
         ( r.labels - trained,
           [
-            ("selected", members (selected m));
+            ("selected", members (R.selected m));
             ("line", List [ Float a; Float b ]);
             ("largest", Float m.largest);
           ] )
@@ -276,7 +296,7 @@ let item_record w (r : R.item) =
     @ learned)
 
 let run w seed steps name parallel cap head_clock item_clock initial threshold
-    { update; schedule; heads_rule; restart_fits; after; detailed } stream =
+    { update; schedule; heads_rule; restart_fits; copies; after; detailed } stream =
   let actions = Workshop.n_actions w and filter = tracker w in
   let causes = hosts w in
   let parts = Array.length w.parts in
@@ -316,11 +336,14 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           | _ -> invalid_arg "source"
         in
         let t =
-          R.create_with_history ~update ~restart:restart_fits history ~rule ~parallel ~cap
-            ~clock:item_clock ~initial ~actions ~seed
+          R.create_with_history ~update ~restart:restart_fits ~copies history ~rule
+            ~parallel ~cap ~clock:item_clock ~initial ~actions ~seed
         in
         ( passive cap (fun x ->
-              Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.rows),
+              Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.rows;
+              (* An item that went leaves its last value behind. *)
+              let used = 1 + Array.length t.rows in
+              Array.fill x used (Array.length x - used) 0.),
           Some t )
   in
   if detailed && growth = None then invalid_arg "settings without items";
@@ -436,7 +459,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     | At_look Every, _ -> restart heads
     | At_look Touched, Learning m ->
         for a = 0 to actions - 1 do
-          if a = r.host || selected m a then restart_head heads a
+          if a = r.host || R.selected m a then restart_head heads a
         done
     | At_look Weights, _ -> restart_input heads slot
     | _ -> ()
@@ -463,6 +486,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
        consume time;
        Option.iter
          (fun (t : R.t) ->
+           R.yield t heads time;
            let before = t.events in
            (match t.rule with
            | Supplied | Delayed -> supply t time
@@ -560,10 +584,11 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     match growth with
     | Some t when detailed ->
         ("items", List (Array.to_list (Array.map (item_record w) t.rows)))
-        ::
-        (if after <> None then
-           [ ("after", list (describe_kinds w) (List.filter complete (List.rev !extra))) ]
-         else [])
+        :: (if copies = Keep then [] else removal_record t)
+        @
+        if after <> None then
+          [ ("after", list (describe_kinds w) (List.filter complete (List.rev !extra))) ]
+        else []
     | _ -> [])
 
 let () =
