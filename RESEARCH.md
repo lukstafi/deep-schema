@@ -341,7 +341,7 @@ at that size, on three development streams, shows how much. Within the usual
 length even exact beliefs miss the target. They [arrive](runs/e2-look/lengths.csv)
 at 32,768,000 pulls, about twice that length. Supplied items miss it at four times
 the usual length, with an error of 0.01024 against 0.0064. The items themselves
-are accurate, to 0.0005 or better. The heads that read them all at once learn too
+are accurate, with an error of about 0.0005. The heads that read them all at once learn too
 slowly. So a longer stream alone may not be enough, and found items were not run.
 Dropping items still waits for that size.
 
