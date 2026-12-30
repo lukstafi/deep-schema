@@ -206,7 +206,7 @@ without the key on [ten further streams](runs/e2-climb/table.csv).
 All ten finished below the target of about 0.0064. So at 64 drawers
 an item can learn when a sticking drawer reopens from its own
 predictions. The recorded verdicts above used the old update. Judging
-keeping again at 64 would take new confirmation seeds.
+keeping again at 64 took new confirmation seeds, at the end of this section.
 
 That rule's test for which pulls matter was set by hand at 64 drawers.
 At 16 it missed 67 of 80 sticking handles that matter and no seed
@@ -275,12 +275,44 @@ against 0.00163. At 16 drawers the steps have shrunk much less, and almost
 nothing changes.
 
 So one lesson holds twice. Whatever has to notice something new must still be
-able to learn when it comes. A fresh confirmation series can now judge
-finding at both sizes, with both restarts and nothing left to choose. Its rule
-allows found items twice the supplied items' time. Before, they took all of
-it. At 64 drawers four of ten streams now arrive together with the supplied
-items, though the median is still twice their time. The verdicts in the table
-above stand until such a series runs.
+able to learn when it comes.
+
+All of this was found on development streams. A
+[second series](docs/experiments.md#do-the-verdicts-change-on-fresh-streams)
+then put the learner to the same rule on 30 fresh streams a size, with
+everything fixed before the first of them ran. The learner makes several items
+for one cause, so finding is judged twice. One learner may keep N/2 items, as
+many as the memories have channels, and the other 2N. The
+[counts](runs/e2-fresh/table.csv) are again arrivals and median steps.
+
+| Drawers | Supplied items | Trace cell | GRU | Found, at most N/2 | Found, at most 2N |
+|---|---|---|---|---|---|
+| 16 | 30/30, 128,000 | 30/30, 256,000 | 25/30, 1,024,000 | 0/30, — | 30/30, 256,000 |
+| 64 | 30/30, 2,048,000 | 0/30, — | 0/30, — | 14/30, 4,096,000 | 30/30, 4,096,000 |
+
+| Drawers | Keeping | Finding, at most N/2 | Finding, at most 2N |
+|---|---|---|---|
+| 16 | Fails | Fails | Holds |
+| 64 | Holds | Fails | Holds |
+
+So a learner can invent the state it needs in this world, if it has room to
+spare. At 64 drawers it then reaches the target on every stream, with an
+error of 0.00119, and neither trained memory does on any. Channel for channel
+it does not compete. A third to two thirds of the N/2 slots go to second and
+third items for causes it already has, and the sticking drawers that come later
+find no room. Each one left out costs as much as answering with a constant.
+
+Three of these verdicts rest on a tie. At 16 drawers the trace cell takes
+exactly twice the supplied items' time, which is as much as the rule allows
+before keeping would hold. Found items with room to spare also take exactly
+twice as long, at both sizes. The verdicts of the first series stand beside
+these. They were about an earlier learner.
+
+For 256 drawers this leaves two questions open. The room that N/2 slots leave
+for second items grows with the world, and their number grew more slowly from
+16 to 64, so the smaller limit may matter less there. But most found items
+already arrive at the last check at 64, and at 256 the last ones may come too
+late. Dropping items still waits for that size.
 
 ## The learner
 
