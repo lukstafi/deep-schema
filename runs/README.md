@@ -275,9 +275,10 @@ hand checks are in `test_check.py` beside it.
 The saved choice belongs to the code at commit `d247d18`. The runner
 refuses it once a module that `bin/e2.ml` or `bin/e2_recovery.ml` uses
 has changed, through other modules too, or a script or setting of the
-study. It names the files. The rest of `lib/` may change. Today's code
-is refused. Regenerate the report from a checkout of that commit, and
-test the records on later code with `--replay`.
+study. It names the files, and a commit that has the code of the choice.
+The rest of `lib/` may change, and the choice and its records may be
+committed apart. Today's code is refused. Regenerate the report from a
+checkout of `d247d18`, and test the records on later code with `--replay`.
 
 * **File names** give the settings of a choosing run.
 
@@ -438,7 +439,8 @@ the choice. The checker of later code can still test the records, with
   was the `head_error` of a candidate, always below 10⁻¹⁷. On the first seed
   of `e2/confirmation` 61 of 62 arms moved by rounding only. The GRU at 16
   drawers drifted apart by up to a sixth of an error, with the same arrivals
-  and counts.
+  and counts. On a Mac with Apple silicon all these arms repeat exactly, and
+  so do the 12 arms that `--quick` runs of `e2-clock`.
 
 ## Items the learner finds
 
