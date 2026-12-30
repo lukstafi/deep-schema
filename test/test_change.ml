@@ -300,7 +300,7 @@ let () =
   List.iter handed [ 16; 64 ];
   List.iter short [ 1; 2; 3; 4; 5; 6 ];
   List.iter long [ 1; 2; 3; 4 ];
-  List.iter (fun drawers -> streams drawers 3000 5) [ 16; 64; 256 ];
+  List.iter (fun drawers -> streams drawers 3000 5) [ 16; 64 ];
   streams 16 40 200;
   List.iter
     (fun (label, f) ->

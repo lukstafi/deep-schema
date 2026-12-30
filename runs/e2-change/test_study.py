@@ -15,6 +15,7 @@ import study as s
 import tables as t
 
 BEFORE, AFTER = 40000, 60000
+second = Path("_build/default/test/clocks/clocks.exe")
 MACHINE = ("processor_seconds", "steps_per_second", "peak_heap_bytes")
 
 
@@ -217,6 +218,20 @@ class Learners(unittest.TestCase):
     def test_steps(self):
         for source in ("oracle", "trace", "gru"):
             self.assertNotEqual(self.out[f"{source}-steps"]["final"][2:5], self.out[f"{source}-kept"]["final"][2:5], "MISMATCH steps started again")
+        """A cell has a clock of its own beside those of the heads. A second loop starts both
+        again, or the heads' alone, and only the first may agree."""
+        jobs = [(source, what) for source in ("trace", "gru") for what in ("both", "heads")]
+
+        def clocks(job):
+            source, what = job
+            initial = self.words(source, AFTER)[10]
+            return learn([str(second), "16", str(self.seed), str(BEFORE), str(AFTER), source, initial, what], self.data)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            ends = dict(zip(jobs, pool.map(clocks, jobs)))
+        for source in ("trace", "gru"):
+            end = self.out[f"{source}-steps"]["final"][3:5]
+            self.assertEqual(ends[source, "both"], end, f"MISMATCH both clocks of {source}")
+            self.assertNotEqual(ends[source, "heads"], end, f"MISMATCH the heads' clocks alone in {source}")
 
     def test_refusals(self):
         found, oracle = (self.words(source, AFTER) for source in ("found", "oracle"))
@@ -314,6 +329,6 @@ class Tables(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    if not Path("_build/default/bin/e2.exe").is_file():
-        raise SystemExit("build bin/e2.exe first")
+    if not (Path("_build/default/bin/e2.exe").is_file() and second.is_file()):
+        raise SystemExit("build first")
     unittest.main()

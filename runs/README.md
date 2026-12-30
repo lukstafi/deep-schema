@@ -619,6 +619,10 @@ The whole series takes about 36 core-hours. The two cells at 64 drawers are
   from the items and the stream. The errors in each block, the requests and
   refusals of each handle and the machine's time, speed and memory exist only
   in what the learner printed, so there it compares the tables with that.
+  `refusing_checks` is such a figure too, and has to fit the refusals. The
+  check also refuses found arms that differ in any item or scored block
+  before the smaller limit first turns an item away. Hand checks are in
+  `python3 -B runs/e2-fresh/test_study.py`.
 
 ## A change of structure
 
@@ -634,10 +638,10 @@ the records. `--phase series` is refused until the arm that deletes every item
 is in the settings.
 
 * **Cost.** A seed takes about 10 processor minutes at 16 drawers, most of it
-  for the GRU, and 8 at 64, most of it for the found items. No run needs more
-  than 50 MB. Thirty seeds at both sizes would take about 9 core-hours, or 4.5
-  hours with two workers. Each further arm of found items that goes on would
-  add about 1.8 core-hours.
+  for the GRU, and 8 at 64, most of it for the found items. No learner's OCaml
+  heap grew past 50 MiB. Thirty seeds at both sizes would take about 9
+  core-hours, or 4.5 hours with two workers. Each further arm of found items
+  that goes on would add about 1.8 core-hours.
 * **Pieces, programs and settings** work as in the section above. The commands
   must be those of `e2-fresh` with room for the items handed over later, and
   without its blocks after each admission.
@@ -660,15 +664,16 @@ is in the settings.
 * **Tables.** [seeds](e2-change/trial-seeds.csv) has a row for each run,
   [table](e2-change/trial-table.csv) one for each arm, and
   [pairs](e2-change/trial-pairs.csv) sets each arm beside its fresh start.
-  `fine` is the grid that decides and `T` the doubling one. With `before_` they
-  speak of the time before the change. `D` is the error over the last 10,000
-  pulls and `first_D` that over the 10,000 from the first check on. The names
-  of the five kinds of drawer end in `stayed` or `new`. With `missed_` they are means over the streams that
-  do not recover. `mates` is how many of its three group mates a convention
-  drawer keeps. `items_since` counts items made after the change. `stale` counts
-  older ones on a handle whose drawer changed. `new_covered` counts the
-  `new_causes` that have an item made after the change. `fewest_free` is the
-  least number of handles without an item in any new group at the change.
+  `fine` is the grid that decides and `T` the doubling one. With `before_`
+  they speak of the time before the change. `D` is the error over the last
+  10,000 pulls and `first_D` that over the 10,000 from the first check on. The
+  names of the five kinds of drawer end in `stayed` or `new`. With `missed_`
+  they are means over the streams that do not recover. `mates` is how many of
+  its three group mates a convention drawer keeps. `items_since` counts items
+  made after the change. `stale` counts older ones on a handle whose drawer
+  changed. `new_covered` counts the `new_causes` that have an item made after
+  the change. `fewest_free` is the least number of handles without an item in
+  any new group at the change.
 * **Checks.** After a build, `python3 -B runs/e2-change/check.py --phase trial`
   makes every stream again. It works out the exact filter from the recorded
   places and the closed form alone. It then compares the outcomes with it, and
@@ -676,10 +681,6 @@ is in the settings.
   items' looks and computes the tables again.
   `python3 -B runs/e2-change/test_study.py` compares learners across a change
   with usual ones on short streams.
-  `refusing_checks` is such a figure too, and has to fit the refusals. The
-  check also refuses found arms that differ in any item or scored block
-  before the smaller limit first turns an item away. Hand checks are in
-  `python3 -B runs/e2-fresh/test_study.py`.
 
 ## Drawer decisions
 
