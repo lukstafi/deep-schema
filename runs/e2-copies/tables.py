@@ -73,6 +73,33 @@ def summarise(rows):
 fresh.seed_row, fresh.summarise = seed_row, summarise
 
 
+def time_row(n, seed, arm, r, handed):
+    """Where the time of one stream goes. The last cause is the one whose item looks last, or
+    one without such an item if there is any. Its first item may have gone again, so its
+    admission stands beside that of the item which looked first. limit is twice the time of the
+    handed items on this stream, and error_at_limit the error at that check."""
+    out = dict(drawers=n, seed=seed, arm=arm)
+    if r["failed"] is not None:
+        return out
+    owner, made, looks = owners(n), {}, {}
+    for host, born, *_ in lives(r):
+        made.setdefault(owner[host], born)
+    for v in r["items"]:
+        if v["looked"] is not None:
+            looks[owner[v["host"]]] = min(looks.get(owner[v["host"]], (v["looked"], v["born"])), (v["looked"], v["born"]))
+    causes = [part for part, (kind, _) in enumerate(study.fresh.found.layout["layout"](n, 4)) if kind != "coin"]
+    # Among causes nobody looked at, one that never had an item comes before one that had.
+    never = 65536*n
+    last = max(causes, key=lambda part: (looks.get(part, (never,))[0], made.get(part, never), -part))
+    looked, admitted = looks.get(last, (None, None))
+    limit = 2*handed["T"] if handed["T"] is not None else None
+    out.update(first_look=min((at for at, _ in looks.values()), default=None), last_cause=last, first_item=made.get(last),
+               item=admitted, looked=looked, fine=r["fine"], T=r["T"],
+               look_to_fine=None if None in (looked, r["fine"]) else r["fine"] - looked, limit=limit,
+               error_at_limit=next((b[1] for b in r["blocks"] if b[0] == limit), None))
+    return out
+
+
 def choose(rows, faster):
     """The rule for the series by the lines of settings.json, from rows of seeds.csv."""
     figures = {}
@@ -130,6 +157,7 @@ def main():
     out = fresh.build(runs)
     out["ratios"] = [r for r in out["ratios"] if r["arm"] in study.ran(phase)]
     out["removals"] = [row for (n, seed, arm), r in sorted(runs.items()) for row in removal_rows(n, seed, arm, r)]
+    out["times"] = [time_row(n, seed, arm, r, runs[n, seed, "supplied"]) for (n, seed, arm), r in sorted(runs.items())]
     for name, rows in out.items():
         fresh.write(f"{'trial-' if phase == 'trial' else ''}{name}.csv", rows)
     name, made = (("selection", choose(out["seeds"], study.settings["choice"]["faster"])) if phase == "trial"

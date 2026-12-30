@@ -133,6 +133,23 @@ def life_counts(n, r):
                 looked_covered=len(looks), all_looked_at=max(map(min, looks.values())) if len(looks) == n//8 + n//4 else None)
 
 
+def timed(n, r, handed):
+    """The row of times.csv for one run: when the last cause got its items, looked and arrived."""
+    if r["failed"] is not None:
+        return {}
+    causes, never = range(n//8 + n//4), r["head_updates"]
+    made = {p: min((v["born"] for v in lives(r) if cause(n, v["host"]) == p), default=never) for p in causes}
+    looks = {p: sorted((v["looked"], v["born"]) for v in r["items"] if v["looked"] is not None and cause(n, v["host"]) == p) for p in causes}
+    last = min(causes, key=lambda p: (-(looks[p][0][0] if looks[p] else never), -made[p], p))
+    looked, item = looks[last][0] if looks[last] else (None, None)
+    limit = None if handed["T"] is None else 2*handed["T"]
+    errors = {b[0]: b[1] for b in r["blocks"]}
+    return dict(first_look=min((v["looked"] for v in r["items"] if v["looked"] is not None), default=None), last_cause=last,
+                first_item=made[last] if made[last] < never else None, item=item, looked=looked, fine=r["fine"], T=r["T"],
+                look_to_fine=r["fine"] - looked if looked is not None and r["fine"] is not None else None,
+                limit=limit, error_at_limit=errors.get(limit))
+
+
 def lawful(rule, n, r, data, group, labels):
     """Every removal follows the rule, nothing that should have gone is there, and no handle got
     an item while another one spoke for it."""
@@ -235,6 +252,7 @@ def main(phase):
     chosen = json.loads((root / "selection.json").read_text())
     arms = old + (tuple(arm for arm in new if arm.startswith(chosen["winner"])) if series else new)
     data, programs, commits, starts = {}, Counter(), Counter(), []
+    times = rows(f"{prefix}times.csv", "drawers", "arm", "seed")
     tables = [rows(f"{prefix}{name}.csv", "drawers", "arm", "seed", *key) for name, key in
               (("items", ["host"]), ("causes", ["part"]), ("removals", ["host", "admitted"]))]
     if {p.name for p in (root / phase).iterdir()} != {f"{n}-{seed}" for n in (16, 64) for seed in seeds}:
@@ -258,6 +276,7 @@ def main(phase):
                 r = runs[arm] = record["result"]
                 own = fresh.read(n, arm, r, pin[n], pulls)
                 data.setdefault((n, arm), []).append(own)
+                compare(times.pop((str(n), arm, str(seed))), timed(n, r, runs[handed]), f"times of {arm} on {n}-{seed}")
                 if r["failed"] is not None:
                     continue
                 own.update(life_counts(n, r))
@@ -272,7 +291,7 @@ def main(phase):
                         text = table.pop(name)
                         text.pop("admitted" if table is tables[2] else "", None)
                         compare(text, row, name)
-    if len(programs) != 1 or any(tables):
+    if len(programs) != 1 or any(tables) or times:
         raise ValueError("MISMATCH programs or rows of no run")
     by_seed, by_arm = rows(f"{prefix}seeds.csv", "drawers", "arm", "seed"), rows(f"{prefix}table.csv", "drawers", "arm")
     if len(by_seed) != sum(map(len, data.values())) or len(by_arm) != len(data):

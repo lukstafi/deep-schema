@@ -145,6 +145,28 @@ class Learners(unittest.TestCase):
             for k in check.weighed(16, arm, r, self.data):
                 refuses(self, k, check.weighed, 16, arm, {**r, k: r[k] + 1}, self.data)
 
+    def test_times(self):
+        """The last cause may lack a look, an item or both, and its first item may have gone."""
+        def run(events, items, removals=(), T=256, fine=181):
+            return dict(failed=None, head_updates=65536*16, growth=dict(events=[[at, host, i, 1, None] for i, (at, host) in enumerate(events)]),
+                        items=[dict(host=h, born=b, looked=at) for h, b, at in items], removals=[list(v) for v in removals],
+                        blocks=[[128, .5], [256, .25]], T=T, fine=fine)
+        whole, looked = [0, 8, 16, 18, 20, 22], [(h, 1, 40 + h) for h in (0, 8, 16, 18, 20)]
+        first, handed = [(1, h) for h in whole], dict(T=128)
+        for r, says in ((run(first, [*looked, (22, 1, 70)]), (5, 1, 1, 70, 111)),
+                        # The first item of cause 5 went, and the other handle's stayed.
+                        (run([*first, (1, 23)], [*looked, (23, 1, 70)], [(70, 22, 1, 23)]), (5, 1, 1, 70, 111)),
+                        (run([*first[:5], (3, 22), (9, 23)], [*looked, (23, 9, 90)], [(90, 22, 3, 23)]), (5, 3, 9, 90, 91)),
+                        (run(first, [*looked, (22, 1, None)]), (5, 1, None, None, None)),
+                        (run(first[:4], looked[:4]), (4, None, None, None, None))):
+            row = t.time_row(16, 1, "first-half", r, handed)
+            self.assertEqual({k: row[k] for k in ("last_cause", "first_item", "item", "looked", "look_to_fine")},
+                             dict(zip(("last_cause", "first_item", "item", "looked", "look_to_fine"), says)), "MISMATCH times")
+            self.assertEqual((row["limit"], row["error_at_limit"]), (256, .25), "MISMATCH limit")
+            again = check.timed(16, r, handed)
+            self.assertEqual({k: row[k] for k in again}, again, "MISMATCH two accounts of the times")
+        self.assertIsNone(t.time_row(16, 1, "first-half", r, dict(T=None))["error_at_limit"], "MISMATCH no handed time")
+
     def test_columns(self):
         """The study's rows are the check's rows, and a change in any column is refused."""
         reads, listed = {}, {}
@@ -157,7 +179,8 @@ class Learners(unittest.TestCase):
         runs = {(16, 20031, arm): r for arm, r in self.runs.items()}
         made = t.fresh.build(runs)
         made["removals"] = [row for arm, r in self.runs.items() for row in t.removal_rows(16, 20031, arm, r)]
-        own = dict(seeds=lambda row: reads[row["arm"]], table=lambda row: check.total([reads[row["arm"]]]),
+        made["times"] = [t.time_row(16, 20031, arm, r, self.runs["supplied"]) for arm, r in self.runs.items()]
+        own = dict(times=lambda row: check.timed(16, self.runs[row["arm"]], self.runs["supplied"]), seeds=lambda row: reads[row["arm"]], table=lambda row: check.total([reads[row["arm"]]]),
                    items=lambda row: listed[row["arm"]][0][int(row["host"])], causes=lambda row: listed[row["arm"]][1][int(row["part"])],
                    removals=lambda row: listed[row["arm"]][2][int(row["host"]), int(row["admitted"])],
                    ratios=lambda row: check.fresh.beside([reads[row["arm"]]], [reads[row["against"]]], row["grid"]))
