@@ -374,15 +374,15 @@ class Replay(unittest.TestCase):
             self.assertIn("2 of 16 recorded arms of e1-startup repeat, 2 differ", self.told("e1-startup", False, [31])[0][-1], "MISMATCH another stream")
             # An arm that the learner no longer prints would otherwise go unmentioned.
             more = dict(good, arms={**good["arms"], "restart128/0.1": good["arms"]["carry128/0.1"]})
+            for wrong, says in ((dict(good, command=good["command"].replace("--flip", "")), "program"),
+                                (dict(good, command=good["command"].replace("e1_chain", "e1_cells")), "program"), (more, "arms")):
+                path.write_text(json.dumps(wrong))
+                self.assertRegex(self.told("e1-startup", False, [31])[1] or "", f"^MISMATCH {path} {says}$", f"MISMATCH accepted another {says}")
             path.write_text(json.dumps(good))
             for twice in ("share/0.1", "carry128/0.1"):
                 extra.append(arm(twice, .9))
                 self.assertRegex(self.told("e1-startup", False, [31])[1] or "", "^MISMATCH .* arms$", "MISMATCH accepted an arm printed twice")
                 extra.clear()
-            for wrong, says in ((dict(good, command=good["command"].replace("--flip", "")), "program"),
-                                (dict(good, command=good["command"].replace("e1_chain", "e1_cells")), "program"), (more, "arms")):
-                path.write_text(json.dumps(wrong))
-                self.assertRegex(self.told("e1-startup", False, [31])[1] or "", f"^MISMATCH {path} {says}$", f"MISMATCH accepted another {says}")
 
     def test_replay(self):
         # Three seeds with 1, 2 and 3 arms. The stand-in learner prints its own arguments.
