@@ -386,6 +386,7 @@ class Learners(unittest.TestCase):
             self.assertEqual(new["ocaml"], old["ocaml"], "MISMATCH compiler")
             self.assertTrue(study.repeats(new, old, steps, True), f"MISMATCH the grid changed {source}")
             study.nested(new)
+            self.assertTrue(study.repeats(new, study.centre.saved(16, 20031, source, "centred"), steps, False), f"MISMATCH {source} left its record")
             self.assertEqual([c[0] for c in new["checks"]], check.starts(16, steps), "MISMATCH checks")
 
     def test_refused(self):
