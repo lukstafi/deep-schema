@@ -113,9 +113,13 @@ def load(path, command):
     return record
 
 
+def generator(seed):
+    return [study["e2"]["exe"], "--generate", "64", "4", str(seed), str(study["steps"])]
+
+
 def stream(phase, seed):
     folder = root / phase / str(seed)
-    command = [study["e2"]["exe"], "--generate", "64", "4", str(seed), str(study["steps"])]
+    command = generator(seed)
     record = load(folder / "stream.json", command)["result"]
     pairs = subprocess.check_output(command)
     if hashlib.sha256(pairs).hexdigest() != record["sha256"]:
