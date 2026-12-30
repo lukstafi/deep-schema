@@ -1,0 +1,13 @@
+{
+  "commit": "2e96a484ef9e4d6c64cfab66c69da64bdfecaaf5",
+  "program": "be63225f6df61c54701f4afebd58c1af1f1c923e3fbe4943b9d09811bed136d3",
+  "command": ["_build/default/bin/e2.exe","16","4","20031","2097152","residual-age","parallel","32","visits","pair","0.1","1965683281/310078105120","update=squares:0:value","group=evidence:0.001:A/8","look=1024","fits=restart","heads=restart","change=1048576:fresh"],
+  "inputs": "94f767c377cc536e7889c0c672a9454e4574d96eb91ce5a8b50165c7a1d14604",
+  "sha256": "da0cbad15cb996acc0f8d09fcfc36d80665122ffc90c9c46c9b625c863b99ff0",
+  "checksum": "4890a8fb9d40af8fda93839681a75653b4e19f57b2936f53ef24401faaaae63d",
+  "result": {
+    "repeats": "runs/e2-change/trial/16-20031/found-fresh.json",
+    "plain": "9b9c5b5b6cf8dc0e44bec23c1f59fcc5b78b16e6833bb29e9bdc9c36c3354a1b",
+    "processor_seconds": 8.191408
+  }
+}

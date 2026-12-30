@@ -1,0 +1,246 @@
+{
+  "16 found": {
+    "recovers": 3,
+    "changed": {
+      "weeded": {
+        "D": 1.1032919198796631,
+        "second_half": 1.0618810597161952,
+        "T": [256000,256000],
+        "fine": [152219,181019],
+        "yes": false
+      },
+      "kept-centred": {
+        "D": 0.1327393831815938,
+        "second_half": 0.12989511186133862,
+        "T": [256000,512000],
+        "fine": [152219,362039],
+        "yes": true
+      }
+    },
+    "ordinary": {
+      "weeded": {
+        "D": 1.0202735786774169,
+        "second_half": 0.9835156039886612,
+        "T": [256000,256000],
+        "fine": [152219,181019],
+        "yes": true
+      },
+      "kept-centred": {
+        "D": 1.0,
+        "second_half": 1.0,
+        "T": [256000,256000],
+        "fine": [152219,152219],
+        "yes": true
+      }
+    },
+    "steady": {
+      "kept-centred": {
+        "D": 1.0,
+        "second_half": 1.0,
+        "T": [256000,256000],
+        "fine": [152219,152219],
+        "yes": true
+      }
+    },
+    "fresh": {
+      "D": 1.261852940499672,
+      "second_half": 1.0617930964946738,
+      "fine": [152219,152219],
+      "yes": true
+    },
+    "together": false,
+    "old_means": {
+      "D": 1.0000186117346102,
+      "second_half": 0.9999874773811654,
+      "earlier": 0,
+      "hold_back": false
+    }
+  },
+  "16 lean": {
+    "recovers": 3,
+    "changed": {
+      "weeded": {
+        "D": 0.9840852423489534,
+        "second_half": 0.9747004439627592,
+        "T": [256000,256000],
+        "fine": [152219,181019],
+        "yes": true
+      },
+      "kept-centred": {
+        "D": 0.02260605071723116,
+        "second_half": 0.02090716576072795,
+        "T": [256000,null],
+        "fine": [152219,null],
+        "yes": true
+      }
+    },
+    "ordinary": {
+      "weeded": {
+        "D": 0.9878731925953258,
+        "second_half": 0.9514982196639327,
+        "T": [128000,256000],
+        "fine": [128000,152219],
+        "yes": true
+      },
+      "kept-centred": {
+        "D": 1.0,
+        "second_half": 1.0,
+        "T": [128000,128000],
+        "fine": [128000,128000],
+        "yes": true
+      }
+    },
+    "steady": {
+      "kept-centred": {
+        "D": 1.0,
+        "second_half": 1.0,
+        "T": [128000,128000],
+        "fine": [128000,128000],
+        "yes": true
+      }
+    },
+    "fresh": {
+      "D": 1.2653280014545003,
+      "second_half": 0.9722988888940448,
+      "fine": [152219,128000],
+      "yes": true
+    },
+    "together": true,
+    "old_means": {
+      "D": 0.9999958332123422,
+      "second_half": 0.9999987058365348,
+      "earlier": 0,
+      "hold_back": false
+    }
+  },
+  "16 oracle": {
+    "old_means": {
+      "D": 1.0000503132120997,
+      "second_half": 1.0001030818003178,
+      "earlier": 0,
+      "hold_back": false
+    }
+  },
+  "64 found": {
+    "recovers": 3,
+    "changed": {
+      "weeded": {
+        "D": 0.797639767261835,
+        "second_half": 0.7590730086945353,
+        "T": [2048000,2048000],
+        "fine": [1722156,2048000],
+        "yes": true
+      },
+      "kept-centred": {
+        "D": 0.48962343391724195,
+        "second_half": 0.44116703967403675,
+        "T": [2048000,2048000],
+        "fine": [1722156,2048000],
+        "yes": true
+      }
+    },
+    "ordinary": {
+      "weeded": {
+        "D": 0.7144103329201759,
+        "second_half": 0.685094800577964,
+        "T": [4096000,4096000],
+        "fine": [2435496,2435496],
+        "yes": true
+      },
+      "kept-centred": {
+        "D": 1.0,
+        "second_half": 1.0,
+        "T": [4096000,4096000],
+        "fine": [2435496,2435496],
+        "yes": true
+      }
+    },
+    "steady": {
+      "kept-centred": {
+        "D": 1.0,
+        "second_half": 1.0,
+        "T": [4096000,4096000],
+        "fine": [2435496,2435496],
+        "yes": true
+      }
+    },
+    "fresh": {
+      "D": 0.9279482284472956,
+      "second_half": 0.8971699447534879,
+      "fine": [1722156,2048000],
+      "yes": true
+    },
+    "together": true,
+    "old_means": {
+      "D": 0.9999869992784799,
+      "second_half": 1.0000017380196458,
+      "earlier": 0,
+      "hold_back": false
+    }
+  },
+  "64 lean": {
+    "recovers": 3,
+    "changed": {
+      "weeded": {
+        "D": 0.5564384270928631,
+        "second_half": 0.5428197069433385,
+        "T": [2048000,2048000],
+        "fine": [1448155,1722156],
+        "yes": true
+      },
+      "kept-centred": {
+        "D": 0.009264355250313844,
+        "second_half": 0.009261165568907288,
+        "T": [2048000,null],
+        "fine": [1448155,null],
+        "yes": true
+      }
+    },
+    "ordinary": {
+      "weeded": {
+        "D": 0.5372135678523041,
+        "second_half": 0.5191508394332478,
+        "T": [2048000,2048000],
+        "fine": [1722156,2048000],
+        "yes": true
+      },
+      "kept-centred": {
+        "D": 1.0,
+        "second_half": 1.0,
+        "T": [2048000,2048000],
+        "fine": [1722156,1722156],
+        "yes": true
+      }
+    },
+    "steady": {
+      "kept-centred": {
+        "D": 1.0,
+        "second_half": 1.0,
+        "T": [2048000,2048000],
+        "fine": [1722156,1722156],
+        "yes": true
+      }
+    },
+    "fresh": {
+      "D": 1.0212821401073855,
+      "second_half": 0.925237478537935,
+      "fine": [1448155,1722156],
+      "yes": true
+    },
+    "together": true,
+    "old_means": {
+      "D": 1.0000009367242513,
+      "second_half": 0.999999739495763,
+      "earlier": 0,
+      "hold_back": false
+    }
+  },
+  "64 oracle": {
+    "old_means": {
+      "D": 0.9999178330091284,
+      "second_half": 1.0000368970198186,
+      "earlier": 0,
+      "hold_back": false
+    }
+  }
+}
