@@ -2563,7 +2563,8 @@ filter. No learner is told of the change unless the table says so. The
 
 | Source | Drawers | It goes on with everything | Its fresh start |
 |---|---|---|---|
-| Found items, at most 2N | 16, 64 | All items stay | A new learner starts at the change |
+| Found items, at most 2N | 16, 64 | All items stay. Two more arms remove items, [see below](#removing-items-in-a-world-that-changes) | A new learner starts at the change |
+| Found items without copies | 16 | The same with [the rule that removes copies](#can-a-learner-manage-with-n2-items). One more arm removes stale items | A new learner with that rule |
 | Handed items | 16, 64 | All items stay. Each new cause is handed one more, on its first handle that has none | A new learner is handed one item for each cause there is now |
 | Trace cell, GRU | 16 | Weights, state and heads stay | A new cell with new heads |
 | Exact beliefs | 16, 64 | The heads stay | New heads |
@@ -2581,13 +2582,57 @@ filter. No learner is told of the change unless the table says so. The
   because of its step and not because of what it knows. In this control the
   weights stay and only the steps start again. It runs for the cells and for
   exact beliefs and decides nothing.
-- **Still to come** are the arms that remove items: one that deletes every
-  item at the change, and one that removes items by some rule. The series
-  waits for them. Deleting every item is not a fresh start. The heads and the
-  creation test keep what they learned.
 
-**Seeds.** Seeds 20031 to 20033 are for the trial. The series uses
-**20241 to 20270** at both sizes.
+**Seeds.** Seeds 20031 to 20033 are for the trial and for choosing. The
+series uses **20241 to 20270** at both sizes.
+
+#### Removing items in a world that changes
+
+An item that has looked chose the pulls that matter to it, once. If its cause
+changes, it goes on answering by its old pulls. It is *stale*.
+
+**Two arms remove items from the judged learner.**
+
+- **Deleted.** Every item goes at the change, those still watching too. This
+  arm is told when the change comes. It shows what the learner is worth
+  without its items. It is not a fresh start, since the heads and the creation
+  tests keep what they learned.
+- **Weeded.** An item goes on looking. Each next 1,024 pulls of its handle
+  are a look of their own, with the test of the first look. If a pull that the
+  item chose no longer passes, the item goes. This holds from the start of the
+  stream, and nobody tells the learner of the change. A pull that passes for
+  the first time changes nothing. The rule adds no number of its own.
+
+**What happens when an item goes.** Its weight moves into the bias at one half,
+in every head and in every creation test that waits. One half is what an item
+answers before it knows anything. Say a head answers 0.1 plus 0.8 times an
+item. Without the item it answers 0.1 + 0.8 × 0.5 = 0.5. The item's last value
+would not do. It can be close to 0 or 1 by chance, and would then stay in the
+head's answer. The item's handle gets a new creation test. Nothing else starts
+again: no step, and no evidence of another handle. So the deleted arm differs
+from the one that keeps its items in those items alone.
+
+**Why 1,024 pulls.** We counted on seeds 20031 to 20033, for every handle that
+has a cause. In 34,021 looks of 1,024 pulls at a cause that did not change, no
+pull that matters failed the test. In 68,589 looks of 512 pulls, 586 looks
+lost one. After the change every handle whose cause had changed lost a pull by
+its second look at the latest, with either length.
+
+**What the rule assumes.** A pull belongs to one cause, as for
+[copies](#can-a-learner-manage-with-n2-items). It notices a cause that lost a
+pull. It does not notice one that only gained pulls, or that keeps its pulls
+and behaves differently. Neither happens here, because no old group stays
+whole.
+
+**Which learner is judged.** The one that may keep 2N items and does not
+remove copies. With the rule that removes copies, an item speaks for the pulls
+it chose, and a handle that is spoken for gets no other item. A stale item goes
+on speaking. So the handles that need a new item most may not ask for one, and
+a learner that keeps all its items could hardly recover. The question would be
+settled by that rule and not by what stale items cost. That learner is a source
+of its own here, beside its own fresh start, and does not decide about garbage
+collection. In the series it runs at 16 drawers only. At 64 it would take
+another 5 core-hours, so there it has the three streams of the trial.
 
 #### The rule for Q3
 
@@ -2644,7 +2689,7 @@ size.
 
 If the first row holds at one size, garbage collection comes first, and the
 report names the size. A rule that removes items is enough if its arm recovers
-and is not slower than the fresh start. The other sources cannot settle this.
+and is not slower than the fresh start of its source. The other sources cannot settle this.
 They show whether a price for the past belongs to items alone. Their times
 stand beside those of the items, and that comparison gives no verdict.
 

@@ -1,5 +1,5 @@
 """Exact fixtures only. Learners run on short streams to compare one command with another,
-never to judge an error. Every file goes to a folder that is removed again. Two learners run
+never to judge an error. Every file goes to a folder that is removed again. Four learners run
 side by side at most."""
 from concurrent.futures import ThreadPoolExecutor
 import copy
@@ -9,12 +9,14 @@ from pathlib import Path
 import random
 import subprocess
 import unittest
+from unittest import mock
 
 import check
 import study as s
 import tables as t
 
-BEFORE, AFTER = 40000, 60000
+# Long enough for some items to have looked at the change and for stale ones to go after it.
+BEFORE, AFTER = 80000, 120000
 second = Path("_build/default/test/clocks/clocks.exe")
 MACHINE = ("processor_seconds", "steps_per_second", "peak_heap_bytes")
 
@@ -26,7 +28,8 @@ def refuses(test, says, f, *args):
 
 def both(*times):
     """The verdict on one source by each script. Times are lists of thirty."""
-    arms = {f"found-{name}": dict(source="found", start="fresh" if name == "fresh" else "kept") for name in ("kept", "fresh", "deleted")}
+    arms = {f"found-{name}": dict(source="found", start="fresh" if name == "fresh" else "kept") for name in ("kept", "fresh", "deleted", "weeded")}
+    arms["found-weeded"]["words"] = "stale=remove"
     earlier, *later = times
     after = dict(zip(arms, later))
     before = {name: earlier for name in after if name != "found-fresh"}
@@ -90,16 +93,29 @@ class Rule(unittest.TestCase):
                                            (never, never, level, "undecided"), (never, level, level, "first")):
             self.assertEqual(both(quick, kept, fresh, deleted)["garbage collection"], word, "MISMATCH collection")
 
+    def test_enough(self):
+        early, late, none = runs((30, 1)), runs((30, 2)), runs()
+        for weeded, fresh, says in ((early, late, "yes"), (early, early, "yes"), (late, early, "no"), (none, none, "no"), (none, late, "no"),
+                                    (runs((15, 1)), runs((15, 1)), "undecided"), (runs((16, 1)), runs((15, 1)), "undecided"),
+                                    (runs((11, 2), (19, 1)), early, "yes"), (runs((12, 2), (18, 1)), early, "no")):
+            out = both(early, late, fresh, early, weeded)
+            self.assertEqual(out["found-weeded"]["enough"], says, "MISMATCH enough")
+            self.assertNotIn("enough", out["found-deleted"], "MISMATCH enough")
+        self.assertNotIn("enough", both(runs((15, 1)), late, late, early, early)["found-weeded"], "MISMATCH enough without a gate")
+
     def test_both_agree(self):
         rng = random.Random(1)
         for _ in range(500):
-            both(*([rng.choice((None, 1, 2, 3)) for _ in range(30)] for _ in range(4)))
+            both(*([rng.choice((None, 1, 2, 3)) for _ in range(30)] for _ in range(5)))
 
     def test_numbers(self):
         rule = s.settings["rule"]
         self.assertEqual([rule[k] for k in ("seeds", "most", "lead", "grid")], [30, 15, 12, "fine"], "MISMATCH numbers of the rule")
         refuses(self, "number of seeds", both, runs()[1:], runs(), runs())
-        refuses(self, "the series waits", s.seeds, "series")
+        self.assertEqual((s.seeds("trial"), s.seeds("series")), ([20031, 20032, 20033], list(range(20241, 20271))), "MISMATCH seeds")
+        with mock.patch.dict(s.arms):
+            del s.arms["found-deleted"]
+            refuses(self, "the series waits", s.seeds, "series")
         self.assertNotIn((64, "gru"), {(n, own["source"]) for n, _, arm in s.jobs("trial") for own in [s.arms[arm]]}, "MISMATCH cells at 64")
 
 
@@ -160,7 +176,10 @@ class Learners(unittest.TestCase):
         jobs = {}
         stretches = dict(before=(cls.data[:BEFORE+1], BEFORE), after=(cls.data[BEFORE+1:], AFTER), joined=(cls.data, BEFORE + AFTER + 1))
         for arm, own in s.arms.items():
-            jobs[arm] = cls.words(own["source"], AFTER, f"change={BEFORE}:{own['start']}"), cls.data
+            more = own.get("words", "").split()
+            jobs[arm] = cls.words(own["source"], AFTER, *more, f"change={BEFORE}:{own['start']}"), cls.data
+            for name, (data, steps) in stretches.items() if more else ():
+                jobs[arm, name] = cls.words(own["source"], steps, *more), data
         for source in s.older:
             for name, (data, steps) in stretches.items():
                 jobs[source, name] = cls.words(source, steps), data
@@ -173,8 +192,11 @@ class Learners(unittest.TestCase):
             data, steps = stretches[name]
             words = cls.words("handed", steps, "schedule=" + ",".join(f"{h}@{at}" for h, at in hosts))
             jobs["handed", name] = ["scheduled" if w == "supplied" else w for w in words], data
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            cls.out = dict(zip(jobs, pool.map(lambda job: learn(*job), jobs.values())))
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            # The GRU takes longest, so its runs start first.
+            order = sorted(jobs, key=lambda name: "gru" not in str(name))
+            cls.out = dict(zip(order, pool.map(lambda name: learn(*jobs[name]), order)))
+        cls.pulls = dict(kept=check.Pulls(16, cls.data), fresh=check.Pulls(16, cls.data[BEFORE+1:]))
 
     @classmethod
     def words(cls, source, steps, *more):
@@ -190,8 +212,12 @@ class Learners(unittest.TestCase):
             if own["start"] == "fresh":
                 self.assertIsNone(before)
             else:
-                self.assertEqual(before.keys(), self.out[own["source"], "before"].keys())
-                self.same(self.out[own["source"], "before"], before, (), f"{arm} before the change")
+                usual = self.out[arm if own.get("words") else own["source"], "before"]
+                if own["start"] == "deleted":
+                    self.assertEqual((before["removals"], sum(before["silenced_by_host"])), ([], 0), "MISMATCH gone before the change")
+                    before = {k: v for k, v in before.items() if k not in ("removals", "silenced_by_host")}
+                self.assertEqual(before.keys(), usual.keys())
+                self.same(usual, before, (), f"{arm} before the change")
 
     def unread(self, a, b, where):
         """Everything but what is scored against the layout."""
@@ -206,7 +232,7 @@ class Learners(unittest.TestCase):
             self.assertTrue(any("line" in item for item in a))
 
     def test_fresh(self):
-        for source in ("found", "handed", "trace", "gru"):
+        for source in ("found", "lean", "handed", "trace", "gru"):
             a, b = self.out[source, "after"], self.out[f"{source}-fresh"]
             self.unread(a, b, f"{source} started at the change")
             self.assertEqual([x[:1] + x[2:5] for x in a["blocks"]], [x[:1] + x[2:5] for x in b["blocks"]], f"MISMATCH blocks of {source}")
@@ -214,6 +240,67 @@ class Learners(unittest.TestCase):
     def test_kept(self):
         for source in ("found", "handed", "trace", "gru"):
             self.unread(self.out[source, "joined"], self.out[f"{source}-kept"], f"{source} across the change")
+        self.unread(self.out["lean", "joined"], self.out["lean-kept"], "lean across the change")
+        for arm in ("found-weeded", "lean-weeded"):
+            self.unread(self.out[arm, "joined"], self.out[arm], f"{arm} across the change")
+
+    def lawful(self, arm, r):
+        own = s.arms[arm]
+        weed, copies = own.get("words") == "stale=remove", own["source"] == "lean"
+        pulls = self.pulls["fresh" if own["start"] == "fresh" else "kept"]
+        if own["start"] != "fresh":
+            check.weigh(16, own["source"], r["before"], self.data[:BEFORE+1], pulls, weed)
+        check.weigh(16, own["source"], r, pulls.data, pulls, weed)
+        return check.lawful(r, pulls, copies, weed, BEFORE if own["start"] == "deleted" else None)
+
+    def test_removals(self):
+        """The rules hold on every arm that removes items, and an altered record is refused."""
+        for arm in check.removing:
+            self.assertGreater(self.lawful(arm, self.out[arm]), 0)
+        check.beside_kept({arm: self.out[arm] for arm in s.arms}, BEFORE + 1)
+        gone = self.out["found-deleted"]
+        self.assertEqual([[at, host, born] for at, host, born, _ in reversed(gone["removals"])],
+                         [[BEFORE, v["host"], v["born"]] for v in gone["before"]["items"]], "MISMATCH deleted items")
+        self.assertEqual({v["looked"] is None for v in gone["before"]["items"]}, {True, False}, "MISMATCH no item of each kind")
+        for arm in ("found-weeded", "lean-weeded"):
+            self.assertTrue([v for v in self.out[arm]["removals"] if v[3] is None and v[0] > BEFORE], f"MISMATCH nothing stale in {arm}")
+        self.assertTrue([v for v in self.out["lean-kept"]["removals"] if v[3] is not None], "MISMATCH no copy")
+
+        def altered(arm, change, says):
+            r = copy.deepcopy(self.out[arm])
+            change(r)
+            refuses(self, says, self.lawful, arm, r)
+        own = lambda r: next(v for v in r["removals"] if v[3] is None and v[0] >= BEFORE)
+
+        def moved(r):
+            own(r)[0] += 1
+
+        def missing(r):
+            at, host, born, _ = v = own(r)
+            r["removals"].remove(v)
+            r["items"].insert(0, dict(host=host, born=born, looked=None))
+
+        def spoken(r):
+            v = next(v for v in r["removals"] if v[3] is not None)
+            v[3] = None
+        altered("found-weeded", moved, "")
+        altered("found-deleted", moved, "")
+        altered("found-weeded", missing, "")
+        altered("lean-weeded", spoken, "removal of")
+        for field in ("test_fits", "source_updates", "source_auxiliary"):
+            altered("found-weeded", lambda r: r.update({field: r[field] + 1}), field)
+        r, kept = self.out["lean-kept"], self.out["found-kept"]
+        kept = dict(kept, removals=[], before=dict(kept["before"], removals=[]))
+        # The same items under a rule that says nothing of copies, and with a rule for stale ones.
+        refuses(self, "removal of", check.lawful, r, self.pulls["kept"], False, False)
+        refuses(self, "removal of", check.lawful, kept, self.pulls["kept"], False, True)
+
+    def test_nothing_to_delete(self):
+        """Before its first item a learner loses nothing, so deleting must be keeping."""
+        data = subprocess.check_output([str(s.exe), "--generate-change", "16", "4", str(self.seed), "9000", "30000"])
+        a, b = (learn(self.words("found", 30000, f"change=9000:{how}"), data) for how in ("kept", "deleted"))
+        self.assertEqual((a["before"]["items"], b["removals"], len(a["items"]) > 0), ([], [], True))
+        self.same({k: v for k, v in a.items() if k != "before"}, b, (), "deleting nothing")
 
     def test_steps(self):
         for source in ("oracle", "trace", "gru"):
@@ -226,7 +313,7 @@ class Learners(unittest.TestCase):
             source, what = job
             initial = self.words(source, AFTER)[10]
             return learn([str(second), "16", str(self.seed), str(BEFORE), str(AFTER), source, initial, what], self.data)
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        with ThreadPoolExecutor(max_workers=4) as pool:
             ends = dict(zip(jobs, pool.map(clocks, jobs)))
         for source in ("trace", "gru"):
             end = self.out[f"{source}-steps"]["final"][3:5]
@@ -237,6 +324,10 @@ class Learners(unittest.TestCase):
         found, oracle = (self.words(source, AFTER) for source in ("found", "oracle"))
         for words in ([*found, f"change={BEFORE}:steps"], [*found, f"change={BEFORE}:kept", "after=10"], [*oracle, "change=1:gone"],
                       [*oracle, "change=1:kept", "change=1:kept"], [*oracle, "heads=restart"], [*oracle, "change=0:kept"],
+                      [*found, "stale=remove", "after=10"], [*found, "stale=yes"], [*oracle, "stale=remove"],
+                      [*self.words("handed", AFTER), "stale=remove"], [*(w for w in found if w[:5] != "heads"), "heads=look", "stale=remove"],
+                      [*oracle, f"change={BEFORE}:deleted"], [*self.words("handed", AFTER), f"change={BEFORE}:deleted"],
+                      [*(w for w in found if w[:5] != "heads"), "heads=weights", f"change={BEFORE}:deleted"],
                       [*(w if i != 7 else "8" for i, w in enumerate(self.words("handed", AFTER))), f"change={BEFORE}:kept"]):
             self.assertNotEqual(subprocess.run(words, input=self.data, capture_output=True).returncode, 0, f"MISMATCH accepted {words[-1]}")
 
@@ -263,6 +354,14 @@ class Learners(unittest.TestCase):
             ours, theirs = t.item_columns(16, r), check.items_of(16, r, self.places, check.layout(16, self.places), source, BEFORE)
             self.assertEqual(ours, theirs, f"MISMATCH items of {source}")
             self.assertEqual(ours["items_since"], len(r["items"]) - len(r["before"]["items"]), f"MISMATCH new items of {source}")
+        for arm, own in s.arms.items():
+            if own["source"] in ("handed", *check.seekers):
+                r = self.out[arm]
+                ours = t.item_columns(16, r, own["source"] == "lean")
+                theirs = check.items_of(16, r, self.places, check.layout(16, self.places), own["source"], None if own["start"] == "fresh" else BEFORE)
+                self.assertEqual(ours, theirs, f"MISMATCH items of {arm}")
+                if own.get("words"):
+                    self.assertTrue(ours["stale_removed"] and not ours["sound_removed"], f"MISMATCH what went in {arm}")
 
     def test_truth(self):
         places = self.places
@@ -291,12 +390,14 @@ class Tables(unittest.TestCase):
         def row(seed, before, fine, failed=None, **k):
             own = dict(drawers=16, seed=seed, arm="gru-kept", mates=1., failed_at=failed, before_T=before, before_fine=before, T=fine, fine=fine)
             return own if failed else dict(own, before_D=.1*seed, D=.2*seed, below=1, **{c: seed*.01 for c in t.classes})
-        for rows in ([row(1, 5, 6), row(2, None, 7), row(3, 4, None)], [row(1, 5, 6), row(2, 4, None, failed=9)]):
+        for rows in ([row(1, 5, 6), row(2, None, 7), row(3, 4, None)], [row(1, 5, 6), row(2, 4, None, failed=9)],
+                     [row(1, 5, 6), row(2, 4, None, failed=9), row(3, None, None), row(4, None, None)]):
             out = t.summarise(rows)
             again = check.total_row("gru-kept", s.arms["gru-kept"], [{k: v for k, v in r.items() if k not in ("drawers", "seed", "arm")} for r in rows])
             check.compare({k: "" if v is None else str(v) for k, v in out.items()}, again, "rows")
             self.assertEqual((out["before_fine_arrivals"], out["fine_arrivals"], out["before_and_after"]),
-                             (3 - (len(rows) == 3), len(rows) - 1, 1) if len(rows) == 3 else (2, 1, 1), "MISMATCH counts")
+                             (2, 2, 1) if len(rows) == 3 else (2, 1, 1), "MISMATCH counts")
+            self.assertEqual(out.get("missed_coin_new"), {3: .03, 2: None, 4: .035}[len(rows)], "MISMATCH error of the misses")
 
     def test_pairs(self):
         a, b = [4, None, 8, 8, None], [2, 3, 8, None, None]
@@ -324,8 +425,14 @@ class Tables(unittest.TestCase):
     def test_settings(self):
         s.check_commands()
         for n in s.sizes:
-            self.assertEqual({arm: s.command(n, 1, arm)[5:] for m, _, arm in s.jobs("trial") if m == n}, check.expected(n, s.settings),
-                             "MISMATCH commands")
+            for phase in ("trial", "series"):
+                self.assertEqual({arm: s.command(n, 1, arm)[5:] for m, _, arm in s.jobs(phase) if m == n},
+                                 check.expected(n, s.settings, phase), "MISMATCH commands")
+        self.assertEqual([sum(m == n for m, *_ in s.jobs("series")) for n in s.sizes], [18*30, 9*30], "MISMATCH number of runs")
+        for arm, change in (("found-weeded", dict(words="")), ("found-deleted", dict(start="kept")), ("lean-kept", dict(sizes=[16, 64])),
+                            ("gru-kept", dict(words="stale=remove")), ("oracle-kept", dict(start="deleted"))):
+            arms = {**s.arms, arm: {**s.arms[arm], **change}}
+            refuses(self, "arm", check.expected, 16, dict(s.settings, arms=arms), "series")
 
 
 if __name__ == "__main__":

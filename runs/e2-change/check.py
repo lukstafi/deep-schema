@@ -12,7 +12,16 @@ The runs. Compute again from the saved blocks and items every arrival, mean erro
 items, weights, updates and test fits, before the change and after it, then the tables, the
 pairs and the verdict. Every column of a table is compared or must be blank. Rebuild every
 item's look with runs/e2-found/check.py on the whole stream, also when the change falls inside
-its watch. A learner's own errors and the machine's time, speed and memory exist only in what
+its watch.
+
+Items that go. Replay the life of every item there ever was from the events, the removals and
+the stream. Work out every look, the first and with stale=remove each later one, and from them
+who had to go, when, and by whose word. The record must say the same: a removal too many, too
+few or at another step is refused, and so is an item for a handle that another one spoke for.
+The learner that deletes its items must equal the one that keeps them until the change. One
+that removes stale items must equal the one that does not until the first of them goes.
+
+A learner's own errors and the machine's time, speed and memory exist only in what
 the run printed, so there the tables are only held against that.
 
 In the series, settings.json must have been the same at every record's commit as it is now.
@@ -20,13 +29,15 @@ Reads the fixed records of one phase and writes nothing. The only argument is th
 only the generator built in this checkout.
 """
 import argparse
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import hashlib
 import importlib.util
 import json
-from math import inf, isclose, sqrt
+from math import inf, isclose, log, sqrt
 from pathlib import Path
+import re
 import runpy
 from statistics import mean, median
 import subprocess
@@ -43,7 +54,13 @@ fresh.limits["supplied"] = lambda n: 5*n//8
 root = Path("runs/e2-change")
 before, after = 65536, 131072
 fresh.root = root
-older = dict(oracle="oracle", handed="supplied", found="found-wide", trace="trace", gru="gru")
+older = dict(oracle="oracle", handed="supplied", found="found-wide", lean="found-wide", trace="trace", gru="gru")
+seekers, labels, level = ("found", "lean"), 1024, .001
+# The arms that remove items: start, further words and sizes, in the series and in the trial.
+removing = {"found-deleted": ("deleted", "", [16, 64], [16, 64]), "found-weeded": ("kept", "stale=remove", [16, 64], [16, 64]),
+            "lean-kept": ("kept", "", [16], [16, 64]), "lean-fresh": ("fresh", "", [16], [16, 64]),
+            "lean-weeded": ("kept", "stale=remove", [16], [16, 64])}
+timing = ("processor_seconds", "steps_per_second", "peak_heap_bytes")
 classes = ("convention", "sticking_stayed", "sticking_new", "coin_stayed", "coin_new")
 
 
@@ -139,20 +156,28 @@ def constant_errors(record, sums, origin):
             raise ValueError(f"MISMATCH the constant answer's error at {b[0]} from {origin}")
 
 
-def expected(n, settings):
+def expected(n, settings, phase):
     """What each arm's command must say, whatever settings.json says."""
     base = json.loads(Path("runs/e2-fresh/settings.json").read_text())["commands"][str(n)]
     out = {}
+    if not removing.keys() <= settings["arms"].keys():
+        raise ValueError("MISMATCH arms that remove items")
     for arm, own in settings["arms"].items():
         source, start = own["source"], own["start"]
-        if arm.split("-")[0] != source or start not in ("kept", "fresh", "steps") or (start == "steps") != bool(own.get("control")):
+        usual = [16] if source in ("trace", "gru") else [16, 64]
+        says = own["start"], own.get("words", ""), own["sizes"], own.get("trial_sizes", own["sizes"])
+        if arm in removing and says != removing[arm]:
+            raise ValueError(f"MISMATCH arm {arm} that removes items")
+        if arm not in removing and (start not in ("kept", "fresh", "steps") or says[1:] != ("", usual, usual)):
             raise ValueError(f"MISMATCH arm {arm}")
-        if own["sizes"] != ([16] if source in ("trace", "gru") else [16, 64]):
-            raise ValueError(f"MISMATCH sizes of {arm}")
-        if n in own["sizes"]:
+        if arm.split("-")[0] != source or (start == "steps") != bool(own.get("control")):
+            raise ValueError(f"MISMATCH arm {arm}")
+        if n in says[3 if phase == "trial" else 2]:
             words = [w for w in base[older[source]].split() if not w.startswith("after=")]
             if source == "handed":
                 words[2] = str(5*n//8)
+            if source == "lean":
+                words.append("copies=first")
             out[arm] = [*words, *own.get("words", "").split(), f"change={before*n}:{start}"]
     return out
 
@@ -162,7 +187,7 @@ def items_of(n, r, places, names, source, change):
     or None for a new learner. A test admits found items on the last pull before the change
     at the latest, while handed ones arrive with the change, under the same step."""
     kept = change is not None
-    since = change + (source == "found") if kept else 0
+    since = change + (source in seekers) if kept else 0
     made = [d for d in range(n) if names[d] in ("convention", "sticking_new")]
 
     def cause(host):
@@ -180,6 +205,20 @@ def items_of(n, r, places, names, source, change):
         held = {v["host"] for v in r["before"]["items"]}
         out.update(before_items=len(held), fewest_free=min(
             sum(a not in held for d in range(n) if names[d] == "convention" and places[d]//4 == g for a in (2*d, 2*d+1)) for g in range(n//8)))
+        if source == "lean":
+            held |= {a for v in r["before"]["items"] for a in v.get("selected", [])}
+            out.update(fewest_open=min(sum(a not in held for d in range(n) if names[d] == "convention" and places[d]//4 == g
+                                           for a in (2*d, 2*d+1)) for g in range(n//8)))
+    if "removals" in r:
+        gone = [(at, host, born, by) for at, host, born, by in r["removals"]]
+        late = [v for v in gone if kept and v not in map(tuple, r["before"]["removals"])] if kept else gone
+        out.update(removed_before=len(gone) - len(late), removed=len(late), copies_removed=len([v for v in late if v[3] is not None]))
+        # Only the deletion takes items at the change that were still there in the record made then.
+        if not kept or not any(v[0] == change for v in late):
+            stale = [at - change for at, host, born, by in late if by is None and born < since and names[host//2] in
+                     ("convention", "sticking_new", "coin_new")] if kept else []
+            out.update(stale_removed=len(stale), sound_removed=len([v for v in gone if v[3] is None]) - len(stale),
+                       last_stale_gone=max(stale, default=0))
     return out
 
 
@@ -194,12 +233,150 @@ def arrival(r, pin):
     return out
 
 
-def weigh(n, source, r, data):
-    """Weights, updates and fits of a learner whose items are never removed."""
-    fresh.weighed(n, older[source], r, data)
+class Pulls:
+    """One stretch of a stream, with the steps of each handle's pulls and the looks at them."""
+
+    def __init__(self, n, data):
+        self.n, self.data, self.steps, self.known = n, data, {}, {}
+
+    def of(self, host, start, end=inf):
+        """The steps after start and up to end at which the host is pulled."""
+        if host not in self.steps:
+            self.steps[host] = [m.start() for m in re.finditer(re.escape(bytes([2*host])) + b"|" + re.escape(bytes([2*host+1])), self.data)]
+        own = self.steps[host]
+        return own[bisect_right(own, start):bisect_right(own, end)]
+
+    def passes(self, at, pulls):
+        """Whether each of the pulls matters to the host, by its outcomes at these steps."""
+        data, window = self.data, self.n//4
+        opened = sum(data[t] & 1 for t in at)
+
+        def nats(k, m):
+            return 0. if k == 0 else k*log(k*len(at)/(m*opened))
+
+        def part(k, m):
+            shut = m - k
+            return nats(k, m) + (0. if shut == 0 else shut*log(shut*len(at)/(m*(len(at) - opened))))
+        for a in pulls:
+            count, hits = [0, 0, 0], [0, 0, 0]
+            for t in at:
+                low = max(0, t - window)
+                last = max(data.rfind(2*a, low, t), data.rfind(2*a+1, low, t))
+                kind = 2 if last < 0 else data[last] & 1
+                count[kind] += 1
+                hits[kind] += data[t] & 1
+            yield sum(map(part, hits, count)) > log(2*self.n/level)
+
+    def looks(self, host, born):
+        """The step of the first look, what it chose, and the first later look, of as many labels
+        again, at which one of these pulls does not pass."""
+        if (host, born) not in self.known:
+            again = rebuild(self.data, dict(host=host, born=born, drawers=self.n), f"evidence:{level}:A/8", labels)
+            chosen, stale = again.get("selected", []), None
+            own = self.of(host, again["looked"] or inf)
+            for i in range(0, len(own) - labels + 1, labels):
+                if not all(self.passes(own[i:i+labels], chosen)):
+                    stale = own[i+labels-1]
+                    break
+            self.known[host, born] = again["looked"], chosen, stale
+        return self.known[host, born]
 
 
-def read(n, own, r, pin, data, places, names):
+def lives(r):
+    """Host, admission, removal and speaker of every item there was, replayed in order. Each
+    new item takes the first place after those alive. An item goes before others are admitted
+    at the same step, but one that the change deletes goes after them."""
+    change = r["before"]["head_updates"] if r.get("before") else None
+    deleted = r["removals"][len(r["before"]["removals"]):] if change else []
+    steps = [(at, 1, host, slot) for at, host, slot, *_ in r["growth"]["events"]]
+    steps += [(at, 2 if at == change and [at, host, born, by] in deleted else 0, host, (born, by)) for at, host, born, by in r["removals"]]
+    alive, out = {}, []
+    for at, comes, host, more in sorted(steps, key=lambda v: v[:2]):
+        if comes == 1:
+            if host in alive or more != len(alive):
+                raise ValueError("MISMATCH place of an item")
+            alive[host] = life = dict(host=host, born=at, gone=None, by=None)
+            out.append(life)
+        elif host not in alive or alive[host]["born"] != more[0] or (more[1] is not None and more[1] not in alive):
+            raise ValueError("MISMATCH removal of an item that is not there")
+        else:
+            alive.pop(host).update(gone=at, by=more[1])
+    if [(v["host"], v["born"]) for v in out if v["gone"] is None] != [(v["host"], v["born"]) for v in r["items"]]:
+        raise ValueError("MISMATCH items left")
+    return out
+
+
+def lawful(r, pulls, copies, weed, change=None):
+    """Hold every removal against the rules, by the looks worked out here. Change is the step at
+    which every item goes, if it does. Return how many items there were."""
+    every = lives(r)
+    looked, chosen, stale = ({(v["host"], v["born"]): pulls.looks(v["host"], v["born"])[i] or (() if i == 1 else inf) for v in every} for i in range(3))
+    key = lambda v: (v["host"], v["born"])
+    # Ends in order of time, since who speaks depends on who went before.
+    ends = {}
+    for at, _, v in sorted(((looked[key(v)], i, v) for i, v in enumerate(every)), key=lambda x: x[:2]):
+        # A look by v takes the copies that watch then, if v was still there to look.
+        if copies and at < ends.get(key(v), (inf,))[0] and (change is None or at <= change or v["born"] > change):
+            for w in every:
+                if w["born"] < at < looked[key(w)] and w["host"] in chosen[key(v)] and w is not v and key(w) not in ends and (
+                        change is None or w["born"] > change or at <= change):
+                    ends[key(w)] = at, v["host"]
+    for v in every:
+        k = key(v)
+        if k not in ends and weed and stale[k] < inf:
+            ends[k] = stale[k], None
+        if change is not None and v["born"] <= change and (k not in ends or ends[k][0] > change):
+            ends[k] = change, None
+        if (v["gone"], v["by"]) != ends.get(k, (None, None)):
+            raise ValueError(f"MISMATCH removal of {k}: {v['gone'], v['by']}, not {ends.get(k)}")
+    for v in every if copies else ():
+        for s in every:
+            if s is not v and v["host"] in chosen[key(s)] and looked[key(s)] <= v["born"] < (s["gone"] or inf):
+                raise ValueError("MISMATCH an item for a handle that was spoken for")
+    return len(every)
+
+
+def weigh(n, source, r, data, pulls=None, weed=False):
+    """Weights, updates and fits. While a handle has an item it has no creation test, and gets
+    one again when the item goes. An item that went had trained after its look, on its last
+    label too. One that goes on looking keeps two counts for each pull and outcome and two sums."""
+    if "removals" not in r:
+        fresh.weighed(n, older[source], r, data)
+        return
+    gone = [v for v in lives(r) if v["gone"] is not None]
+    idle = sum(len(pulls.of(v["host"], v["born"], v["gone"])) for v in gone)
+    trained = sum(len(pulls.of(v["host"], at, v["gone"])) for v in gone for at in [pulls.looks(v["host"], v["born"])[0]] if at is not None and at < v["gone"])
+    again = sum(v["looked"] is not None for v in r["items"])*(8*n + 2) if weed else 0
+    fresh.weighed(n, older[source], dict(r, test_fits=r["test_fits"] + idle, source_updates=r["source_updates"] - trained,
+                                         source_auxiliary=r["source_auxiliary"] - again), data)
+
+
+def same_until(end, one, other, origin):
+    """Two runs that must agree on everything before a step. Blocks count from origin."""
+    for a, b in (([e for e in r["growth"]["events"] if e[0] < end] for r in (one, other)),
+                 ([b for b in r["blocks"] if origin + b[0] + block < end] for r in (one, other))):
+        if a != b:
+            raise ValueError(f"MISMATCH two runs before step {end}")
+
+
+def beside_kept(runs, split):
+    """The arms that remove items against the arms of their source that keep them."""
+    for arm, (start, words, *_) in removing.items():
+        kept = runs.get(f"{arm.split('-')[0]}-kept")
+        if arm not in runs or start == "fresh" or arm == "lean-kept" or None in (kept["before"]["final"], runs[arm]["before"]["final"]):
+            continue
+        own, other = runs[arm]["before"], kept["before"]
+        first = min((at for at, _, _, by in runs[arm]["removals"] if by is None), default=inf)
+        if start == "deleted" or first >= split:
+            skip = {*timing, "removals", "silenced_by_host", *(["source_auxiliary"] if words else [])}
+            if {k: v for k, v in own.items() if k not in skip} != {k: v for k, v in other.items() if k not in skip}:
+                raise ValueError(f"MISMATCH {arm} before the change")
+        same_until(first, own, other, 0)
+        if words:
+            same_until(first, runs[arm], kept, split)
+
+
+def read(n, own, r, pin, data, places, names, pulls=None):
     kept, split = own["start"] != "fresh", before*n + 1
     earlier = r["before"]
     if (earlier is not None) != kept:
@@ -211,8 +388,7 @@ def read(n, own, r, pin, data, places, names):
         out["before_T"], out["before_fine"] = arrival(earlier, pin)
         if earlier["failed"] is None:
             out["before_D"] = earlier["final"][1]
-            if not own.get("words"):
-                weigh(n, own["source"], earlier, data[:split])
+            weigh(n, own["source"], earlier, data[:split], pulls, own.get("words") == "stale=remove")
     out["T"], out["fine"] = arrival(r, pin)
     if r["failed"] is not None:
         return out
@@ -226,11 +402,10 @@ def read(n, own, r, pin, data, places, names):
     if not isclose(r["final"][1], errors["convention"]/2 + sum(errors[k] for k in classes[1:])/8, rel_tol=1e-9):
         raise ValueError("MISMATCH errors by class")
     out.update(D=r["final"][1], below=int(r["final"][1] < pin), first_D=r["blocks"][0][1], second_half=r["selection"], **errors)
-    if not own.get("words"):
-        weigh(n, own["source"], r, seen)
+    weigh(n, own["source"], r, seen, pulls, own.get("words") == "stale=remove")
     out.update((k, r[k]) for k in ("head_weights", "source_weights", "source_auxiliary", "test_weights", "head_updates", "source_updates",
                                    "test_fits", "processor_seconds", "steps_per_second", "peak_heap_bytes"))
-    if own["source"] in ("handed", "found"):
+    if own["source"] in ("handed", *seekers):
         out.update(items_of(n, r, places, names, own["source"], before*n if kept else None))
     return out
 
@@ -265,8 +440,9 @@ def one(job):
     total = [0.]
     for e in errors:
         total.append(total[-1] + e)
-    rows, programs, commits, items, crossed = {}, {stream["program"]}, set(), {}, 0
-    for arm, words in expected(n, settings).items():
+    rows, programs, commits, items, crossed, runs, lived = {}, {stream["program"]}, set(), {}, 0, {}, 0
+    stretches = dict(kept=Pulls(n, data), fresh=Pulls(n, data[split:]))
+    for arm, words in expected(n, settings, phase).items():
         record, own = json.loads((folder / f"{arm}.json").read_text()), settings["arms"][arm]
         if record["command"] != [generator, str(n), "4", str(seed), str(after*n), *words] or record["sha256"] != stream["sha256"]:
             raise ValueError(f"MISMATCH run of {arm} on {folder.name}")
@@ -275,7 +451,10 @@ def one(job):
             raise ValueError(f"MISMATCH stream of {arm} on {folder.name}")
         programs.add(record["program"])
         commits.add(record["commit"])
-        rows[arm] = read(n, own, r, pin, data, places, names)
+        pulls, runs[arm] = stretches["fresh" if own["start"] == "fresh" else "kept"], r
+        rows[arm] = read(n, own, r, pin, data, places, names, pulls)
+        if "removals" in r and r["failed"] is None:
+            lived += lawful(r, pulls, own["source"] == "lean", own.get("words") == "stale=remove", split - 1 if own["start"] == "deleted" else None)
         constant_errors(r, total, split)
         if r["before"]:
             constant_errors(r["before"], total, 0)
@@ -291,7 +470,8 @@ def one(job):
                 if {k: v.get(k) for k in items[key]} != items[key]:
                     raise ValueError(f"MISMATCH item {key} of {arm}")
                 crossed += v["looked"] is not None and end == len(data) and not offset and v["born"] < split <= v["looked"]
-    return n, seed, rows, programs, commits, len(items), crossed, max(max(map(abs, t)) for t in tests.values())
+    beside_kept(runs, split)
+    return n, seed, rows, programs, commits, len(items), crossed, lived, max(max(map(abs, t)) for t in tests.values())
 
 
 def total_row(arm, own, runs):
@@ -305,13 +485,14 @@ def total_row(arm, own, runs):
             out[f"before_{grid}_arrivals"] = sum(r[f"before_{grid}"] is not None for r in runs)
     if kept:
         out["before_and_after"] = sum(None not in (r["before_fine"], r["fine"]) for r in runs)
+    for k in ("D", *classes):
+        missed = [r[k] for r in runs if r["fine"] is None and r["failed_at"] is None]
+        if missed:
+            out[f"missed_{k}"] = mean(missed)
     if out["failed"]:
         return out
     out.update({k: mean(r[k] for r in runs) for k in runs[0] if k not in ("failed_at", "T", "fine", "before_T", "before_fine")})
     out["below"] = sum(r["below"] for r in runs)
-    missed = [r for r in runs if r["fine"] is None]
-    for k in ("D", *classes) if missed else ():
-        out[f"missed_{k}"] = mean(r[k] for r in missed)
     return out
 
 
@@ -351,6 +532,10 @@ def judge(arms, earlier, later):
         if out[arm]["judged"]:
             rivals = [f"{source}-fresh"] + ["found-deleted"]*(source == "found" and "found-deleted" in later and arm != "found-deleted")
             out[arm].update(recovers=most(later[arm]), against={rival: beside(arm, rival) for rival in rivals})
+            if arms[arm].get("words") == "stale=remove":
+                versus = out[arm]["against"][f"{source}-fresh"]
+                bad, good = out[arm]["recovers"] == "no" or versus == "slower", out[arm]["recovers"] == "yes" and versus != "no verdict"
+                out[arm]["enough"] = "no" if bad else "yes" if good else "undecided"
     says = out["found-kept"].get("against", {})
     out["garbage collection"] = {
         "slower": "first" if says.get("found-deleted") == "slower" else "not shown to be the items",
@@ -367,12 +552,13 @@ def main(phase):
     arms, runs, programs, commits = settings["arms"], defaultdict(list), set(), set()
     own = [(phase, n, seed, settings, pin[n]) for n in (64, 16) for seed in seeds]
     with ProcessPoolExecutor(max_workers=2) as pool:
-        for n, seed, rows, made_by, at, count, crossed, worst in pool.map(one, own):
+        for n, seed, rows, made_by, at, count, crossed, lived, worst in pool.map(one, own):
             programs |= made_by
             commits |= at
             for arm, row in rows.items():
                 runs[n, arm].append(row)
             print(f"{n}-{seed}: stream, filter and {len(rows)} runs agree, {count} items rebuilt, {crossed} looks across the change, "
+                  f"{lived} items came and went as they should, "
                   f"outcomes within {worst:.1f} standard deviations", flush=True)
     if len(programs) != 1:
         raise ValueError("MISMATCH programs")
