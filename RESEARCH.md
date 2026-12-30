@@ -219,8 +219,9 @@ and 0.00254. It missed none of the 1,200 pulls that matter and added two.
 
 So one rule now keeps supplied items accurate at both sizes. In a count
 without training it found all 1,920 pulls that matter on five streams
-at 256 drawers and added three. Whether items learn the slower climb there
-is still open. The window relies on causes that last in proportion to the
+at 256 drawers and added three. Items [learn the slower climb
+there](docs/experiments.md#does-the-learner-reach-the-target-at-256-drawers)
+too. The window relies on causes that last in proportion to the
 number of actions, as this world's do. Dropping items still requires that
 last size.
 
@@ -333,8 +334,16 @@ For 256 drawers this leaves two questions open. The room that N/2 slots leave
 for second items grows with the world, and their number grew more slowly from
 16 to 64, so the smaller limit may matter less there. But with the larger
 limit 19 of 30 runs at 64 drawers arrive only at the last check of the
-doubling grid. If more time per drawer is needed at 256, that check may come
-too early for most. Dropping items still waits for that size.
+doubling grid, and at 256 more time per drawer is needed.
+
+A [first look](docs/experiments.md#does-the-learner-reach-the-target-at-256-drawers)
+at that size, on three development streams, shows how much. Within the usual
+length even exact beliefs miss the target. They [arrive](runs/e2-look/lengths.csv)
+at 32,768,000 pulls, about twice that length. Supplied items miss it at four times
+the usual length, with an error of 0.01024 against 0.0064. The items themselves
+are accurate, with an error of about 0.0005. The heads that read them all at once learn too
+slowly. So a longer stream alone may not be enough, and found items were not run.
+Dropping items still waits for that size.
 
 ## The learner
 
