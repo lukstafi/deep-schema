@@ -337,8 +337,9 @@ class Replay(unittest.TestCase):
         def output(command):
             seed = int(command[3])
             return json.dumps(dict(world="flip" if command[4:] else "float/reset", seed=seed, stream_digest_md5=f"d{seed}", processor_seconds=1,
-                                   arms=[arm("share/0.1", seed/8), arm("carry128/0.1", .5)])).encode()
+                                   arms=[*extra, arm("share/0.1", seed/8), arm("carry128/0.1", .5)])).encode()
 
+        extra = []
         real = {path: check.runpy.run_path(path) for path in ("runs/e2/study.py", "runs/e1-clock/study.py")}
         self.addCleanup(os.chdir, os.getcwd())
         with (tempfile.TemporaryDirectory() as folder, mock.patch.object(check.subprocess, "check_output", output),
@@ -373,6 +374,11 @@ class Replay(unittest.TestCase):
             self.assertIn("2 of 16 recorded arms of e1-startup repeat, 2 differ", self.told("e1-startup", False, [31])[0][-1], "MISMATCH another stream")
             # An arm that the learner no longer prints would otherwise go unmentioned.
             more = dict(good, arms={**good["arms"], "restart128/0.1": good["arms"]["carry128/0.1"]})
+            path.write_text(json.dumps(good))
+            for twice in ("share/0.1", "carry128/0.1"):
+                extra.append(arm(twice, .9))
+                self.assertRegex(self.told("e1-startup", False, [31])[1] or "", "^MISMATCH .* arms$", "MISMATCH accepted an arm printed twice")
+                extra.clear()
             for wrong, says in ((dict(good, command=good["command"].replace("--flip", "")), "program"),
                                 (dict(good, command=good["command"].replace("e1_chain", "e1_cells")), "program"), (more, "arms")):
                 path.write_text(json.dumps(wrong))

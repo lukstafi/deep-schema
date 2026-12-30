@@ -290,9 +290,10 @@ def startup(quick=False, seeds=None):
         if shlex.split(old["command"]) != command:
             raise ValueError(f"MISMATCH {path} program")
         new = json.loads(subprocess.check_output(command))
-        arms = {a["name"]: {k: v for k, v in kept(a).items() if k != "name"} for a in new.pop("arms")}
-        if list(arms) != list(old["arms"]):
+        arms = new.pop("arms")
+        if [a["name"] for a in arms] != list(old["arms"]):
             raise ValueError(f"MISMATCH {path} arms")
+        arms = {a["name"]: {k: v for k, v in kept(a).items() if k != "name"} for a in arms}
         # The runner adds these to what the learner printed.
         head = {k: v for k, v in old.items() if k not in ("arms", "commit", "settings_sha256", "command")}
         return [f"{path} {name}" for name, arm in arms.items()

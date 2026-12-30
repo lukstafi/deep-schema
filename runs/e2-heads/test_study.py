@@ -233,7 +233,13 @@ class Saved(unittest.TestCase):
         def git(*args):
             return "" if args[0] == "status" else s.e2["git"](*args)
 
-        with (patch.object(s, "git", git), patch.dict(s.climb.recovery["saved"].__globals__, git=git), patch("sys.argv", ["study.py", "--phase", "report"]),
+        real = subprocess.check_output
+
+        def output(command, **options):
+            # The compiler of the choice, so that the modules decide on every other one too.
+            return "5.5.1\n" if command == ["ocamlc", "-version"] else real(command, **options)
+
+        with (patch.object(subprocess, "check_output", output), patch.object(s, "git", git), patch.dict(s.climb.recovery["saved"].__globals__, git=git), patch("sys.argv", ["study.py", "--phase", "report"]),
               patch.object(s.climb, "batch", side_effect=AssertionError("MISMATCH a run started on an old choice")),
               self.assertRaisesRegex(ValueError, "MISMATCH choice from the code at 69c8ef7.*lib/growth.ml", msg="MISMATCH accepted an old choice") as refusal):
             s.main()
