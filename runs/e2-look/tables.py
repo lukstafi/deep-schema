@@ -116,6 +116,12 @@ def seed_row(n, seed, arm, r, items):
     return out
 
 
+def scored(r, item):
+    """The learner's own error of an item in every block that begins after its look, on the finer
+    grid too, and in the final one."""
+    return {b[0]: d for b in (*r["blocks"], r["final"]) if b[0] >= item["looked"] for host, _, _, d in b[7] if host == item["host"]}
+
+
 def study(job):
     """The rows of one stream."""
     n, seed = job
@@ -131,8 +137,6 @@ def study(job):
             out["seeds"].append(seed_row(n, seed, arm, r, rows))
         if arm not in item_arms:
             continue
-        blocks = [*(b for b in r["blocks"] if (b[0]//1000).bit_count() == 1 and b[0] % 1000 == 0), r["final"]]
-        saved = {(b[0], host): d for b in blocks for host, _, _, d in b[7]}
         records = {v["host"]: v for v in r["items"]}
         tables, offs = {}, []
         for row in rows:
@@ -140,13 +144,12 @@ def study(job):
             row.update(waited=sum(replay.between(where[2*v["host"] + bit], 1, v["born"] + 1) for bit in (0, 1)))
             if v["looked"] is None:
                 continue
-            at = [b[0] for b in blocks if b[0] >= v["looked"]]
             # The two found arms share their items up to the smaller limit.
             key = v["host"], v["born"]
             if key not in known or arm == "supplied":
-                known[key] = replay.item(n, stream, where, v, windows, at), replay.watched(n, stream, where, v)
+                known[key] = replay.item(n, stream, where, v, windows, [*scored(r, v)]), replay.watched(n, stream, where, v)
             again, fewest = known[key]
-            offs.append(replay.agree(n, v, again, at, saved))
+            offs.append(replay.agree(n, v, again, scored(r, v)))
             tables[row["host"]] = again
             row.update(watched_fewest=fewest, own_fewest=min(again["own"], default=None),
                        own_fewest_usual=min(again["had"][0], default=None) if v["looked"] <= ends[0] else None,

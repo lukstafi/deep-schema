@@ -9,17 +9,20 @@ the pull before it, with the answer from before that pull as input. The shared l
 least squares and the others by steps of 0.1/(1 + k/1000) at their k-th label. Lines change at
 labels only, so between two pulls of the cause the answer has a closed form.
 
-Nothing here is trusted on its own word. An item whose shared line, number of labels or error in
-any scored block differs from the learner's record is refused.
+Nothing here is trusted on its own word. An item whose shared line or number of labels differs
+from the learner's record is refused. So is one whose error differs in any block of the finer grid
+that begins after its look, or in the final block. A block before the look or across it is not
+compared.
 
 How near is near enough depends on the size. At 16 and 64 drawers six digits agree. At 256 an
 item for a sticking drawer can pass a stretch, around four million pulls, in which its shared
-line has a slope near or above one and blows up rounding. That is so in the learner too: its own
-code repeats a record exactly, and with every answer moved by one unit in its last place it misses
-the same item's error by up to 40% at that check. Here, over the 192 such items of the look, a move
-like that changed a line by at most 0.000006 and an error from 8,192,000 pulls on by at most 4%. The
-limits below are about twice that. Most items never do this, so half of an arm's items must also
-agree to six digits at every check.
+line has a slope near or above one and blows up rounding. That is so in the learner too. Its own
+code, run alone on the 192 such items of the look, repeats every error in the records to 14
+digits. With each answer moved by one unit in its last place, it moves the errors by less than one
+part in 10^10 in blocks before 2,500,000 pulls, by up to 79% between 2,896,309 and 5,792,619, and
+by up to 6.4% from 6,888,623 on. A line moved by at most 0.000006. The limits below follow
+from that. In the middle stretch they hold single items hardly at all. But most items never blow
+up, so in every block half of an arm's items must also agree to six digits.
 """
 from array import array
 from bisect import bisect_left
@@ -176,11 +179,13 @@ def item(n, stream, where, record, windows, blocks):
 
 
 def room(n, at):
-    """How far an item's error at a check may be off, as a part of it."""
-    return 1e-6 if n <= 64 else .5 if at < 8192000 else .1
+    """How far an item's error in the block at this step may be off, as a part of it."""
+    if n <= 64 or at < 2500000:
+        return 1e-6
+    return 1. if at < 6500000 else .1
 
 
-def agree(n, record, again, blocks, saved):
+def agree(n, record, again, saved):
     """Hold an item against the learner's own record of it. Return how far each error is off."""
     line = dict(rel_tol=0, abs_tol=1e-5) if n > 64 else dict(rel_tol=1e-6, abs_tol=1e-9)
     if not all(isclose(x, y, **line) for x, y in zip(record["line"], again["line"], strict=True)):
@@ -188,8 +193,7 @@ def agree(n, record, again, blocks, saved):
     if again["labels"] + sum(again["own"]) != record["trained"]:
         raise ValueError(f"MISMATCH labels of item {record['host']}")
     off = {}
-    for at, own in zip(blocks, again["errors"], strict=True):
-        true = saved[at, record["host"]]
+    for (at, true), own in zip(saved.items(), again["errors"], strict=True):
         off[at] = abs(own - true)/true
         if off[at] > room(n, at):
             raise ValueError(f"MISMATCH error of item {record['host']} at {at}")
@@ -197,7 +201,7 @@ def agree(n, record, again, blocks, saved):
 
 
 def mostly(offs):
-    """At every check half of the items agree to six digits."""
+    """In every block half of the items agree to six digits."""
     for at in {at for off in offs for at in off}:
         if median(off[at] for off in offs if at in off) > 1e-6:
             raise ValueError(f"MISMATCH most items at {at}")

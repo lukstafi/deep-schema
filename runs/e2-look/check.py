@@ -39,6 +39,14 @@ arms, block, seeds = ("oracle", "supplied", "found-half", "found-wide"), 10000, 
 bins = ("to N/4", "to N/2", "to N", "to 2N", "to 4N", "over 4N")
 
 
+# Every column that seeds.csv must have. The other tables are read by name as well.
+seed_columns = """drawers seed arm T fine D below second_half convention sticking coin head_weights head_reserved
+head_auxiliary source_weights source_reserved source_auxiliary test_initial test_weights head_updates source_updates
+test_fits processor_seconds steps_per_second peak_heap_bytes items coin_items convention_copies convention_covered
+sticking_copies sticking_covered missed not_ready all_covered_at all_ready_at admission_steps first_admission
+last_admission pulls_missed pulls_added""".split()
+
+
 class Pulls(array):
     """A stream as numbers, which counts a pair between two steps as bytes do."""
     def index(self):
@@ -402,8 +410,10 @@ def largest(seed, runs, data, pin, ends):
             for part, cell in fresh["listed"](n, r)[1].items():
                 compare(causes.pop((arm, str(part))), cell, f"cause {part} in {arm}", ("part",))
         row = by_seed.pop((arm,))
+        if [*row] != seed_columns:
+            raise ValueError("MISMATCH columns of seeds.csv")
         # The counts that only the fresh series tabulates are left out here.
-        compare(row, {k: v for k, v in own.items() if k in row}, f"{arm} on {seed}")
+        compare(row, {k: v for k, v in own.items() if k in seed_columns}, f"{arm} on {seed}")
     if by_seed or causes:
         raise ValueError("MISMATCH rows of no run")
 
@@ -437,7 +447,10 @@ def alone(n, kind, labels):
 def heads():
     """heads.csv from the saved blocks and a head's step."""
     with open(root / "heads.csv", newline="") as f:
-        table = {(int(r["drawers"]), r["kind"], int(r["check"])): r for r in csv.DictReader(f)}
+        saved = [*csv.DictReader(f)]
+    table = {(int(r["drawers"]), r["kind"], int(r["check"])): r for r in saved}
+    if len(table) != len(saved):
+        raise ValueError("MISMATCH heads.csv has a row twice")
     for n in (16, 64, big):
         folders = [root / str(seed) if n == big else trial / f"{n}-{seed}" for seed in seeds]
         blocks = {arm: [{b[0]: b[6] for b in json.loads((p / f"{arm}.json").read_text())["result"]["blocks"]} for p in folders] for arm in arms[:2]}
@@ -458,10 +471,12 @@ def heads():
 
 
 def within(jobs):
-    """No table may have a row for a stream that is not in the study."""
+    """Each table has rows for exactly the streams it is about. seeds.csv and causes.csv are about
+    256 drawers alone."""
     for name in ("lengths", "seeds", "items", "causes", "gaps"):
+        of = {(n, seed) for n, seed in jobs if n == big or name not in ("seeds", "causes")}
         with open(root / f"{name}.csv", newline="") as f:
-            if {(int(r["drawers"]), int(r["seed"])) for r in csv.DictReader(f)} - {*jobs}:
+            if {(int(r["drawers"]), int(r["seed"])) for r in csv.DictReader(f)} != of:
                 raise ValueError(f"MISMATCH streams of {name}")
 
 

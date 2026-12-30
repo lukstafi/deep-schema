@@ -1,6 +1,7 @@
 """Hand checks of runs/e2-look. No learner runs and nothing under runs/ is written."""
 from array import array
 import copy
+import io
 import random
 import unittest
 from unittest.mock import patch
@@ -71,16 +72,30 @@ class Item(unittest.TestCase):
     def test_agree(self):
         record = dict(host=16, line=[.1, .9], trained=7)
         again = dict(line=[.1, .9], labels=3, own=[2, 2], errors=[.5])
-        replay.agree(16, record, again, [1000], {(1000, 16): .5})
-        refuses(self, "line", replay.agree, 16, dict(record, line=[.1, .91]), again, [1000], {(1000, 16): .5})
-        refuses(self, "labels", replay.agree, 16, dict(record, trained=8), again, [1000], {(1000, 16): .5})
-        refuses(self, "error", replay.agree, 16, record, again, [1000], {(1000, 16): .51})
-        # At 256 drawers rounding needs room, and less once the items have settled.
-        for at, fine, wrong in ((4096000, .4, .33), (8192000, .46, .45)):
-            replay.agree(256, record, again, [at], {(at, 16): fine})
-            refuses(self, "error", replay.agree, 256, record, again, [at], {(at, 16): wrong})
+        replay.agree(16, record, again, {1000: .5})
+        refuses(self, "line", replay.agree, 16, dict(record, line=[.1, .91]), again, {1000: .5})
+        refuses(self, "labels", replay.agree, 16, dict(record, trained=8), again, {1000: .5})
+        refuses(self, "error", replay.agree, 16, record, again, {1000: .51})
+        # At 256 drawers rounding needs much room for a while, and some from then on.
+        for at, fine, wrong in ((2435496, .5, .50001), (2896309, .26, .24), (5792619, .26, .24), (6888623, .46, .45)):
+            replay.agree(256, record, again, {at: fine})
+            refuses(self, "error", replay.agree, 256, record, again, {at: wrong})
         replay.mostly([{5: 0.}, {5: 1e-9}, {5: .09}])
         refuses(self, "most items", replay.mostly, [{5: 0.}, {5: .01}, {5: .02}])
+
+    def test_every_block(self):
+        """A score changed in one block between two doublings is refused."""
+        stream, v = made_up(16, 40000, 5), dict(host=16, looked=9000, selected=[16, 17])
+        where = replay.places(16, stream)
+        again = replay.item(16, stream, where, v, [], [9514, 16000, 19027, 30001])
+        v.update(line=again["line"], trained=again["labels"] + sum(again["own"]))
+        rows = [[at, 0, 0, 0, 0, 0, [], [[16, 0, 0, d], [0, 0, 0, .5]]] for at, d in zip((9514, 16000, 19027, 30001), again["errors"])]
+        r = dict(blocks=[[8000, 0, 0, 0, 0, 0, [], [[16, 0, 0, .7]]], *rows[:3]], final=rows[3])
+        saved = tables.scored(r, v)
+        self.assertEqual([*saved], [9514, 16000, 19027, 30001], "MISMATCH blocks")
+        replay.agree(16, v, again, saved)
+        rows[2][7][0][3] *= 1.0001
+        refuses(self, "error of item 16 at 19027", replay.agree, 16, v, again, tables.scored(r, v))
 
     def test_watched(self):
         # Handle 16 is labelled at steps 3, 6 and 10. At 16 drawers the window is four steps.
@@ -161,6 +176,21 @@ class Check(unittest.TestCase):
             self.assertGreater(sum(w[0] for w in one[0][1]), 8000, "MISMATCH steps")
             one[0][0][0][1] *= 1.001
             refuses(self, "jumps", check.same, 16, one, other)
+
+    def test_within(self):
+        """Each table names the streams it is about, and heads.csv has no row twice."""
+        def text(name, *of):
+            return "drawers,seed,kind,check\n" + "".join(f"{n},{seed},sticking,1000\n" for n, seed in of)
+        jobs, own = [(256, 1), (64, 1)], {}
+        def opened(path, newline=None):
+            return io.StringIO(text(path.stem, *own.get(path.stem, [(256, 1)] if path.stem in ("seeds", "causes") else jobs)))
+        with patch.object(check, "open", opened, create=True):
+            check.within(jobs)
+            for name, of in (("seeds", jobs), ("causes", jobs), ("gaps", [*jobs, (64, 2)]), ("items", [(256, 1)])):
+                own = {name: of}
+                refuses(self, f"streams of {name}", check.within, jobs)
+            own = dict(heads=[(16, 1), (16, 1)])
+            refuses(self, "heads.csv has a row twice", check.heads)
 
     def test_examples(self):
         # As in test_watched: failure at 3 seen from 6, opening at 6 from 10; handle 17 at 1 and 5.
