@@ -1,0 +1,5 @@
+; Run by runs/e2-change/test_study.py, not by the test suite, which trains no learner.
+
+(executable
+ (name clocks)
+ (libraries deep_schema))

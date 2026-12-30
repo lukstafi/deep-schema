@@ -1,0 +1,162 @@
+{
+  "trial": [
+    20031,
+    20032,
+    20033
+  ],
+  "series": [
+    20241,
+    20270
+  ],
+  "before": 65536,
+  "after": 131072,
+  "lengths": "Pulls per drawer before and after the change. The change comes when the usual stream ends. In runs/e2-fresh a learner with at most N/2 items needs up to 4096000 pulls at 64 drawers without any change, so a second stretch of the usual length would call a slightly slower learner one that never recovers.",
+  "arms": {
+    "oracle-kept": {
+      "source": "oracle",
+      "start": "kept",
+      "sizes": [
+        16,
+        64
+      ],
+      "what": "The exact beliefs, read by heads that go on."
+    },
+    "oracle-fresh": {
+      "source": "oracle",
+      "start": "fresh",
+      "sizes": [
+        16,
+        64
+      ],
+      "what": "The exact beliefs, read by new heads."
+    },
+    "oracle-steps": {
+      "source": "oracle",
+      "start": "steps",
+      "sizes": [
+        16,
+        64
+      ],
+      "what": "The heads go on, but their steps start again at the change.",
+      "control": true
+    },
+    "handed-kept": {
+      "source": "handed",
+      "start": "kept",
+      "sizes": [
+        16,
+        64
+      ],
+      "what": "Every handed item stays, and each cause that the change makes is handed one more, on its first handle without one. That is an admission, so the heads' steps start again."
+    },
+    "handed-fresh": {
+      "source": "handed",
+      "start": "fresh",
+      "sizes": [
+        16,
+        64
+      ],
+      "what": "A new learner, handed one item for each cause of the changed workshop."
+    },
+    "found-kept": {
+      "source": "found",
+      "start": "kept",
+      "sizes": [
+        16,
+        64
+      ],
+      "what": "The learner that finds its own items goes on with all of them."
+    },
+    "found-fresh": {
+      "source": "found",
+      "start": "fresh",
+      "sizes": [
+        16,
+        64
+      ],
+      "what": "A new learner that finds its own items."
+    },
+    "trace-kept": {
+      "source": "trace",
+      "start": "kept",
+      "sizes": [
+        16
+      ],
+      "what": "The trace cell goes on."
+    },
+    "trace-fresh": {
+      "source": "trace",
+      "start": "fresh",
+      "sizes": [
+        16
+      ],
+      "what": "A new trace cell with new heads."
+    },
+    "trace-steps": {
+      "source": "trace",
+      "start": "steps",
+      "sizes": [
+        16
+      ],
+      "what": "The trace cell goes on, but its steps and those of the heads start again at the change.",
+      "control": true
+    },
+    "gru-kept": {
+      "source": "gru",
+      "start": "kept",
+      "sizes": [
+        16
+      ],
+      "what": "The GRU goes on."
+    },
+    "gru-fresh": {
+      "source": "gru",
+      "start": "fresh",
+      "sizes": [
+        16
+      ],
+      "what": "A new GRU with new heads."
+    },
+    "gru-steps": {
+      "source": "gru",
+      "start": "steps",
+      "sizes": [
+        16
+      ],
+      "what": "The GRU goes on, but its steps and those of the heads start again at the change.",
+      "control": true
+    }
+  },
+  "commands": {
+    "16": {
+      "oracle": "oracle fixed 8 visits pair 0 1965683281/310078105120",
+      "handed": "supplied fixed 10 visits pair 0.1 1965683281/310078105120 update=squares:0:value group=evidence:0.001:A/8 look=1024 heads=restart",
+      "found": "residual-age parallel 32 visits pair 0.1 1965683281/310078105120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart",
+      "trace": "trace fixed 8 visits pair 3 1965683281/310078105120",
+      "gru": "gru fixed 8 visits pair 1 1965683281/310078105120"
+    },
+    "64": {
+      "oracle": "oracle fixed 32 visits pair 0 9198447273073/1435559825648800",
+      "handed": "supplied fixed 40 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 heads=restart",
+      "found": "residual-age parallel 128 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart"
+    }
+  },
+  "same": "The learners, cells and steps of runs/e2-fresh, with at most 2N items for found ones. Handed items may be 5N/8, so that the new ones fit. After the drawers, the group of four, the seed and the pulls after the change, each command goes on as written here, then with the words of the arm if it has any, then with change=.",
+  "rule": {
+    "seeds": 30,
+    "most": 15,
+    "lead": 12,
+    "grid": "fine",
+    "deleted": "found-deleted",
+    "recovery": "Checks come 1000 times 2 to the power j/4 pulls after the change. A stream recovers at the first check from which the error stays under the threshold at every later one. A failed run is a miss. The doubling grid is reported and decides nothing.",
+    "judged": "A source is judged at a size only if its kept arm reached the threshold before the change, in the same sense, on more than 15 of the 30 streams.",
+    "recovers": "Yes on more than 15 streams, no if more than 15 miss, and no verdict at exactly 15.",
+    "against": "Stream by stream, against the fresh start of the same source. A miss is later than any arrival and two misses tie. An arm is slower if at least 12 more streams are later than are earlier, and faster the other way round. Otherwise there is no clear difference if both arms recover on more than 15 streams, and no verdict if not.",
+    "chance": "With two equal arms one side leads by 12 or more in at most 4.3% of series, however many streams tie.",
+    "collection": "At each size, for the found items. Garbage collection comes first where the kept arm is slower than the fresh start and slower than the arm that deletes every item at the change. If it is slower than the fresh start alone, the cost is not shown to be the items'. If there is no clear difference, collection need not come first. If the kept arm is faster, what was built before helps. An arm that removes items is enough where it recovers and is not slower than the fresh start.",
+    "decides_nothing": "The arms marked control, the medians, the ratios, the doubling grid, and one source beside another.",
+    "source": "https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8119139971"
+  },
+  "series_waits": "The series is refused until the arm named by rule.deleted is among the arms.",
+  "trials": "The trial seeds test the runner and give its cost. Nothing is chosen or concluded on them."
+}
