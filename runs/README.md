@@ -30,6 +30,7 @@ continuous integration.
 | [e2-change](e2-change/trial-table.csv) | [A change of structure](../docs/experiments.md#q3--a-change-of-structure) at 16 and 64 drawers, the trial only | `nice -n 15 sh runs/e2-change/regenerate.sh --phase trial` |
 | [e2-copies](e2-copies/table.csv) | [Removing copies](../docs/experiments.md#can-a-learner-manage-with-n2-items), ten seeds at 16 and 64 drawers with the learner of `e2-fresh`, today's and one that drops items it has already | `nice -n 15 sh runs/e2-copies/regenerate.sh --phase series`, then `python3 -B runs/e2-copies/tables.py` |
 | [e2-look](e2-look/lengths.csv) | [A first look at 256 drawers](../docs/experiments.md#does-the-learner-reach-the-target-at-256-drawers), exact beliefs and handed items on three development seeds, four times the usual length | `nice -n 15 sh runs/e2-look/regenerate.sh --phase first --workers 3` |
+| [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -850,6 +851,45 @@ learner, or on another machine, first remove the folders `20031`, `20032` and
   first of each arm at 64. At 256 drawers rounding can move an item's error, so
   there the errors and answers in `gaps.csv` are held to 1% and `window_error`
   to 10%. Hand checks are in `python3 -B runs/e2-look/test_study.py`.
+
+## Centred heads
+
+Run the phases below under `opam exec --`, each with `nice -n 15 sh
+runs/e2-centre/regenerate.sh --phase`, then `python3 -B runs/e2-centre/tables.py`.
+With the records there and the same program, a phase checks them and runs nothing. It
+refuses records of another program and never replaces a whole one, so remove the
+record folders to make them again. `--drawers`, `--sources` and `--seeds` run a part.
+
+| Phase | What runs, with centred heads | Core-hours |
+|---|---|---:|
+| `exact` | Exact beliefs at 256 drawers | 0.3 |
+| `handed` | Handed items at 256, if exact beliefs met their rule | 0.5 |
+| `small` | All sources at 16 and 64 | 0.1 |
+| `replay` | Today's step again, which must repeat its records | 0.2 |
+| `found` | Found items at 256, if the handed items arrive | 6.9 |
+
+* **Settings.** [settings.json](e2-centre/settings.json) holds the seeds, the lengths, the
+  rules and what each phase needs before it may run. A centred run has the command of
+  the recorded one and the words `step=centred`.
+* **Records.** They follow the rules of `e2-fresh`. The runs with today's step are not
+  copied. They stay in `e2-look`, `e2-fresh/trial` and `e2-copies/trial`, and `replay` has a
+  receipt for each one that ran again. At 256 drawers a replay covers the first
+  4,194,304 pulls of one stream and must repeat every block that ends there.
+* **Errors.** [lengths.csv](e2-centre/lengths.csv) has a row for each length at which a run
+  could have stopped, with the errors of the last check on the doubling grid that fits.
+  [seeds.csv](e2-centre/seeds.csv) has the last 10,000 pulls, the items' own errors and the
+  cost. `made` and `copies_made` count items that went again too. `gap` is the median number
+  of pulls between two steps at which items arrive.
+* **Prediction.** [predicted.csv](e2-centre/predicted.csv) has what the step alone leaves at 256
+  drawers. `wait` is the number of pulls for which the heads were taken to learn nothing.
+  [window.csv](e2-centre/window.csv) has the share of a new item's weight that a waiting
+  candidate takes up over 512 labels.
+* **Hours.** [hours.csv](e2-centre/hours.csv) scales the time per pull of the whole runs to ten
+  seeds. Its columns are pulls per drawer.
+* **Checks.** After a build, `python3 -B runs/e2-centre/check.py` makes every stream again,
+  works out the tables and the verdict anew, holds the items of both steps against each
+  other and learns the heads again at 16 drawers with exact beliefs. Hand checks are in
+  `python3 -B runs/e2-centre/test_study.py`.
 
 ## Drawer decisions
 

@@ -11,7 +11,7 @@ leaves, and window.csv says how much of a new item a waiting candidate of the cr
 """
 import csv
 from math import exp
-from statistics import mean
+from statistics import mean, median
 
 import study
 
@@ -65,7 +65,9 @@ def seed_row(n, seed, source, step, r):
         errors = {(host, at): d for host, at, _, d in r["final"][7]}
         kind = [k for k, _ in layout(n, 4)]
         owner = fresh.found.owners(n)
+        times = sorted({at for at, *_ in r["growth"]["events"]})
         out.update(grown(n, r, r["head_updates"]), items=len(r["items"]),
+                   gap=median(b - a for a, b in zip(times, times[1:])) if len(times) > 1 else None,
                    pulls_missed=sum(len(set(v["true"]) - set(v["selected"])) for v in chosen),
                    pulls_added=sum(len(set(v["selected"]) - set(v["true"])) for v in chosen),
                    asked=r["growth"]["asked"], refused=r["growth"]["refused"], silenced=sum(r.get("silenced_by_host", [])))

@@ -2520,7 +2520,8 @@ fewer fresh starts for the heads, which helped before.
 **Not at four times the usual length, even when it is handed its items. The
 items are good. The heads that read them learn too slowly at this size.** This
 is a first look on [three development streams](../runs/e2-look/lengths.csv). It
-gives no verdict.
+gives no verdict. The [next study](#why-do-accurate-items-miss-at-256-drawers) finds the
+cause and removes it.
 
 **Protocol.** Use the learner of the [fresh series](#do-the-verdicts-change-on-fresh-streams)
 with its [settings](../runs/e2-look/settings.json) unchanged, on seeds 20031 to
@@ -2656,20 +2657,176 @@ longer the stream, the less sure the figure.
 
 **What this leaves open.**
 
-- **Whether found items reach the target at 256.** The stage 1 rule judges finding
+- **Whether found items reach the target at 256.** The next study lets them run. The
+  stage 1 rule judges finding
   only where handed items arrive. How many copies there are, which causes are
   missed and whether N/2 items suffice were not seen either. Two things pull in
   opposite directions. The heads start their step again at each admission, which
   might help them here. But the creation test needs 512 labels of a handle,
   about 262,000 pulls, and collects them anew after each admission.
-- **Whether the heads' step is the cause.** A step that shrinks later, or does not
-  shrink with the length of the input, would test it, on development streams and
-  at all three sizes.
+- **Whether the heads' step is the cause.** The
+  [next study](#why-do-accurate-items-miss-at-256-drawers) tests it at all three sizes. It is.
 - **How far three streams reach.** They agree closely: the handed items end
   between 0.01023 and 0.01027. So other streams of this world would very likely
   miss at this length too. These seeds were also used for earlier choices, all
   of them at 16 and 64 drawers. Nothing here speaks for another learner, for the
   trained cells or for a verdict.
+
+### Why do accurate items miss at 256 drawers?
+
+**The step of the heads causes the miss.** A head now learns on each input less
+its running mean. With this one change the handed items reach the target at 256
+drawers on all three development streams, on two of them just within the usual
+length. Nothing gets worse at 16 and 64. Items that the learner finds itself reach the target at 256
+drawers too, within twice the usual length at a limit of N/2. This is exploratory
+and gives no verdict.
+
+**The step.** A head's step is divided by the squared length of its input. Most of
+that length says nothing. A sticking drawer's item sits near one nearly all the
+time, and it adds that one to the length of every head's input. What a head has to
+learn from is only how far an item moves from its usual value.
+
+So a *centred* head takes the mean of each input out before it learns, and divides
+by the squared length of what is left.
+
+| Drawers | Mean squared length, today | Centred |
+|---|---:|---:|
+| 16 | 3.3 | 1.7 |
+| 64 | 10.1 | 4.0 |
+| 256 | 37.3 | 13.2 |
+
+The mean is the plain average since the input took its place. The change has no
+number to choose, for any size. The step still starts at 0.1, shrinks with a head's
+labels as before and starts again when items arrive. The weights still read the
+plain inputs, so no answer moves when a mean does. An item that still watches
+answers one half all the time. Centred, it adds nothing to the length and gets no
+weight.
+
+**Protocol.** Everything ran on seeds 20031 to 20033, with the learner and the
+lengths used before. The [rules](../runs/e2-centre/settings.json) and the
+predictions were written down before the runs. Each step had to pass before the next
+one ran: exact beliefs at 256, then handed items, then found items. On one stream
+the items are the same under both steps to the last digit, and the runner refuses a
+difference. So only the heads can explain a change.
+
+**Result at 256 drawers.** [Errors](../runs/e2-centre/lengths.csv) are means over
+three streams at the last check of the doubling grid that fits. The target is about
+0.0064. The usual length is 65,536 pulls per drawer.
+
+| Pulls per drawer | Source | Step | Conventions | Sticking | Overall | Below at this check |
+|---|---|---|---:|---:|---:|---:|
+| 65,536 | Exact beliefs | Today | 0.00547 | 0.01836 | 0.00751 | 0 of 3 |
+| 65,536 | Exact beliefs | **Centred** | 0.00015 | 0.00157 | 0.00066 | 3 of 3 |
+| 65,536 | Handed items | Today | 0.02659 | 0.05058 | 0.02605 | 0 of 3 |
+| 65,536 | Handed items | **Centred** | 0.00205 | 0.02028 | 0.00627 | 2 of 3 |
+| 262,144 | Exact beliefs | Today | 0.00183 | 0.01015 | 0.00353 | 3 of 3 |
+| 262,144 | Exact beliefs | **Centred** | 0.00004 | 0.00034 | 0.00016 | 3 of 3 |
+| 262,144 | Handed items | Today | 0.00639 | 0.02745 | 0.01010 | 0 of 3 |
+| 262,144 | Handed items | **Centred** | 0.00064 | 0.00390 | 0.00135 | 3 of 3 |
+
+On the doubling grid exact beliefs arrive at 2,048,000 pulls, where they took
+32,768,000 before. Handed items arrive at 16,384,000 pulls on two streams and at
+32,768,000 on the third. At the first of these checks they stand at 0.0061 to
+0.0065, so the usual length is just about enough for them and leaves no room.
+
+**Was it foreseen?** Mostly. The calculation of the
+[first look](#does-the-learner-reach-the-target-at-256-drawers) follows a head's
+step alone and leaves out noise. For centred heads with exact beliefs it
+[gave](../runs/e2-centre/predicted.csv) 0.0010 on sticking drawers at the usual
+length, and the runs gave 0.0016. For handed items one has to guess how long a head
+learns nothing because its items are not ready. We guessed 2 to 4 million pulls, which
+gives 0.0076 to 0.0158 there. The runs gave 0.0203. So handed items gain a little less
+than foreseen. We did not look for the reason.
+
+**At 16 and 64 drawers** nothing had to get worse. Each ratio is a geometric mean over
+the three streams, centred over today, and at most 1.1 was
+[allowed](../runs/e2-centre/verdict.json). Times are medians in pulls.
+
+| Drawers | Items | Final error | Second half | Arrival, doubling grid: today, centred | Finer grid: today, centred |
+|---|---|---:|---:|---:|---:|
+| 16 | Handed | 0.96 | 0.91 | 128,000, 128,000 | 107,635, 76,109 |
+| 16 | Found, at most N/2, copies removed | 0.98 | 0.95 | 256,000, 128,000 | 152,219, 128,000 |
+| 16 | Found, at most 2N | 1.02 | 0.98 | 256,000, 256,000 | 181,019, 152,219 |
+| 64 | Handed | 0.29 | 0.26 | 2,048,000, 1,024,000 | 1,722,156, 724,077 |
+| 64 | Found, at most N/2, copies removed | 0.54 | 0.52 | 2,048,000, 2,048,000 | 2,048,000, 1,722,156 |
+| 64 | Found, at most 2N | 0.71 | 0.68 | 4,096,000, 4,096,000 | 2,435,496, 2,435,496 |
+
+All 18 centred runs arrive. At 64 drawers the handed items gain far more than the
+found ones, which wait for their last item and not for their heads. That matters for
+the [stage 1 rule](#stage-1--frozen-comparison-at-16-and-64-drawers), which allows
+found items twice the handed items' time. With today's step the medians at 2N stand
+at exactly two. With centred heads they would stand at four on these three streams.
+
+**The learner's own items at 256 drawers.** They arrive on all three streams at both
+limits. Found items never ran there with today's step, so these runs do not say how
+much of this the centring gave.
+
+| Pulls per drawer | At most | Conventions | Sticking | Overall | Below at this check | Causes without an item |
+|---|---|---:|---:|---:|---:|---|
+| 65,536 | N/2, copies removed | 0.00788 | 0.07396 | 0.02510 | 0 of 3 | 22 to 28 of 96 |
+| 65,536 | 2N | 0.00809 | 0.08363 | 0.02764 | 0 of 3 | 36 to 43 of 96 |
+| 131,072 | N/2, copies removed | 0.00088 | 0.00730 | 0.00258 | 3 of 3 | None |
+| 131,072 | 2N | 0.00154 | 0.01519 | 0.00629 | 2 of 3 | None |
+| 262,144 | N/2, copies removed | 0.00062 | 0.00159 | 0.00079 | 3 of 3 | None |
+| 262,144 | 2N | 0.00055 | 0.00099 | 0.00064 | 3 of 3 | None |
+
+- **At most N/2, copies removed.** All three streams arrive at 32,768,000 pulls on the
+  doubling grid and at 27,554,494 on the finer one. They end with exactly one item for
+  each of the 96 causes. The learner made 105 to 108 items and removed the 9 to 12
+  copies. It removed nothing else, and the limit of 128 never turned an item away.
+- **At most 2N.** Two streams arrive at 32,768,000 pulls and one at 65,536,000. They
+  end with 139 to 153 items, 43 to 57 of them copies.
+
+**Now the search for items sets the pace.** Whenever an item arrives, every waiting
+handle collects its evidence anew, and it needs 512 labels. All handles share the
+pulls, so that takes about 1,024 × N of them. Items therefore come one after another. The
+[median time between two arrivals](../runs/e2-centre/seeds.csv) is 0.9 to 1.04 times
+1,024 × N at all three sizes, and at 256 drawers it is about 237,000 pulls. The number
+of steps at which items arrive grows with the causes: 4 or 5 at 16 drawers, 21 to 25
+at 64 and 94 to 101 at 256, with copies removed. So the last cause gets its item only
+after 22 to 24 million pulls, and both factors grow with N. With copies kept there are
+126 to 141 such steps, and the last cause waits for 29 to 32 million. After that the
+heads are quick.
+
+**The creation test has a long input too.** A waiting handle fits its outcome from
+the items before it asks what they miss, by the same kind of step. By the
+[calculation](../runs/e2-centre/window.csv) such a fit takes up 93% of the weight of a new
+convention item within 512 labels at 16 drawers, 59% at 64 and 21% at 256. For a
+sticking drawer's item it is 62%, 29% and 9%. The second fit, on the handle's
+history, is spared, because the length of its input has a bound that does not grow
+with N. We left the test alone, since the found items arrive without a change. We had
+expected more copies at 256 for this reason, and with copies removed that did not
+happen. The learner made 9 to 12 for 96 causes, against 5 to 11 for 24 at 64 drawers.
+
+**What this means for the length of a run at 256.** The table gives core-hours for ten
+seeds with centred heads, without the two trained cells. They are
+[scaled](../runs/e2-centre/hours.csv) from the time per pull of the whole runs, with other
+work on the machine. Arrival is what these three streams did.
+
+| Pulls per drawer | Exact beliefs | Handed items | Found, at most N/2 | Found, at most 2N | Hours, first two | Hours, all four |
+|---|---|---|---|---|---:|---:|
+| 65,536 (usual) | Arrive | 2 of 3 | Miss | Miss | 0.6 | 6.4 |
+| 131,072 | Arrive | Arrive | Arrive | 2 of 3 | 1.3 | 12.8 |
+| 262,144 | Arrive | Arrive | Arrive | Arrive | 2.6 | 25.6 |
+
+At twice the usual length the found items arrive at the last check of the doubling
+grid. At most 2N items then stand at 0.0063 on average, with the target at 0.0064. So
+that length has no room at this limit. No length is chosen here.
+
+**What this leaves open.**
+
+- **Which step a series should use.** The verdicts at 16 and 64 drawers rest on
+  today's step, and they stand. A series with centred heads would give them to every
+  source. The trained cells have not been tried with them.
+- **Whether found items keep within twice the handed items' time.** At 256 drawers
+  the medians are 32,768,000 and 16,384,000 pulls at both limits, which is exactly
+  two. Heads that learn faster help the handed items most, so the search for items
+  counts for more in this ratio.
+- **How far centring goes.** The centred length still grows with N. It pushes the
+  problem to larger worlds and does not remove it.
+- **A world that changes.** The means do not start again at a change.
+- **How far three streams reach.** These seeds were used for earlier choices. Nothing
+  here is a verdict.
 
 ### Q3 · A change of structure
 

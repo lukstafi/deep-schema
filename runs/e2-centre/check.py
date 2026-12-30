@@ -79,10 +79,12 @@ def same(row, expected, name):
 
 
 def relearn(seed, step, records):
-    """Exact beliefs at 16 drawers. One belief for each cause, that its first handle opens."""
+    """Exact beliefs at 16 drawers. One belief for each cause, that a certain handle opens: the second
+    handle of a convention's first drawer, as the learner's filter has it. Centred heads would
+    answer the same with the first one. Heads with today's step would not."""
     n, data = 16, subprocess.check_output([generator, "--generate", "16", "4", str(seed), str(length[16])])
     record = records[n, seed, "oracle", step]
-    hosts = [next(a for a in range(2*n) if cause(n, a) == c) for c in range(n//8 + n//4)]
+    hosts = [next(a for a in range(2*n) if cause(n, a) == c) + (c < n//8) for c in range(n//8 + n//4)]
     of = [cause(n, a) for a in range(2*n)]
     sticks = [h >= n for h in hosts]
     flips = [of[a] is not None and a < n and (a ^ a >> 1 ^ hosts[of[a]] ^ hosts[of[a]] >> 1) & 1 for a in range(2*n)]
@@ -246,6 +248,10 @@ def main():
         key = n, seed, source, step = int(row["drawers"]), int(row["seed"]), row["source"], row["step"]
         want.remove(key)
         r = records[key]
+        at = sorted({e[0] for e in r["growth"]["events"]}) if source != "oracle" else []
+        gaps = sorted(b - a for a, b in zip(at, at[1:]))
+        if gaps:
+            same(row, dict(gap=(gaps[len(gaps)//2] + gaps[~(len(gaps)//2)])/2), f"seeds {key}")
         same(row, dict(T=r["T"], fine=r["fine"], D=r["final"][1], second_half=r["selection"], processor_seconds=r["processor_seconds"],
                        **group(n, r["final"][6]), **(counted(n, r, length[n]) if source != "oracle" else {})), f"seeds {key}")
     if want:
