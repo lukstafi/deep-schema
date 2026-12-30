@@ -1,7 +1,8 @@
 (* One arm on a packed E2 stream. With --generate, write the stream to
    stdout instead. Input is exactly one initial pair plus the requested
-   transitions on stdin. Scoring runs before updates and shares work
-   between the overlapping early blocks.
+   transitions on stdin, packed as Workshop_stream says. The length is free.
+   Scoring runs before updates and shares work between the overlapping
+   early blocks.
 
    Settings may follow the arguments of an item arm, each written key=value.
    Any of them adds one record per item to the output. The output without
@@ -337,7 +338,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   let heads = create ~each actions source.dim head_clock in
   let x = Array.make (source.dim + 1) 0. in
   x.(0) <- 1.;
-  let pair i = Char.code stream.[i] in
+  let pair = reader w stream in
   let consume i =
     let action = pair i / 2 and obs = pair i mod 2 in
     advance filter ~action ~obs;
@@ -490,7 +491,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
      done
    with Failed -> failed := Some !completed);
   let seconds = Sys.time () -. started in
-  let complete b = b.at + block <= !completed in
+  (* On a stream shorter than a block the final one would start before the stream. *)
+  let complete b = b.at >= 0 && b.at + block <= !completed in
   let reached fine =
     if !failed <> None then Null
     else
@@ -578,12 +580,16 @@ let () =
       |> to_string |> print_endline
   | [ _; "--generate"; n; g; seed; steps ] ->
       let drawers = int_of_string n in
-      if drawers <> 16 && drawers <> 64 then invalid_arg "size";
+      if not (List.mem drawers [ 16; 64; 256 ]) then invalid_arg "size";
       let w = Workshop.make ~drawers ~group:(int_of_string g) () in
       print_string (generate w (int_of_string seed) (1 + int_of_string steps))
   | _ :: n :: g :: seed :: length :: name :: mode :: cap :: h :: i :: initial :: delta
     :: words ->
-      let w = Workshop.make ~drawers:(int_of_string n) ~group:(int_of_string g) () in
+      let drawers = int_of_string n in
+      (* Their cost grows with the cube of the size, to days a seed at 256. *)
+      if drawers > 64 && List.mem name [ "trace"; "gru" ] then
+        invalid_arg "size: no trained cell above 64 drawers";
+      let w = Workshop.make ~drawers ~group:(int_of_string g) () in
       let steps = int_of_string length in
       let item_clock = clock i and initial = float_of_string initial in
       let actions = Workshop.n_actions w and cap = int_of_string cap in
@@ -591,7 +597,7 @@ let () =
         settings ~name ~clock_of_heads:(clock h) ~clock:item_clock ~initial ~steps
           ~actions ~cap words
       in
-      let stream = really_input_string stdin (steps + 1) in
+      let stream = really_input_string stdin (bytes_per_pull w * (steps + 1)) in
       let result =
         run w (int_of_string seed) steps name (mode = "parallel") cap (clock h) item_clock
           initial (Q.of_string delta) settings stream

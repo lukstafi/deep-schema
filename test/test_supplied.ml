@@ -10,6 +10,10 @@ let parity n =
   require "stream prefix" (String.sub stream 0 100 = S.generate w 17 100);
   let next = S.sampler w 17 in
   require "stream as integers" (String.for_all (fun ch -> Char.code ch = next ()) stream);
+  require "one byte per pull"
+    (String.length stream = 2000
+    && List.init 2000 (S.reader w stream) = List.init 2000 (fun i -> Char.code stream.[i])
+    );
   let rows =
     List.map
       (fun a -> (Growth.item (2 * n) a, create f Pair a, create f Exact a))
@@ -38,10 +42,17 @@ let parity n =
 
 let () =
   List.iter parity [ 16; 64 ];
-  let next = S.sampler (Workshop.make ~drawers:256 ()) 17 in
+  let w = Workshop.make ~drawers:256 () in
+  let next = S.sampler w 17 in
   let pairs = List.init 20000 (fun _ -> next ()) in
   require "every pair at 256 drawers"
     (List.sort_uniq compare pairs = List.init 1024 Fun.id);
+  let stream = S.generate w 17 20000 in
+  require "two bytes per pull at 256 drawers" (String.length stream = 40000);
+  require "stream read back at 256 drawers" (List.init 20000 (S.reader w stream) = pairs);
+  require "low byte first at 256 drawers"
+    (List.init 40000 (fun i -> Char.code stream.[i])
+    = List.concat_map (fun pair -> [ pair mod 256; pair / 256 ]) pairs);
   let f = S.tracker (Workshop.make ~drawers:16 ()) in
   let r = create f Shared 16 in
   require "pool only unrelated pairs"

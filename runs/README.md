@@ -147,6 +147,7 @@ tables. Read the tables only after a successful run.
 
 Each folder names drawers, group size and seed. `stream.pairs`
 stores one byte per pull, twice the handle index plus the outcome.
+At 256 drawers the driver uses two bytes per pull, low byte first.
 The first pull supplies history. `stream.json` gives the generator
 command, digest and processor time. Each arm's JSON gives the code
 commit, command, input hash and result. The development runs used
