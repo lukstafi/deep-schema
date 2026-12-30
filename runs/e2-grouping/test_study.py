@@ -145,10 +145,16 @@ class Explain(unittest.TestCase):
         self.assertEqual(self.judged((("selection",), .25*(1 + 2**-40)), (("items", 1, "largest"), 1 - 2**-50)), [
             "rounded numbers that differ: 2, at most by 9.1e-13 of the recorded size, at selection 0.25 -> 0.2500000000002274",
             "other changes: 0", "ROUNDING ONLY"], "MISMATCH a rounded number")
-        # A run that diverged prints large fractions without a point too.
-        self.assertEqual(list(check.explain(dict(grid=[[1000, 22002024860575804]]), dict(grid=[[1000, 22002024860579188]]))), [
-            "rounded numbers that differ: 1, at most by 1.5e-13 of the recorded size, at grid[0][1] 22002024860575804 -> 22002024860579188",
-            "other changes: 0", "ROUNDING ONLY"], "MISMATCH a large fraction passed for a count")
+        # Fractions that print without a point. In a grid the later rows are still compared.
+        for old, new, size, where in (
+                (dict(grid=[[2000, 2200202486057581], [4000, .5]]), dict(grid=[[2000, 2200202486057919], [4000, .5*(1 + 2**-40)]]),
+                 "2, at most by 9.1e-13", "grid[1][1] 0.5 -> 0.5000000000004547"),
+                (dict(blocks=[dict(sticking=dict(idle=dict(variance=4800735825679556)))]),
+                 dict(blocks=[dict(sticking=dict(idle=dict(variance=4800735825679557)))]),
+                 "1, at most by 2.1e-16", "blocks[0].sticking.idle.variance 4800735825679556 -> 4800735825679557")):
+            self.assertEqual(list(check.explain(old, new)), [
+                f"rounded numbers that differ: {size} of the recorded size, at {where}", "other changes: 0", "ROUNDING ONLY"],
+                "MISMATCH a whole fraction passed for a count")
         far = self.judged((("blocks", 1, 1), .0626))
         self.assertIn("by 0.0016 of the recorded size, at blocks[1][1] 0.0625 -> 0.0626", far[0], "MISMATCH size of a change")
         self.assertRegex(far[-1], "^ONLY ROUNDED NUMBERS CHANGED, but by more than 1e-08", "MISMATCH a large change passed for rounding")
@@ -168,6 +174,24 @@ class Explain(unittest.TestCase):
             lines = self.judged((path, value), (("selection",), .25*(1 + 2**-40)))
             self.assertRegex(lines[0], "^rounded numbers that differ: 1, ", f"MISMATCH numbers beside a changed {kind}")
             self.assertEqual(lines[1:], [f"other changes: 1, first {shown}", "MORE THAN ROUNDED NUMBERS CHANGED"], f"MISMATCH a changed {kind}")
+
+    def test_places(self):
+        """Every number that a replayed record prints with a point is at a place listed for fractions."""
+        def points(value, place):
+            if isinstance(value, (dict, list)):
+                for k, v in value.items() if isinstance(value, dict) else enumerate(value):
+                    yield from points(v, (*place, k))
+            elif type(value) is float:
+                yield check.name(place)
+
+        timed = {"processor_seconds", "steps_per_second"}
+        for study in ("e2-recovery", "e2-climb", "e2-grouping", "e2-reach", "e2-found", "e2-heads"):
+            found = set()
+            for path in Path("runs", study).glob("**/stream.json"):
+                for arm in set(path.parent.glob("*.json")) - {path, path.parent / "count.json"}:
+                    found.update(points(json.loads(arm.read_text())["result"], ()))
+            self.assertTrue(found, f"MISMATCH no records of {study}")
+            self.assertEqual({p for p in found if not check.fractions.fullmatch(p)}, timed, f"MISMATCH places of {study}")
 
     def test_pairs(self):
         # The score at the same place belongs to another event, so its distance says nothing.
@@ -223,10 +247,11 @@ class Replay(unittest.TestCase):
 
     def test_replay(self):
         # Three seeds with 1, 2 and 3 arms. The stand-in learner prints its own arguments.
-        whole, exe, lines = s.e2["checksum"], check.programs[0], []
+        whole, exe, lines, pin = s.e2["checksum"], check.programs[0], [], float(s.climb.pins[16])
+        grid = [[1000, 2*pin], [2000, pin*(1 - 2**-40)], [4000, pin/2]]
 
         def output(command, input=None):
-            return b"pairs" if input is None else json.dumps(dict(words=command[1:], processor_seconds=1)).encode()
+            return b"pairs" if input is None else json.dumps(dict(words=command[1:], processor_seconds=1, failed=None, grid=grid)).encode()
 
         def replay(*args):
             text = io.StringIO()
@@ -241,7 +266,7 @@ class Replay(unittest.TestCase):
 
         self.addCleanup(os.chdir, os.getcwd())
         with (tempfile.TemporaryDirectory() as folder,
-              mock.patch.object(check.runpy, "run_path", return_value=dict(checksum=whole)),
+              mock.patch.object(check.runpy, "run_path", return_value=dict(checksum=whole, arrival=s.climb.arrival)),
               mock.patch.object(check.subprocess, "check_output", output)):
             os.chdir(folder)
             for seed in (1, 2, 3):
@@ -251,7 +276,7 @@ class Replay(unittest.TestCase):
                 (own / "stream.json").write_text(json.dumps(dict(result=stream)))
                 (own / "count.json").write_text("{}")
                 for arm in range(seed):
-                    result = dict(words=[str(seed), str(arm)], processor_seconds=2)
+                    result = dict(words=[str(seed), str(arm)], processor_seconds=2, failed=None, grid=grid)
                     record = dict(command=[exe, str(seed), str(arm)], checksum=whole(result), result=result)
                     (own / f"{arm}.json").write_text(json.dumps(record))
             every, last, failed = replay()
@@ -266,6 +291,15 @@ class Replay(unittest.TestCase):
             self.assertEqual((quick | rest, quick & rest), (every, set()), "MISMATCH pieces do not add up")
             path = Path("runs/e2-heads/report/16-3/1.json")
             record = json.loads(path.read_text())
+            # The studies read an arrival off the grid. A last digit can move it.
+            crossed = copy.deepcopy(record)
+            crossed["result"]["grid"][1][1] = pin*(1 + 2**-40)
+            path.write_text(json.dumps(dict(crossed, checksum=whole(crossed["result"]))))
+            replay(False, [3])
+            at = lines.index(f"{path} 1 False")
+            self.assertRegex(lines[at+1], "^  rounded numbers that differ: 1, at most by 1.8e-12 of", "MISMATCH a crossed threshold's size")
+            self.assertEqual(lines[at+2:at+4], ["  other changes: 1, first arrival 4000 -> 2000", "  MORE THAN ROUNDED NUMBERS CHANGED"],
+                             "MISMATCH an arrival moved by rounding")
             record["result"]["words"] = ["other"]
             path.write_text(json.dumps(dict(record, checksum=whole(record["result"]))))
             _, last, failed = replay(False, [3])

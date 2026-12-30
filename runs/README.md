@@ -406,9 +406,11 @@ the choice. The checker of later code can still test the records, with
 * **An arm that differs.** The lines under it count the rounded numbers
   that moved, give the largest move as a share of the recorded number, and
   count every other change: a step, a count, an event, its place in a list
-  or a missing value. The last line says `ROUNDING ONLY` if nothing else
-  changed and no number moved by more than 10⁻⁸ of its size. The arm still
-  counts as different.
+  or a missing value. The arrival that a study reads off the grid of errors
+  is worked out for both runs and counts too. Other limits that a study
+  puts on an error, such as that on the final one, are not checked. The
+  last line says `ROUNDING ONLY` if nothing else changed and no number
+  moved by more than 10⁻⁸ of its size. The arm still counts as different.
 
   As in [the E1 chain](e1-chain/compare.py), the share of a candidate that
   was not chosen is set apart if it is below −1 in both runs. It divides by

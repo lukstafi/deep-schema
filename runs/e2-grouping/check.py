@@ -21,6 +21,7 @@ from itertools import takewhile
 import json
 from math import inf, isclose, log
 from pathlib import Path
+import re
 import runpy
 import struct
 import subprocess
@@ -151,17 +152,31 @@ def piece(commands, quick, seeds):
 rounding = 1e-8
 
 
-def integer(v):
-    """Whether the program held an integer. It prints some fractions without a point: whole
-    ones, which from 2**53 on is all of them. No step, count or name is negative or that large."""
-    return type(v) is int and 0 <= v < 2**53
+# Where bin/e2.ml and bin/e2_recovery.ml write a fraction. A whole fraction prints without a
+# point, so the text alone cannot tell it from a step or a count. A number at any other place
+# is taken for an integer unless it has a point.
+fractions = re.compile(r"""
+    (.*\.)? (D|selection|head|item|coin|variance|offset|slope|largest)
+    | .*\. (bias|line) \[\d+\]
+    | (grid|.*\.gaps) \[\d+\]\[1\]
+    | growth\.events \[\d+\]\[3\] | growth\.remaining \[\d+\]\[2\]
+    | after \[\d+\]\[[1-4]\]
+    | (blocks\[\d+\]|final) (\[[1-5]\] | \[6\]\[\d+\] | \[7\]\[\d+\]\[3\])
+""", re.X)
 
 
-def subject(row):
+def name(place):
+    return "".join(f"[{k}]" if type(k) is int else f".{k}" for k in place).lstrip(".")
+
+
+def subject(row, place):
     """What a record is about: its host, or the integers it starts with, such as step and host."""
     if isinstance(row, dict):
         return [row.get("host")]
-    return list(takewhile(integer, row)) if isinstance(row, list) else []
+    if not isinstance(row, list):
+        return []
+    return [v for _, v in takewhile(lambda p: type(p[1]) is int and not fractions.fullmatch(name((*place, p[0]))),
+                                    enumerate(row))]
 
 
 def changes(old, new, place=()):
@@ -177,22 +192,27 @@ def changes(old, new, place=()):
         if len(old) != len(new):
             yield (*place, "length"), len(old), len(new)
         for i, (a, b) in enumerate(zip(old, new)):
-            if any(x != y for x, y in zip(subject(a), subject(b))):
-                yield (*place, i), subject(a), subject(b)
+            about, now = subject(a, (*place, i)), subject(b, (*place, i))
+            if any(x != y for x, y in zip(about, now)):
+                yield (*place, i), about, now
                 return
             yield from changes(a, b, (*place, i))
     elif type(old) is not type(new) or old != new:
         yield place, old, new
 
 
-def explain(old, new):
-    """Lines on how a rerun differs from its record. A number is rounded if either run printed
-    it as a fraction. A step, a count, text, a null and the makeup of a list are never rounded."""
+def explain(old, new, arrives=lambda result: None):
+    """Lines on how a rerun differs from its record. Only fractions are rounded, never a step,
+    a count, text, a null or the makeup of a list. The function arrives finds the arrival that
+    a study reads off the errors of a result. Other limits that a study puts on an error, such
+    as that on the final one, are not checked here."""
     numbers, apart, other = [], [], []
-    for place, a, b in changes(old, new):
-        name = "".join(f"[{k}]" if type(k) is int else f".{k}" for k in place).lstrip(".")
-        shown = f"{name} {a} -> {b}"
-        if not {type(a), type(b)} <= {int, float} or integer(a) and integer(b):
+    before, after = arrives(old), arrives(new)
+    arrival = [(("arrival",), before, after)] if before != after else []
+    for place, a, b in arrival + list(changes(old, new)):
+        shown = f"{name(place)} {a} -> {b}"
+        types = {type(a), type(b)}
+        if not types <= {int, float} or types == {int} and not fractions.fullmatch(name(place)):
             other.append(shown)
             continue
         size = abs(a - b)/abs(a) if a else inf
@@ -217,6 +237,7 @@ def explain(old, new):
 
 def replay(study, quick=False, seeds=None):
     whole = runpy.run_path("runs/e2/study.py")["checksum"]
+    arrival = runpy.run_path("runs/e2-climb/study.py")["arrival"]
 
     def checksum(result):
         # The growth study's runner adds the host to what the learner printed.
@@ -227,12 +248,17 @@ def replay(study, quick=False, seeds=None):
         return {k: v for k, v in result.items() if checksum({k: v}) != checksum({})}
 
     def run(job):
-        path, record, pairs = job
+        path, record, pairs, n = job
+
+        def arrives(result):
+            # bin/e2.ml prints its arrivals. The studies read the others off the grid.
+            return arrival(n, result["grid"]) if "grid" in result and result["failed"] is None else None
+
         result = json.loads(subprocess.check_output(record["command"], input=pairs))
         if whole(record["result"]) != record["checksum"]:
             raise ValueError(f"MISMATCH {path} edited")
         same = checksum(result) == checksum(record["result"])
-        why = [] if same else explain(compared(record["result"]), compared(result))
+        why = [] if same else explain(compared(record["result"]), compared(result), arrives)
         print("\n  ".join([f"{path} {result['processor_seconds']} {same}", *why]), flush=True)
         return None if same else str(path)
 
@@ -258,7 +284,7 @@ def replay(study, quick=False, seeds=None):
         if hashlib.sha256(pairs).hexdigest() != stream["sha256"]:
             raise ValueError(f"MISMATCH {path.parent} stream")
         with ThreadPoolExecutor(max_workers=2) as pool:
-            wrong += filter(None, pool.map(run, [(*job, pairs) for job in jobs]))
+            wrong += filter(None, pool.map(run, [(*job, pairs, int(stream["command"][2])) for job in jobs]))
         count += len(jobs)
     print(count - len(wrong), "of", count + skipped, "recorded arms of", study, "repeat,",
           len(wrong), "differ,", skipped, "skipped", *(["on seeds", *sorted(left)] if left else []))
