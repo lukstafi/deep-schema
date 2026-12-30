@@ -474,11 +474,13 @@ let copies () =
     && Array.sub (Option.get t.candidates.(5)).head 1 2 = [| 12.; 19. |]);
   require "waiting candidates keep their evidence"
     ((Option.get t.candidates.(5)).filled = 77);
-  let c = Option.get t.candidates.(1) in
   require "a new test from the last pull"
-    (c.head = [| 0.5; 0.; 0. |]
-    && c.filled = 0 && c.fits = 0 && c.last = 700 && c.outcome = 1
-    && c.protocol = Carry_restart 128);
+    (match t.candidates.(1) with
+    | None -> false
+    | Some c ->
+        c.head = [| 0.5; 0.; 0. |]
+        && c.filled = 0 && c.fits = 0 && c.last = 700 && c.outcome = 1
+        && c.protocol = Carry_restart 128);
   R.decide t h 2000 [ (1, 0.5); (4, 0.4) ];
   require "a handle that is spoken for asks for nothing"
     (hosts t = [ 2; 3; 4 ] && t.requests.(1) = 1 && t.silenced = [| 0; 1; 0; 0; 0; 0 |]);
