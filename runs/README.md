@@ -31,6 +31,7 @@ continuous integration.
 | [e2-copies](e2-copies/table.csv) | [Removing copies](../docs/experiments.md#can-a-learner-manage-with-n2-items), ten seeds at 16 and 64 drawers with the learner of `e2-fresh`, today's and one that drops items it has already | `nice -n 15 sh runs/e2-copies/regenerate.sh --phase series`, then `python3 -B runs/e2-copies/tables.py` |
 | [e2-look](e2-look/lengths.csv) | [A first look at 256 drawers](../docs/experiments.md#does-the-learner-reach-the-target-at-256-drawers), exact beliefs and handed items on three development seeds, four times the usual length | `nice -n 15 sh runs/e2-look/regenerate.sh --phase first --workers 3` |
 | [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
+| [e2-pair](e2-pair/table.csv) | [Centred heads and removal together](../docs/experiments.md#do-centred-heads-and-the-removal-of-stale-items-work-together), in a world that changes and one that does not, at 16 and 64 drawers on three development seeds | `nice -n 15 sh runs/e2-pair/regenerate.sh` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -925,6 +926,41 @@ record folders to make them again. `--drawers`, `--sources` and `--seeds` run a 
   works out the tables and the verdict anew, holds the items of both steps against each
   other and learns the heads again at 16 drawers with exact beliefs. Hand checks are in
   `python3 -B runs/e2-centre/test_study.py`.
+
+## Centred heads and removal together
+
+Run the command in the table above under `opam exec --`, then
+`python3 -B runs/e2-pair/tables.py`. `--drawers`, `--sources`, `--worlds` and `--seeds`
+run a part. The whole takes 3.6 core-hours.
+
+* **Settings.** [settings.json](e2-pair/settings.json) holds the arms, the rule and what
+  was expected. They were committed before the first run. The commands are those of
+  `e2-change` with the words of the arm. `change=BEFORE:means` in `bin/e2.ml` starts the
+  running means again at the change.
+* **Records.** They follow the rules of `e2-fresh`. An arm with today's step is not
+  copied. It stays in `e2-change/trial`, and a file whose name ends in `-repeats` is the
+  receipt of the run that repeated it. A run with centred heads must make, watch and
+  remove the same items as the one with today's step, or it is refused. In a record
+  `means` has the running mean of each item alive, and `folds` a row for each item that
+  went by its own look: the step, its handle, its mean, and by how much the answers of the
+  heads would differ, as a root mean square, had its weight gone to the bias at that mean.
+* **Worlds.** `changed` is the time after the change and `ordinary` the usual stream before
+  it. `steady` is a stream of the same length in all without a change.
+* **Tables.** [seeds](e2-pair/seeds.csv) has a row for each run and world and
+  [table](e2-pair/table.csv) one for each arm. `mean_off` is the furthest that the
+  mean of an item alive at the end is from one half, `fold_off` that of an item that
+  went by its own look, and `fold_apart` the largest of the differences in `folds`. No
+  single answer could differ by more than `fold_bound`. `moved` is the furthest that an
+  input's mean after the change is from its mean before, over the inputs alive at both
+  ends. `moved_gone` is that for items that went by their own look, up to their going. In
+  `table` these are the largest over the streams, and `folds` is a sum. `stale_removed` and
+  `unchanged_removed` mean what they do in `e2-change`. The processor time of an arm with
+  today's step is that of its repeat.
+  [verdict.json](e2-pair/verdict.json) applies the rule.
+* **Checks.** After a build, `python3 -B runs/e2-pair/check.py` makes every stream again
+  and works out the arrivals, the ratios and the verdict anew. It has no second learner.
+  `python3 -B runs/e2-pair/test_study.py` has hand checks and compares commands on a
+  short stream.
 
 ## Drawer decisions
 

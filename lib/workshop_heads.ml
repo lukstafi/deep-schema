@@ -74,9 +74,18 @@ let reset h i =
     h.mean.(i) <- 0.;
     h.seen.(i) <- 0)
 
+(** Every centred input's mean starts again, from its next value. No weight moves. *)
+let restart_means h =
+  Array.fill h.mean 0 (Array.length h.mean) 0.;
+  Array.fill h.seen 0 (Array.length h.seen) 0
+
 (** Take out input [i]. Every head goes on as if the input stayed at [value], so that
     share goes to the bias, and the inputs after it move up by one. No answer changes if
-    the input has had this value at every step it was read. *)
+    the input has had this value at every step it was read.
+
+    This holds for centred heads too, since their weights read the plain inputs. The mean
+    goes with its input, and the other means go on. The answers at the input's mean and at
+    [value] differ by the weight times the distance of the two. *)
 let drop h i ~value =
   if h.since <> [||] then invalid_arg "a clock for each weight stays with its input";
   let close a i ~empty =
