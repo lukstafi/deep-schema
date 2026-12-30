@@ -37,25 +37,27 @@ def lives(r):
 
 
 def removal_rows(n, seed, arm, r):
-    """Each removed item. It was a copy if the item that spoke for it has the same cause."""
+    """Each removed item. It was a copy if the item that spoke for it has the same cause. A coin
+    has none."""
     owner, parts, seen, out = owners(n), list(study.fresh.found.layout["layout"](n, 4)), set(), []
     for host, born, at, by in lives(r):
         part = owner[host]
         if at is not None:
             out.append(dict(drawers=n, seed=seed, arm=arm, host=host, part=part, kind=parts[part][0], admitted=born, removed=at,
-                            speaker=by, copy=int(owner[by] == part), first=int(part not in seen)))
+                            speaker=by, copy=int(owner[by] == part and parts[part][0] != "coin"), first=int(part not in seen)))
         seen.add(part)
     return out
 
 
 def seed_row(n, seed, arm, r, items, causes):
     out = row_of(n, seed, arm, r, items, causes)
+    every, removed, owner = lives(r), removal_rows(n, seed, arm, r), owners(n)
+    out.update(wrongly_removed=sum(not v["copy"] for v in removed))
     if r["failed"] is not None:
         return out
-    every, removed, owner = lives(r), removal_rows(n, seed, arm, r), owners(n)
     looks = [min((v["looked"] for v in items if v["part"] == c["part"] and v["looked"] is not None), default=None) for c in causes]
     out.update(made=len(every), copies_made=len(every) - len({owner[host] for host, *_ in every}), removed=len(removed),
-               wrongly_removed=sum(not v["copy"] for v in removed), firsts_removed=sum(v["first"] for v in removed),
+               firsts_removed=sum(v["first"] for v in removed),
                most_alive=max(sum(born <= t and (at is None or at > t) for _, born, at, _ in every) for _, t, *_ in every) if every else 0,
                silenced=sum(r.get("silenced_by_host", [])), silenced_hosts=sum(map(bool, r.get("silenced_by_host", []))),
                looked_covered=sum(t is not None for t in looks), all_looked_at=None if None in looks else max(looks))
@@ -109,7 +111,7 @@ def choose(rows, faster):
         times = [[r["fine"] for r in own if r["drawers"] == n and r["fine"] is not None] for n in study.sizes]
         figures[rule] = dict(
             streams=len(own), whole=sum(r["T"] is not None and r["all_looked_at"] is not None for r in done),
-            wrong=sum(r["wrongly_removed"] for r in done), time=sqrt(median(times[0])*median(times[1])) if all(times) else None)
+            wrong=sum(r["wrongly_removed"] for r in own), time=sqrt(median(times[0])*median(times[1])) if all(times) else None)
     first, both = figures["first"], figures["both"]
     if first["whole"] != both["whole"]:
         winner, line = max(figures, key=lambda k: figures[k]["whole"]), "whole"

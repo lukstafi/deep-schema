@@ -59,6 +59,15 @@ class Rule(unittest.TestCase):
         self.assertEqual([again["arms"]["first-half"][k] for k in ("met", "streams_covered", "arrivals")], [True, 9, 9],
                          "MISMATCH a failed run counts as one miss")
 
+    def test_wrong_and_failed(self):
+        """A stream that failed is no whole one, and its wrong removals still count."""
+        rows = [r for rule in check.rules for n in s.sizes for r in told(f"{rule}-half", 3, [1]*3, 0, n)]
+        rows[0] = dict(drawers=16, seed=0, arm="first-half", failed_at=9, T=None, fine=None, wrongly_removed=1)
+        rows[6] = dict(rows[0], arm="both-half", wrongly_removed=0)
+        by = {(n, f"{rule}-half"): [r for r in rows if (r["drawers"], r["arm"]) == (n, f"{rule}-half")] for n in s.sizes for rule in check.rules}
+        out = t.choose(rows, .95)
+        self.assertEqual((out, out["winner"], out["line"]), (check.choose(by), "both", "wrong"), "MISMATCH choice with a failed run")
+
     def test_choice(self):
         """Each line decides only where those before it tie."""
         def chosen(first, both):
@@ -147,6 +156,18 @@ class Learners(unittest.TestCase):
         with patch.object(t, "row_of", lambda *_: {}):
             row = t.seed_row(16, 1, "first-half", r, [], [dict(part=0)])
         self.assertEqual((row["most_alive"], row["made"], row["all_looked_at"]), (0, 0, None), "MISMATCH nothing found")
+
+    def test_coins(self):
+        """Two items on one coin are no copies, and a failed run keeps its removals."""
+        r = dict(self.runs["first-half"], failed=9, items=[dict(host=25, born=1, looked=5)], removals=[[5, 24, 1, 25]])
+        r["growth"] = dict(r["growth"], events=[[1, 24, 0, 1, None], [1, 25, 1, 1, None]])
+        mine, = check.removed(16, r).values()
+        row, = t.removal_rows(16, 1, "first-half", r)
+        self.assertEqual({k: row[k] for k in mine}, mine, "MISMATCH a coin's items")
+        self.assertEqual((row["copy"], t.seed_row(16, 1, "first-half", r, [], [])["wrongly_removed"]), (0, 1), "MISMATCH a coin has no copies")
+        early = dict(r, failed=None, blocks=[], T=None, fine=None)
+        both = [f["first_look"] for f in (t.time_row(16, 1, "first-half", early, dict(T=1)), check.timed(16, early, dict(T=1)))]
+        self.assertEqual(both, [5, 5], "MISMATCH first look of a coin's item")
 
     def test_scored_looks(self):
         """A block follows every look, also that of an item which goes at once."""

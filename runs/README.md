@@ -636,7 +636,9 @@ whose runner this is.
   `e2-fresh`. In `first-half` and `first-wide` a handle that a looked item chose
   gets no item, and an item that watches there goes at that look. In `both-half`
   and `both-wide` it goes at its own look, if both items chose the other's
-  handle. `half` allows N/2 items and `wide` 2N.
+  handle. `half` allows N/2 items and `wide` 2N. An item that goes at its own
+  look starts no head again, whatever `heads` says. Every arm here has
+  `heads=restart`, which goes by admissions alone.
 * **Seeds.** The trial, 20031 to 20033, chooses between the two rules and writes
   [selection.json](e2-copies/selection.json). There the first three arms must
   repeat their records in `e2-fresh/trial`. The series, 20231 to 20240, runs

@@ -18,6 +18,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 import csv
+from hashlib import md5
 import importlib.util
 import json
 from math import sqrt
@@ -205,7 +206,7 @@ def choose(data):
         both = own[16] + own[64]
         middles = [median(t) if t else None for t in ([r["fine"] for r in own[n] if r["fine"] is not None] for n in (16, 64))]
         figures[rule] = dict(streams=len(both), whole=sum(r["T"] is not None and r.get("all_looked_at") is not None for r in both),
-                             wrong=sum(r.get("wrongly_removed", 0) for r in both),
+                             wrong=sum(r["wrongly_removed"] for r in both),
                              time=None if None in middles else sqrt(middles[0]*middles[1]))
     a, b = (figures[rule] for rule in rules)
     if a["whole"] != b["whole"]:
@@ -279,7 +280,10 @@ def main(phase):
                 programs[record["program"]] += 1
                 commits[record["commit"]] += 1
                 r = runs[arm] = record["result"]
+                if r["stream_digest"] != md5(pulls).hexdigest():
+                    raise ValueError(f"MISMATCH pulls that {arm} read on {n}-{seed}")
                 own = fresh.read(n, arm, r, pin[n], pulls)
+                own.update(wrongly_removed=sum(v["copy"] == 0 for v in removed(n, r).values()))
                 data.setdefault((n, arm), []).append(own)
                 compare(times.pop((str(n), arm, str(seed))), timed(n, r, runs[handed]), f"times of {arm} on {n}-{seed}")
                 if r["failed"] is None:
@@ -311,7 +315,7 @@ def main(phase):
     for (n, k, arm, other), row in ratios.items():
         compare(row, fresh.beside(data[int(n), arm], data[int(n), other], k), f"{arm} at {n}")
     print("runs, items, removals, tables and ratios agree", dict(programs), dict(commits), flush=True)
-    print("first looks", min(starts), max(starts), flush=True)
+    print("first looks", *((min(starts), max(starts)) if starts else ()), flush=True)
     if series:
         for path in (root / "settings.json", root / "selection.json"):
             for commit in commits:
