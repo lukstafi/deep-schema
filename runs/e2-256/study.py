@@ -10,7 +10,8 @@ Read structured settings, the E2 pins, JSON records and packed pairs. In an excl
 write fixed paths in runs/e2-256 only, under the rules for files and records at the head of
 runs/e2-fresh/study.py, whose functions do the writing. A whole record that does not match its
 command, stream or program is refused and never overwritten. A run that was cut short runs again,
-and a learner that failed keeps its record. The streams stay in memory.
+and a learner that failed keeps its record. The streams stay in memory, 134 MB for each seed, until
+the last run ends, since the longest runs of all seeds go first.
 
 --workers-file names a file that holds the number of processes, 1 to 8. It is read before each
 run starts, so a batch can go down or up on its way. It is only read, and while it does not hold
@@ -212,7 +213,8 @@ def replayed(made_by):
     """Refuse a program that has not repeated every record."""
     for drawers, seed, source, steps in jobs("replay"):
         record = fresh.load(path("replay", drawers, seed, source))
-        if record is None or not fresh.matches(record, made_by, command(drawers, seed, source, steps), record["sha256"]):
+        if (record is None or not fresh.matches(record, made_by, command(drawers, seed, source, steps), record["sha256"])
+                or record["result"]["plain"] != fresh.plain(centre.saved(drawers, seed, source, "centred"))):
             raise ValueError(f"MISMATCH this program has no replay of {source} on {drawers}-{seed}")
 
 

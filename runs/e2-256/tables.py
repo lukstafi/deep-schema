@@ -29,6 +29,7 @@ sys.modules["study"] = study
 fresh, n, rule = study.fresh, study.n, study.settings["rule"]
 grids, found, handed = tuple(study.settings["grids"]), tuple(rule["limits"]), "supplied"
 kinds, layout = centre_tables.kinds, centre_tables.layout
+causes = n//8 + n//4
 machine = ("processor_seconds", "steps_per_second", "peak_heap_bytes")
 
 
@@ -87,7 +88,8 @@ def seed_row(seed, source, r):
         owner, kind = fresh.found.owners(n), [k for k, _ in layout(n, 4)]
         errors = {(host, at): d for host, at, _, d in r["final"][7]}
         times, chosen = sorted({at for at, *_ in r["growth"]["events"]}), [v for v in r["items"] if v["looked"] is not None]
-        out.update(items=len(r["items"]), copies=len(r["items"]) - len({owner[v["host"]] for v in r["items"]}),
+        hidden = [owner[v["host"]] for v in r["items"] if owner[v["host"]] < causes]
+        out.update(items=len(r["items"]), copies=len(hidden) - len(set(hidden)),
                    gap=median(b - a for a, b in zip(times, times[1:])) if len(times) > 1 else None,
                    pulls_missed=sum(len(set(v["true"]) - set(v["selected"])) for v in chosen),
                    pulls_added=sum(len(set(v["selected"]) - set(v["true"])) for v in chosen),
@@ -101,7 +103,11 @@ def seed_row(seed, source, r):
 
 
 def grown(r, end):
-    return centre_tables.grown(n, r, end)
+    """What was made and removed by a step. A coin's two handles share no hidden cause, so an item
+    that went for one on the other was not a copy."""
+    owner = fresh.found.owners(n)
+    gone = [(owner[host], owner[by]) for at, host, _, by in r.get("removals", []) if at <= end]
+    return centre_tables.grown(n, r, end) | dict(wrongly_removed=sum(a != b or a >= causes for a, b in gone))
 
 
 def summed(rows):
@@ -145,7 +151,7 @@ def deadline(runs):
             allowed = rule["factor"]*own + rule["rounding"]
             at, d, *errors = max(row for row in r["checks"] if row[0] <= allowed)
             made = grown(r, at)
-            yield dict(seed=seed, source=source, allowed=rule["factor"]*own, check=at, D=d, **dict(zip(kinds, errors, strict=True)),
+            yield dict(seed=seed, source=source, allowed=allowed, check=at, D=d, **dict(zip(kinds, errors, strict=True)),
                        below=int(d < study.centre.pin(n)), no_item=made["missed"], not_ready=made["not_ready"])
 
 

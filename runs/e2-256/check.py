@@ -95,11 +95,9 @@ def items(r):
     """What seeds.csv says of the items at the end of a run."""
     alive, errors = r["items"], {(v[0], v[1]): v[3] for v in r["final"][7]}
     of, born = [cause(n, v["host"]) for v in alive], sorted({e[0] for e in r["growth"]["events"]})
-    # A coin's two handles are one part, so a second item on one is a copy as well.
-    parts = {c if c is not None else ("coin", v["host"]//2) for c, v in zip(of, alive)}
     gaps = [b - a for a, b in zip(born, born[1:])]
     ready = [v for v in alive if v["looked"] is not None]
-    out = dict(items=len(alive), copies=len(alive) - len(parts), gap=median(gaps) if gaps else None,
+    out = dict(items=len(alive), copies=sum(c is not None for c in of) - len(set(of) - {None}), gap=median(gaps) if gaps else None,
                pulls_missed=sum(len({*v["true"]} - {*v["selected"]}) for v in ready), pulls_added=sum(len({*v["selected"]} - {*v["true"]}) for v in ready),
                refused=sum(r["growth"]["refusals_by_host"]), silenced=sum(r.get("silenced_by_host", [])),
                source_weights=2*sum(1 + 2*len(v["selected"]) for v in ready))
@@ -138,11 +136,17 @@ def figures(source, r):
     return out
 
 
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
 def record(path, command, sha=None):
     """A whole record under the command it must have."""
     own = json.loads(path.read_text())
     if own["command"] != command or sha not in (None, own["sha256"]):
         raise ValueError(f"MISMATCH command or stream of {path}")
+    if own["checksum"] != digest({k: v for k, v in own["result"].items() if k not in volatile[2:]}):
+        raise ValueError(f"MISMATCH checksum of {path}")
     return own
 
 
@@ -151,13 +155,11 @@ def one(seed):
     folder, make = root/"series"/str(seed), [generator, "--generate", str(n), "4", str(seed), str(length)]
     if {p.name for p in folder.iterdir()} != {f"{k}.json" for k in ("stream", *sources)}:
         raise ValueError(f"MISMATCH runs of {seed}")
-    raw = subprocess.check_output(make)
-    sha, md5 = hashlib.sha256(raw).hexdigest(), hashlib.md5(raw).hexdigest()
-    records = {"stream": record(folder/"stream.json", make, sha)}
+    records = {"stream": record(folder/"stream.json", make)}
+    # This makes the stream and compares it with the digest that every record names.
+    sha, (data, md5) = records["stream"]["sha256"], look["stream"](n, seed, records["stream"])
     if (records["stream"]["result"]["sha256"], records["stream"]["result"]["md5"]) != (sha, md5):
         raise ValueError(f"MISMATCH digests of {seed}")
-    data = look["Pulls"]("H", raw)
-    data.index()
     rows, looks = {}, {}
     for source in sources:
         own = records[source] = record(folder/f"{source}.json", [generator, str(n), "4", str(seed), str(length), *words(n, source)], sha)
@@ -228,7 +230,7 @@ def allowed(times, late):
     for (seed, source), r in late.items() if middle is not None else []:
         at, d, *errors = [c for c in r["checks"] if c[0] <= 2*middle + 2][-1]
         own = counted(n, r, at)
-        out[str(seed), source] = dict(allowed=2*middle, check=at, D=d, convention=errors[0], sticking=errors[1], coin=errors[2], below=int(d < pin),
+        out[str(seed), source] = dict(allowed=2*middle + 2, check=at, D=d, convention=errors[0], sticking=errors[1], coin=errors[2], below=int(d < pin),
                                       no_item=own["missed"], not_ready=own["not_ready"])
     return out
 
@@ -246,7 +248,7 @@ def replays(program):
         r = own["result"]
         plain = {k: v for k, v in old.items() if k not in volatile}
         if (r["repeats"], r["pulls"], r["plain"], own["program"]) != (
-                str(there), steps, hashlib.sha256(json.dumps(plain, sort_keys=True).encode()).hexdigest(), program):
+                str(there), steps, digest(plain), program):
             raise ValueError(f"MISMATCH receipt {path}")
         by = {c[0]: c[1] for c in r["checks"]}
         if [*by] != starts(16, steps) or any(by[b[0]] != b[1] for b in old["blocks"] if b[0] + block <= steps):

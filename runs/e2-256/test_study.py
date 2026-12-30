@@ -275,6 +275,32 @@ class Invented(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "failed run", msg="MISMATCH accepted a failed run that arrives"):
             check.figures("first-half", r | dict(failed=5))
 
+    def test_coins(self):
+        """Items on both handles of a coin are no copies, and none of them goes for the other."""
+        r = copy.deepcopy(self.runs[20301, "first-half"])
+        host, born, rows = 510, 60000000, []
+        for h in (host, host + 1):
+            r["items"].append(dict(r["items"][0], host=h, born=born, true=[]))
+            r["growth"]["events"].append([born, h, 0, .2, None])
+            r["final"][7].append([h, born, 1, .25])
+        for gone in ([], [[born + 5, host, born, host + 1]]):
+            own = dict(r, removals=r["removals"] + gone)
+            rows.append(tables.seed_row(20301, "first-half", own))
+            self.assertEqual([rows[-1][k] for k in ("copies", "coin_items", "wrongly_removed")], [0, 2, len(gone)], "MISMATCH items of a coin")
+            self.assertEqual(check.items(own)["copies"], 0, "MISMATCH copies of a coin")
+            self.assertEqual(check.counted(256, own, study.pulls)["wrongly_removed"], len(gone), "MISMATCH removal on a coin")
+
+    def test_checksum(self):
+        path = Path("runs/e2-centre/256-20031/oracle-centred.json")
+        own = json.loads(path.read_text())
+        check.record(path, own["command"], own["sha256"])
+        own["result"]["blocks"][3][1] *= 1.0001
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"x.json"
+            path.write_text(json.dumps(own))
+            with self.assertRaisesRegex(ValueError, "MISMATCH checksum", msg="MISMATCH accepted another figure"):
+                check.record(path, own["command"], own["sha256"])
+
     def test_grids_differ(self):
         with patch.dict(self.runs, {(s, "supplied"): dict(self.runs[s, "supplied"], T=x, finest=x*3//4) for s in check.seeds}):
             with patch.dict(self.runs, {(s, "first-half"): dict(self.runs[s, "first-half"], T=2*x, finest=2*x) for s in check.seeds}):

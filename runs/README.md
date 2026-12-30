@@ -32,6 +32,7 @@ continuous integration.
 | [e2-look](e2-look/lengths.csv) | [A first look at 256 drawers](../docs/experiments.md#does-the-learner-reach-the-target-at-256-drawers), exact beliefs and handed items on three development seeds, four times the usual length | `nice -n 15 sh runs/e2-look/regenerate.sh --phase first --workers 3` |
 | [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds, and [the two trained cells](../docs/experiments.md#do-the-trained-cells-gain-from-centred-heads-too) with them at [16 and 64](e2-centre/cells.csv) | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
 | [e2-pair](e2-pair/table.csv) | [Centred heads and removal together](../docs/experiments.md#do-centred-heads-and-the-removal-of-stale-items-work-together), in a world that changes and one that does not, at 16 and 64 drawers on three development seeds | `nice -n 15 sh runs/e2-pair/regenerate.sh` |
+| [e2-256](e2-256/settings.json) | The series on finding at 256 drawers, ten fresh seeds with the learners of `e2-centre` | [Commands](#the-series-at-256-drawers) |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -939,6 +940,30 @@ record folders to make them again. `--drawers`, `--sources` and `--seeds` run a 
   other and learns the heads again at 16 drawers with exact beliefs. It works out the cells'
   tables and what their rule says from their records, and learns no cell again. Hand checks are in
   `python3 -B runs/e2-centre/test_study.py`.
+
+## The series at 256 drawers
+
+Run these under `opam exec --`, in this order.
+
+```sh
+nice -n 15 sh runs/e2-256/regenerate.sh --phase replay --workers 3
+nice -n 15 sh runs/e2-256/regenerate.sh --phase series --workers 8
+python3 -B runs/e2-256/tables.py
+python3 -B runs/e2-256/check.py
+```
+
+* **Settings.** [settings.json](e2-256/settings.json) holds the commands, the seeds, the rule and
+  the predictions. All of it was fixed before the first stream of the series was made, and
+  [rule.py](e2-256/rule.py) applies the rule.
+* **Replay.** The program must first repeat the records of `e2-centre` on the development seeds:
+  whole at 16 and 64 drawers and on one seed at 256, and the first 4,194,304 pulls on the other
+  two. Each receipt keeps the checks of the finer grid. The series refuses a program without them.
+* **Resuming.** A run that is there with the same program is kept. `--sources` and `--seeds` run a
+  part. `--workers-file` names a file with the number of processes, read before each run starts.
+* **Records.** They follow the rules of `e2-fresh`. `checks` has a row for each of 16 checks per
+  doubling: the pulls before it, the error, and that of conventions, sticking drawers and coins.
+  `finest` is the arrival on them.
+* **Checks.** Hand checks are in `python3 -B runs/e2-256/test_study.py`.
 
 ## Centred heads and removal together
 

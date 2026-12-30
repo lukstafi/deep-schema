@@ -93,11 +93,11 @@ type tally = {
   mutable baseline : float;
   parts : float array;
   every : int;
-  read_items : bool;
+  dense_only : bool;  (** read for the denser grid alone, so it leaves the items out *)
   items : (int * int, int * float) Hashtbl.t;
 }
 
-let tally ?(every = 1) ?(read_items = every = 1) n actions (at, doubling) =
+let tally ?(every = 1) ?(dense_only = false) n actions (at, doubling) =
   {
     at;
     doubling;
@@ -108,7 +108,7 @@ let tally ?(every = 1) ?(read_items = every = 1) n actions (at, doubling) =
     baseline = 0.;
     parts = Array.make n 0.;
     every;
-    read_items;
+    dense_only;
     items = Hashtbl.create actions;
   }
 
@@ -408,7 +408,7 @@ let stretch ?(dense = false) parts actions ~origin ~length ~digest =
   let blocks = List.map (tally parts actions) (checkpoints length) in
   let checks =
     if dense then
-      List.map (tally ~read_items:false parts actions) (checkpoints ~per:16 length)
+      List.map (tally ~dense_only:true parts actions) (checkpoints ~per:16 length)
     else []
   in
   let final = tally parts actions (length - block, false) in
@@ -645,7 +645,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       let truth = Array.init actions (answer !filter) in
       let ys = Array.map (fun row -> Gq.answer row x) heads.rows in
       let d = Score.actions ys ~truth in
-      check d.mean;
+      (* A pull that only the denser grid reads must not end a run that would go on. *)
+      if select || List.exists (fun b -> not b.dense_only) due then check d.mean;
       if select then (
         now.samples <- now.samples + 1;
         now.selection_sum <- now.selection_sum +. d.mean);
@@ -666,7 +667,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
               in
               b.baseline <- b.baseline +. (Score.squared base truth.(a) /. float actions))
             routes;
-          if b.read_items then
+          if b.every = 1 && not b.dense_only then
             Option.iter
               (fun (t : R.t) ->
                 Array.iter
