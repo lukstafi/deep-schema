@@ -2463,9 +2463,9 @@ while an item spoke for them.
 
 **A weak point that these runs did not test.** A pull chosen by mistake would
 silence a handle that needs its own item. No item in the found arms chose a
-wrong pull or missed one, so this never came up. Four handed items did choose
-one pull too many, so it can happen. Every cause here has at least two
-handles, and another could still ask.
+wrong pull or missed one. So these runs do not show what the rule does after
+such a mistake. It can happen, since four handed items did choose one pull too
+many. Every cause here has at least two handles, and another could still ask.
 
 **Where the time goes.** These are [medians](../runs/e2-copies/times.csv) over
 the ten streams, for the cause whose item looks last.
