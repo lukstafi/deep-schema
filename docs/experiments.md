@@ -2431,7 +2431,7 @@ the last 512 × N pulls of each length.
 | 2N to 4N | 0.00021 | 0.00050 | 0.00209 | 0.00057 |
 | Over 4N | 0.00047 | 0.00045 | 0.00111 | 0.00028 |
 
-At four times the usual length the items at 256 are as good as those at 64. More
+At four times the usual length the items at 256 are about as good as those at 64. More
 than 4N pulls after the last one they answer 0.992 on average, where the exact
 belief is 0.991. At the usual length they are two to four times worse than at
 64 in the later part of the recovery, but still far below the target.
@@ -2451,7 +2451,8 @@ belief is 0.991. At the usual length they are two to four times worse than at
   the fewest had 10 to 36 labels at the usual length and 84 to 138 at four
   times that. At 64 drawers it is 93 to 129. The figures above show that the
   items manage with this.
-- *The heads do not.* They get as many labels as at 16 drawers and need more.
+- *The heads seem not to.* They get as many labels per 65,536 pulls per drawer as
+  at 16 drawers, and at the end they are still far from what the items know.
 
 So the miss is in the heads. On sticking drawers the items are off by 0.00037 at
 the end and the heads that read them by 0.02807. On conventions it is 0.00054
