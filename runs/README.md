@@ -538,6 +538,17 @@ pieces and unedited records hold here too.
 
 ## The fresh series
 
+The first series, `e2`, and this one stand side by side under one rule. The
+first gave no larger limit to judge. [E2](../docs/experiments.md#do-the-verdicts-change-on-fresh-streams)
+says what the verdicts mean.
+
+| Drawers | Series | Keeping | Finding with at most N/2 items | Finding with at most 2N items |
+|---|---|---|---|---|
+| 16 | First | Fails | Undecided | Not judged |
+| 16 | Fresh | Fails | Fails | Holds |
+| 64 | First | No verdict | Undecided | Not judged |
+| 64 | Fresh | Holds | Fails | Holds |
+
 Run the command above under `opam exec --`, then
 `python3 -B runs/e2-fresh/tables.py` to write the tables from the records.
 The whole series takes about 36 core-hours. The two cells at 64 drawers are
@@ -574,16 +585,21 @@ The whole series takes about 36 core-hours. The two cells at 64 drawers are
   blank if one never has. [items.csv](e2-fresh/items.csv) and
   [causes.csv](e2-fresh/causes.csv) have the columns of `e2-found`.
 * **Times.** [ratios.csv](e2-fresh/ratios.csv) divides the arrival of `arm` by
-  that of `against`. `ratio_of_medians` takes each arm's own arrivals, and `low`, `median` and
-  `high` are quartiles over the `joint` seeds where both arrive.
+  that of `against`. `ratio_of_medians` takes each arm's own arrivals. `low`,
+  `median` and `high` are quartiles over the `joint` seeds where both arrive.
 * **Verdict.** [verdict.json](e2-fresh/verdict.json) applies the rule at each
   size, with the arrivals and medians it rests on.
 * **Trial.** Files that start with `trial-` come from seeds 20031 to 20033 and
   decide nothing. There every arm but `found-half` must repeat an older
   record. The cells at 64 drawers do so on the first 524,288 pulls of one seed.
 * **Checks.** After a build, `python3 -B runs/e2-fresh/check.py` makes every
-  stream again and computes all tables and verdicts anew without the study's
-  code. It also refuses found arms that differ in any item or scored block
+  stream again. Without the study's code it computes the tables and verdicts
+  anew and compares every column, with weights, updates and test fits counted
+  from the items and the stream. The errors in each block, the requests and
+  refusals of each handle and the machine's time, speed and memory exist only
+  in what the learner printed, so there it compares the tables with that.
+  `refusing_checks` is such a figure too, and has to fit the refusals. The
+  check also refuses found arms that differ in any item or scored block
   before the smaller limit first turns an item away. Hand checks are in
   `python3 -B runs/e2-fresh/test_study.py`.
 

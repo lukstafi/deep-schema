@@ -2319,11 +2319,17 @@ as good as the wide one. A sticking drawer left out has an error of about
 arrive at 64: all ten with two or three, four of the eleven with four, and
 none of the nine with more.
 
-**Against a memory of N/2 channels**, then, items the learner makes for
-itself do not compete channel for channel, because about a third of the 32
-slots at 64 drawers and two thirds of the 8 at 16 go to copies. Given room, it
-fills 15 to 24 slots at 16 and 38 to 49 at 64, and finds everything. The
-weights tell another story. These are means at the end of a run.
+**Against a memory of N/2 channels** the picture is another one. The verdict
+sets found items beside handed ones and says nothing about the cells. With as
+many slots as the cells have channels, found items lose to both cells at 16
+drawers. At 64 they do better than either, although most streams miss. They
+arrive on 14 streams and the cells on none, and their mean error is 0.00693
+against 0.01378 for the trace cell and 0.04102 for the GRU. Copies are what
+they lose by. About two thirds of the 8 slots at 16 and a third of the 32 at
+64 go to them. Given room, the learner fills 15 to 24 slots at 16 and 38 to 49
+at 64, and finds everything.
+
+The weights differ more than the slots. These are means at the end of a run.
 
 | Drawers | Arm | Weights in the state | Reserved for it | Weights in the heads | Weights in the creation test, at the start |
 |---|---|---:|---:|---:|---:|
@@ -2344,15 +2350,14 @@ An item in use needs few weights, because it shares one line among all the
 pulls that do not concern it. The search for items is what costs: at 64
 drawers its test starts with four times the weights of the larger cell.
 
-**Found items beside the cells.** This comparison decides nothing. With room
-for copies, found items at 16 drawers arrive at the same check as the trace
-cell and at a quarter of the GRU's time. On the finer grid the trace cell
-takes [1.19 times](../runs/e2-fresh/ratios.csv) as long as they do. At 64
-drawers they arrive on all 30 streams and the cells on none.
-With at most N/2 items they never arrive at 16, where most streams of both
-cells do. At 64 they arrive on 14 streams and the cells on none. There the
-trace cell learns the conventions, with an error of 0.00097, and only part of
-the sticking drawers, with 0.053. The GRU learns neither well.
+**With room for copies** the comparison with the cells decides nothing
+either. With room for copies, found items at 16 drawers arrive at the same
+check as the trace cell and at a quarter of the GRU's time. On the finer
+grid the trace cell takes [1.19 times](../runs/e2-fresh/ratios.csv) as long
+as they do. At 64 drawers they arrive on all 30 streams and the cells on
+none. At 64 the trace cell learns the conventions, with an error of
+0.00097, and only part of the sticking drawers, with 0.053. The GRU learns
+neither well.
 
 **What this means next.**
 
@@ -2367,10 +2372,11 @@ the sticking drawers, with 0.053. The GRU learns neither well.
 - **For 256 drawers.** The causes take 3N/8 of the N/2 slots, which leaves
   room for 2 copies at 16 drawers, 8 at 64 and 32 at 256. The learner made
   12.8 and 18.4 with room to spare. If copies go on growing more slowly than
-  the room, the smaller limit may pinch less there. But most found items
-  arrive at the last check already at 64, so any further delay would turn
-  the 2N verdict too. Neither is decided here, and neither is dropping
-  items.
+  the room, the smaller limit may pinch less there. With the larger limit
+  19 of 30 runs at 64 arrive only at the last check of the doubling grid,
+  though all 30 are there by 2,435,496 steps on the finer one. If more time
+  per drawer is needed at 256, that check may come too early for most and
+  finding could fail. Neither is decided here, and neither is dropping items.
 
 ### Q3 · A change of structure
 

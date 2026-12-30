@@ -1,7 +1,13 @@
 """Check the records and tables in runs/e2-fresh without study.py or tables.py. From the saved
-blocks, events and errors compute again every arrival, median, error, item count, copy, cause,
-refusal, weight, ratio and verdict, and compare them with the tables. Make each stream again
-and compare its digest. Rebuild every item's look with runs/e2-found/check.py. No learner runs.
+blocks, events and errors compute again every arrival, median, mean error, item count, copy,
+cause, full check, ratio and verdict, and compare them with the tables. Every column of a table
+is compared or must be blank. Make each stream again and compare its digest. Rebuild every
+item's look with runs/e2-found/check.py. Count weights, updates and test fits from the items,
+the limit and the stream. No learner runs.
+
+Some figures exist only in what the learner printed, and here the tables are only held against
+that: the errors in each block, the requests and refusals of each handle, the checks at which
+one was refused, which must fit those refusals, and the machine's time, speed and memory.
 
 Two things here follow from how the learner works, whatever the seed. An item is never removed,
 so the arm with the smaller limit must be the other one cut short, with the same items and the
@@ -33,7 +39,8 @@ arrives, doubling, pins = (heads[k] for k in ("arrives", "doubling", "pins"))
 handed, found, cells = "supplied", ("found-half", "found-wide"), ("trace", "gru")
 arms = (handed, *found, *cells, "oracle")
 limits = {"found-half": lambda n: n//2, "found-wide": lambda n: 2*n, handed: lambda n: n//2}
-block = 10000
+block, cadence = 10000, 1000
+names = ("drawers", "arm", "seed", "host", "part", "grid", "against")
 
 
 def looks(folder):
@@ -96,12 +103,51 @@ def grown(n, r, cap):
                all_covered_at=max(v[0] for v in first.values()) if len(first) == n//8 + n//4 else None)
     if out["items"] != sum(out[k] for k in ("coin_items", "copies", "covered")):
         raise ValueError("MISMATCH item count")
+    # A full learner stays full, and counts every later check.
+    full = g["events"][-1][0] if len(hosts) == cap else None
+    checks = 0 if full is None else (r["head_updates"] - full)//cadence
+    if (g["first_full"], g["full_checks"]) != (full, checks):
+        raise ValueError("MISMATCH full checks")
+    # A handle asks at most once a check. The check that fills the last slot may refuse too.
+    if not max(g["refusals_by_host"]) <= g["refusing_checks"] <= min(g["refused"], checks + 1):
+        raise ValueError("MISMATCH refusing checks")
     return out, dict(asked=g["asked"], refused=g["refused"], asking_hosts=sum(v > 0 for v in g["requests_by_host"]),
-                     refused_hosts=sum(v > 0 for v in g["refusals_by_host"]),
-                     full_at=g["events"][-1][0] if len(hosts) == cap else None)
+                     refused_hosts=sum(v > 0 for v in g["refusals_by_host"]), full_at=full, full_checks=checks,
+                     refusing_checks=g["refusing_checks"])
 
 
-def read(n, arm, r, pin):
+def weighed(n, arm, r, data):
+    """Every count of weights, updates and fits, from the items, the limit and the stream."""
+    steps, actions, items = len(data) - 1, 2*n, r["items"] if arm in limits else []
+    inputs = n//2 if arm in cells else len(items) if arm in limits else n//8 + n//4
+    room = limits[arm](n) if arm in limits else inputs
+    out = dict(head_weights=(inputs + 1)*actions, head_reserved=(room + 1)*actions, head_auxiliary=(inputs + 1)*actions,
+               source_weights=0, source_reserved=0, source_auxiliary=0, test_initial=0, test_weights=0,
+               head_updates=steps, source_updates=0, test_fits=0)
+    if arm in cells:
+        # Each channel sees every pull with its outcome and a constant. The GRU has a third
+        # gate and also sees every channel.
+        own = inputs*(2*(2*actions + 1) if arm == "trace" else 3*(2*actions + 1 + inputs))
+        out.update(source_weights=own, source_reserved=own, source_updates=steps)
+    if arm in limits:
+        # A line has two weights. An item that has looked keeps one line for all pulls and one
+        # for each chosen pull and outcome. One that still watches has counters only.
+        lines = [1 + 2*len(v["selected"]) for v in items if "selected" in v]
+        out.update(source_weights=2*sum(lines), source_reserved=room*2*(1 + 2*actions),
+                   source_auxiliary=sum(2*k + 1 for k in lines) + (len(items) - len(lines))*(4*actions + 2),
+                   source_updates=sum(v["trained"] for v in items))
+    if arm in found:
+        # The creation test keeps a row for each handle without an item, and fits it at each pull.
+        born = {v["host"]: v["born"] for v in items}
+        out.update(test_initial=actions*(7*actions + 3), test_weights=(actions - len(items))*(7*actions + 3 + len(items)),
+                   test_fits=sum(data.count(2*host + bit, 1, born.get(host, steps) + 1) for host in range(actions) for bit in (0, 1)))
+    for k, v in out.items():
+        if r[k] != v:
+            raise ValueError(f"MISMATCH {k}")
+    return out
+
+
+def read(n, arm, r, pin, data):
     """One run's figures. A failed one has only its missing arrivals."""
     out = dict(failed_at=r["failed"], T=None, fine=None)
     if r["failed"] is not None:
@@ -111,21 +157,17 @@ def read(n, arm, r, pin):
     out.update(T=arrives(doubling(r["blocks"]), pin), fine=arrives(r["blocks"], pin))
     if (out["T"], out["fine"]) != (r["T"], r["fine"]):
         raise ValueError("MISMATCH arrival")
-    if r["final"][0] != 65536*n - block or r["head_updates"] != 65536*n:
+    if r["final"][0] != len(data) - 1 - block:
         raise ValueError("MISMATCH length")
     errors = {k: [d for d, kind in zip(r["final"][6], kinds(n), strict=True) if kind == k] for k in ("convention", "sticking", "coin")}
     out.update(D=r["final"][1], below=int(r["final"][1] < pin), second_half=r["selection"], **{k: mean(v) for k, v in errors.items()})
     # Half the handles follow conventions, a quarter stick and a quarter are coins.
     if not isclose(out["D"], out["convention"]/2 + out["sticking"]/4 + out["coin"]/4, rel_tol=1e-9):
         raise ValueError("MISMATCH errors by kind")
-    out.update((k, r[k]) for k in ("head_weights", "source_weights", "source_reserved", "test_initial", "test_weights",
-                                   "head_reserved", "head_auxiliary", "source_auxiliary", "head_updates", "source_updates",
-                                   "test_fits", "processor_seconds", "steps_per_second", "peak_heap_bytes"))
-    inputs = n//2 if arm in cells else n//8 + n//4
+    out.update(weighed(n, arm, r, data), **{k: r[k] for k in ("processor_seconds", "steps_per_second", "peak_heap_bytes")})
     if arm in limits:
         counts, asked = grown(n, r, limits[arm](n))
         out.update(counts)
-        inputs = counts["items"]
         if arm in found:
             out.update(asked)
             if asked["asked"] != asked["refused"] + counts["items"]:
@@ -135,8 +177,6 @@ def read(n, arm, r, pin):
         out.update(unlooked=sum(v["looked"] is None for v in r["items"]),
                    pulls_missed=sum(len({*v["true"]} - {*v["selected"]}) for v in r["items"] if "selected" in v),
                    pulls_added=sum(len({*v["selected"]} - {*v["true"]}) for v in r["items"] if "selected" in v))
-    if out["head_weights"] != (inputs + 1)*2*n:
-        raise ValueError("MISMATCH head weights")
     return out
 
 
@@ -166,20 +206,52 @@ def total(runs):
     return out
 
 
+def climbs(n, line):
+    """Whether an item's line, from 1/N, stays within 0.1 of a sticking drawer's true climb over
+    the 4N steps after a pull."""
+    guess, worst = 1/n, 0
+    for k in range(2, 4*n + 2):
+        guess = min(1, max(0, line[0] + line[1]*guess))
+        worst = max(worst, abs(guess - (1 - (1 - 1/n)**k)))
+    return worst <= .1
+
+
+def standing(own, head):
+    """Why the heads do not know a cause, by the words and numbers of runs/e2-found/settings.json."""
+    ready = [v for v in own if v["looked"] is not None]
+    if not ready:
+        return "watching" if own else "missing"
+    best = min(ready, key=lambda v: v["error"])
+    if best["missed"] + best["extra"] > 0:
+        return "wrong"
+    return "inaccurate" if best["error"] >= .005 else "read" if head < .01 else "unread"
+
+
 def listed(n, r):
     """The rows of items.csv and causes.csv for one run, by host and by cause."""
-    errors, owned = {v[0]: v[3] for v in r["final"][7]}, {}
+    errors, of, owned, items, causes = {v[0]: v[3] for v in r["final"][7]}, kinds(n), {}, {}, {}
+    last = max(cadence*2**k for k in range(20) if cadence*2**k + block <= r["head_updates"])
     for v in sorted(r["items"], key=lambda v: v["born"]):
+        part, chosen = cause(n, v["host"]), v.get("selected")
+        true = set() if part is None else {a for a in range(2*n) if cause(n, a) == part}
+        if {*v["true"]} != true or (chosen is None) != (v["looked"] is None):
+            raise ValueError("MISMATCH pulls of an item")
         # A coin's two handles count as one part too, numbered after the causes.
-        part = cause(n, v["host"])
-        owned.setdefault(n//8 + v["host"]//2 - n//2 if part is None else part, []).append(v)
-    items = {v["host"]: dict(admitted=v["born"], looked=v["looked"], watched=v["watched"], trained=v["trained"], part=part,
-                             error=errors[v["host"]], copy=int(i > 0)) for part, own in owned.items() for i, v in enumerate(own)}
-    causes = {}
+        part = n//8 + v["host"]//2 - n//2 if part is None else part
+        own = owned.setdefault(part, [])
+        row = dict(part=part, kind=of[part], copy=int(own != []), admitted=v["born"], looked=v["looked"], watched=v["watched"],
+                   trained=v["trained"], missed=None, extra=None, climbed=None, error=errors[v["host"]])
+        if chosen is not None:
+            row.update(missed=len(true.difference(chosen)), extra=len({*chosen} - true),
+                       climbed=int(climbs(n, v["line"])) if of[part] == "sticking" else None)
+        own.append(row)
+        items[v["host"]] = row
     for part in range(n//8 + n//4):
-        own = owned.get(part, [])
-        causes[part] = dict(items=len(own), admitted=own[0]["born"] if own else None, head=r["final"][6][part],
-                            item=min((errors[v["host"]] for v in own), default=None))
+        own, head = owned.get(part, []), r["final"][6][part]
+        first = own[0] if own else dict.fromkeys(("admitted", "looked", "trained"))
+        causes[part] = dict(kind=of[part], items=len(own), **{k: first[k] for k in ("admitted", "looked", "trained")}, head=head,
+                            known_at_last_check=int(any(v["looked"] is not None and v["looked"] <= last for v in own)),
+                            item=min((v["error"] for v in own), default=None), state=standing(own, head))
     return items, causes
 
 
@@ -217,10 +289,16 @@ def same(value, text):
     """A figure against its text in a table, where a mean may differ in its last digits."""
     if value is None or text == "":
         return value is None and text == ""
+    if isinstance(value, str):
+        return value == text
     return isclose(float(value), float(text), rel_tol=1e-12, abs_tol=1e-300)
 
 
 def compare(row, own, where):
+    """Every column is computed here, names the row or is blank."""
+    unread = [k for k, text in row.items() if text != "" and k not in own and k not in names]
+    if unread:
+        raise ValueError(f"MISMATCH {unread} of {where} unread")
     for k, v in own.items():
         if not same(v, row[k]):
             raise ValueError(f"MISMATCH {k} of {where}")
@@ -286,7 +364,7 @@ def main(phase):
                 programs[record["program"]] += 1
                 commits[record["commit"]] += 1
                 runs[arm] = record["result"]
-                data.setdefault((n, arm), []).append(read(n, arm, record["result"], pin[n]))
+                data.setdefault((n, arm), []).append(read(n, arm, record["result"], pin[n], stream_of))
                 if arm in limits and record["result"]["failed"] is None:
                     for table, own in zip(tables, listed(n, record["result"]), strict=True):
                         take(table, (str(n), arm, str(seed)), own)

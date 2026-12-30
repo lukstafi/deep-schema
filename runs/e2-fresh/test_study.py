@@ -2,6 +2,7 @@
 never to judge an error. Every file goes to a folder that is removed again."""
 import contextlib
 import copy
+import csv
 import hashlib
 import io
 import itertools
@@ -107,14 +108,14 @@ class Tables(unittest.TestCase):
 
     def test_ratios(self):
         # Medians of each arm's own arrivals may tell another story than the pairs.
-        times = dict(supplied=[1, 1, 8, None], trace=[2, 2, 2, 4], gru=[None]*4)
+        times = dict(supplied=[1, 2, 8, None], trace=[2, 8, 8, 4], gru=[None]*4)
         rows = [dict(seed=i, arm=arm, T=v, fine=v) for arm, own in times.items() for i, v in enumerate(own)]
         for row in t.ratio_rows(16, rows):
             a, b = ([dict(T=v, fine=v) for v in times.get(row[k], [None]*4)] for k in ("arm", "against"))
             again = check.beside(a, b, row["grid"])
             self.assertEqual({k: row[k] for k in again}, again, "MISMATCH two ratios")
             if (row["arm"], row["against"]) == ("trace", "supplied"):
-                self.assertEqual([row[k] for k in ("ratio_of_medians", "joint", "median", "within_twice")], [2, 3, 2, 3], "MISMATCH ratio")
+                self.assertEqual([row[k] for k in ("ratio_of_medians", "joint", "median", "within_twice")], [3, 3, 2, 2], "MISMATCH ratio")
             if row["arm"] == "gru":
                 self.assertIsNone(row["ratio_of_medians"], "MISMATCH empty ratio")
 
@@ -125,7 +126,7 @@ class Tables(unittest.TestCase):
         self.assertNotIn("D", out, "MISMATCH mean of survivors")
         check.compare({k: "" if v is None else str(v) for k, v in out.items()},
                       check.total([dict(failed_at=r["failed_at"], T=r["T"], fine=r["fine"]) for r in rows]), "gru")
-        self.assertEqual(check.read(16, "gru", dict(failed=3, T=None, fine=None), 1)["failed_at"], 3, "MISMATCH failed read")
+        self.assertEqual(check.read(16, "gru", dict(failed=3, T=None, fine=None), 1, b"")["failed_at"], 3, "MISMATCH failed read")
 
     def test_compare(self):
         check.compare(dict(T="", D="0.1"), dict(T=None, D=.1), "x")
@@ -384,7 +385,8 @@ class Learners(unittest.TestCase):
         moved = {v["host"]: coin for v, coin in zip(wide["items"][-2:], (24, 25), strict=True)}
         coins = copy.deepcopy(wide)
         for v in coins["items"]:
-            v["host"] = moved.get(v["host"], v["host"])
+            if v["host"] in moved:
+                v.update(host=moved[v["host"]], true=[])
         for own, at in ((coins["growth"]["events"], 1), (coins["final"][7], 0)):
             for v in own:
                 v[at] = moved.get(v[at], v[at])
@@ -402,6 +404,52 @@ class Learners(unittest.TestCase):
                 self.assertEqual(set(by), set(mine), f"MISMATCH rows of {arm}")
                 for k, v in mine.items():
                     self.assertEqual({f: by[k][f] for f in v}, v, f"MISMATCH row of {arm}")
+
+    def test_weights(self):
+        """Counts of weights, updates, fits and checks that differ from what the items give."""
+        for arm in s.arms:
+            r = self.learn(arm)
+            for k in check.weighed(16, arm, r, self.data):
+                refuses(self, k, check.weighed, 16, arm, {**r, k: r[k] + 1}, self.data)
+        half = self.learn("found-half")
+        g = half["growth"]
+        for k, v, says in (("full_checks", g["full_checks"] + 1, "full checks"), ("first_full", 1000, "full checks"),
+                           ("refusing_checks", max(g["refusals_by_host"]) - 1, "refusing checks"),
+                           ("refusing_checks", g["full_checks"] + 2, "refusing checks")):
+            refuses(self, says, check.grown, 16, {**half, "growth": {**g, k: v}}, 8)
+
+    def test_columns(self):
+        """A change in any column of any table is refused."""
+        runs = {arm: self.learn(arm) for arm in s.arms}
+        reads = {arm: check.read(16, arm, r, t.pins[16], self.data) for arm, r in runs.items()}
+        listed = {arm: check.listed(16, r) for arm, r in runs.items() if arm in check.limits}
+        own = dict(seeds=lambda row: reads[row["arm"]], table=lambda row: check.total([reads[row["arm"]]]),
+                   items=lambda row: listed[row["arm"]][0][int(row["host"])], causes=lambda row: listed[row["arm"]][1][int(row["part"])],
+                   ratios=lambda row: check.beside([reads[row["arm"]]], [reads[row["against"]]], row["grid"]))
+        for name, made in t.build({(16, 20031, arm): r for arm, r in runs.items()}).items():
+            f = io.StringIO()
+            writer = csv.DictWriter(f, dict.fromkeys(k for row in made for k in row))
+            writer.writeheader()
+            writer.writerows(made)
+            f.seek(0)
+            for row in csv.DictReader(f):
+                mine = own[name](row)
+                check.compare(row, mine, name)
+                for k in row:
+                    if k in mine or k not in check.names:
+                        refuses(self, "", check.compare, {**row, k: "9e9"}, mine, f"{k} in {name}")
+
+    def test_states(self):
+        """Each reason in the order in which it is looked for."""
+        def item(looked=1, missed=0, extra=0, error=.001):
+            return dict(looked=looked, missed=missed, extra=extra, error=error)
+        for state, own, head in (("missing", [], 0), ("watching", [item(None, None, None)], 0), ("wrong", [item(extra=1)], 0),
+                                 ("wrong", [item(missed=1, error=.001), item(error=.002)], 0), ("inaccurate", [item(error=.005)], 0),
+                                 ("unread", [item()], .01), ("read", [item(missed=1, error=.002), item()], .009)):
+            self.assertEqual([check.standing(own, head), s.found.state(own, head, False)], [state]*2, "MISMATCH state")
+        for n in s.sizes:
+            for line in ((1/n, 1 - 1/n), (0, 1), (1/n, .98 - 1/n), (.5, .5), (1/n, 1 - 1.2/n), (1/n, 1 - 1.3/n)):
+                self.assertEqual(check.climbs(n, line), s.found.climb.miss(n, line, True) <= .1, "MISMATCH climb")
 
     def test_kinds(self):
         for n in s.sizes:

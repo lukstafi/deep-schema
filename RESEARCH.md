@@ -297,10 +297,16 @@ many as the memories have channels, and the other 2N. The
 
 So a learner can invent the state it needs in this world, if it has room to
 spare. At 64 drawers it then reaches the target on every stream, with an
-error of 0.00119, and neither trained memory does on any. Channel for channel
-it does not compete. A third to two thirds of the N/2 slots go to second and
-third items for causes it already has, and the sticking drawers that come later
-find no room. Each one left out costs as much as answering with a constant.
+error of 0.00119, and neither trained memory does on any.
+
+With N/2 items it fails the rule at both sizes, because on most streams it
+misses the target that supplied items reach. That does not say how it compares
+with a memory of the same width. At 16 drawers it loses to both memories. At
+64 it does better than either, with an error of 0.00693 against 0.01378 for
+the trace cell and 0.04102 for the GRU. What it lacks is room. A third to two
+thirds of the N/2 slots go to second and third items for causes it already
+has, and the sticking drawers that come later find none. Each one left out
+costs as much as answering with a constant.
 
 Three of these verdicts rest on a tie. At 16 drawers the trace cell takes
 exactly twice the supplied items' time, which is as much as the rule allows
@@ -310,9 +316,10 @@ these. They were about an earlier learner.
 
 For 256 drawers this leaves two questions open. The room that N/2 slots leave
 for second items grows with the world, and their number grew more slowly from
-16 to 64, so the smaller limit may matter less there. But most found items
-already arrive at the last check at 64, and at 256 the last ones may come too
-late. Dropping items still waits for that size.
+16 to 64, so the smaller limit may matter less there. But with the larger
+limit 19 of 30 runs at 64 drawers arrive only at the last check of the
+doubling grid. If more time per drawer is needed at 256, that check may come
+too early for most. Dropping items still waits for that size.
 
 ## The learner
 
