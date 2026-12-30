@@ -71,6 +71,13 @@ def made(r):
                 errors=[[b[0], b[7]] for b in (*r["blocks"], r["final"])], before=made(r.get("before")))
 
 
+def plain(r):
+    """What a learner did, without the machine's times, which the record at the change has too."""
+    if r["before"] is None:
+        return fresh.plain(r)
+    return fresh.plain(dict(r, before=fresh.plain(r["before"])))
+
+
 def jobs():
     """Every run as size, seed, source, arm and world, the longest first."""
     out = [(n, seed, source, arm, "changed") for n in sizes for seed in seeds for source in sources for arm in sources[source]]
@@ -101,15 +108,15 @@ def work(job, made_by):
         if centred(arm):
             return result
         whole(result)
-        if fresh.plain(result) != fresh.plain(old):
+        if plain(result) != plain(old):
             raise ValueError(f"MISMATCH replay of {name}")
-        return dict(repeats=str(change.folder("trial", n, seed) / f"{source}-{arm}.json"), plain=fresh.plain(old),
+        return dict(repeats=str(change.folder("trial", n, seed) / f"{source}-{arm}.json"), plain=plain(old),
                     processor_seconds=result["processor_seconds"])
 
     def valid(result):
         if centred(arm):
             whole(result)
-        elif result["plain"] != fresh.plain(old):
+        elif result["plain"] != plain(old):
             raise ValueError(f"MISMATCH receipt of {name}")
 
     kept = path(*job)
