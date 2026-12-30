@@ -83,15 +83,15 @@ class Item(unittest.TestCase):
         refuses(self, "most items", replay.mostly, [{5: 0.}, {5: .01}, {5: .02}])
 
     def test_watched(self):
-        # Handle 16 is labelled at steps 3, 6 and 12. A pull four steps back still counts at 16 drawers.
-        pairs = [0]*16
-        for t, p in ((1, 34), (3, 32), (5, 35), (6, 33), (8, 33), (12, 32)):
+        # Handle 16 is labelled at steps 3, 6 and 10. At 16 drawers the window is four steps.
+        pairs = [0]*12
+        for t, p in ((1, 34), (3, 32), (5, 35), (6, 33), (10, 32)):
             pairs[t] = p
         stream = array("B", pairs)
         where = replay.places(16, stream)
-        # Handle 16 itself failed at 3, seen from 6, and opened at 8, seen from 12.
+        # Its own failure at 3 is seen from 6 and its opening at 6 from 10, just inside the window.
         # Handle 17 failed at 1, seen from 3, and opened at 5, seen from 6.
-        v = dict(host=16, born=0, looked=12)
+        v = dict(host=16, born=0, looked=10)
         self.assertEqual(replay.watched(16, stream, where, v), 1, "MISMATCH examples")
         self.assertEqual(replay.watched(16, stream, where, dict(v, looked=7)), 0, "MISMATCH examples")
 
