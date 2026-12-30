@@ -1,0 +1,76 @@
+{
+  "16": {
+    "handed": 128000.0,
+    "arms": {
+      "found-half": {
+        "covered": false,
+        "arrived": false,
+        "met": false,
+        "streams_covered": 0,
+        "arrivals": 1,
+        "median": 512000
+      },
+      "found-wide": {
+        "covered": true,
+        "arrived": true,
+        "met": true,
+        "streams_covered": 10,
+        "arrivals": 10,
+        "median": 256000.0
+      },
+      "first-half": {
+        "covered": true,
+        "arrived": true,
+        "met": true,
+        "streams_covered": 10,
+        "arrivals": 10,
+        "median": 256000.0
+      },
+      "first-wide": {
+        "covered": true,
+        "arrived": true,
+        "met": true,
+        "streams_covered": 10,
+        "arrivals": 10,
+        "median": 256000.0
+      }
+    }
+  },
+  "64": {
+    "handed": 2048000.0,
+    "arms": {
+      "found-half": {
+        "covered": false,
+        "arrived": false,
+        "met": false,
+        "streams_covered": 0,
+        "arrivals": 5,
+        "median": 4096000.0
+      },
+      "found-wide": {
+        "covered": true,
+        "arrived": true,
+        "met": true,
+        "streams_covered": 10,
+        "arrivals": 10,
+        "median": 4096000.0
+      },
+      "first-half": {
+        "covered": true,
+        "arrived": true,
+        "met": true,
+        "streams_covered": 10,
+        "arrivals": 10,
+        "median": 2048000.0
+      },
+      "first-wide": {
+        "covered": true,
+        "arrived": true,
+        "met": true,
+        "streams_covered": 10,
+        "arrivals": 10,
+        "median": 2048000.0
+      }
+    }
+  }
+}

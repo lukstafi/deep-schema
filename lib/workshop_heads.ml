@@ -59,6 +59,26 @@ let reset h i =
     h.rows;
   h.magnitude.(i) <- 0.
 
+(** Take out input [i], which has had the same [value] at every step it was read. Its
+    share of each answer goes to the bias, and the inputs after it move up by one. *)
+let drop h i ~value =
+  if h.since <> [||] then invalid_arg "a clock for each weight stays with its input";
+  let close a i =
+    let last = Array.length a - 1 in
+    Array.blit a (i + 1) a i (last - i);
+    a.(last) <- 0.
+  in
+  let fold w =
+    w.(0) <- w.(0) +. (value *. w.(i + 1));
+    close w (i + 1)
+  in
+  Array.iter
+    (fun (row : Gq.t) ->
+      fold row.theta;
+      fold row.w)
+    h.rows;
+  close h.magnitude i
+
 let learn h ~time ~action ~obs ~x ~prune =
   let row = h.rows.(action) in
   h.visits.(action) <- h.visits.(action) + 1;

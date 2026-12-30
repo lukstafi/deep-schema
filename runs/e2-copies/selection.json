@@ -1,0 +1,18 @@
+{
+  "winner": "first",
+  "line": "time",
+  "figures": {
+    "first": {
+      "streams": 6,
+      "whole": 6,
+      "wrong": 0,
+      "time": 558340.8564667286
+    },
+    "both": {
+      "streams": 6,
+      "whole": 6,
+      "wrong": 0,
+      "time": 608873.4778260587
+    }
+  }
+}
