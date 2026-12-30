@@ -1,0 +1,25 @@
+{
+  "drawers": 256,
+  "seeds": [20031, 20032, 20033],
+  "pulls": 67108864,
+  "usual": 16777216,
+  "arms": {
+    "oracle": "The exact beliefs of the filter. The heads still have to learn.",
+    "supplied": "The handed items: one for each hidden cause, from the start.",
+    "found-half": "Items the learner finds itself, at most N/2.",
+    "found-wide": "The same, at most 2N, one for each handle."
+  },
+  "phases": {
+    "first": ["supplied", "oracle"],
+    "found": ["found-wide", "found-half"]
+  },
+  "commands": {
+    "oracle": "oracle fixed 128 visits pair 0 38935284831188161/6060792831182377120",
+    "supplied": "supplied fixed 128 visits pair 0.1 38935284831188161/6060792831182377120 update=squares:0:value group=evidence:0.001:A/8 look=1024 heads=restart after=10",
+    "found-half": "residual-age parallel 128 visits pair 0.1 38935284831188161/6060792831182377120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart after=10",
+    "found-wide": "residual-age parallel 512 visits pair 0.1 38935284831188161/6060792831182377120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart after=10"
+  },
+  "same": "The learner of runs/e2-fresh. Only what follows from the size differs: the limits N/2 and 2N and the threshold in reference/expected.txt. After the drawers, the group of four, the seed and the length, each command goes on as written here.",
+  "stop": "Found items run only if the handed items arrive on more than half of the seeds, on the doubling grid.",
+  "decides": "Nothing. These are development seeds, spent on earlier choices, and there are three of them."
+}
