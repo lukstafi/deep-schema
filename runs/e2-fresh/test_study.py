@@ -381,12 +381,16 @@ class Learners(unittest.TestCase):
     def test_rows(self):
         """Counts from the study's own rows and from the check's, on what learners printed."""
         wide = self.learn("found-wide")
-        # The same run with its last two items on the two handles of a coin, which are no copies.
+        # The same run with other pulls chosen and its last two items on the two handles of a
+        # coin, which are no copies.
         moved = {v["host"]: coin for v, coin in zip(wide["items"][-2:], (24, 25), strict=True)}
         coins = copy.deepcopy(wide)
         for v in coins["items"]:
             if v["host"] in moved:
                 v.update(host=moved[v["host"]], true=[])
+            # So few labels choose no pull. Give each item one of its own and two of the last coin.
+            if "selected" in v:
+                v["selected"] = [*v["true"][:1], 30, 31]
         for own, at in ((coins["growth"]["events"], 1), (coins["final"][7], 0)):
             for v in own:
                 v[at] = moved.get(v[at], v[at])
