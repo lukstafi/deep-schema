@@ -134,6 +134,16 @@ let describe w b =
         (Hashtbl.to_seq b.items |> List.of_seq |> List.sort compare);
     ]
 
+(* [Gq.answer] on the bias and the first [used] inputs, summed in the same order. The inputs
+   after them are zero, so the answer is the same. Every scored pull asks all heads, and a
+   learner that may keep 2N items has reserved many more inputs than it uses. *)
+let answer_with x used (row : Gq.t) =
+  let total = ref 0. in
+  for i = 0 to used do
+    total := !total +. (row.theta.(i) *. x.(i))
+  done;
+  !total
+
 (* Overall error, then that of the convention, sticking and coin handles. *)
 let describe_kinds w b =
   let reads = block / b.every in
@@ -643,7 +653,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     let due = List.filter (fun b -> (step - b.at) mod b.every = 0) now.current in
     if select || due <> [] then (
       let truth = Array.init actions (answer !filter) in
-      let ys = Array.map (fun row -> Gq.answer row x) heads.rows in
+      let used = match growth with Some t -> Array.length t.rows | None -> source.dim in
+      let ys = Array.map (answer_with x used) heads.rows in
       let d = Score.actions ys ~truth in
       (* A pull that only the denser grid reads must not end a run that would go on. *)
       if select || List.exists (fun b -> not b.dense_only) due then check d.mean;
