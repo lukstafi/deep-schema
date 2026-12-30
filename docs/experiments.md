@@ -2380,16 +2380,144 @@ cells.
 
 ### Q3 · A change of structure
 
-At the midpoint, reassign the convention drawers to new groups, redraw
-their marks, and exchange half of the sticking drawers with coins.
-Compare, for the item source: all items kept, items pruned by use,
-every item deleted at the change, and a learner reinitialized in full.
-Deleting items is not a fresh start, since head weights, host
-statistics and the residual test's weights still describe the old
-structure. Compare, for each trained source: continuing, and restarted
-from fresh weights with fresh heads. Measure the steps from the change
-until D is back under δ. A source that recovers more slowly than its
-own fresh start is paying for what it learned before.
+Partway through a stream the workshop's hidden structure changes. Does what
+a learner built before then help it recover, or hold it back? The protocol
+and the rule below were written before any stream that counts. **No result
+is known yet.** The [program and a trial](../runs/README.md#a-change-of-structure)
+exist. The trial tests them and concludes nothing.
+
+**What changes.** Three things change at once, between two pulls. The
+convention drawers are dealt at random into new groups of four. Their marks
+are drawn again, with two of each in a group. And half of the sticking
+drawers, N/8 of them, change places with as many coins. If a new group turns
+out to have the same four drawers as an old one, all groups are dealt again.
+Each stream has its own change. By chance a drawer keeps some of its three
+old group mates, 1.2 on average at 16 drawers and 0.3 at 64.
+
+**What the filter believes at that moment.** The exact filter knows when the
+change comes and what the new structure is.
+
+- A new group's bit is drawn afresh with even odds, so the belief is one half.
+- A drawer that starts to stick is armed, so the belief is 1.
+- A sticking drawer that stays keeps its state, and the filter its belief.
+
+So a cause that the change makes begins as every cause does at the start of
+a stream. The [module](../lib/workshop_change.ml) that makes the change
+promises this, and a test holds the filter against a count of all hidden
+states, written drawer by drawer from the text of this page.
+
+**The target stays the same number.** It is 5% of the error of an answer
+that uses no history, and the drawers of each kind are as many as before. A
+test works it out again for a changed layout and gets the same fraction. It
+is a long-run figure. Just after the change the beliefs are unusual, because
+every new group is at one half and every new sticking drawer at 1.
+
+**How long.** The change comes at the end of the usual stream, after
+65,536 × N pulls. The stream then goes on for twice as long. A shorter second
+part would cut the answer off. Without any change, a learner with at most N/2
+items [needs up to 4,096,000 pulls](../runs/e2-fresh/seeds.csv) at 64
+drawers, and the usual stream has 4,194,304. A learner only a little slower
+after the change would then look as if it never recovered.
+
+**Arms.** All are the learners of the
+[fresh series](#do-the-verdicts-change-on-fresh-streams), with the same steps.
+Every arm of a stream sees the same pulls and is scored against the same
+filter. No learner is told of the change unless the table says so. The
+[settings](../runs/e2-change/settings.json) hold each command.
+
+| Source | Drawers | It goes on with everything | Its fresh start |
+|---|---|---|---|
+| Found items, at most 2N | 16, 64 | All items stay | A new learner starts at the change |
+| Handed items | 16, 64 | All items stay. Each new cause is handed one more, on its first handle that has none | A new learner is handed one item for each cause there is now |
+| Trace cell, GRU | 16 | Weights, state and heads stay | A new cell with new heads |
+| Exact beliefs | 16, 64 | The heads stay | New heads |
+
+- **Handed items are told of the change.** The new ones arrive at that moment.
+  Items that arrive make every head's step
+  [start again](#how-should-the-heads-learn-when-an-item-comes-late), so that
+  happens here too. This arm shows what stale items cost a learner that need
+  not search for new ones.
+- **The cells run at 16 drawers only.** At 64 neither reaches the target, so
+  there is nothing to recover.
+- **A control: steps start again.** A learner's step shrinks as it learns. By
+  the change it is a thirty-fourth of what it was, for the cells and for
+  heads that no new item restarts. A cell that goes on may then be slow
+  because of its step and not because of what it knows. In this control the
+  weights stay and only the steps start again. It runs for the cells and for
+  exact beliefs and decides nothing.
+- **Still to come** are the arms that remove items: one that deletes every
+  item at the change, and one that removes items by some rule. The series
+  waits for them. Deleting every item is not a fresh start. The heads and the
+  creation test keep what they learned.
+
+**Seeds.** Seeds 20031 to 20033 are for the trial. The series uses
+**20241 to 20270** at both sizes.
+
+#### The rule for Q3
+
+**Recovered.** Checks come 1,000 × 2^(j/4) pulls after the change, each over
+the next 10,000 pulls. A stream recovers at the first check from which the
+error stays below the target at every later one. This is how
+[Q1](#what-to-report) defines arriving, on its finer grid and with the clock
+started at the change. A run that fails counts as a miss.
+
+1. **Is there anything to recover?** Judge a source at a size only if it had
+   reached the target before the change on more than 15 of the 30 streams.
+2. **Does it recover?** Yes on more than 15 streams, no if more than 15 miss.
+   At exactly 15 there is no verdict.
+3. **Is it slower than its own fresh start?** Compare the two on each stream. A
+   miss is later than any recovery. Two misses are a tie, and so is the same
+   check. A tie counts for neither side.
+   - It is **slower** if the streams where it is later outnumber those where
+     it is earlier by at least 12.
+   - It is **faster** if it is the other way round.
+   - Otherwise there is **no clear difference** if both recover on more than
+     15 streams, and **no verdict** if not.
+
+**Why 12.** Suppose the two were equally fast. Then one side would still lead
+by 12 or more in at most 4.3% of such series, however many streams tie. If a
+bare majority were enough, one side would win in up to 86% of them.
+
+**What comes from Q1, and what does not.** The
+[maintainer's rule](https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8119139971)
+gives the lasting arrival, the target, "most" as more than half of the
+streams, and a verdict for each size by itself. Two things differ, because
+the question does. Q1 asks whether two different sources are comparable, so
+it allows a factor of two on the doubling grid. Q3 asks whether one source
+pays for its past on the same stream. A factor of two would hide most of that
+price, and a grid that doubles would show it or not depending on where the
+checks happen to fall. Medians over the streams that arrive are not the test
+either, since they leave out the misses. They are reported, with the doubling
+grid beside the finer one.
+
+**What this rule cannot see.** Neighbouring checks are 19% apart. No clear
+difference does not mean that there is no price.
+
+**What each result would mean.** [Q3 in the plan](../RESEARCH.md#what-cannot-be-derived)
+says that items need garbage collection before anything else if stale items
+cost more than relearning from nothing. The found items decide this, at each
+size.
+
+| Going on with all items, against the fresh start | Against deleting every item | What follows |
+|---|---|---|
+| Slower | Slower | Stale items cost more than relearning. **Garbage collection comes first** |
+| Slower | Anything else | The learner pays for its past, but the items are not shown to be the reason. Look at the heads and the creation test next |
+| No clear difference | Anything | Garbage collection need not come first |
+| Faster | Anything | What was built before helps |
+| No verdict, or nothing to recover | Anything | Undecided at this size |
+
+If the first row holds at one size, garbage collection comes first, and the
+report names the size. A rule that removes items is enough if its arm recovers
+and is not slower than the fresh start. The other sources cannot settle this.
+They show whether a price for the past belongs to items alone. Their times
+stand beside those of the items, and that comparison gives no verdict.
+
+**What to report.** For each arm give the streams that had arrived before the
+change, those that recover and those that do both, the median time on both
+grids, and how many streams are later, tied and earlier than the fresh start.
+For the streams that miss, give the error left at the end for five kinds of
+drawer: conventions, sticking drawers that stayed, new sticking drawers, coins
+that stayed and new coins.
 
 ### A decision readout
 
