@@ -14,7 +14,8 @@
   test_supplied
   test_recovery
   test_growth
-  test_workshop)
+  test_workshop
+  test_change)
  (libraries deep_schema zarith)
  (deps
   (file ../reference/expected.txt)))
