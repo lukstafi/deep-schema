@@ -314,6 +314,21 @@ before keeping would hold. Found items with room to spare also take exactly
 twice as long, at both sizes. The verdicts of the first series stand beside
 these. They were about an earlier learner.
 
+A learner can notice this itself. Each item chooses the pulls that matter to it.
+If it then speaks for them, the handles it chose need no item of their own, and
+an item that still waits at one of them can go. With [this rule](docs/experiments.md#can-a-learner-manage-with-n2-items)
+and at most N/2 items the learner reaches the target on all
+[ten further streams](runs/e2-copies/table.csv) at each size. It ends with
+exactly one item for each cause, 6 at 16 drawers and 24 at 64. Without the rule
+it covers every cause on none of them. It takes twice the supplied items' median
+time at 16 drawers and the same time at 64. It removed 177 items in these runs,
+and each time another item for the same cause stayed.
+
+So in this world N/2 slots are enough to invent the state. The rule relies on
+causes that share no pulls, and no item here chose a wrong pull, so a mistake of
+that kind has not been tested. These ten streams were not a confirmation series,
+and the verdicts above stand.
+
 For 256 drawers this leaves two questions open. The room that N/2 slots leave
 for second items grows with the world, and their number grew more slowly from
 16 to 64, so the smaller limit may matter less there. But with the larger

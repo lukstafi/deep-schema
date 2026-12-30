@@ -14,10 +14,27 @@ open Workshop_heads
     one half. What it watches starts at its admission, but the last outcome of each action
     is kept for all items from the first pull on. The creation test never sees which
     update is in use. [Prune] is refused with [Lines], because its full window counts
-    training labels and an item that watches has none. *)
+    training labels and an item that watches has none.
+
+    Several items can come for one cause before the first has learned to explain it. With
+    [copies] other than [Keep] an item that has looked speaks for every pull it chose. A
+    handle that is spoken for gets no item. An item that still watches there goes, by one
+    of two rules. [First] removes it at the speaker's look. [Both] waits for its own look
+    and removes it if it chose the speaker's handle too. This reads the items' own choices
+    and no layout. It assumes that causes share no pulls, and that a pull which tells an
+    item about its cause has an outcome that depends on that cause alone. Where that
+    fails, or an item chose a wrong pull, a needed handle can stay silent. [Both] keeps a
+    needed item from going by one wrong choice.
+
+    An item that goes has answered one half all along, so its weights move into the bias
+    and no prediction changes. Nothing starts again and no evidence is lost. Its handle
+    gets a new creation test, from nothing but its last pull. That test stays silent for
+    as long as an item speaks for the handle. An item that has looked and stayed is never
+    removed. *)
 
 type update = Pairs | Lines of { fit : Recovery.fit; rule : Recovery.rule; look : int }
 type rule = Supplied | Delayed | Residual | Local | Exhausted | Random_hosts | Prune
+type copies = Keep | First | Both
 
 type watch = {
   evidence : Recovery.evidence;
@@ -66,6 +83,12 @@ let item ?(born = 0) ?(stage = Table) actions host =
     age = 0;
     total = 0.;
   }
+
+(** Whether an item that has looked gave the action lines of its own. *)
+let selected (m : Recovery.t) a = m.by_pair.(2 * a).touch
+
+let speaks_for (r : item) a =
+  match r.stage with Learning m -> selected m a | Table | Watching _ -> false
 
 let advance_table (r : item) clock ~initial ~time ~pair ~last =
   let y = r.value in
@@ -140,9 +163,14 @@ let carry added (c : Discovery.candidate) =
 
 type event = { at : int; host : int; slot : int; score : float; removed : int option }
 
+type removal = { at : int; host : int; born : int; by : int }
+(** [by] is the host of the item that speaks for this one's handle. *)
+
 type t = {
   rule : rule;
   update : update;
+  copies : copies;
+  protocol : Discovery.protocol;
   recent : Recovery.history;
   parallel : bool;
   actions : int;
@@ -158,6 +186,8 @@ type t = {
   last_success : int array;
   mutable rows : item array;
   mutable events : event list;
+  mutable removals : removal list;
+  silenced : int array;
   requests : int array;
   refused : int array;
   mutable deferred : int;
@@ -167,12 +197,16 @@ type t = {
   mutable fits : int;
   mutable labels : int;
 }
+(** [silenced] counts, for each handle, the checks at which its test passed while an item
+    spoke for it. Such a pass is no request. *)
 
 type history = Standard | Long_age | Slow | Both
 
-let create_with_history ?(update = Pairs) ?(restart = false) history ~actions ~cap ~clock
-    ~initial ~rule ~parallel ~seed =
+let create_with_history ?(update = Pairs) ?(restart = false) ?(copies = Keep) history
+    ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
   if rule = Prune && update <> Pairs then invalid_arg "pruning needs the pairs update";
+  if copies <> Keep && (rule <> Residual || update = Pairs) then
+    invalid_arg "removing copies needs the residual test and items that look";
   let age_limit =
     match history with Long_age | Both -> float (actions / 2) | _ -> 16.
   in
@@ -187,6 +221,8 @@ let create_with_history ?(update = Pairs) ?(restart = false) history ~actions ~c
   {
     rule;
     update;
+    copies;
+    protocol;
     recent = Recovery.history actions;
     parallel;
     actions;
@@ -202,6 +238,8 @@ let create_with_history ?(update = Pairs) ?(restart = false) history ~actions ~c
     last_success = Array.make actions (-actions - 1);
     rows = [||];
     events = [];
+    removals = [];
+    silenced = Array.make actions 0;
     requests = Array.make actions 0;
     refused = Array.make actions 0;
     deferred = 0;
@@ -340,7 +378,57 @@ let admit t heads at slot (host, score) =
   t.candidates.(host) <- None;
   if t.first_full = None && Array.length t.rows = t.cap then t.first_full <- Some at
 
+let remove t heads at slot by =
+  let r = t.rows.(slot) in
+  let others a = Array.of_list (List.filteri (fun i _ -> i <> slot) (Array.to_list a)) in
+  t.rows <- others t.rows;
+  drop heads slot ~value:r.value;
+  let forget (c : Discovery.candidate) =
+    let bias = c.head.(0) +. (r.value *. c.head.(slot + 1)) in
+    let weights = others (Array.sub c.head 1 (Array.length c.head - 1)) in
+    { c with head = Array.append [| bias |] weights }
+  in
+  Array.iteri (fun a c -> t.candidates.(a) <- Option.map forget c) t.candidates;
+  (* A new candidate starts from the bias alone, so it takes its other inputs by [carry]. *)
+  let fresh =
+    Discovery.candidate ~extra:(Array.length t.slow) ~protocol:t.protocol
+      ~actions:t.actions ~dim:1 [ r.host ]
+    |> carry (Array.length t.rows)
+  in
+  fresh.last <- t.recent.times.(r.host);
+  fresh.outcome <- t.recent.pairs.(r.host) mod 2;
+  t.candidates.(r.host) <- Some fresh;
+  t.removals <- { at; host = r.host; born = r.born; by } :: t.removals
+
+(** Remove the copies that the look at this step shows, if an item looked. Only the pulled
+    handle has a label, so no two items look at once. *)
+let yield t heads at =
+  let looked (r : item) = r.looked = Some at in
+  if t.copies <> Keep && Array.exists looked t.rows then
+    let rows = Array.to_list (Array.mapi (fun i r -> (i, r)) t.rows) in
+    let own, r = List.find (fun (_, r) -> looked r) rows in
+    match t.copies with
+    | Keep -> ()
+    | First ->
+        let copy (_, (s : item)) =
+          match s.stage with
+          | Watching _ -> speaks_for r s.host
+          | Table | Learning _ -> false
+        in
+        (* From the last slot down, so that the others keep their numbers. *)
+        List.iter
+          (fun (i, _) -> remove t heads at i r.host)
+          (List.rev (List.filter copy rows))
+    | Both ->
+        rows
+        |> List.find_opt (fun (i, (s : item)) ->
+            i <> own && speaks_for s r.host && speaks_for r s.host)
+        |> Option.iter (fun (_, (s : item)) -> remove t heads at own s.host)
+
 let decide t heads at passes =
+  let silent (a, _) = t.copies <> Keep && Array.exists (fun r -> speaks_for r a) t.rows in
+  let quiet, passes = List.partition silent passes in
+  List.iter (fun (a, _) -> t.silenced.(a) <- t.silenced.(a) + 1) quiet;
   let before = Array.length t.rows in
   let available = ref (victims t) and denied = ref false and won = ref false in
   if before = t.cap then t.full <- t.full + 1;
