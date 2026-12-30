@@ -116,10 +116,13 @@ let advance t ~action ~obs =
 
 let block = 10000
 
-let checkpoints steps =
+(** Where the scored blocks of a run start, and whether each is on the doubling grid.
+    [per] is the number of starts in each doubling. A multiple of 4 keeps every start of
+    the default grid. *)
+let checkpoints ?(per = 4) steps =
   let rec loop j =
-    let at = int_of_float (Float.round (1000. *. (2. ** (float j /. 4.)))) in
-    if at + block > steps then [] else (at, j mod 4 = 0) :: loop (j + 1)
+    let at = int_of_float (Float.round (1000. *. (2. ** (float j /. float per)))) in
+    if at + block > steps then [] else (at, j mod per = 0) :: loop (j + 1)
   in
   loop 0
 

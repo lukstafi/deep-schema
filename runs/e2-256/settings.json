@@ -1,0 +1,45 @@
+{
+  "drawers": 256,
+  "pulls": 67108864,
+  "series": [20301, 20310],
+  "development": [20031, 20032, 20033],
+  "prefix": 4194304,
+  "sources": {
+    "found-wide": "Items the learner finds itself, at most 2N, copies kept.",
+    "first-half": "Items the learner finds itself, at most N/2, copies removed by the rule first of runs/e2-copies.",
+    "supplied": "The handed items: one for each hidden cause, from the start.",
+    "oracle": "The exact beliefs of the filter. The heads still have to learn."
+  },
+  "commands": {
+    "found-wide": "residual-age parallel 512 visits pair 0.1 38935284831188161/6060792831182377120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart after=10 step=centred grid=16",
+    "first-half": "residual-age parallel 128 visits pair 0.1 38935284831188161/6060792831182377120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart after=10 copies=first step=centred grid=16",
+    "supplied": "supplied fixed 128 visits pair 0.1 38935284831188161/6060792831182377120 update=squares:0:value group=evidence:0.001:A/8 look=1024 heads=restart after=10 step=centred grid=16",
+    "oracle": "oracle fixed 128 visits pair 0 38935284831188161/6060792831182377120 step=centred grid=16"
+  },
+  "same": "The learners of runs/e2-centre at 256 drawers with centred heads. After the drawers, the group of four, the seed and the pulls, each command goes on as written here. The last word alone is new. It asks for more checks and changes nothing that a learner does.",
+  "grids": {
+    "finest": "16 checks per doubling, at 1000 x 2^(j/16) pulls. It decides.",
+    "T": "The doubling grid, which decided at 16 and 64 drawers. Its verdict stands beside the other.",
+    "fine": "4 checks per doubling, as in the studies before. It decides nothing."
+  },
+  "rule": {
+    "source": "https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8232278129",
+    "seeds": 10,
+    "most": 5,
+    "factor": 2,
+    "rounding": 2,
+    "decides": "finest",
+    "beside": "T",
+    "limits": {
+      "first-half": "finding with at most N/2 items",
+      "found-wide": "finding with at most 2N items"
+    },
+    "arrival": "The first check from which the error stays under the threshold up to the last check. All grids end at the same check, 65,536,000 pulls. Most means more than 5 of the 10 streams. A learner whose numbers stop being finite counts as a miss. Medians are over the streams that arrive, and an even count averages the middle two.",
+    "finding": "Undecided where 5 or fewer handed runs arrive. Otherwise it fails where more than 5 found runs miss, there is no verdict where exactly 5 arrive, and where more arrive it fails if their median is more than twice the handed items' median and holds if not.",
+    "rounding_why": "Checks stand at whole pulls, so one that is a doubling later can be one pull more than twice, as 21,247,419 and 42,494,839. A median counts as more than twice only if it is so by more than 2 pulls. A difference of at most 2 is a tie, and is named beside the verdict.",
+    "half": "Exactly 5 found arrivals give no verdict, late or not. The tables of runs/e2-fresh would let a late median fail there. No arm of that series arrived on exactly half.",
+    "decides_nothing": "The grid of 4, paired ratios, final errors, exact beliefs, and N/2 against 2N, which differ in the copies kept as well as in the limit.",
+    "a_run_that_dies": "A process that ends without its result is no outcome. It leaves no record and runs again. The tables need all forty records."
+  },
+  "predictions": {}
+}

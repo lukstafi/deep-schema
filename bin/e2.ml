@@ -32,6 +32,12 @@
                                restarts nothing
      after=EVERY               also score a block after each admission and each look,
                                reading the heads at one pull in EVERY
+     grid=16                   also score 16 checks per doubling where the output has 4, for
+                               any source, not with change=. "checks" has a row for each:
+                               the step, the error over all handles and those of the
+                               convention, sticking and coin handles. "finest" is the
+                               arrival on them. It adds no record per item, and nothing
+                               else in the output changes
      change=BEFORE:HOW         the workshop changes once, as drawn by Workshop_change,
                                after BEFORE scored pulls, one or more
 
@@ -87,10 +93,11 @@ type tally = {
   mutable baseline : float;
   parts : float array;
   every : int;
+  read_items : bool;
   items : (int * int, int * float) Hashtbl.t;
 }
 
-let tally ?(every = 1) n actions (at, doubling) =
+let tally ?(every = 1) ?(read_items = every = 1) n actions (at, doubling) =
   {
     at;
     doubling;
@@ -101,6 +108,7 @@ let tally ?(every = 1) n actions (at, doubling) =
     baseline = 0.;
     parts = Array.make n 0.;
     every;
+    read_items;
     items = Hashtbl.create actions;
   }
 
@@ -196,6 +204,7 @@ type settings = {
   copies : R.copies;
   weed : bool;
   after : int option;
+  dense : bool;
   detailed : bool;
 }
 
@@ -231,6 +240,7 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
                "copies";
                "stale";
                "after";
+               "grid";
                "change";
              ]))
       keys
@@ -326,6 +336,13 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
         invalid_arg "setting: after needs a divisor of the block"
     | after -> after
   in
+  let dense =
+    match find "grid" with
+    | None -> false
+    | Some "16" -> true
+    | Some _ -> invalid_arg "setting: grid"
+  in
+  if dense && find "change" <> None then invalid_arg "setting: grid with change";
   let change =
     match Option.map (String.split_on_char ':') (find "change") with
     | None -> None
@@ -355,7 +372,9 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   | Some (_, Means) when not centred ->
       invalid_arg "setting: only centred heads have means"
   | _ -> ());
-  let detailed = List.exists (fun key -> not (List.mem key [ "change"; "step" ])) keys in
+  let detailed =
+    List.exists (fun key -> not (List.mem key [ "change"; "step"; "grid" ])) keys
+  in
   {
     change;
     update;
@@ -366,6 +385,7 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
     copies;
     weed;
     after;
+    dense;
     detailed;
   }
 
@@ -376,6 +396,7 @@ type stretch = {
   length : int;
   digest : string;
   blocks : tally list;
+  checks : tally list;  (** the denser grid, if a command asks for one *)
   final : tally;
   mutable waiting : tally list;
   mutable current : tally list;
@@ -383,16 +404,22 @@ type stretch = {
   mutable samples : int;
 }
 
-let stretch parts actions ~origin ~length ~digest =
+let stretch ?(dense = false) parts actions ~origin ~length ~digest =
   let blocks = List.map (tally parts actions) (checkpoints length) in
+  let checks =
+    if dense then
+      List.map (tally ~read_items:false parts actions) (checkpoints ~per:16 length)
+    else []
+  in
   let final = tally parts actions (length - block, false) in
   {
     origin;
     length;
     digest;
     blocks;
+    checks;
     final;
-    waiting = blocks @ [ final ];
+    waiting = List.merge (fun a b -> compare a.at b.at) blocks checks @ [ final ];
     current = [];
     selection_sum = 0.;
     samples = 0;
@@ -445,6 +472,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       copies;
       weed;
       after;
+      dense;
       detailed;
     } stream =
   let actions = Workshop.n_actions w in
@@ -550,7 +578,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       growth
   in
   let digest = Digest.to_hex (Digest.string stream) in
-  let last_stretch origin = stretch parts actions ~origin ~length:steps ~digest in
+  let last_stretch origin = stretch ~dense parts actions ~origin ~length:steps ~digest in
   let now =
     ref
       (match change with
@@ -638,7 +666,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
               in
               b.baseline <- b.baseline +. (Score.squared base truth.(a) /. float actions))
             routes;
-          if b.every = 1 then
+          if b.read_items then
             Option.iter
               (fun (t : R.t) ->
                 Array.iter
@@ -738,19 +766,14 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     done
   in
   let report () =
-    let { origin; blocks; final; selection_sum; samples; digest; _ } = !now in
+    let { origin; blocks; checks; final; selection_sum; samples; digest; _ } = !now in
     let w = !filter.w in
     let seconds = Sys.time () -. started in
     (* On a stretch shorter than a block the final one would start before the stretch. *)
     let complete b = b.at >= 0 && origin + b.at + block <= !completed in
-    let reached fine =
+    let reached blocks =
       if !failed <> None then Null
-      else
-        option
-          (arrival ~threshold
-             (List.filter_map
-                (fun b -> if fine || b.doubling then Some (b.at, mean b) else None)
-                blocks))
+      else option (arrival ~threshold (List.map (fun b -> (b.at, mean b)) blocks))
     in
     let test_weights n =
       match growth with
@@ -785,8 +808,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
         ("steps_per_second", Float (float !completed /. seconds));
         ("peak_heap_bytes", Int ((Gc.quick_stat ()).top_heap_words * (Sys.word_size / 8)));
         ("failed", option !failed);
-        ("T", reached false);
-        ("fine", reached true);
+        ("T", reached (List.filter (fun b -> b.doubling) blocks));
+        ("fine", reached blocks);
         ("head_updates", Int !completed);
         ("source_updates", Int updates);
         ("test_fits", Int fits);
@@ -814,6 +837,12 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     @ (if centred && (weed || change <> None) then
          [
            ("means", list (fun m -> Float m) (Array.to_list (Array.sub heads.mean 0 used)));
+         ]
+       else [])
+    @ (if dense then
+         [
+           ("finest", reached checks);
+           ("checks", list (describe_kinds w) (List.filter complete checks));
          ]
        else [])
     @ (if centred && weed then [ ("folds", List (List.rev !folds)) ] else [])
