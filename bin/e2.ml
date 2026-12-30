@@ -486,6 +486,9 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
        consume time;
        Option.iter
          (fun (t : R.t) ->
+           (* Only a label of its own can end an item's watch. The item may go at once. *)
+           let own (r : R.item) = r.host = action && r.looked = Some time in
+           let looked = looks && Array.exists own t.rows in
            R.yield t heads time;
            let before = t.events in
            (match t.rule with
@@ -497,12 +500,9 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
            if !changed && heads_rule = At_admission then restart heads;
            if looks then
              Array.iteri
-               (fun slot (r : R.item) ->
-                 (* Only a label of its own can end an item's watch. *)
-                 if r.host = action && r.looked = Some time then (
-                   changed := true;
-                   finished_watching slot r))
+               (fun slot (r : R.item) -> if own r then finished_watching slot r)
                t.rows;
+           if looked then changed := true;
            match after with
            | Some every when !changed && time + block <= steps ->
                let b = tally ~every parts actions (time, false) in

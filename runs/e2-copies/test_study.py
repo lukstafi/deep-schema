@@ -56,7 +56,8 @@ class Rule(unittest.TestCase):
         out = t.judge([dict(t.summarise(own), drawers=n) for n in s.sizes for own in (told("supplied", 10, [128]*10), rows)])
         again = check.judge({"supplied": told("supplied", 10, [128]*10), "first-half": rows})
         self.assertEqual(out["16"], again, "MISMATCH failed run")
-        self.assertFalse(again["arms"]["first-half"]["met"], "MISMATCH failed run met")
+        self.assertEqual([again["arms"]["first-half"][k] for k in ("met", "streams_covered", "arrivals")], [True, 9, 9],
+                         "MISMATCH a failed run counts as one miss")
 
     def test_choice(self):
         """Each line decides only where those before it tie."""
@@ -126,6 +127,29 @@ class Learners(unittest.TestCase):
             other = ("both" if arm.startswith("first") else "first") + arm[-5:]
             refuses(self, "removal", self.lawful, other, r)
 
+    def test_looks(self):
+        """A look that the stream does not give is refused in every arm."""
+        for arm in s.arms:
+            r = self.runs[arm]
+            self.lawful(arm, r)
+            for k, v in (("looked", 7), ("watched", 7), ("trained", 7), ("selected", [7])):
+                refuses(self, "look of an item", self.lawful, arm, dict(r, items=[dict(r["items"][0], **{k: v}), *r["items"][1:]]))
+
+    def test_nothing_found(self):
+        r = dict(self.runs["first-half"], items=[], removals=[], silenced_by_host=[0]*32)
+        r["growth"] = dict(r["growth"], events=[])
+        self.assertEqual(check.life_counts(16, r)["most_alive"], 0, "MISMATCH occupancy of nothing")
+        with patch.object(t, "row_of", lambda *_: {}):
+            row = t.seed_row(16, 1, "first-half", r, [], [dict(part=0)])
+        self.assertEqual((row["most_alive"], row["made"], row["all_looked_at"]), (0, 0, None), "MISMATCH nothing found")
+
+    def test_scored_looks(self):
+        """A block follows every look, also that of an item which goes at once."""
+        r = self.runs["both-half"]
+        after = {b[0] for b in r["after"]}
+        looks = [at for at, *_ in r["removals"] if at + 10000 <= STEPS]
+        self.assertTrue(looks and set(looks) <= after, "MISMATCH no block after a look")
+
     def test_same_start(self):
         for arm in check.new:
             today = self.runs[f"found-{arm.split('-')[1]}"]
@@ -158,6 +182,8 @@ class Learners(unittest.TestCase):
                         (run([*first, (1, 23)], [*looked, (23, 1, 70)], [(70, 22, 1, 23)]), (5, 1, 1, 70, 111)),
                         (run([*first[:5], (3, 22), (9, 23)], [*looked, (23, 9, 90)], [(90, 22, 3, 23)]), (5, 3, 9, 90, 91)),
                         (run(first, [*looked, (22, 1, None)]), (5, 1, None, None, None)),
+                        # A look at the very last pull is still a look.
+                        (run([*first[:4], (1, 20), (9, 22)], [*looked[:4], (20, 1, None), (22, 9, 65536*16)]), (4, 1, None, None, None)),
                         (run(first[:4], looked[:4]), (4, None, None, None, None))):
             row = t.time_row(16, 1, "first-half", r, handed)
             self.assertEqual({k: row[k] for k in ("last_cause", "first_item", "item", "looked", "look_to_fine")},

@@ -66,7 +66,7 @@ def grown(n, r, cap):
     if "removals" not in r:
         return old_grown(n, r, cap)
     g, every = r["growth"], lives(r)
-    if any(e[4] is not None for e in g["events"]) or max(v["beside"] for v in every) > cap:
+    if any(e[4] is not None for e in g["events"]) or max((v["beside"] for v in every), default=0) > cap:
         raise ValueError("MISMATCH limit")
     # The items left, as if there had never been others.
     left = {(v["host"], v["born"]) for v in every if v["gone"] is None}
@@ -129,7 +129,7 @@ def life_counts(n, r):
     silenced = r.get("silenced_by_host", [])
     return dict(made=len(every), copies_made=len(every) - len(drawers), removed=len(gone),
                 wrongly_removed=sum(v["copy"] == 0 for v in gone.values()), firsts_removed=sum(v["first"] for v in gone.values()),
-                most_alive=max(v["beside"] for v in every), silenced=sum(silenced), silenced_hosts=sum(v > 0 for v in silenced),
+                most_alive=max((v["beside"] for v in every), default=0), silenced=sum(silenced), silenced_hosts=sum(v > 0 for v in silenced),
                 looked_covered=len(looks), all_looked_at=max(map(min, looks.values())) if len(looks) == n//8 + n//4 else None)
 
 
@@ -137,7 +137,7 @@ def timed(n, r, handed):
     """The row of times.csv for one run: when the last cause got its items, looked and arrived."""
     if r["failed"] is not None:
         return {}
-    causes, never = range(n//8 + n//4), r["head_updates"]
+    causes, never = range(n//8 + n//4), 65536*n + 1
     made = {p: min((v["born"] for v in lives(r) if cause(n, v["host"]) == p), default=never) for p in causes}
     looks = {p: sorted((v["looked"], v["born"]) for v in r["items"] if v["looked"] is not None and cause(n, v["host"]) == p) for p in causes}
     last = min(causes, key=lambda p: (-(looks[p][0][0] if looks[p] else never), -made[p], p))
@@ -151,7 +151,7 @@ def timed(n, r, handed):
 
 
 def lawful(rule, n, r, data, group, labels):
-    """Every removal follows the rule, nothing that should have gone is there, and no handle got
+    """Every item there is looked when and at what the stream says. Every removal follows the rule, nothing that should have gone is there, and no handle got
     an item while another one spoke for it."""
     every, left = lives(r), {v["host"]: v for v in r["items"]}
     seen = {(v["host"], v["born"]): look(data, dict(host=v["host"], born=v["born"], drawers=n), group, labels) for v in every}
@@ -160,8 +160,12 @@ def lawful(rule, n, r, data, group, labels):
     chose = lambda v, host: host in seen[v["host"], v["born"]].get("selected", ())
     # Only items that stay ever speak.
     speakers = [v for v in every if v["gone"] is None and looked(v) < never]
-    if any(left[v["host"]].get("selected") != seen[v["host"], v["born"]].get("selected") for v in speakers):
-        raise ValueError("MISMATCH pulls chosen")
+    for v in every:
+        again = seen[v["host"], v["born"]]
+        if v["gone"] is None and {k: left[v["host"]].get(k) for k in again} != again:
+            raise ValueError("MISMATCH look of an item")
+    if rule not in rules:
+        return len(every)
     for v in every:
         calls = [s for s in speakers if s is not v and chose(s, v["host"])]
         if any(looked(s) <= v["born"] for s in calls):
@@ -189,8 +193,7 @@ def same_start(today, rule):
 
 def total(runs):
     out = fresh.total([{k: v for k, v in r.items() if k != "all_looked_at"} for r in runs])
-    if not out["failed"]:
-        out["seeds_all_looked"] = sum(r["all_looked_at"] is not None for r in runs)
+    out["seeds_all_looked"] = sum(r.get("all_looked_at") is not None for r in runs)
     return out
 
 
@@ -221,9 +224,8 @@ def judge(runs):
     limit = 2*median(times[handed]) if times[handed] else 0
     out = {}
     for arm in runs.keys() - {handed}:
-        failed = any(r["failed_at"] is not None for r in runs[arm])
-        whole = None if failed else sum(r["all_looked_at"] is not None for r in runs[arm])
-        covered, arrived = (whole or 0) >= 6, len(times[arm]) >= 6 and median(times[arm]) <= limit
+        whole = sum(r.get("all_looked_at") is not None for r in runs[arm])
+        covered, arrived = whole >= 6, len(times[arm]) >= 6 and median(times[arm]) <= limit
         out[arm] = dict(covered=covered, arrived=arrived, met=covered and arrived, streams_covered=whole,
                         arrivals=len(times[arm]), median=median(times[arm]) if times[arm] else None)
     return dict(handed=limit/2 if limit else None, arms=out)
@@ -236,6 +238,9 @@ def replay(job):
     data = fresh.pulls(n, seed, json.loads((folder / "stream.json").read_text()))
     record = json.loads((folder / f"{arm}.json").read_text())
     words = dict(w.split("=", 1) for w in record["command"] if "=" in w)
+    # A failed run saw no pull after its last completed one.
+    end = record["result"]["failed"]
+    data = data if end is None else data[:end+1]
     return n, seed, arm, lawful(arm.split("-")[0], n, record["result"], data, words["group"], int(words["look"]))
 
 
@@ -277,13 +282,13 @@ def main(phase):
                 own = fresh.read(n, arm, r, pin[n], pulls)
                 data.setdefault((n, arm), []).append(own)
                 compare(times.pop((str(n), arm, str(seed))), timed(n, r, runs[handed]), f"times of {arm} on {n}-{seed}")
-                if r["failed"] is not None:
-                    continue
-                own.update(life_counts(n, r))
-                if arm in new:
-                    own["asked"] = r["growth"]["asked"]
-                    starts.append(same_start(runs[f"found-{limit}"], r))
-                for table, mine in zip(tables, (*fresh.listed(n, r), removed(n, r)), strict=True):
+                if r["failed"] is None:
+                    own.update(life_counts(n, r))
+                    if arm in new:
+                        own["asked"] = r["growth"]["asked"]
+                        starts.append(same_start(runs[f"found-{limit}"], r))
+                # A failed run has a row for each removal, and none for its items and causes.
+                for table, mine in zip(tables, (*(fresh.listed(n, r) if r["failed"] is None else ({}, {})), removed(n, r)), strict=True):
                     for key, row in mine.items():
                         name = (str(n), arm, str(seed), *map(str, key if isinstance(key, tuple) else (key,)))
                         if name not in table:
@@ -320,10 +325,10 @@ def main(phase):
         raise ValueError("MISMATCH choice")
     else:
         print("the choice agrees", chosen["winner"], flush=True)
-    jobs = [(n, seed, arm) for n in (64, 16) for seed in seeds for arm in arms if arm in new]
+    jobs = [(n, seed, arm) for n in (64, 16) for seed in seeds for arm in arms]
     with ProcessPoolExecutor(max_workers=2) as pool:
         for *name, count in pool.map(replay, jobs):
-            print(*name, count, "items came and went by the rule", flush=True)
+            print(*name, count, "items looked, came and went as they should", flush=True)
 
 
 if __name__ == "__main__":

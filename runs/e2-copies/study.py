@@ -33,6 +33,8 @@ def ran(phase):
     """The arms of a phase."""
     if phase == "trial":
         return arms
+    if fresh.git("status", "--porcelain", "--", str(root / "selection.json")):
+        raise ValueError("MISMATCH commit selection.json first")
     winner = json.loads((root / "selection.json").read_text())["winner"]
     return (*old, *(f"{winner}-{limit}" for limit in limits))
 

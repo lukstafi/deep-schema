@@ -56,17 +56,17 @@ def seed_row(n, seed, arm, r, items, causes):
     looks = [min((v["looked"] for v in items if v["part"] == c["part"] and v["looked"] is not None), default=None) for c in causes]
     out.update(made=len(every), copies_made=len(every) - len({owner[host] for host, *_ in every}), removed=len(removed),
                wrongly_removed=sum(not v["copy"] for v in removed), firsts_removed=sum(v["first"] for v in removed),
-               most_alive=max(sum(born <= t and (at is None or at > t) for _, born, at, _ in every) for _, t, *_ in every),
+               most_alive=max(sum(born <= t and (at is None or at > t) for _, born, at, _ in every) for _, t, *_ in every) if every else 0,
                silenced=sum(r.get("silenced_by_host", [])), silenced_hosts=sum(map(bool, r.get("silenced_by_host", []))),
                looked_covered=sum(t is not None for t in looks), all_looked_at=None if None in looks else max(looks))
     return out
 
 
 def summarise(rows):
-    """all_looked_at has no mean if a stream lacks it, so the table leaves it out."""
+    """all_looked_at has no mean if a stream lacks it, so the table leaves it out. A failed run
+    is one stream that is not covered."""
     out = mean_of([{k: v for k, v in r.items() if k != "all_looked_at"} for r in rows])
-    if not out["failed"]:
-        out.update(seeds_all_looked=sum(r["all_looked_at"] is not None for r in rows))
+    out.update(seeds_all_looked=sum(r.get("all_looked_at") is not None for r in rows))
     return out
 
 
@@ -89,7 +89,7 @@ def time_row(n, seed, arm, r, handed):
             looks[owner[v["host"]]] = min(looks.get(owner[v["host"]], (v["looked"], v["born"])), (v["looked"], v["born"]))
     causes = [part for part, (kind, _) in enumerate(study.fresh.found.layout["layout"](n, 4)) if kind != "coin"]
     # Among causes nobody looked at, one that never had an item comes before one that had.
-    never = 65536*n
+    never = 65536*n + 1
     last = max(causes, key=lambda part: (looks.get(part, (never,))[0], made.get(part, never), -part))
     looked, admitted = looks.get(last, (None, None))
     limit = 2*handed["T"] if handed["T"] is not None else None
@@ -131,8 +131,8 @@ def judge(table):
         handed = own.pop("supplied")["T_median"]
         out[str(n)] = dict(handed=handed, arms={})
         for arm, r in own.items():
-            looked, middle = r.get("seeds_all_looked"), r["T_median"]
-            covered = looked is not None and 2*looked > test["seeds"]
+            looked, middle = r["seeds_all_looked"], r["T_median"]
+            covered = 2*looked > test["seeds"]
             arrived = 2*r["T_arrivals"] > test["seeds"] and handed is not None and middle <= test["factor"]*handed
             out[str(n)]["arms"][arm] = dict(covered=covered, arrived=arrived, met=covered and arrived, streams_covered=looked,
                                             arrivals=r["T_arrivals"], median=middle)
