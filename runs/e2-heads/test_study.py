@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import unittest
+from unittest.mock import patch
 
 import check
 import study as s
@@ -224,6 +225,25 @@ class Study(unittest.TestCase):
         row = dict(drawers=16, seed=1, arm="a", failed_at=None, D=1.0, arrival=5, fine=None)
         out = s.summarise([row, dict(row, seed=2, arrival=None), dict(row, seed=3, arrival=8)])
         self.assertEqual((out["arrivals"], out["median_arrival"], out["median_fine"]), (2, 6.5, None), "MISMATCH medians")
+
+
+class Saved(unittest.TestCase):
+    def test_gate(self):
+        """Modules that this study uses changed since its choice, so no run may start."""
+        def git(*args):
+            return "" if args[0] == "status" else s.e2["git"](*args)
+
+        real = subprocess.check_output
+
+        def output(command, **options):
+            # The compiler of the choice, so that the modules decide on every other one too.
+            return "5.5.1\n" if command == ["ocamlc", "-version"] else real(command, **options)
+
+        with (patch.object(subprocess, "check_output", output), patch.object(s, "git", git), patch.dict(s.climb.recovery["saved"].__globals__, git=git), patch("sys.argv", ["study.py", "--phase", "report"]),
+              patch.object(s.climb, "batch", side_effect=AssertionError("MISMATCH a run started on an old choice")),
+              self.assertRaisesRegex(ValueError, "MISMATCH choice from the code at 69c8ef7.*lib/growth.ml", msg="MISMATCH accepted an old choice") as refusal):
+            s.main()
+        self.assertNotIn("lib/drawer", str(refusal.exception), "MISMATCH named a module that the study does not use")
 
 
 class Check(unittest.TestCase):
