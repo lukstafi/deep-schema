@@ -725,6 +725,11 @@ verdict.
   `git worktree add --detach ../series b2540916e4cd4c1f431f5f77f29f00405cc537d0`.
   Run the command there. Apart from the machine's time, speed and memory, the
   `result` of each file must equal the one here.
+* **Two programs.** The series ran on the program with SHA-256 `c4e70088…`. Centred
+  heads came to `bin/e2.ml` later, and with them the program is `cb402614…`. It
+  repeats 27 of the 810 runs, every arm at both sizes on one stream, 16-20241 and
+  64-20247. The others were not run again, by a
+  [scope decision](https://github.com/lukstafi/deep-schema/issues/95#issuecomment-8225942233).
 * **Cost.** The series takes 13.4 core-hours, or 3.5 hours with four workers, and
   the trial 1.8. A seed takes about 11 processor minutes at 16 drawers, most of it
   for the GRU, and 16 at 64, most of it for the found items.
