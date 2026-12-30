@@ -1,0 +1,14 @@
+{
+  "commit": "dd11cd0111f020e3a568c0de54a5cbd368cacff7",
+  "program": "7d6242a60afef12c15487751136643668f07e82fd788fafdb5c5af0de55d7ed4",
+  "command": ["_build/default/bin/e2.exe","16","4","20032","1048576","oracle","fixed","8","visits","pair","0","1965683281/310078105120"],
+  "inputs": "280a2f31862c160f7a531fbf55dbd04b60ff00b98e4fb401d2c30b64dfa16950",
+  "sha256": "2326eec5e49af4becf486029fe7c5ba032c62ba1e9a3373a04a37ab48263b8cf",
+  "checksum": "8ba262b32d39f03db4d44331d74b57070fc11993d0776d504a5a98d44979e85a",
+  "result": {
+    "repeats": "runs/e2-fresh/trial/16-20032/oracle.json",
+    "pulls": 1048576,
+    "plain": "2dafb040f94c85f8596af62ccad74b37f1200165d6e29dc5b4ae5d76262ff808",
+    "processor_seconds": 0.9023909999999999
+  }
+}
