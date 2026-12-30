@@ -1,7 +1,6 @@
 """Exact fixtures only. No learner jobs, and output files only in a temporary directory."""
 import contextlib
 import json
-import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -28,45 +27,92 @@ class Study(unittest.TestCase):
                 s.committed(dict(code="new"), code, clean)
 
     def test_saved(self):
-        """Files of the study and of lib/ as they are, with made-up versions."""
-        lib = sorted(map(str, Path("lib").glob("*.ml")))
-        inputs = [*lib, "lib/dune", "bin/dune", "bin/e2.ml", "bin/e2_recovery.ml", "runs/e2-recovery/study.py"]
-        trees = {}
+        """The programs and lib/ as they are, in a repository of their own with made-up edits."""
+        def git(*args):
+            return s.git("-c", "user.name=test", "-c", "user.email=test", "-c", "commit.gpgsign=false", *args)
 
-        def git(verb, *args):
-            if verb == "ls-tree":
-                return "\n".join(f"100644 blob {v}\t{p}" for p, v in trees[args[1]].items())
-            return {("status", "selection"): trees["status"], ("log", "selection"): "chosen",
-                    ("show", "chosen:record"): json.dumps(dict(commit="made"))}[verb, args[-1]]
+        def commit(**files):
+            for path, text in files.items():
+                Path(path).parent.mkdir(parents=True, exist_ok=True)
+                Path(path).write_text(text) if text is not None else Path(path).unlink()
+            git("add", "-A")
+            git("commit", "-q", "-m", "test")
+            return git("rev-parse", "HEAD")
 
-        def saved(status="", compiler="5", **edits):
-            old = dict.fromkeys(inputs, "a")
-            new = {**old, **edits.get("to", {})}
-            trees.update(made=old, HEAD={p: v for p, v in new.items() if v}, status=status)
-            choice = dict(code=s.digest([git("ls-tree", "-r", "made"), "5"]))
-            Path("selection").write_text(json.dumps(choice))
-            # A pilot on later code left this one.
-            Path("record").write_text(json.dumps(dict(commit="HEAD")))
-            self.assertEqual(s.saved(Path("selection"), Path("record"), inputs, compiler), choice, "MISMATCH saved choice")
+        def edit(path):
+            return {path: (Path(path).read_text() if Path(path).exists() else "") + "\n"}
 
-        def used(files, programs, real=s.used):
-            with contextlib.chdir(root):
-                return real(files, programs)
+        def record(made):
+            return {"choose/20031/stream.json": json.dumps(dict(commit=made))}
 
-        root = os.getcwd()
-        with (tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder), patch.object(s, "git", git), patch.object(s, "used", used)):
-            saved()
-            for path, version in (("lib/speech.ml", "b"), ("lib/drawer.ml", None), ("lib/new.ml", "b"), ("lib/new.mli", "b")):
-                saved(to={path: version})
-            # The programs reach linear.ml through three other modules. The last two are named
-            # by a program or module but gone, or new.
-            for path, version in (("lib/recovery.ml", "b"), ("lib/linear.ml", "b"), ("lib/linear.mli", "b"), ("lib/dune", "b"), ("bin/dune", "b"),
-                                  ("bin/e2_recovery.ml", "b"), ("runs/e2-recovery/study.py", "b"), ("lib/growth.ml", None), ("lib/array.ml", "b")):
-                with self.assertRaisesRegex(ValueError, f"MISMATCH choice from .* changed: {path}$", msg=f"MISMATCH accepted {path}"):
-                    saved(to={path: version})
-            for wrong, says in ((dict(status=" M selection.json"), "commit the choice"), (dict(compiler="6"), "not from the code")):
-                with self.assertRaisesRegex(ValueError, f"MISMATCH .*{says}", msg=f"MISMATCH accepted {wrong}"):
-                    saved(**wrong)
+        def accepted(why):
+            with self.subTest(why):
+                try:
+                    self.assertEqual(s.saved(selection, inputs, "5"), choice, f"MISMATCH choice {why}")
+                except ValueError as error:
+                    self.fail(f"MISMATCH refused a choice {why}: {error}")
+
+        def refused(why, says, compiler="5"):
+            with self.subTest(why), self.assertRaisesRegex(ValueError, f"MISMATCH .*{says}", msg=f"MISMATCH accepted {why}"):
+                s.saved(selection, inputs, compiler)
+
+        inputs = ["lib", "bin/dune", "bin/e2.ml", "bin/e2_recovery.ml", "study.py"]
+        selection = Path("selection.json")
+        root = Path.cwd()
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+            for path in (*root.glob("lib/*.ml"), *root.glob("lib/*.mli"), *(root / p for p in ("lib/dune", *inputs[1:4]))):
+                target = path.relative_to(root)
+                target.parent.mkdir(exist_ok=True)
+                target.write_bytes(path.read_bytes())
+            git("init", "-q", "-b", "main")
+            older = commit(**{"study.py": ""})
+            made = commit(**edit("lib/speech.ml"))
+            choice = dict(code=s.digest([git("ls-tree", "-r", made, "--", *inputs), "5"]))
+            text = json.dumps(choice)
+
+            # An older run left the record of a choosing run that the new one has replaced.
+            commit(**record(older))
+            commit(**{"selection.json": text})
+            accepted("committed before its records")
+            commit(**record(made))
+            accepted("committed separately from its records")
+            whole = git("rev-parse", "HEAD")
+            later = commit(**edit("lib/drawer.ml"))
+            commit(**record(later))
+            accepted("after a later pilot")
+
+            git("reset", "-q", "--hard", made)
+            commit(**edit("lib/drawer.ml"))
+            commit(**{"selection.json": text}, **record(made))
+            accepted("committed after an unused module changed")
+
+            # A merge that keeps none of the branch on which the choice was made.
+            git("reset", "-q", "--hard", older)
+            commit(**edit("lib/drawer.ml"))
+            git("merge", "-q", "--no-edit", "-s", "ours", made)
+            commit(**{"selection.json": text})
+            accepted("made on a merged branch")
+
+            for path in ("lib/speech.ml", "lib/drawer.ml", "lib/new.ml", "lib/new.mli"):
+                git("reset", "-q", "--hard", whole)
+                commit(**edit(path))
+                accepted(f"after {path} changed")
+            git("reset", "-q", "--hard", whole)
+            commit(**{"lib/drawer.ml": None})
+            accepted("after lib/drawer.ml went")
+            # The programs reach linear.ml through three other modules, and name array.ml,
+            # which is new.
+            for path in ("lib/recovery.ml", "lib/linear.ml", "lib/linear.mli", "lib/dune", "bin/dune", "bin/e2_recovery.ml", "study.py", "lib/array.ml"):
+                git("reset", "-q", "--hard", whole)
+                commit(**edit(path))
+                refused(path, f"choice from the code at {made}, .* changed: {path}$")
+            git("reset", "-q", "--hard", whole)
+            commit(**{"lib/growth.ml": None})
+            refused("a lost lib/growth.ml", "changed: lib/growth.ml$")
+            git("reset", "-q", "--hard", whole)
+            refused("another compiler", "no commit has the code", compiler="6")
+            selection.write_text(json.dumps(dict(choice, winner="b")))
+            refused("an uncommitted choice", "commit the choice")
 
     def test_support(self):
         for n, total, half in ((64, 121, 60), (256, 32, 16)):

@@ -155,20 +155,22 @@ def module(path):
     return Path(path).stem.capitalize()
 
 
-def saved(selection, record, inputs, compiler):
+def saved(selection, inputs, compiler):
     """The committed choice, unless an input changed since the code that made it. A module of
-    lib/ counts only if a program of the study uses it. The record of a choosing run names a
-    commit with that code, and the digest saved with the choice must be that commit's. The
-    record is read as it was committed with the choice, since a pilot or a run of one seed can
-    replace it later and leave the choice alone."""
+    lib/ counts only if a program of the study uses it. The choice holds one digest over all of
+    that code, so look for a commit that has it. Neither the commit that brought the choice nor
+    a record beside it need have that code, since each can come after a later change."""
     if git("status", "--porcelain", "--", str(selection)):
         raise ValueError("MISMATCH commit the choice before reporting")
     choice = json.loads(selection.read_text())
-    chosen = git("log", "-1", "--format=%H", "--", str(selection))
-    made = json.loads(git("show", f"{chosen}:{record}"))["commit"]
-    before, now = (git("ls-tree", "-r", commit, "--", *inputs) for commit in (made, "HEAD"))
-    if digest([before, compiler]) != choice["code"]:
-        raise ValueError(f"MISMATCH choice is not from the code at {made} with this compiler")
+    # Without --full-history git leaves out a branch whose changes a merge did not keep.
+    for made in git("rev-list", "--full-history", "HEAD", "--", *inputs).split():
+        before = git("ls-tree", "-r", made, "--", *inputs)
+        if digest([before, compiler]) == choice["code"]:
+            break
+    else:
+        raise ValueError("MISMATCH no commit has the code of the choice, with this compiler")
+    now = git("ls-tree", "-r", "HEAD", "--", *inputs)
     old, new = (dict(line.split("\t")[::-1] for line in tree.splitlines()) for tree in (before, now))
     sources = [p for p in new if p.startswith(("lib/", "bin/")) and p.endswith((".ml", ".mli"))]
     needed = used(sources, [p for p in sources if p.startswith("bin/")])
@@ -279,7 +281,7 @@ if __name__ == "__main__":
     compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
     code = digest([git("ls-tree", "-r", "HEAD", "--", *inputs), compiler])
     if args.phase == "report":
-        choice = saved(selection, root / "choose" / str(settings["choose"][0]) / "stream.json", inputs, compiler)
+        choice = saved(selection, inputs, compiler)
         tables([(s, batch("report", s, comparisons(s, choice), args.resume))
                 for s in settings["report"]])
     else:

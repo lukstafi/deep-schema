@@ -241,7 +241,7 @@ class Saved(unittest.TestCase):
 
         with (patch.object(subprocess, "check_output", output), patch.object(s, "git", git), patch.dict(s.climb.recovery["saved"].__globals__, git=git), patch("sys.argv", ["study.py", "--phase", "report"]),
               patch.object(s.climb, "batch", side_effect=AssertionError("MISMATCH a run started on an old choice")),
-              self.assertRaisesRegex(ValueError, "MISMATCH choice from the code at 69c8ef7.*lib/growth.ml", msg="MISMATCH accepted an old choice") as refusal):
+              self.assertRaisesRegex(ValueError, "MISMATCH choice from the code at 1ef68b3.*lib/growth.ml", msg="MISMATCH accepted an old choice") as refusal):
             s.main()
         self.assertNotIn("lib/drawer", str(refusal.exception), "MISMATCH named a module that the study does not use")
 
