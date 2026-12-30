@@ -254,6 +254,16 @@ def cell_runs():
     return records, hashes
 
 
+def within_twice(cell, handed):
+    """Whether the cell's median arrival is at most twice the handed items', where both arrive on two
+    streams or three."""
+    cell, handed = (sorted(t for t in own if t is not None) for own in (cell, handed))
+    if min(len(cell), len(handed)) < 2:
+        return None
+    a, b = (own[len(own)//2] + own[~(len(own)//2)] for own in (cell, handed))
+    return a <= 2*b
+
+
 def cell_verdicts(records, handed):
     """The rule for the cells, written again."""
     fresh_rows, out = list(csv.DictReader(open("runs/e2-fresh/seeds.csv", newline=""))), {}
@@ -277,9 +287,7 @@ def cell_verdicts(records, handed):
             if n == 64:
                 own["over_target"] = [r["final"][1]/float(pin[n]) for r in new]
                 own["arrival"] = {0: "none", 1: "one"}.get(came[1], "most")
-                times = sorted(t for r in new if (t := arrives(doubling(r["blocks"]), pin[n])) is not None)
-                middle_time = times and (times[len(times)//2] + times[~(len(times)//2)])/2
-                own["within_twice"] = middle_time <= 2*middle(handed) if len(times) > 1 else None
+                own["within_twice"] = within_twice([arrives(doubling(r["blocks"]), pin[n]) for r in new], handed)
     return out
 
 

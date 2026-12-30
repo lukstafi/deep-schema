@@ -65,6 +65,13 @@ class Rules(unittest.TestCase):
         for handed, twice in (((1000, 1000, None), True), ((1000, None, None), None)):
             self.assertEqual(self.cells((.001,)*3, T=(2000,)*3, handed=handed)["within_twice"], twice, f"MISMATCH handed {handed}")
 
+    def test_cells_checked(self):
+        """check.py compares the arrivals of a cell and of the handed items as study.py does."""
+        check = study.fresh.found.runpy.run_path("runs/e2-centre/check.py")["within_twice"]
+        for T in ((None,)*3, (None, 5, None), (1000, 3000, None), (2001, 2001, 1), (2000,)*3):
+            for handed in ((1000,)*3, (1000, 1000, None), (500, 1501, None), (1000, None, None), (None,)*3):
+                self.assertEqual(check(T, handed), self.cells((.001,)*3, T=T, handed=handed)["within_twice"], f"MISMATCH checked {T} {handed}")
+
     def test_items(self):
         r = dict(items=[1], growth=dict(events=[]), blocks=[[0, .1, 0, 0, 0, 0, [], [[0, 0, 5, .2]]]], final=[0, .3, 0, 0, 0, 0, [], []])
         self.assertEqual(study.made(r), study.made(dict(r, T=5, blocks=[[0, .9, *r["blocks"][0][2:]]])), "MISMATCH heads count")
