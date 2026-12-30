@@ -52,12 +52,12 @@ def removal_rows(n, seed, arm, r):
 def seed_row(n, seed, arm, r, items, causes):
     out = row_of(n, seed, arm, r, items, causes)
     every, removed, owner = lives(r), removal_rows(n, seed, arm, r), owners(n)
-    out.update(wrongly_removed=sum(not v["copy"] for v in removed))
+    wrong = sum(not v["copy"] for v in removed)
     if r["failed"] is not None:
-        return out
+        return dict(out, wrongly_removed=wrong)
     looks = [min((v["looked"] for v in items if v["part"] == c["part"] and v["looked"] is not None), default=None) for c in causes]
     out.update(made=len(every), copies_made=len(every) - len({owner[host] for host, *_ in every}), removed=len(removed),
-               firsts_removed=sum(v["first"] for v in removed),
+               wrongly_removed=wrong, firsts_removed=sum(v["first"] for v in removed),
                most_alive=max(sum(born <= t and (at is None or at > t) for _, born, at, _ in every) for _, t, *_ in every) if every else 0,
                silenced=sum(r.get("silenced_by_host", [])), silenced_hosts=sum(map(bool, r.get("silenced_by_host", []))),
                looked_covered=sum(t is not None for t in looks), all_looked_at=None if None in looks else max(looks))
