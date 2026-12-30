@@ -148,6 +148,7 @@ tables. Read the tables only after a successful run.
 
 Each folder names drawers, group size and seed. `stream.pairs`
 stores one byte per pull, twice the handle index plus the outcome.
+At 256 drawers the driver uses two bytes per pull, low byte first.
 The first pull supplies history. `stream.json` gives the generator
 command, digest and processor time. Each arm's JSON gives the code
 commit, command, input hash and result. The development runs used
@@ -403,8 +404,27 @@ the choice. The checker of later code can still test the records, with
   takes for the next piece. Records repeat only when every seed has run, in
   one replay or in pieces, all with the same build. The comparison is
   exact, and these records were made on a Mac with Apple silicon. An x86
-  Linux machine rounds differently, and nearly every arm differs there in
-  its last digits.
+  Linux machine rounds differently, and nearly every arm differs there.
+* **An arm that differs.** The lines under it count the rounded numbers
+  that moved, give the largest move as a share of the recorded number, and
+  count every other change: a step, a count, an event, its place in a list
+  or a missing value. The arrival that a study reads off the grid of errors
+  is worked out for both runs and counts too. Other limits that a study
+  puts on an error, such as that on the final one, are not checked. The
+  last line says `ROUNDING ONLY` if nothing else changed and no number
+  moved by more than 10⁻⁸ of its size. The arm still counts as different.
+
+  As in [the E1 chain](e1-chain/compare.py), the share of a candidate that
+  was not chosen is set apart if it is below −1 in both runs. It divides by
+  an error close to zero. The report lists each one, and the limit leaves
+  them out. A list of records is compared up to the first pair about
+  different things.
+
+  `ROUNDING ONLY` clears an arm, but its absence does not convict one. On
+  x86 Linux the first seeds of `e2-grouping` and `e2-heads` moved by
+  rounding only. In `e2-climb` and `e2-recovery` 31 of 65 arms moved
+  further, 17 of them in a count, although the same records repeat on a
+  Mac. Settle such an arm on the kind of machine that made the records.
 
 ## Items the learner finds
 

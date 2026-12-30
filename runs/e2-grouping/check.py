@@ -4,7 +4,9 @@ from the definitions in docs/experiments.md and compare them with count.json. Wi
 --replay and the name of one study, rerun each of its recorded arms and compare the
 results without times, heap or host. With --quick or --seeds only a piece of the study
 runs, and the closing count says how many arms it skipped. Only the whole study is evidence
-that the records repeat, in one run or in pieces that share no seed and skip none.
+that the records repeat, in one run or in pieces that share no seed and skip none. The
+comparison is exact. Under an arm that differs, a few lines say how far its numbers moved
+and whether anything but a rounded number changed. They do not alter the verdict.
 
 Reads fixed records and writes nothing. Takes one of six folder names and seeds that the
 study recorded, and refuses any other. A seed brings all its arms, in every phase and at
@@ -15,9 +17,11 @@ import argparse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from itertools import takewhile
 import json
-from math import isclose, log
+from math import inf, isclose, log
 from pathlib import Path
+import re
 import runpy
 import struct
 import subprocess
@@ -143,20 +147,119 @@ def piece(commands, quick, seeds):
     return set(lowest.values()) if quick else set(seeds or recorded)
 
 
+# Two machines have moved a stable learner's numbers by up to 1.5e-9 of their size. One
+# more answer outside the unit interval moves a block's share of them by at least 7e-7.
+rounding = 1e-8
+
+
+# Where bin/e2.ml and bin/e2_recovery.ml write a fraction. A whole fraction prints without a
+# point, so the text alone cannot tell it from a step or a count. A number at any other place
+# is taken for an integer unless it has a point.
+fractions = re.compile(r"""
+    (.*\.)? (D|selection|head|item|coin|variance|offset|slope|largest)
+    | .*\. (bias|line) \[\d+\]
+    | (grid|.*\.gaps) \[\d+\]\[1\]
+    | growth\.events \[\d+\]\[3\] | growth\.remaining \[\d+\]\[2\]
+    | after \[\d+\]\[[1-4]\]
+    | (blocks\[\d+\]|final) (\[[1-5]\] | \[6\]\[\d+\] | \[7\]\[\d+\]\[3\])
+""", re.X)
+
+
+def name(place):
+    return "".join(f"[{k}]" if type(k) is int else f".{k}" for k in place).lstrip(".")
+
+
+def subject(row, place):
+    """What a record is about: its host, or the integers it starts with, such as step and host."""
+    if isinstance(row, dict):
+        return [row.get("host")]
+    if not isinstance(row, list):
+        return []
+    return [v for _, v in takewhile(lambda p: type(p[1]) is int and not fractions.fullmatch(name((*place, p[0]))),
+                                    enumerate(row))]
+
+
+def changes(old, new, place=()):
+    """Each place where two results differ, with both values. A list of records is read up to
+    the first pair about different things, since the numbers after it do not belong together."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        if old.keys() != new.keys():
+            yield (*place, "fields"), sorted(old.keys() - new.keys()), sorted(new.keys() - old.keys())
+        for k in old:
+            if k in new:
+                yield from changes(old[k], new[k], (*place, k))
+    elif isinstance(old, list) and isinstance(new, list):
+        if len(old) != len(new):
+            yield (*place, "length"), len(old), len(new)
+        for i, (a, b) in enumerate(zip(old, new)):
+            about, now = subject(a, (*place, i)), subject(b, (*place, i))
+            if any(x != y for x, y in zip(about, now)):
+                yield (*place, i), about, now
+                return
+            yield from changes(a, b, (*place, i))
+    elif type(old) is not type(new) or old != new:
+        yield place, old, new
+
+
+def explain(old, new, arrives=lambda result: None):
+    """Lines on how a rerun differs from its record. Only fractions are rounded, never a step,
+    a count, text, a null or the makeup of a list. The function arrives finds the arrival that
+    a study reads off the errors of a result. Other limits that a study puts on an error, such
+    as that on the final one, are not checked here."""
+    numbers, apart, other = [], [], []
+    before, after = arrives(old), arrives(new)
+    arrival = [(("arrival",), before, after)] if before != after else []
+    for place, a, b in arrival + list(changes(old, new)):
+        shown = f"{name(place)} {a} -> {b}"
+        types = {type(a), type(b)}
+        if not types <= {int, float} or types == {int} and not fractions.fullmatch(name(place)):
+            other.append(shown)
+            continue
+        size = abs(a - b)/abs(a) if a else inf
+        # The share of a candidate that was not chosen divides by an error that can be almost
+        # zero. runs/e1-chain/compare.py sets the same shares apart. A chosen one never is.
+        share = len(place) == 4 and place[:2] == ("growth", "remaining") and place[3] == 2
+        (apart if share and a < -1 and b < -1 else numbers).append((size, shown))
+    largest, where = max(numbers, key=lambda n: n[0], default=(0, None))
+    yield f"rounded numbers that differ: {len(numbers)}" + (
+        f", at most by {largest:.2g} of the recorded size, at {where}" if numbers else "")
+    if apart:
+        yield (f"set apart, shares of unchosen candidates below -1 in both runs: {len(apart)}, "
+               + ", ".join(f"{shown} (by {size:.2g})" for size, shown in apart))
+    yield f"other changes: {len(other)}" + (", first " + ", ".join(other[:3]) if other else "")
+    if other or not numbers + apart:
+        yield "MORE THAN ROUNDED NUMBERS CHANGED"
+    elif largest > rounding:
+        yield f"ONLY ROUNDED NUMBERS CHANGED, but by more than {rounding:g}, which may not be rounding"
+    else:
+        yield "ROUNDING ONLY" + (", besides the numbers set apart" if apart else "")
+
+
 def replay(study, quick=False, seeds=None):
     whole = runpy.run_path("runs/e2/study.py")["checksum"]
+    arrival = runpy.run_path("runs/e2-climb/study.py")["arrival"]
 
     def checksum(result):
         # The growth study's runner adds the host to what the learner printed.
         return whole({k: v for k, v in result.items() if k != "host_id"})
 
+    def compared(result):
+        # The fields that the checksum reads.
+        return {k: v for k, v in result.items() if checksum({k: v}) != checksum({})}
+
     def run(job):
-        path, record, pairs = job
+        path, record, pairs, n = job
+
+        def arrives(result):
+            # bin/e2.ml prints its arrivals. The studies read the others off the grid.
+            return arrival(n, result["grid"]) if "grid" in result and result["failed"] is None else None
+
         result = json.loads(subprocess.check_output(record["command"], input=pairs))
         if whole(record["result"]) != record["checksum"]:
             raise ValueError(f"MISMATCH {path} edited")
         same = checksum(result) == checksum(record["result"])
-        print(path, result["processor_seconds"], same, flush=True)
+        why = [] if same else explain(compared(record["result"]), compared(result), arrives)
+        print("\n  ".join([f"{path} {result['processor_seconds']} {same}", *why]), flush=True)
         return None if same else str(path)
 
     streams = {}
@@ -181,7 +284,7 @@ def replay(study, quick=False, seeds=None):
         if hashlib.sha256(pairs).hexdigest() != stream["sha256"]:
             raise ValueError(f"MISMATCH {path.parent} stream")
         with ThreadPoolExecutor(max_workers=2) as pool:
-            wrong += filter(None, pool.map(run, [(*job, pairs) for job in jobs]))
+            wrong += filter(None, pool.map(run, [(*job, pairs, int(stream["command"][2])) for job in jobs]))
         count += len(jobs)
     print(count - len(wrong), "of", count + skipped, "recorded arms of", study, "repeat,",
           len(wrong), "differ,", skipped, "skipped", *(["on seeds", *sorted(left)] if left else []))
