@@ -157,7 +157,7 @@ change.
 |---|---|---|
 | Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, with the item cap equal to the recurrent width, on the workshop at 16, 64 and 256 drawers | [Judge keeping and finding separately](docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers). The factor of two applies to median arrival times where both sources arrive on most seeds. A decision to drop item construction and keep schemas for auxiliary questions waits for 256 drawers |
 | Q2. Items made per hidden cause, online | Three creation tests, random hosts, and random hosts with pruning by use, with the number of hosts per cause varied | If the count follows the number of hosts under every test, report the size at which construction stops paying. Holmes and Isbell reached that point on speech |
-| Q3. Recovery when structure changes | Regroup the drawers partway through. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else. [E2 says](docs/experiments.md#the-rule-for-q3) how to tell |
+| Q3. Recovery when structure changes | Regroup the drawers partway through. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else. [E2 says](docs/experiments.md#the-rule-for-q3) how to tell. **They do cost more, at 16 and at 64 drawers.** A learner that [drops the items that fail their own test](docs/experiments.md#what-came-out-when-the-world-changed) is not slower than a new one |
 | Q4. One real stream | Speech frames, against a published table learner and a persistence baseline | If items must be switched off here too, the mechanism stays a small-world result. **The rule did not fire.** Creation could stay on, but the [reference test](docs/experiments.md#can-items-stay-switched-on) made no items. A [stress run](runs/e4/manifest.json) kept 100 without a refusal and made 118 more frozen mistakes than the matched heads without items. A benefit from the reference rule on speech remains unproven. |
 
 Decision quality after a change of goal is a fifth readout. With
@@ -343,7 +343,25 @@ at 32,768,000 pulls, about twice that length. Supplied items miss it at four tim
 the usual length, with an error of 0.01024 against 0.0064. The items themselves
 are accurate, with an error of about 0.0005. The heads that read them all at once learn too
 slowly. So a longer stream alone may not be enough, and found items were not run.
-Dropping items still waits for that size.
+Whether items can be dropped without loss at that size is still open.
+
+At the two smaller sizes, items have to be dropped once the world changes. We
+regrouped the drawers partway through 30 [fresh streams](runs/e2-change/table.csv)
+a size. The learner that keeps all its items recovers later than one that starts
+from nothing, with a median of 362,039 pulls against 181,019 at 16 drawers and
+2,896,309 against 2,435,496 at 64. Without its old items the delay is gone. So
+[garbage collection comes first](docs/experiments.md#what-came-out-when-the-world-changed).
+Items that no longer fit still explain a little, and that hides the new causes
+from the test that makes items.
+
+A simple rule is enough. Each item goes on testing the pulls it chose and goes
+when one fails. Nobody tells the learner of the change. At 16 drawers it then
+recovers as fast as a new learner. At 64 it is faster, because the items that
+still hold stay. The trace cell and the GRU, trained on at 16 drawers, do not
+recover on any stream. With their steps started again they do on 6 and 12 of 30.
+
+So what a learner built is worth keeping in a changing world, provided that it
+goes on checking each piece.
 
 ## The learner
 
@@ -567,7 +585,10 @@ move. Measure how fast a head goes stale when its source keeps
 training, and whether a slower source or a faster head repairs it.
 Deep networks trained on one long stream also
 [lose plasticity](https://doi.org/10.1038/s41586-024-07711-7). The
-workshop's change of structure is where that would show.
+workshop's change of structure shows a loss of this kind. A trace cell or GRU
+that trains on [recovers on none of 30 streams](docs/experiments.md#what-came-out-when-the-world-changed),
+where new ones reach the target on 30 and 25. Starting their steps again repairs
+only part of it.
 
 ### Questions that run for several steps
 

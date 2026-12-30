@@ -2674,10 +2674,18 @@ longer the stream, the less sure the figure.
 ### Q3 · A change of structure
 
 Partway through a stream the workshop's hidden structure changes. Does what
-a learner built before then help it recover, or hold it back? The protocol
-and the rule below were written before any stream that counts. **No result
-is known yet.** The [program and a trial](../runs/README.md#a-change-of-structure)
-exist. The trial tests them and concludes nothing.
+a learner built before then help it recover, or hold it back?
+
+**Items that no longer fit hold it back, so they have to go.** A learner that
+keeps all its items recovers, but later than one that starts from nothing. Delete
+its items at the change and the delay is gone. By the rule below, garbage
+collection comes first at both sizes. A learner that keeps testing its items and
+drops those that fail is not slower than a fresh start, and nobody has to tell
+it of the change. [The results](#what-came-out-when-the-world-changed) are at
+the end.
+
+The protocol, the arms and the rule were fixed before the first stream that
+counts. The [records](../runs/README.md#a-change-of-structure) name the commit.
 
 **What changes.** Three things change at once, between two pulls. The
 convention drawers are dealt at random into new groups of four. Their marks
@@ -2861,6 +2869,109 @@ grids, and how many streams are later, tied and earlier than the fresh start.
 For the streams that miss, give the error left at the end for five kinds of
 drawer: conventions, sticking drawers that stayed, new sticking drawers, coins
 that stayed and new coins.
+
+#### What came out when the world changed
+
+All 810 runs finished, on 30 fresh streams a size. The table gives the streams
+that recover and their median time after the change, on the grid that decides.
+The next column counts the streams on which the arm is later than its own fresh
+start, tied with it and earlier. [All arms](../runs/e2-change/table.csv),
+[pairs](../runs/e2-change/pairs.csv) and [verdicts](../runs/e2-change/verdict.json)
+are recorded.
+
+| Drawers | Found items, at most 2N | Recover | Median pulls | Later, tied, earlier | Against the fresh start |
+|---|---|---:|---:|---|---|
+| 16 | Fresh start | 30/30 | 181,019 | — | — |
+| 16 | All items kept | 30/30 | 362,039 | 30, 0, 0 | Slower |
+| 16 | All items deleted | 30/30 | 181,019 | 10, 16, 4 | No clear difference |
+| 16 | Weeded | 30/30 | 181,019 | 14, 10, 6 | No clear difference |
+| 64 | Fresh start | 30/30 | 2,435,496 | — | — |
+| 64 | All items kept | 29/30 | 2,896,309 | 23, 7, 0 | Slower |
+| 64 | All items deleted | 30/30 | 2,435,496 | 7, 14, 9 | No clear difference |
+| 64 | Weeded | 30/30 | 2,048,000 | 1, 10, 19 | Faster |
+
+**Garbage collection comes first, at both sizes.** The learner that keeps its
+items is slower than its fresh start. It is also slower than the arm that deletes
+them, on all 30 streams at 16 drawers and on 26 at 64, and never earlier. The two
+differ in those items alone. The cost is a factor of 2 in median time at 16
+drawers and of 1.2 at 64. On the doubling grid the medians are 512,000 against
+256,000 at 16, and equal at 64.
+
+**The rule that weeds is enough, at both sizes.** At 64 drawers it also beats
+deletion, on 19 streams against 1. The weeded learner keeps the items whose cause
+is still there, and those help. The gain is one check of the finer grid, 16% of
+the time.
+
+**What it dropped.** After the change 1,305 stale items went and none was left.
+The last one went after a median of 47,309 pulls at 16 drawers and 190,886 at
+64. Over the whole streams twelve other items went by their own look, and all of
+them had chosen a wrong pull. No item with the right pulls was dropped.
+
+**Why stale items cost.** They hide what is missing. A stale item still says
+something about its old drawers, and the creation test sees only the error that is
+left. At 16 drawers one new group never got an item of its own on 27 of 30
+streams. At 64 the last new group got its first item after a median of 2.02
+million pulls, and on 12 streams some group never did. In the fresh and deleted
+arms that median is 0.72 and 0.71 million, and no group was left out. These times
+come from the items in the [records](../runs/e2-change/series). At the end the
+kept items' error is 0.0061 on convention drawers at 16 drawers and 0.0057 at
+64. The fresh start has 0.0003 and 0.0005.
+
+**The other sources do not decide this. They show where else the past costs.**
+
+| Drawers | Source | It goes on | Its fresh start | Steps start again |
+|---|---|---|---|---|
+| 16 | Exact beliefs | 30/30, 608,874 | 30/30, 26,909 | 30/30, 29,454 |
+| 16 | Handed items | 30/30, 181,019 | 30/30, 107,635 | — |
+| 16 | Found items without copies | 6/30, 1,469,952 | 30/30, 152,219 | — |
+| 16 | The same, weeded | 30/30, 181,019 | 30/30, 152,219 | — |
+| 16 | Trace cell | 0/30, — | 30/30, 181,019 | 6/30, 1,024,000 |
+| 16 | GRU | 0/30, — | 25/30, 608,874 | 12/30, 1,217,748 |
+| 64 | Exact beliefs | 0/30, — | 30/30, 362,039 | 30/30, 430,539 |
+| 64 | Handed items | 30/30, 4,096,000 | 30/30, 1,448,155 | — |
+
+- **Every source that goes on unchanged is slower than its fresh start.** Before
+  the change the GRU had arrived on 22 streams and every other source on all 30.
+- **A small step is one cost.** Exact beliefs are right from the first pull after
+  the change, so only the heads have to learn. With the steps they had left they
+  miss at 64 drawers on all 30 streams. If the steps start again, they recover on
+  all.
+- **For the cells the step is not the only cost.** With steps that start again
+  most streams still miss. Their steps are then those of a new cell, so what they
+  kept holds them back.
+- **Removing copies without removing stale items is the worst for found items.** A
+  stale item goes on speaking for the handles it chose. Two of the four new
+  causes got no item on any stream. Weeding repairs that, with no clear difference
+  from the fresh start. At 64 drawers this learner has only the three streams of
+  the [trial](../runs/e2-change/trial-table.csv), which agree.
+
+**The error left on streams that miss.** Each figure is a mean over those
+streams, over the last 10,000 pulls. The target is about 0.0063 at 16 drawers and
+0.0064 at 64. A stream can end below it and still miss, if its last check was
+above.
+
+| Drawers | Arm | Streams that miss | All | Conventions | Sticking, stayed | Sticking, new | Coin, stayed | Coin, new |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 16 | Found without copies, kept | 24 | 0.0338 | 0.0670 | 0.0008 | 0.0011 | 0.0002 | 0.0008 |
+| 16 | Trace cell, kept | 30 | 0.0199 | 0.0192 | 0.0055 | 0.0763 | 0.0001 | 0.0008 |
+| 16 | Trace cell, steps again | 24 | 0.0102 | 0.0016 | 0.0022 | 0.0724 | 0.0002 | 0.0003 |
+| 16 | GRU, kept | 30 | 0.0165 | 0.0104 | 0.0117 | 0.0770 | 0.0001 | 0.0016 |
+| 16 | GRU, fresh | 5 | 0.0104 | 0.0016 | 0.0406 | 0.0355 | 0.0002 | 0.0002 |
+| 16 | GRU, steps again | 18 | 0.0093 | 0.0023 | 0.0018 | 0.0625 | 0.0002 | 0.0003 |
+| 64 | Exact beliefs, kept | 30 | 0.0071 | 0.0070 | 0.0013 | 0.0157 | 0.0002 | 0.0120 |
+| 64 | Found items, kept | 1 | 0.0063 | 0.0090 | 0.0026 | 0.0036 | 0.0030 | 0.0052 |
+
+Found items miss the new groups. A cell whose steps start again mostly misses
+the drawers that began to stick. The trace cell that just goes on loses as much
+in all on conventions, since those are four times as many drawers.
+
+**What this means for a learner that goes on.** In a world that changes, what it
+built is worth keeping only if it goes on asking whether each piece still holds.
+Here the test that made an item was enough to retire it.
+
+**What this does not show.** There was one change, at one moment, and no old
+group stayed whole. The rule notices a cause that loses a pull, and no other kind
+of change was tried. The length of a look was counted on this workshop.
 
 ### A decision readout
 

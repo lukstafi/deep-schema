@@ -27,7 +27,7 @@ continuous integration.
 | [e2-heads](e2-heads/table.csv) | [How the heads learn when an item comes late](../docs/experiments.md#how-should-the-heads-learn-when-an-item-comes-late) at 16 and 64 drawers | `nice -n 15 sh runs/e2-heads/regenerate.sh --phase report --resume` |
 | [e2-clock](e2-clock/table.csv) | [The step of a waiting candidate](../docs/experiments.md#should-a-waiting-candidates-step-start-again), kept or started again, at 16 and 64 drawers | `nice -n 15 sh runs/e2-clock/regenerate.sh --phase report --resume` |
 | [e2-fresh](e2-fresh/table.csv) | [The fresh series](../docs/experiments.md#do-the-verdicts-change-on-fresh-streams), 30 seeds at 16 and 64 drawers with the learner of `e2-clock` and the rule of `e2` | `nice -n 15 sh runs/e2-fresh/regenerate.sh --phase series` |
-| [e2-change](e2-change/trial-table.csv) | [A change of structure](../docs/experiments.md#q3--a-change-of-structure) at 16 and 64 drawers, the trial only | `nice -n 15 sh runs/e2-change/regenerate.sh --phase trial` |
+| [e2-change](e2-change/table.csv) | [A change of structure](../docs/experiments.md#q3--a-change-of-structure) at 16 and 64 drawers | `nice -n 15 sh runs/e2-change/regenerate.sh` |
 | [e2-copies](e2-copies/table.csv) | [Removing copies](../docs/experiments.md#can-a-learner-manage-with-n2-items), ten seeds at 16 and 64 drawers with the learner of `e2-fresh`, today's and one that drops items it has already | `nice -n 15 sh runs/e2-copies/regenerate.sh --phase series`, then `python3 -B runs/e2-copies/tables.py` |
 | [e2-look](e2-look/lengths.csv) | [A first look at 256 drawers](../docs/experiments.md#does-the-learner-reach-the-target-at-256-drawers), exact beliefs and handed items on three development seeds, four times the usual length | `nice -n 15 sh runs/e2-look/regenerate.sh --phase first --workers 3` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
@@ -706,19 +706,20 @@ The whole series takes about 36 core-hours. The two cells at 64 drawers are
 The workshop changes once, after the usual stream, and learners that go on
 are set beside new ones that start at the change.
 [E2](../docs/experiments.md#q3--a-change-of-structure) has the protocol and the
-rule. So far there is a **trial on seeds 20031 to 20033, which concludes
-nothing**.
+rule, and [the results](../docs/experiments.md#what-came-out-when-the-world-changed).
 
 Run the command above under `opam exec --`, then
-`python3 -B runs/e2-change/tables.py --phase trial` to write the tables from
-the records. `--phase series` is refused until the arm that deletes every item
-is in the settings.
+`python3 -B runs/e2-change/tables.py` to write the tables and the verdicts from
+the records. `--phase trial` does the same for the trial on seeds 20031 to 20033,
+which concludes nothing. Its tables begin with `trial-` and it has no verdict.
 
-* **Cost.** A seed takes about 10 processor minutes at 16 drawers, most of it
-  for the GRU, and 8 at 64, most of it for the found items. No learner's OCaml
-  heap grew past 50 MiB. Thirty seeds at both sizes would take about 9
-  core-hours, or 4.5 hours with two workers. Each further arm of found items
-  that goes on would add about 1.8 core-hours.
+* **Frozen.** The arms, settings, rule and seeds were pushed as commit
+  `b2540916e4cd4c1f431f5f77f29f00405cc537d0` before the first stream of the
+  series, 20241 to 20270. Every record names that commit. The tables refuse
+  records made with other settings.
+* **Cost.** The series takes 13.4 core-hours, or 3.5 hours with four workers, and
+  the trial 1.8. A seed takes about 11 processor minutes at 16 drawers, most of it
+  for the GRU, and 16 at 64, most of it for the found items.
 * **Pieces, programs and settings** work as in the section above. The commands
   must be those of `e2-fresh` with room for the items handed over later, and
   without its blocks after each admission.
@@ -744,9 +745,11 @@ is in the settings.
   handle, the step it was made at, and the handle of the item that spoke for
   it. The last is empty for a stale item and for the deletion. The list runs
   from the learner's own start, as `events` does.
-* **Tables.** [seeds](e2-change/trial-seeds.csv) has a row for each run,
-  [table](e2-change/trial-table.csv) one for each arm, and
-  [pairs](e2-change/trial-pairs.csv) sets each arm beside its fresh start.
+* **Tables.** [seeds](e2-change/seeds.csv) has a row for each run,
+  [table](e2-change/table.csv) one for each arm, and
+  [pairs](e2-change/pairs.csv) sets each arm beside its fresh start.
+  [verdict.json](e2-change/verdict.json) applies the rule. `enough` says there
+  whether a rule that removes items suffices.
   `fine` is the grid that decides and `T` the doubling one. With `before_`
   they speak of the time before the change. `D` is the error over the last
   10,000 pulls and `first_D` that over the 10,000 from the first check on. The
@@ -763,8 +766,9 @@ is in the settings.
   `unchanged_removed` counts, over the whole run, those that went by their own
   look though their cause was the same. `last_stale_gone` is when the last
   stale one went, in steps after the change.
-* **Checks.** After a build, `python3 -B runs/e2-change/check.py --phase trial`
-  makes every stream again. It works out the exact filter from the recorded
+* **Checks.** After a build, `python3 -B runs/e2-change/check.py` makes every
+  stream of the series again, and with `--phase trial` those of the trial. This
+  takes about 9 minutes and 1 minute. It works out the exact filter from the recorded
   places and the closed form alone. It then compares the outcomes with it, and
   so does it with the constant answer's error in every block. It rebuilds the
   items' looks and computes the tables again. It replays the life of every item
