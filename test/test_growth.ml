@@ -160,6 +160,57 @@ let centred () =
   require "an item in a new place starts its own mean"
     (same [| 0.5; 0.675; 0.5; 0. |] h.mean)
 
+(* An input goes after its mean has settled away from one half. The heads must go on like
+   heads that keep it, at one half and with its mean there: such an input says nothing. *)
+let centred_removal () =
+  let rng = Random.State.make [| 7 |] in
+  let trained () =
+    let h = H.create ~centred:true 2 3 Visits and rng = Random.State.make [| 9 |] in
+    for _ = 1 to 400 do
+      let u () = Random.State.float rng 1. in
+      let a = u () and b = u () and c = u () in
+      let obs = if u () < (0.2 *. a) +. (0.7 *. b *. b) then 1 else 0 in
+      H.learn h ~time:1 ~action:(Random.State.int rng 2) ~obs
+        ~x:[| 1.; a; b *. b; c |]
+        ~prune:false
+    done;
+    h
+  in
+  let gone = trained () and frozen = trained () in
+  let mean = Array.copy gone.mean in
+  require "a mean away from one half and a weight to move"
+    (mean.(1) < 0.4 && Array.for_all (fun (r : Gq.t) -> r.theta.(2) > 0.05) gone.rows);
+  H.drop gone 1 ~value:R.neutral;
+  frozen.mean.(1) <- 0.5;
+  require "the other means go on"
+    (gone.mean = [| mean.(0); mean.(2); 0. |] && gone.seen = [| 400; 400; 0 |]);
+  let agree = ref true in
+  for _ = 1 to 300 do
+    let a = Random.State.float rng 1. and c = Random.State.float rng 1. in
+    let short = [| 1.; a; c; 0. |] and long = [| 1.; a; 0.5; c |] in
+    Array.iteri
+      (fun i row ->
+        let kept = frozen.rows.(i) in
+        if
+          not
+            (close (Gq.answer row short) (Gq.answer kept long)
+            && close (Gq.dot row.w short) (Gq.dot kept.w long))
+        then agree := false)
+      gone.rows;
+    let action = Random.State.int rng 2 and obs = Random.State.int rng 2 in
+    H.learn gone ~time:1 ~action ~obs ~x:short ~prune:false;
+    H.learn frozen ~time:1 ~action ~obs ~x:long ~prune:false
+  done;
+  require "centred heads go on as if the input stayed at one half" !agree;
+  let weights = Array.map (fun (r : Gq.t) -> Array.copy r.theta) gone.rows in
+  H.restart_means gone;
+  require "new means move no weight"
+    (Array.map (fun (r : Gq.t) -> r.theta) gone.rows = weights);
+  H.learn gone ~time:1 ~action:0 ~obs:1 ~x:[| 1.; 0.9; 0.1; 0. |] ~prune:false;
+  require "new means start at the next input"
+    (gone.mean = [| 0.9; 0.1; 0. |]
+    && Array.sub gone.rows.(0).theta 1 3 = Array.sub weights.(0) 1 3)
+
 let diagonal () =
   let r = R.item 2 0 and old = Items.graded ~host:0 ~actions:2 in
   let last = ref 0 in
@@ -589,13 +640,13 @@ let copies () =
 let weeds () =
   let fit = Recovery.(Squares (0., limit "value")) in
   let rule = Recovery.rule "evidence:0.001:A/2" in
-  let grown ?(copies = R.Keep) () =
+  let grown ?(copies = R.Keep) ?(centred = false) () =
     let t =
       R.create_with_history
         ~update:(Lines { fit; rule; look = 60 })
         ~restart:true ~copies ~weed:true Standard ~actions:6 ~cap:4 ~clock:Pair
         ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
-    and h = H.create 6 4 Visits in
+    and h = H.create ~centred 6 4 Visits in
     Recovery.remember t.recent 700 3;
     R.decide t h 1000 (List.map (fun a -> (a, 0.5)) [ 0; 1; 2; 3 ]);
     Array.iteri
@@ -604,6 +655,8 @@ let weeds () =
         Array.iteri (fun i _ -> row.w.(i) <- float (a + (2 * i))) row.w)
       h.rows;
     Array.fill h.visits 0 6 9;
+    Array.iteri (fun i _ -> h.mean.(i) <- 0.1 *. float (i + 1)) h.mean;
+    Array.iteri (fun i _ -> h.seen.(i) <- 10 + i) h.seen;
     List.iter
       (fun a ->
         let c = Option.get t.candidates.(a) in
@@ -641,27 +694,35 @@ let weeds () =
   require "the stale item goes"
     (hosts t = [ 0; 2; 3 ] && gone t = [ (1600, 1, 1000, None) ]);
   (* Item 1 has the second weight, 7a + 4 in theta and a + 4 in w. *)
-  require "its weights move into the bias at one half"
-    (Array.for_all Fun.id
-       (Array.mapi
-          (fun a (row : Gq.t) ->
-            let k = float a in
-            row.theta
-            = [|
-                (7. *. k) +. (0.5 *. ((7. *. k) +. 4.));
-                (7. *. k) +. 1.;
-                (7. *. k) +. 9.;
-                (7. *. k) +. 16.;
-                0.;
-              |]
-            && row.w = [| k +. (0.5 *. (k +. 4.)); k +. 2.; k +. 6.; k +. 8.; 0. |])
-          h.rows));
+  let folded (h : H.heads) =
+    Array.for_all Fun.id
+      (Array.mapi
+         (fun a (row : Gq.t) ->
+           let k = float a in
+           row.theta
+           = [|
+               (7. *. k) +. (0.5 *. ((7. *. k) +. 4.));
+               (7. *. k) +. 1.;
+               (7. *. k) +. 9.;
+               (7. *. k) +. 16.;
+               0.;
+             |]
+           && row.w = [| k +. (0.5 *. (k +. 4.)); k +. 2.; k +. 6.; k +. 8.; 0. |])
+         h.rows)
+  in
+  require "its weights move into the bias at one half" (folded h);
   require "the heads' steps go on" (h.visits = Array.make 6 9);
   let waiting = Option.get t.candidates.(4) in
   require "a waiting test goes on without the item"
     (waits waiting && waiting.head = [| 6.5; 4.; 12.; 19. |]);
   require "its handle gets a new test"
     (returned (Option.get t.candidates.(1)) ~items:3 ~last:700);
+  let t, h = grown ~centred:true () in
+  t.rows.(1).stale <- true;
+  R.discard t h 1600;
+  require "at one half in centred heads too, whatever the item's mean" (folded h);
+  require "its mean goes with it and the others go on"
+    (h.mean = [| 0.1; 0.1 *. 3.; 0.4; 0. |] && h.seen = [| 10; 12; 13; 0 |]);
   let t, h = grown () in
   R.clear t h 2000;
   require "all items go, watching ones too"
@@ -761,6 +822,7 @@ let () =
   heads ();
   restarts ();
   centred ();
+  centred_removal ();
   diagonal ();
   carry ();
   clocks ();
