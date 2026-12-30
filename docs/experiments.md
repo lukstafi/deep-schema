@@ -2186,7 +2186,8 @@ the doubling grid, and that is still exactly at its limit.
 keep.** With room for copies it finds the state it needs at both sizes. With
 at most N/2 items, as many as the cells have channels, it does not at either.
 Keeping holds at 64 drawers, where neither cell reaches the target. At 16 it
-fails again, now on a tie.
+fails again, now on a tie. A [later try](#do-the-trained-cells-gain-from-centred-heads-too)
+with another step for the heads did not bring the cells there either.
 
 The [first series](#stage-1-results) could not judge finding, because even
 the handed items missed the target. Four of the studies above then changed how
@@ -2827,7 +2828,8 @@ that length has no room at this limit. No length is chosen here.
 
 - **Which step a series should use.** The verdicts at 16 and 64 drawers rest on
   today's step, and they stand. A series with centred heads would give them to every
-  source. The trained cells have not been tried with them.
+  source. The trained cells [do not gain](#do-the-trained-cells-gain-from-centred-heads-too)
+  from them, and the trace cell does worse at 64 drawers.
 - **Whether found items keep within twice the handed items' time.** At 256 drawers
   the medians are 32,768,000 and 16,384,000 pulls at both limits, which is exactly
   two. Heads that learn faster help the handed items most, so the search for items
@@ -2837,6 +2839,88 @@ that length has no room at this limit. No length is chosen here.
 - **A world that changes.** The means do not start again at a change.
 - **How far three streams reach.** These seeds were used for earlier choices. Nothing
   here is a verdict.
+
+#### Do the trained cells gain from centred heads too?
+
+**No, and at 64 drawers neither of them reaches the target.** There the trace cell gets
+worse with centred heads and ends at 3.1 times the target, where today's step leaves it
+at 2.0. The GRU stays at more than six times. The
+[verdict](#do-the-verdicts-change-on-fresh-streams) that keeping items holds at 64 rests
+on the cells missing the target with today's step. On these three streams they miss it with
+this one too. This is exploratory, and the verdict stands as it was.
+
+**Protocol.** Both cells ran on seeds 20031 to 20033 at 16 and 64 drawers, with the
+lengths, widths and steps of the [fresh series](#do-the-verdicts-change-on-fresh-streams).
+Only the heads differ. The [rule](../runs/e2-centre/settings.json) was written down
+before the runs. It compares the mean error over the second half of a run, centred over
+today, as a geometric mean over the streams.
+
+- **A gain** needs less error on every stream, a lower final error on average and no
+  arrival lost. The ratio also has to be clear of a limit. A limit of 1.16 asks for a
+  ratio of at most 1/1.16.
+- **A loss** is the same the other way round, but arrivals do not count.
+- **The limit** is 1.1, or what two sets of three streams can differ by through chance if
+  that is more. We took this from how much the 30 fresh streams differ among themselves.
+- **An arrival at 64** on two or three streams would mean that the verdict rests on the
+  choice of step.
+
+**Result.** The [errors](../runs/e2-centre/cells.csv) are means of the last 10,000 pulls
+over the three streams. The target is about 0.0063 at 16 drawers and 0.0064 at 64. Handed
+items stand beside the cells for comparison.
+
+| Drawers | Source | Step | Conventions | Sticking | Overall | Arrive, median |
+|---|---|---|---:|---:|---:|---|
+| 16 | Handed items | Today | 0.00063 | 0.00146 | 0.00076 | 3 of 3, 128,000 |
+| 16 | Handed items | Centred | 0.00060 | 0.00140 | 0.00073 | 3 of 3, 128,000 |
+| 16 | Trace cell | Today | 0.00046 | 0.00197 | 0.00080 | 3 of 3, 256,000 |
+| 16 | Trace cell | **Centred** | 0.00043 | 0.00256 | 0.00094 | 3 of 3, 512,000 |
+| 16 | GRU | Today | 0.00113 | 0.01406 | 0.00416 | 2 of 3, 768,000 |
+| 16 | GRU | **Centred** | 0.00126 | 0.01976 | 0.00566 | 2 of 3, 768,000 |
+| 64 | Handed items | Today | 0.00219 | 0.00531 | 0.00254 | 3 of 3, 2,048,000 |
+| 64 | Handed items | Centred | 0.00077 | 0.00098 | 0.00074 | 3 of 3, 1,024,000 |
+| 64 | Trace cell | Today | 0.00119 | 0.04758 | 0.01261 | 0 of 3 |
+| 64 | Trace cell | **Centred** | 0.00060 | 0.07777 | 0.01985 | 0 of 3 |
+| 64 | GRU | Today | 0.03881 | 0.08214 | 0.04005 | 0 of 3 |
+| 64 | GRU | **Centred** | 0.04124 | 0.08222 | 0.04128 | 0 of 3 |
+
+The [rule](../runs/e2-centre/cells.json) reads these runs as follows.
+
+| Drawers | Cell | Second-half error, centred over today | On each stream | Limit | Says |
+|---|---|---:|---|---:|---|
+| 16 | Trace cell | 1.35 | 2.21, 1.49, 0.75 | 1.71 | No clear difference |
+| 16 | GRU | 1.38 | 1.47, 1.34, 1.34 | 2.17 | No clear difference |
+| 64 | Trace cell | 1.41 | 1.49, 1.40, 1.36 | 1.16 | Loss |
+| 64 | GRU | 1.03 | 1.00, 1.04, 1.05 | 1.10 | No clear difference |
+
+**Where the trace cell loses.** At 64 drawers it learns the conventions with either step,
+and slightly better with centred heads. The loss is all on the sticking drawers. With
+today's step their error is 0.080 after a million pulls and
+[then falls](../runs/e2-centre/cells-climb.csv), to 0.065 after two million and 0.048 after
+four. With centred heads it is still 0.079 after four. A constant answer has an error of
+about 0.08 there. The GRU does not learn the sticking drawers with either step.
+
+**How close they come.** With centred heads the trace cell ends at 2.8 to 3.3 times the
+target at 64 drawers, and the GRU at 6.3 to 6.7 times. With today's step it was 1.8 to 2.1
+and 6.2 to 6.3.
+
+**What this does not show.**
+
+- **Why.** A cell learns from the errors of its heads while they learn from its state, so
+  a change in one changes the other. The runs compare whole learners and do not say what
+  holds the trace cell back.
+- **What another step of the cell would do.** Each cell kept the step that was
+  [chosen](#steps-chosen-on-the-workshop) with today's heads. We did not choose it again
+  for centred ones.
+- **A difference at 16 drawers.** Streams differ so much there that three of them can only
+  show a large one. The verdict that keeping fails there rests on a trace cell that takes
+  exactly twice the handed items' time. Here it takes four times with centred heads, but
+  that may be chance.
+- **256 drawers.** No cell ran there.
+
+**What this means for a series.** Centred heads help every source with items or exact
+beliefs at 64 drawers, and not the cells. If a series gave them to all sources, the
+trace cell would probably do worse than it can. A fair one would let each cell keep today's
+heads, or choose the cell's step again.
 
 ### Q3 · A change of structure
 
