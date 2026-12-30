@@ -415,6 +415,105 @@ let lines () =
   in
   require "watching is no update" (t.labels = updates)
 
+(* Items at handles 0 to 3 of six, still watching. A look is made by hand from the pulls it
+   chose, which is all that the rule reads of it. *)
+let copies () =
+  let fit = Recovery.(Squares (0., limit "value")) in
+  let update = R.Lines { fit; rule = Recovery.rule "evidence:3:A/2"; look = 60 } in
+  let grown ?(hosts = [ 0; 1; 2; 3 ]) copies =
+    let t =
+      R.create_with_history ~update ~restart:true ~copies Standard ~actions:6 ~cap:4
+        ~clock:Pair ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
+    and h = H.create 6 4 Visits in
+    Recovery.remember t.recent 700 3;
+    R.decide t h 1000 (List.map (fun a -> (a, 0.5)) hosts);
+    Array.iteri
+      (fun a (row : Gq.t) ->
+        Array.iteri (fun i _ -> row.theta.(i) <- float ((7 * a) + (i * i))) row.theta)
+      h.rows;
+    Array.iter
+      (Option.iter (fun (c : Discovery.candidate) ->
+           Array.iteri (fun i _ -> c.head.(i) <- float (3 + (i * i))) c.head;
+           c.filled <- 77))
+      t.candidates;
+    (t, h)
+  in
+  let hosts (t : R.t) = Array.to_list (Array.map (fun (r : R.item) -> r.host) t.rows) in
+  let look (t : R.t) h at host chosen =
+    let r = List.find (fun (r : R.item) -> r.host = host) (Array.to_list t.rows) in
+    let mask = Array.init 6 (fun a -> List.mem a chosen) in
+    r.stage <- Learning (Recovery.create fit host mask);
+    r.looked <- Some at;
+    R.yield t h at
+  in
+  let gone (t : R.t) =
+    List.rev_map (fun (r : R.removal) -> (r.at, r.host, r.by)) t.removals
+  in
+  (* What a head and a waiting candidate answer, by the items there are. *)
+  let answers (t : R.t) (h : H.heads) value =
+    let x = Array.append [| 1. |] (Array.map (fun (r : R.item) -> value r.host) t.rows) in
+    let read w = Gq.dot x w in
+    ( Array.map (fun (row : Gq.t) -> read row.theta) h.rows,
+      read (Option.get t.candidates.(5)).head )
+  in
+  let value = function 0 -> 0.5 | 1 -> 0.5 | 2 -> 0.3 | 3 -> 0.9 | _ -> nan in
+  let t, h = grown Keep in
+  look t h 1500 0 [ 0; 1 ];
+  R.decide t h 2000 [ (1, 0.5) ];
+  require "nothing goes by default"
+    (hosts t = [ 0; 1; 2; 3 ] && t.removals = [] && t.requests.(1) = 2);
+  let t, h = grown First in
+  let before = answers t h value in
+  look t h 1500 2 [ 0; 1; 2 ];
+  require "the speaker's look removes what watches at its pulls"
+    (hosts t = [ 2; 3 ] && gone t = [ (1500, 1, 2); (1500, 0, 2) ]);
+  let same (a, b) (c, d) = Array.for_all2 close a c && close b d in
+  require "no answer changes" (same before (answers t h value));
+  require "the later items keep their weights"
+    (Array.sub h.rows.(1).theta 1 4 = [| 16.; 23.; 0.; 0. |]
+    && Array.sub (Option.get t.candidates.(5)).head 1 2 = [| 12.; 19. |]);
+  require "waiting candidates keep their evidence"
+    ((Option.get t.candidates.(5)).filled = 77);
+  require "a new test from the last pull"
+    (match t.candidates.(1) with
+    | None -> false
+    | Some c ->
+        c.head = [| 0.5; 0.; 0. |]
+        && c.filled = 0 && c.fits = 0 && c.last = 700 && c.outcome = 1
+        && c.protocol = Carry_restart 128);
+  R.decide t h 2000 [ (1, 0.5); (4, 0.4) ];
+  require "a handle that is spoken for asks for nothing"
+    (hosts t = [ 2; 3; 4 ] && t.requests.(1) = 1 && t.silenced = [| 0; 1; 0; 0; 0; 0 |]);
+  look t h 2500 3 [ 2; 3 ];
+  require "an item that has looked stays" (hosts t = [ 2; 3; 4 ]);
+  t.rows <- [| t.rows.(1); t.rows.(2) |];
+  R.decide t h 3000 [ (1, 0.5) ];
+  require "nobody speaks for it any more" (hosts t = [ 3; 4; 1 ]);
+  let t, h = grown Both in
+  let before = answers t h value in
+  look t h 1500 2 [ 0; 1; 2 ];
+  require "the copy waits for its own look" (hosts t = [ 0; 1; 2; 3 ]);
+  look t h 1600 0 [ 0; 5 ];
+  look t h 1700 3 [ 1; 2; 3 ];
+  require "one side is not enough" (hosts t = [ 0; 1; 2; 3 ]);
+  look t h 1800 1 [ 0; 1; 2 ];
+  require "both chose the other's handle"
+    (hosts t = [ 0; 2; 3 ] && gone t = [ (1800, 1, 2) ] && same before (answers t h value));
+  let t, h = grown ~hosts:[ 0; 1 ] Both in
+  look t h 1500 0 [ 0; 1; 2 ];
+  R.decide t h 2000 [ (2, 0.5); (3, 0.4) ];
+  require "one choice silences a handle" (hosts t = [ 0; 1; 3 ]);
+  List.iter
+    (fun (name, rule, update) ->
+      require name
+        (match
+           R.create_with_history ~update ~copies:First Standard ~actions:4 ~cap:2
+             ~clock:Pair ~initial:0.1 ~rule ~parallel:true ~seed:0
+         with
+        | exception Invalid_argument _ -> true
+        | _ -> false))
+    [ ("no test to give back", R.Delayed, update); ("no look to read", Residual, Pairs) ]
+
 let () =
   List.iter (filter 64) [ 2; 4; 8; 16 ];
   filter 16 4;
@@ -425,6 +524,7 @@ let () =
   clocks ();
   reach ();
   lines ();
+  copies ();
   first_pull ();
   prune ();
   require "strict relapse"

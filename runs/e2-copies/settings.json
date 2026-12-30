@@ -1,0 +1,31 @@
+{
+  "trial": [20031, 20032, 20033],
+  "series": [20231, 20240],
+  "arms": {
+    "supplied": "The handed items: one for each hidden cause, from the start.",
+    "found-half": "Today's learner with at most N/2 items, as in runs/e2-fresh.",
+    "found-wide": "The same, at most 2N.",
+    "first-half": "At most N/2. An item that has looked speaks for the pulls it chose. A handle that is spoken for gets no item, and an item that watches there goes at that look.",
+    "first-wide": "The same, at most 2N.",
+    "both-half": "At most N/2. A handle that is spoken for gets no item. An item goes at its own look, if it and an item that looked before each chose the other's handle.",
+    "both-wide": "The same, at most 2N."
+  },
+  "added": {"first": "copies=first", "both": "copies=both"},
+  "same": "supplied, found-half and found-wide have the commands of runs/e2-fresh/settings.json. The others add one word to those of found-half and found-wide. The series runs these three and the two arms of the chosen rule.",
+  "choice": {
+    "arms": "first-half against both-half on the trial seeds at both sizes",
+    "whole": "The rule with more of the six streams that arrive with a looked item for every cause.",
+    "wrong": "Then the rule that removes fewer items whose cause is not that of the item that spoke for them.",
+    "faster": 0.95,
+    "time": "Then both, because it assumes less, unless first takes at most 0.95 of the time of both. Time is the median arrival on the finer grid, as the geometric mean of the two sizes."
+  },
+  "test": {
+    "source": "https://github.com/lukstafi/deep-schema/issues/94#issuecomment-8211953549",
+    "seeds": 10,
+    "factor": 2,
+    "covered": "At the end every cause has a live item that has looked, on more than half of the streams.",
+    "arrived": "More than half of the streams arrive, and their median on the doubling grid is at most twice that of the handed items. No median counts as not met.",
+    "judges": "The chosen rule with at most N/2 items, at each size. The other arms are put to the same test for comparison. The finer grid decides nothing.",
+    "stands": "The verdicts of runs/e2-fresh do not change."
+  }
+}
