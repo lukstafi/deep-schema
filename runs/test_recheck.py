@@ -137,9 +137,22 @@ class Recheck(unittest.TestCase):
         self.refuses(line)
         path.write_text(whole)
         self.git("add", ".")
-        # A new record is read before it is committed, by the same rules.
+        # Git calls the tree clean in these two states of its index.
+        self.git("sparse-checkout", "set", "--no-cone", "/*", "!found.json")
+        self.assertFalse(path.exists() or self.git("status", "--porcelain"), "MISMATCH a sparse checkout")
+        self.refuses(line)
+        self.git("sparse-checkout", "disable")
+        self.git("update-index", "--assume-unchanged", str(path))
+        path.write_text(whole.replace("copies=first", "copies=both"))
+        self.assertFalse(self.git("status", "--porcelain"), "MISMATCH an edit that git does not show")
+        self.refuses(line)
+        path.write_text(whole)
+        # A new record is read before it is committed, by the same rules, staged or not.
         self.record("new", found)
-        self.says(2, "e2-some: 4 records", "records", "e2-some")
+        for _ in range(2):
+            self.says(2, "e2-some: 4 records\n(.*\n)*NO ANSWER 1 records of e2-some name no program\n", "records", "e2-some")
+            self.says(0, "\n7 kinds", "builds", self.first)
+            self.git("add", ".")
         self.write("runs/e2-some/16-7/new.json", "{}")
         self.refuses(".*new.json is no record, .*")
 

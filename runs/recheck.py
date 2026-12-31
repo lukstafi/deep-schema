@@ -93,9 +93,14 @@ def generator(command):
 
 def inventory(study):
     """Refuse a study with a file that is not as in the last commit, since an old record has nothing
-    else that shows an edit, and what is left of a study would pass for all of it."""
-    names = call(["git", "diff", "--name-only", "--no-renames", "-z", "HEAD", "--", str(Path("runs", study))])
-    other = names.decode().split("\0")[:-1]
+    else that shows an edit, and what is left of a study would pass for all of it. The files on disk
+    are held against the commit itself. Git's index may be told to hide a file that is gone."""
+    tree = call(["git", "ls-tree", "-r", "-z", "HEAD", "--", str(Path("runs", study))]).decode().split("\0")[:-1]
+    committed = {path: entry.split()[2] for entry, path in (line.split("\t", 1) for line in tree)}
+    other = [p for p in committed if not Path(p).is_file()]
+    if not other:
+        own = call(["git", "hash-object", "--no-filters", "--stdin-paths"], input="".join(p + "\n" for p in committed).encode()).decode().split()
+        other = [p for p, blob in zip(committed, own) if blob != committed[p]]
     if other:
         raise NoAnswer(f"{len(other)} committed files of {study} are changed or missing, first {other[0]}")
 
