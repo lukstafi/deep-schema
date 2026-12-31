@@ -8,10 +8,13 @@ let rate clock ~initial ~time ~visits ~pair =
   | _ ->
       Items.rate initial (match clock with Global -> time | Pair -> pair | _ -> visits)
 
+type shrink = Plain | Hold of int | Length of int
+
 type heads = {
   rows : Gq.t array;
   visits : int array;
   clock : clock;
+  shrink : shrink;
   magnitude : float array;
   since : int array array;
   mean : float array;
@@ -26,11 +29,25 @@ type heads = {
     centred head learns on its inputs less their means. That shortens the input, whose
     squared length divides the step, by what never tells the head anything. The weights
     still read the plain inputs, so no answer moves when a mean does. A new start of the
-    steps leaves the means alone. *)
+    steps leaves the means alone.
 
-let create ?(each = false) ?(centred = false) actions dim clock =
+    [shrink] says how the step of a centred head goes down with its visits n. The squared
+    length S of its input divides the step, and S grows with the items. So with many items
+    a [Plain] step, 0.1 / (S (1 + n / 1000)), is small before the head has learned to read
+    them. [Hold c] counts n only from the visit after the first c for each input in use,
+    and keeps the full 0.1 / S until then. [Length c] takes 0.1 / (S + n / c), which goes
+    down more slowly the longer the input is. *)
+
+let create ?(each = false) ?(centred = false) ?(shrink = Plain) actions dim clock =
   if each && clock <> Visits then invalid_arg "a clock for each weight counts visits";
   if each && centred then invalid_arg "centred heads have one clock each";
+  (match shrink with
+  | Plain -> ()
+  | (Hold _ | Length _) when clock <> Visits || not centred ->
+      invalid_arg "another way to shrink needs centred heads that count visits"
+  | Hold c when c < 0 -> invalid_arg "a hold cannot be negative"
+  | Length c when c <= 0 -> invalid_arg "a length needs labels"
+  | Hold _ | Length _ -> ());
   let rows =
     Array.init actions (fun _ ->
         let h = Gq.create (dim + 1) in
@@ -41,6 +58,7 @@ let create ?(each = false) ?(centred = false) actions dim clock =
     rows;
     visits = Array.make actions 0;
     clock;
+    shrink;
     magnitude = Array.make dim 0.;
     since = (if each then Array.init actions (fun _ -> Array.make (dim + 1) 0) else [||]);
     mean = (if centred then Array.make dim 0. else [||]);
@@ -130,7 +148,15 @@ let learn_centred h (row : Gq.t) ~x ~c ~step =
       row.w.(i) <- row.w.(i) +. (alpha *. (delta -. auxiliary) *. e))
     row.e
 
-let learn h ~time ~action ~obs ~x ~prune =
+(* The step of a centred head, whose input has the squared length [size]. *)
+let centred_step h rate ~used ~visits size =
+  match h.shrink with
+  | Plain -> rate visits /. size
+  | Hold c -> rate (max 0 (visits - (c * used))) /. size
+  | Length c -> 0.1 /. (size +. (float visits /. float c))
+
+(** [used] is the number of inputs in use. Only [Hold] reads it. *)
+let learn ?(used = 0) h ~time ~action ~obs ~x ~prune =
   let row = h.rows.(action) in
   h.visits.(action) <- h.visits.(action) + 1;
   let rate visits = rate h.clock ~initial:0.1 ~time ~visits ~pair:0 in
@@ -143,7 +169,7 @@ let learn h ~time ~action ~obs ~x ~prune =
   account (-1.);
   let c = float obs in
   (if h.mean <> [||] then
-     learn_centred h row ~x ~c ~step:(fun size -> rate h.visits.(action) /. size)
+     learn_centred h row ~x ~c ~step:(centred_step h rate ~used ~visits:h.visits.(action))
    else
      let size = max 1. (Gq.dot x x) in
      if h.since = [||] then

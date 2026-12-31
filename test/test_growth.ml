@@ -1422,12 +1422,72 @@ let mistakes () =
   require "nor one whose handle looks again and again"
     (refused (fun () -> learner ~weed:true ~waiting:Again [ (0, 1000, 4) ]))
 
+(* The steps of two heads by hand. The first pull of an input is its own mean, so the
+   squared length is one, and the bias moves by the whole step for an error of one. *)
+let shrinks () =
+  let first ?(used = 2) ?(visits = 0) shrink =
+    let h = H.create ~centred:true ~shrink 2 2 Visits in
+    h.visits.(0) <- visits;
+    h.rows.(0).theta.(0) <- 0.;
+    H.learn h ~used ~time:1 ~action:0 ~obs:1 ~x:[| 1.; 2.; 3. |] ~prune:false;
+    require "the other head keeps its visits" (h.visits.(1) = 0);
+    h.rows.(0).theta.(0)
+  in
+  let label name shrink ?used visits step =
+    let found = first ?used ~visits:(visits - 1) shrink in
+    require
+      (Printf.sprintf "%s at label %d: %g for %g" name visits found step)
+      (close found step)
+  in
+  label "plain" Plain 1 (0.1 /. 1.001);
+  label "plain" Plain 1000 0.05;
+  (* 100 labels for each of two inputs. *)
+  List.iter
+    (fun (visits, step) -> label "hold" (Hold 100) visits step)
+    [ (1, 0.1); (200, 0.1); (201, 0.1 /. 1.001); (1200, 0.05); (3200, 0.025) ];
+  label "hold with no input in use" (Hold 100) ~used:0 1000 0.05;
+  label "hold with three" (Hold 100) ~used:3 1300 0.05;
+  label "no hold" (Hold 0) 1000 0.05;
+  label "length" (Length 250) 250 0.05;
+  label "length" (Length 250) 1000 0.02;
+  (* An input 1/2 from its mean 5/2 has a squared length of 5/4. *)
+  let second shrink =
+    let h = H.create ~centred:true ~shrink 1 1 Visits in
+    let learn x =
+      H.learn h ~used:1 ~time:1 ~action:0 ~obs:1 ~x:[| 1.; x |] ~prune:false
+    in
+    learn 2.;
+    h.rows.(0).theta.(0) <- 0.;
+    h.visits.(0) <- 999;
+    learn 3.;
+    let long = h.rows.(0).theta.(1) in
+    H.restart h;
+    learn 3.;
+    (long, h.visits.(0))
+  in
+  let step shrink expected =
+    require "the step at a squared length of 5/4"
+      (close (fst (second shrink)) (0.5 *. expected))
+  in
+  step Plain (0.1 /. 2. /. 1.25);
+  step (Hold 500) (0.1 /. 1.5 /. 1.25);
+  step (Length 250) (0.1 /. 5.25);
+  require "a start counts from one again" (snd (second (Hold 500)) = 1);
+  let refused make =
+    match make () with exception Invalid_argument _ -> true | _ -> false
+  in
+  require "another way to shrink is refused where it would do nothing"
+    (refused (fun () -> H.create ~shrink:(Hold 1) 2 1 Visits)
+    && refused (fun () -> H.create ~centred:true ~shrink:(Hold 1) 2 1 Constant)
+    && refused (fun () -> H.create ~centred:true ~shrink:(Length 0) 2 1 Visits))
+
 let () =
   List.iter (filter 64) [ 2; 4; 8; 16 ];
   filter 16 4;
   heads ();
   restarts ();
   centred ();
+  shrinks ();
   centred_removal ();
   diagonal ();
   carry ();
