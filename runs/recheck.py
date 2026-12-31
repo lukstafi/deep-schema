@@ -25,6 +25,7 @@ import os
 from pathlib import Path
 import runpy
 import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -208,6 +209,10 @@ def shorten(command):
         if word.startswith("schedule="):
             entries = (e.split("@") for e in word.removeprefix("schedule=").split(","))
             return "schedule=" + ",".join(f"{host}@{int(at)*own//int(steps)}" for host, at in entries)
+        if word.startswith("wrong="):
+            # The step stays where it can, since only the recorded one is that of an item.
+            entries = (re.split("[@:]", e) for e in word.removeprefix("wrong=").split(","))
+            return "wrong=" + ",".join(f"{host}@{min(int(born), own)}:{pull}" for host, born, pull in entries)
         return f"change={own}:{word.split(':')[1]}" if word.startswith("change=") else word
 
     return [command[0], n, group, "20031", str(own), *map(fit, words)]

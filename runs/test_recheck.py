@@ -338,11 +338,11 @@ class Recheck(unittest.TestCase):
         self.says(1, ", 1 differ, .*\n(.*\n)*DIFFERS 64 4 .*schedule:start\n", "builds", self.first)
 
     def test_wrong_choices(self):
-        """Every wrong choice is of one kind, whatever it names."""
-        for name, entry in (("one", "3@9:5"), ("two", "4@8:6,2@8:7")):
+        """Every wrong choice is of one kind, and its step lies on the short stream."""
+        for name, entry in (("one", "3@9:5,4@2097152:6"), ("two", "4@8:6")):
             self.record(name, [*supplied[:-1], f"wrong={entry}"])
         self.commit()
-        self.write("bin/e2.ml", learner.replace("  --*)", '  *wrong=*) echo "{}";;\n  --*)'))
+        self.write("bin/e2.ml", learner.replace("  --*)", '  *wrong=3@9:5,4@15000:6) echo "{}";;\n  --*)'))
         self.says(1, ", 1 differ, .*\n(.*\n)*DIFFERS 64 4 .*wrong\n", "builds", self.first)
 
     def test_no_answer(self):
