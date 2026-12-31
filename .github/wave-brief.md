@@ -58,6 +58,10 @@ Each manifest names the commit that produced it, so the order matters:
    `master` never gets. Where the common brief says to rebase, merge `origin/master` instead, and
    regenerate again if the merge changed code the experiment runs.
 
+**A study that runs in pieces:** commit the records of each piece before you start the next, or run
+each piece in a clean clone. Otherwise the next piece starts on a tree with uncommitted records, and
+the review stops the pull request.
+
 The records go stale when you change code an experiment runs: its file in `bin/`, its scripts
 under `runs/`, or a module of `lib/` it uses, directly or through another. A rerun always changes
 the commit and the machine's timings and heap. This shows what else moved: changed files, then new
