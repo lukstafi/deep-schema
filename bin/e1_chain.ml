@@ -194,6 +194,7 @@ let () =
       | Frozen -> "share"
       | Carry w -> "carry" ^ string_of_int w
       | Carry_restart w -> "restart" ^ string_of_int w
+      | Carry_window w -> "window" ^ string_of_int w
       | Discard w -> "discard" ^ string_of_int w
       | Delayed w -> "delayed" ^ string_of_int w
     in
