@@ -1,0 +1,28 @@
+{
+  "judged": true,
+  "failed": [],
+  "arms": {
+    "lean-kept": {
+      "recovers": "no",
+      "against": {
+        "lean-fresh": "slower",
+        "lean-weeded": "slower"
+      },
+      "as_well": "no"
+    },
+    "lean-weeded": {
+      "recovers": "yes",
+      "against": {
+        "lean-fresh": "faster"
+      },
+      "as_well": "yes"
+    },
+    "lean-fresh": {
+      "recovers": "yes"
+    }
+  },
+  "first": "yes",
+  "second": "yes",
+  "exit_test": "met",
+  "says": "The smallest learner that finds its own items recovers from the change as well as its own fresh start. It does so only when stale items go."
+}
