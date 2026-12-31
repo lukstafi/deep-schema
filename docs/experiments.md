@@ -2573,8 +2573,8 @@ looked item than without the mistake. The [figures](../runs/e2-wrong/cases.csv) 
   the cause starts over. The median is 17,217 pulls against 2,962 at 16 drawers, and 341,951 against
   183,238 at 64.
 
-**What it costs in error.** The mean error over the whole stream is 1.05 times as large at 16
-drawers and 1.03 times at 64. The error at the end is 1.06 and 1.11 times as large. Much of
+**What it costs in error.** We estimate the mean error over the stream from its scored
+blocks. It is 1.05 times as large at 16 drawers and 1.03 times at 64. The error at the end is 1.06 and 1.11 times as large. Much of
 this is not the wait. When another handle than the serving one is named, hardly anyone waits,
 and the mean error is still 1.04 and 1.02 times as large. That comes from the item that erred. It
 keeps an extra line for a pull that tells it nothing. At 16 drawers 97 of 258 runs arrive later, by a factor of at most 1.41 on the
@@ -2601,9 +2601,10 @@ end in any of the six runs. The error at the end was 5.8 to 8.0 times as large a
 keep the overall error above the target. So look at the causes and not only at the target. With the removal of stale
 items the drawer got its item in all six.
 
-This should be very rare. From the rates below, and if mistakes are independent, at most about one
-stream in 510,000 at 16 drawers loses a drawer in this way, one in 180,000 at 64 and one in
-96,000 at 256. This lets every other cause's item name either handle, even one that looks too late to matter.
+This should be very rare. A rough estimate takes the rates below, treats all mistakes as independent and
+every wrong pull as equally likely. Then about one stream in 510,000 at 16 drawers loses a
+drawer in this way, one in 180,000 at 64 and one in 96,000 at 256. It counts mistakes that come too
+late to matter as well. If some handles are named more often than others, it happens more often.
 A convention would need eight mistakes.
 
 **How natural mistakes differ from ours.** We counted the

@@ -153,8 +153,10 @@ def one(key):
     n, seed, name = key
     folder = root / f"{n}-{seed}"
     made = json.loads((folder / "stream.json").read_text())
-    data = subprocess.check_output(made["command"])
-    need(made["command"] == [exe, "--generate", str(n), "4", str(seed), str(usual*n)] and made["sha256"] == hashlib.sha256(data).hexdigest(), f"stream {folder}")
+    own = [exe, "--generate", str(n), "4", str(seed), str(usual*n)]
+    need(made["command"] == own, f"generator of {folder}")
+    data = subprocess.check_output(own)
+    need(made["sha256"] == hashlib.sha256(data).hexdigest(), f"stream {folder}")
     md5, pulls = hashlib.md5(data).hexdigest(), change.Pulls(n, data)
     runs = {}
     for path in sorted(folder.glob("*.json")):
@@ -171,6 +173,7 @@ def one(key):
         change.lawful(r, Erring(pulls, wrong), True, arm == "weeded")
         for v in r["items"]:
             need(v["true"] == [a for a in range(2*n) if cause(n, a) == cause(n, v["host"])], f"layout in {path}")
+            need(v["looked"] == pulls.looks(v["host"], v["born"])[0], f"look in {path}")
             if v["looked"] is not None:
                 extra = [p for h, b, p, _ in wrong if (h, b) == (v["host"], v["born"])]
                 need(v["selected"] == sorted(pulls.looks(v["host"], v["born"])[1] + extra), f"choice in {path}")

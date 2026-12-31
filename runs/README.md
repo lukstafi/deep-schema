@@ -939,7 +939,8 @@ is. All runs are from mac-studio.
   `removed_there` is 1 if an item that watched at the handle went at once. `went_after`
   is how long the item that erred stayed, and `gap` how long its own cause then had no
   looked item. `mean_ratio` and `end_ratio` compare the overall error with the run
-  without the mistake, as a mean over the stream and over the last 10,000 pulls.
+  without the mistake, as a mean over the stream and over the last 10,000 pulls. The mean
+  over the stream is estimated from the scored blocks.
   `named_error` and `erring_error` are the differences in the mean error of the two
   causes.
 * **Groups.** [table.csv](e2-wrong/table.csv) sums them up. `possible` counts the

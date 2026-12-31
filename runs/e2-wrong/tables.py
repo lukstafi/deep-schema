@@ -13,6 +13,7 @@ from bisect import bisect_right
 from collections import defaultdict
 import csv
 from functools import cache
+import hashlib
 import json
 from math import inf
 from pathlib import Path
@@ -55,6 +56,7 @@ def collect():
 def pulls(n, seed, host):
     """The steps at which a handle is pulled."""
     data = subprocess.check_output(fresh.generator(n, seed))
+    whole(study.root / f"{n}-{seed}" / "stream.json", fresh.generator(n, seed), hashlib.sha256(data).hexdigest())
     return [at for at, pair in enumerate(data) if pair // 2 == host]
 
 
@@ -90,7 +92,8 @@ def without(own, start, end):
 
 
 def average(blocks, value):
-    """The mean over the time from the first block to the last, by the trapezoid rule."""
+    """An estimate of the mean over the stream from its scored blocks, by the trapezoid rule from the
+    first block to the last."""
     pairs = list(zip(blocks, blocks[1:]))
     return sum((b[0] - a[0])*(value(a) + value(b))/2 for a, b in pairs)/(blocks[-1][0] - blocks[0][0])
 
@@ -176,7 +179,8 @@ def natural():
         foreign = sum(2*n - (8 if part(n, key[2])[1] == "convention" else 2) for key in own)
         count, causes = sum(map(len, own.values())), 3*n//8
         rate = count/foreign
-        # At most every other cause's item names each handle, and the two do so independently.
+        # An estimate, not a bound: every foreign pull is as likely as any other, mistakes are
+        # independent, and the item of every other cause may name either handle.
         rates[n] = dict(looks=len(own), wrong=count, most_in_one_look=max(map(len, own.values())), rate=rate,
                         two=n//4*((causes - 1)*rate)**2)
     return rows, rates
