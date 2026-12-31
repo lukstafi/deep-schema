@@ -849,4 +849,19 @@ let () =
     (List.length (List.filter snd grid) = 10
     && List.hd grid = (1000, true)
     && List.nth grid 4 = (2000, true));
+  let steps = 67108864 in
+  let usual = S.checkpoints steps and dense = S.checkpoints ~per:16 steps in
+  let every k = List.filteri (fun i _ -> i mod k = 0) dense in
+  let starts = List.map fst and doubling = List.filter snd in
+  require "sizes of the grids"
+    (List.map List.length [ dense; usual; doubling usual ] = [ 257; 65; 17 ]);
+  require "usual grid in the dense one" (starts (every 4) = starts usual);
+  require "doublings in the dense grid"
+    (every 16 = doubling usual && every 16 = doubling dense);
+  require "dense grid in order"
+    (List.sort_uniq compare (starts dense) = starts dense
+    && fst (List.nth dense 256) = 65536000);
+  (* Rounding can put a check one pull past twice an earlier one. *)
+  require "rounded doubling"
+    (fst (List.nth dense 230) = 21247419 && fst (List.nth dense 246) = 42494839);
   finish ()

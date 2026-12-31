@@ -1,0 +1,50 @@
+{
+  "decides": {
+    "grid": "finest",
+    "finding with at most N/2 items": {
+      "verdict": "holds",
+      "tie": false,
+      "arrivals": 10,
+      "median": 26386274.0,
+      "handed_arrivals": 10,
+      "handed_median": 16384000.0,
+      "ratio": 1.6104903564453126
+    },
+    "finding with at most 2N items": {
+      "verdict": "holds",
+      "tie": false,
+      "arrivals": 10,
+      "median": 31378744.0,
+      "handed_arrivals": 10,
+      "handed_median": 16384000.0,
+      "ratio": 1.91520654296875
+    }
+  },
+  "beside": {
+    "grid": "T",
+    "finding with at most N/2 items": {
+      "verdict": "holds",
+      "tie": true,
+      "arrivals": 10,
+      "median": 32768000.0,
+      "handed_arrivals": 10,
+      "handed_median": 16384000.0,
+      "ratio": 2.0
+    },
+    "finding with at most 2N items": {
+      "verdict": "holds",
+      "tie": true,
+      "arrivals": 10,
+      "median": 32768000.0,
+      "handed_arrivals": 10,
+      "handed_median": 16384000.0,
+      "ratio": 2.0
+    }
+  },
+  "grids_agree": {
+    "finding with at most N/2 items": true,
+    "finding with at most 2N items": true
+  },
+  "failed": [],
+  "changed_since": []
+}

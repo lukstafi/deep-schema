@@ -155,7 +155,7 @@ change.
 
 | Quantity | Comparison | What would change the plan |
 |---|---|---|
-| Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, with the item cap equal to the recurrent width, on the workshop at 16, 64 and 256 drawers | [Judge keeping and finding separately](docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers). The factor of two applies to median arrival times where both sources arrive on most seeds. A decision to drop item construction and keep schemas for auxiliary questions waits for 256 drawers |
+| Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, with the item cap equal to the recurrent width, on the workshop at 16, 64 and 256 drawers | [Judge keeping and finding separately](docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers). The factor of two applies to median arrival times where both sources arrive on most seeds. A decision to drop item construction and keep schemas for auxiliary questions waits for 256 drawers. **There [finding holds](docs/experiments.md#does-finding-hold-at-256-drawers), and keeping has not been judged,** because no trained memory ran at that size |
 | Q2. Items made per hidden cause, online | Three creation tests, random hosts, and random hosts with pruning by use, with the number of hosts per cause varied | If the count follows the number of hosts under every test, report the size at which construction stops paying. Holmes and Isbell reached that point on speech |
 | Q3. Recovery when structure changes | Regroup the drawers partway through. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else. [E2 says](docs/experiments.md#the-rule-for-q3) how to tell. **They do cost more, at 16 and at 64 drawers.** A learner that [drops the items that fail their own test](docs/experiments.md#what-came-out-when-the-world-changed) is not slower than a new one |
 | Q4. One real stream | Speech frames, against a published table learner and a persistence baseline | If items must be switched off here too, the mechanism stays a small-world result. **The rule did not fire.** Creation could stay on, but the [reference test](docs/experiments.md#can-items-stay-switched-on) made no items. A [stress run](runs/e4/manifest.json) kept 100 without a refusal and made 118 more frozen mistakes than the matched heads without items. A benefit from the reference rule on speech remains unproven. |
@@ -331,7 +331,7 @@ causes that share no pulls, and no item here chose a wrong pull, so a mistake of
 that kind has not been tested. These ten streams were not a confirmation series,
 and the verdicts above stand.
 
-For 256 drawers this leaves two questions open. The room that N/2 slots leave
+For 256 drawers this left two questions open. The room that N/2 slots leave
 for second items grows with the world, and their number grew more slowly from
 16 to 64, so the smaller limit may matter less there. But with the larger
 limit 19 of 30 runs at 64 drawers arrive only at the last check of the
@@ -358,16 +358,46 @@ grows with both the number of causes and the number of handles.
 The two trained memories [do not gain](docs/experiments.md#do-the-trained-cells-gain-from-centred-heads-too)
 from such heads. We tried them on the same three streams, at 16 and 64 drawers. At 64 neither
 reaches the target with either step. The trace cell gets worse and [ends at](runs/e2-centre/cells.csv)
-0.0199 instead of 0.0126, and the GRU stays at about 0.04. The finding that items are worth
+0.0198 instead of 0.0126, and the GRU stays at about 0.04. The finding that items are worth
 keeping at 64 drawers rests on both memories missing the target. On these streams the better
 step for the items does not change that. Each memory kept the step of its own that was chosen
 for the old heads, and another might suit the new ones better.
 
-On these streams the learner needed twice the usual length with N/2 slots, and more than
-that with 2N on one of the three. Ten seeds of exact beliefs, supplied items and both found
-arms would cost about 13 core-hours at twice the usual length and 26 at four times. The
-length is not chosen yet, and these runs give no verdict. Dropping items still waits for
-that size.
+A [series on ten fresh streams](docs/experiments.md#does-finding-hold-at-256-drawers) then judged
+finding at 256 drawers, at four times the usual length and with such heads for every source.
+The rule was fixed before the first stream. **Finding holds at both limits.** The learner covers
+all 96 causes and reaches the target on all ten streams. Its
+[median time](runs/e2-256/ratios.csv) is 1.61 times that of supplied items with at most N/2 items
+and 1.92 times with at most 2N. The rule allows 2, and the second figure is only one step of the
+time grid below that. On two of the ten streams it is 2.18. On the coarser grid that decided at
+the smaller sizes, both medians stand at exactly 2, which also holds.
+
+| | Exact beliefs | Supplied items | Found, at most N/2 | Found, at most 2N |
+|---|---:|---:|---:|---:|
+| Streams that arrive | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+| Median pulls, finer grid | 1,878,024 | 16,384,000 | 26,386,274 | 31,378,744 |
+| Median pulls, doubling grid | 2,048,000 | 16,384,000 | 32,768,000 | 32,768,000 |
+| [Error](runs/e2-256/table.csv) left on conventions | 0.00004 | 0.00061 | 0.00055 | 0.00051 |
+| Error left on sticking drawers | 0.00033 | 0.00382 | 0.00142 | 0.00087 |
+| Error left on coins | 0.00021 | 0.00020 | 0.00032 | 0.00045 |
+| Error left overall | 0.00015 | 0.00131 | 0.00071 | 0.00058 |
+| Median items at the end, copies among them | | 96, 0 | 96, 0 | 142, 46 |
+| Last cause gets its first item, median pulls | | At the start | 22.6 million | 29.4 million |
+
+The learner with N/2 slots removes its copies and ends with one item for each cause. What takes
+the time is the search for the last causes. We had
+[predicted](docs/experiments.md#does-finding-hold-at-256-drawers) that every run arrives and that
+finding holds at both limits, with ratios of about 1.65 and 2.0. The second was called close to a
+coin toss. The final errors, the copies and the time of the last item also came out about as predicted.
+
+This is not the third point of a curve. The verdicts at 16 and 64 drawers rest on the older
+heads, and with N/2 slots on a learner that did not remove copies yet.
+
+It also settles only half of what the decision to drop item construction waits for. A learner can
+find its items in time in the largest world here, so the search is no reason to drop them.
+Keeping was judged at 16 and 64 drawers only. There it fails once, on a tie, and holds once. No
+trained memory has run at 256, so we do not know whether one would reach the target there
+without any items.
 
 At the two smaller sizes, items have to be dropped once the world changes. We
 regrouped the drawers partway through 30 [fresh streams](runs/e2-change/table.csv)
