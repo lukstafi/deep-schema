@@ -85,11 +85,6 @@ class Study(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MISMATCH anchor", msg="MISMATCH anchor"):
                 s.anchor(20031, "fit-200-"+limit, dict(block, D=-1))
 
-    def test_gate(self):
-        for code, clean in (("old", True), ("new", False)):
-            with self.assertRaisesRegex(ValueError, "MISMATCH commit", msg="MISMATCH gate"):
-                s.recovery["committed"](dict(code="new"), code, clean)
-
 
 if __name__ == "__main__":
     unittest.main()

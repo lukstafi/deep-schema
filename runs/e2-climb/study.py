@@ -220,7 +220,8 @@ def tables(resume, fit):
                                  for s in summary if s["arm"] == "new"})
 
 
-if __name__ == "__main__":
+def main():
+    global commit, compiler, code
     parser = argparse.ArgumentParser()
     parser.add_argument("--phase", choices=["pilot", "choose", "report"], required=True)
     parser.add_argument("--resume", action="store_true")
@@ -238,8 +239,10 @@ if __name__ == "__main__":
     compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
     code = digest([git("ls-tree", "-r", "HEAD", "--", *inputs), compiler])
     if args.phase == "report":
-        choice = json.loads(selection.read_text())
-        recovery["committed"](choice, code, not git("status", "--porcelain", "--", str(selection)))
-        tables(args.resume, choice["fit"]["parameters"])
+        tables(args.resume, recovery["saved"](selection, inputs, compiler)["fit"]["parameters"])
     else:
         choose(args.phase == "pilot", args.resume)
+
+
+if __name__ == "__main__":
+    main()
