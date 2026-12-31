@@ -10,10 +10,6 @@ runs again. No path arguments.
 
 The runs without a mistake come first, because the cases are drawn from them. They must repeat
 runs/e2-centre on the development seeds and have the items of runs/e2-copies on the others.
-
-The records of the series were cut before the scalars below were kept. --costs repeats every run
-without a mistake, and on the first development seed the first run of each group, and saves them
-in costs. Each must print what the run in the series printed, by the checksum of its whole output.
 """
 import argparse
 from collections import defaultdict
@@ -118,20 +114,9 @@ def two(n, seed, plain):
     return min(found, key=lambda x: x[0])[1]
 
 
-def path(n, seed, arm, case=None, costs=False):
+def path(n, seed, arm, case=None):
     name = "plain" if case is None else "-".join(f"{m['host']}x{m['pull']}" for m in case)
-    return root / ("costs" if costs else "") / f"{n}-{seed}" / f"{arm}-{name}.json"
-
-
-def sample():
-    """The runs that --costs repeats."""
-    out = [(n, seed, arm, None) for n, seed in streams() for arm in arms]
-    for n in sizes:
-        seed, groups = settings["seeds"]["development"][0], {}
-        for case in planted(n, seed):
-            groups.setdefault(group(case[0]) if len(case) == 1 else "two", case)
-        out += [(n, seed, arm, case) for case in groups.values() for arm in arms]
-    return out
+    return root / f"{n}-{seed}" / f"{arm}-{name}.json"
 
 
 def cut(result, n, case=None):
@@ -163,11 +148,11 @@ def repeats(n, seed, arm, result):
         raise ValueError(f"MISMATCH the recorded run of {n} {seed} {arm}")
 
 
-def work(job, made_by, costs=False):
+def work(job, made_by):
     """One run. The stream is made again for each, so that no more than one waits in memory for
     each process."""
     n, seed, arm, case = job
-    own, name = command(*job), path(*job, costs)
+    own, name = command(*job), path(*job)
     data = subprocess.check_output(fresh.generator(n, seed))
     sha, md5 = hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest()
 
@@ -181,10 +166,7 @@ def work(job, made_by, costs=False):
         made = None if case is None else [[m["host"], m["born"], m["pull"], m["looked"]] for m in case]
         if len(data) != 65536*n + 1 or result["stream_digest"] != md5 or result["failed"] is not None or result.get("wrong") != made:
             raise ValueError(f"MISMATCH an unfinished run, another stream or another mistake {name}")
-        if costs and result["whole"] != fresh.load(path(*job))["result"]["whole"]:
-            raise ValueError(f"MISMATCH {name} is not the run of the series")
 
-    fresh.directory(name.parent.parent)
     fresh.directory(name.parent)
     result, new = fresh.keep("series", name, made_by, own, sha, produce, valid)
     print(name, "finer", result["fine"], "final", round(result["final"][1], 6), "seconds", round(result["processor_seconds"]), "new" if new else "kept", flush=True)
@@ -216,21 +198,16 @@ def planted(n, seed):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--workers", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--workers", type=int, choices=range(1, 5), default=2)
     parser.add_argument("--drawers", type=int, nargs="+", choices=sizes, default=sizes)
     parser.add_argument("--seeds", type=int, nargs="+", choices=list(sets), default=list(sets))
     parser.add_argument("--plain", action="store_true", help="only the runs without a mistake")
-    parser.add_argument("--costs", action="store_true", help="only the runs that measure what a run takes")
     args = parser.parse_args()
     check_commands()
     if fresh.git("status", "--porcelain", "--", *inputs):
         parser.error("commit inputs first")
     fresh.commit, made_by = fresh.git("rev-parse", "HEAD"), fresh.program()
     fresh.compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
-    if args.costs:
-        spent = fresh.queue([job for job in sample() if job[0] in args.drawers and job[1] in args.seeds], args.workers, lambda job: work(job, made_by, True))
-        print(f"{len(spent)} runs repeat, {sum(spent)/3600:.2f} core-hours, program {made_by}", flush=True)
-        return
     own = [key for key in streams() if key[0] in args.drawers and key[1] in args.seeds]
     fresh.queue(own, args.workers, lambda key: receipt(*key, made_by))
     spent = fresh.queue([(*key, arm, None) for key in own for arm in arms], args.workers, lambda job: work(job, made_by))

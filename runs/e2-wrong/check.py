@@ -280,31 +280,28 @@ def chance(rows, can):
 
 
 def costs():
-    """costs.csv from the repeated runs, each of which must be the run of the series."""
+    """costs.csv from every run of the series."""
     groups = defaultdict(list)
-    for path in sorted((root / "costs").glob("*/*.json")):
-        record, old = (json.loads(p.read_text()) for p in (path, root / path.parent.name / path.name))
-        r = record["result"]
-        need(record["command"] == old["command"] and record["sha256"] == old["sha256"] and r["whole"] == old["result"]["whole"], f"repeated run {path}")
-        need(isclose(r["steps_per_second"], r["head_updates"]/r["processor_seconds"], rel_tol=1e-9) and r["head_updates"] == int(record["command"][4]), f"throughput of {path}")
-        need(r["head_weights"] == (1 + len(r["items"]))*2*int(record["command"][1]), f"weights of {path}")
-        groups[int(record["command"][1]), path.name.split("-")[0], "wrong" in r].append((path, r))
-    plain = {p for (_, _, wrong), own in groups.items() if not wrong for p, _ in own}
-    need({(p.parent.name, p.name) for p in plain} == {(p.parent.name, p.name) for p in root.glob("[0-9]*/*-plain.json")}, "repeated runs without a mistake")
+    for path in root.glob("[0-9]*/*-*.json"):
+        record = json.loads(path.read_text())
+        r, words = record["result"], record["command"]
+        need(isclose(r["steps_per_second"], r["head_updates"]/r["processor_seconds"], rel_tol=1e-9) and r["head_updates"] == int(words[4]), f"throughput of {path}")
+        need(r["head_weights"] == (1 + len(r["items"]))*2*int(words[1]), f"weights of {path}")
+        groups[int(words[1]), path.name.split("-")[0], "wrong" in r].append(r)
     rows = []
     for (n, arm, wrong), own in groups.items():
-        fields = [k for k, v in own[0][1].items() if isinstance(v, (int, float)) and k not in ("T", "fine", "selection")]
-        row = dict(drawers=n, arm=arm, mistake=wrong, runs=len(own), **{k: sum(r[k] for _, r in own)/len(own) for k in fields})
-        rows.append(dict(row, peak_heap_most=max(r["peak_heap_bytes"] for _, r in own)))
+        fields = [k for k, v in own[0].items() if isinstance(v, (int, float)) and k not in ("T", "fine", "selection")]
+        row = dict(drawers=n, arm=arm, mistake=wrong, runs=len(own), **{k: sum(r[k] for r in own)/len(own) for k in fields})
+        rows.append(dict(row, peak_heap_most=max(r["peak_heap_bytes"] for r in own)))
     compare("costs.csv", rows, ("drawers", "arm", "mistake"))
     return sum(r["runs"] for r in rows)
 
 
 def main():
     keys = [(n, seed, name) for n in (64, 16) for name in settings["streams"][str(n)] for seed in settings["seeds"][name]]
-    for commit in {json.loads(p.read_text())["commit"] for p in root.glob("**/[0-9]*/*.json")}:
+    for commit in {json.loads(p.read_text())["commit"] for p in root.glob("*/*.json")}:
         need(subprocess.check_output(["git", "show", f"{commit}:{root}/settings.json"]) == (root / "settings.json").read_bytes(), f"settings at {commit}")
-    need({p.name for p in root.iterdir() if p.is_dir() and p.name not in ("costs", "__pycache__")} == {f"{n}-{seed}" for n, seed, _ in keys}, "streams")
+    need({p.name for p in root.iterdir() if p.is_dir() and p.name != "__pycache__"} == {f"{n}-{seed}" for n, seed, _ in keys}, "streams")
     rows, can = [], Counter()
     with ProcessPoolExecutor(4) as pool:
         for own, count in pool.map(one, keys):
@@ -313,7 +310,7 @@ def main():
     compare("cases.csv", rows, ("drawers", "seed", "arm", "erring", "pull"))
     compare("table.csv", totals(rows, can), ("drawers", "set", "arm", "case"))
     chance(rows, can)
-    print(f"{len(rows)} runs with a mistake on {len(keys)} streams, their tables and rates agree, and {costs()} repeated runs")
+    print(f"{len(rows)} runs with a mistake on {len(keys)} streams, their tables and rates agree, and what {costs()} runs took")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,9 @@
 """Exact fixtures only. Made-up records at 16 drawers, where handles 0 to 7 and 8 to 15 share a
-convention and 16 to 23 stick in pairs. No learner runs and nothing is written."""
+convention and 16 to 23 stick in pairs. No learner runs and nothing is written. Tables
+reads the committed records, with one of them taken out or cut."""
 import copy
 import unittest
+from unittest import mock
 
 import check
 import study as s
@@ -105,6 +107,19 @@ class FoundOut(unittest.TestCase):
         for what, pulls, gone in (("a later look", Pulls((9, 1)), 3072), ("another pull", Pulls((1, 0)), 2048), ("both pulls", Pulls((9, 0), (1, 0)), 2048),
                                   ("a removal at another step", Pulls((9, 0)), 3072), ("no removal", Pulls((9, 0)), None)):
             self.assertFalse(check.found_out(pulls, wrong, gone), f"MISMATCH {what}")
+
+
+class Tables(unittest.TestCase):
+    def test_an_incomplete_series_writes_nothing(self):
+        """A run that is missing or lacks one scalar stops the tables before the first is written."""
+        load, broken = t.fresh.load, s.root / "64-20033" / "weeded-plain.json"
+        for what, change in (("a missing run", lambda r: None),
+                             ("a run without its peak heap", lambda r: dict(r, result={k: v for k, v in r["result"].items() if k != "peak_heap_bytes"}))):
+            with (self.subTest(what), mock.patch.object(t, "write") as write, mock.patch.object(t.fresh, "matches", lambda record, *_: record is not None),
+                  mock.patch.object(t.fresh, "load", lambda path: change(load(path)) if path == broken else load(path))):
+                with self.assertRaisesRegex(ValueError, "MISMATCH .*64-20033/weeded-plain"):
+                    t.main()
+                write.assert_not_called()
 
 
 class Draw(unittest.TestCase):

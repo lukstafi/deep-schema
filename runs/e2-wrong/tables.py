@@ -135,22 +135,16 @@ def case_row(n, seed, arm, case, r, plain, m=None):
     return row
 
 
-def costs():
-    """The mean of each scalar, and the highest peak heap, over the runs that study.py repeats for them."""
-    groups, programs, out = defaultdict(list), set(), []
-    for n, seed, arm, case in study.sample():
-        old = fresh.load(study.path(n, seed, arm, case))
-        record = whole(study.path(n, seed, arm, case, True), study.command(n, seed, arm, case), old["sha256"])
-        if record["result"]["whole"] != old["result"]["whole"]:
-            raise ValueError(f"MISMATCH a repeated run of {n} {seed} {arm}")
-        programs.add(record["program"])
-        groups[n, arm, case is not None].append(record["result"])
-    if len(programs) != 1:
-        raise ValueError("MISMATCH programs of the repeated runs")
-    for (n, arm, wrong), own in sorted(groups.items()):
-        out.append(dict(drawers=n, arm=arm, mistake=wrong, runs=len(own), **{k: mean(r[k] for r in own) for k in study.scalars},
-                        peak_heap_most=max(r["peak_heap_bytes"] for r in own)))
-    return out
+def costs(runs):
+    """The mean of each scalar, and the highest peak heap, over all runs of a size and arm. Every run must have every scalar."""
+    groups = defaultdict(list)
+    for (n, seed), (plain, own) in runs.items():
+        for arm, case, r in [*((arm, None, r) for arm, r in plain.items()), *own]:
+            if not all(isinstance(r.get(k), (int, float)) and 0 < r[k] < inf for k in study.scalars):
+                raise ValueError(f"MISMATCH what a run took in {study.path(n, seed, arm, case)}")
+            groups[n, arm, case is not None].append(r)
+    return [dict(drawers=n, arm=arm, mistake=wrong, runs=len(own), **{k: mean(r[k] for r in own) for k in study.scalars},
+                 peak_heap_most=max(r["peak_heap_bytes"] for r in own)) for (n, arm, wrong), own in sorted(groups.items())]
 
 
 def spread(name, values):
@@ -232,10 +226,11 @@ def main():
         own = {(name, case): k for (size, name, case), k in possible.items() if size == n}
         rates[n].update(streams=count, foreign=count*(n//8*(2*n - 8) + n//4*(2*n - 2)), possible=sum(own.values()),
                         serving=sum(k for (_, case), k in own.items() if "serving" in case))
+    spent = costs(runs)
     write("cases.csv", rows)
     write("table.csv", table)
     write("natural.csv", wrong)
-    write("costs.csv", costs())
+    write("costs.csv", spent)
     fresh.save(study.root / "rates.json", rates)
     for r in table:
         print(*(f"{k} {v:.4g}" if isinstance(v, float) else f"{k} {v}" for k, v in r.items() if k not in ("others_lost",)))

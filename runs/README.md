@@ -912,13 +912,14 @@ whose runner this is.
 out. All runs are from mac-studio.
 
 * **To make the tables again** from the records, run
-  `python3 -B runs/e2-wrong/tables.py`. It runs no learner.
-* **To run the study again**, use a separate checkout. The command in the table above
-  builds today's program, and that is not the one that made these records, so the
-  study refuses them (`MISMATCH`), as in [the fresh series](#the-fresh-series), whose runner this
-  is. Remove the stream folders (`16-*`, `64-*`) and `costs` there and run the
-  command, then again with `--costs`, then `tables.py`. This takes about 1.8 and 0.3
-  core-hours with two processes. `--drawers` and `--seeds` run a piece of it.
+  `opam exec -- dune build bin/e2.exe`, then `python3 -B runs/e2-wrong/tables.py`. It
+  runs no learner, but it makes some streams again.
+* **To run the study again**, run the command in the table above, then `tables.py`. It
+  takes about 1.8 core-hours. `--drawers` and `--seeds` run a piece of it, and `--workers`
+  up to four processes. Whole records of the same program are kept. After a change to the
+  program the study refuses them (`MISMATCH`), as in [the fresh series](#the-fresh-series),
+  whose runner this is. Then remove the stream folders (`16-*`, `64-*`) in a separate
+  checkout first.
 
 * **The setting.** `wrong=HOST@BORN:PULL` in `bin/e2.ml` makes the item admitted at
   the handle HOST at the step BORN choose PULL too at its first look. It is off by
@@ -935,11 +936,9 @@ out. All runs are from mac-studio.
   says how the cases are drawn.
 * **What a record keeps.** The items, admissions and removals, and of each scored block
   the overall error and those of the causes concerned. `whole` is the checksum of the
-  whole output without the machine's times. The first records do not have the scalars that
-  E2 asks for with every result. So [costs.csv](e2-wrong/costs.csv) takes them from 58 runs that
-  `--costs` repeated with a later program: all those without a mistake, and on seed 20031 the
-  first of each group. Each printed the same whole output as before, by `whole`. The table has
-  the means by size and arm, and the highest peak heap.
+  whole output without the machine's times. It also keeps what the run took:
+  updates, weights, test fits, throughput and peak heap. [costs.csv](e2-wrong/costs.csv) has the
+  means by size and arm over all 638 runs, and the highest peak heap.
 * **Cases.** [cases.csv](e2-wrong/cases.csv) has a row for each run with a mistake.
   `erring` is the handle of the item that errs, `at` its look and `pull` what it names.
   `lost` says whether the cause named has no item that has looked at the end, and
