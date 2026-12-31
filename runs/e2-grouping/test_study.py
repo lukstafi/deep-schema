@@ -238,6 +238,11 @@ class Explain(unittest.TestCase):
             self.assertRegex(lines[-1], "^ONLY ROUNDED NUMBERS CHANGED, but", "MISMATCH a share passed for rounding")
 
 
+# A study in a temporary folder has no commit, so its records stand on the disk.
+disk = dict(committed=lambda study: {p: p for p in sorted(Path("runs", study).glob("*/**/*.json"))},
+            contents=lambda files: ((p, p.read_bytes()) for p in files))
+
+
 class Replay(unittest.TestCase):
     def test_piece(self):
         first = {"e2-recovery": {20031, 20051}, "e2-climb": {20031, 20061, 20071}, "e2-grouping": {20031, 20081, 20091},
@@ -311,7 +316,7 @@ class Replay(unittest.TestCase):
 
         self.addCleanup(os.chdir, os.getcwd())
         with (tempfile.TemporaryDirectory() as folder, mock.patch.object(check.subprocess, "check_output", output),
-              mock.patch.object(check.runpy, "run_path", return_value=dict(checksum=whole, arrival=None))):
+              mock.patch.object(check.runpy, "run_path", return_value=dict(disk, checksum=whole, arrival=None))):
             os.chdir(folder)
             for n in ("16", "64"):
                 for seed in ("1", "2"):
@@ -347,6 +352,7 @@ class Replay(unittest.TestCase):
 
         extra = []
         real = {path: check.runpy.run_path(path) for path in ("runs/e2/study.py", "runs/e1-clock/study.py")}
+        real["runs/recheck.py"] = disk
         self.addCleanup(os.chdir, os.getcwd())
         with (tempfile.TemporaryDirectory() as folder, mock.patch.object(check.subprocess, "check_output", output),
               mock.patch.object(check.runpy, "run_path", real.get)):
@@ -411,7 +417,7 @@ class Replay(unittest.TestCase):
 
         self.addCleanup(os.chdir, os.getcwd())
         with (tempfile.TemporaryDirectory() as folder,
-              mock.patch.object(check.runpy, "run_path", return_value=dict(checksum=whole, arrival=s.climb.arrival)),
+              mock.patch.object(check.runpy, "run_path", return_value=dict(disk, checksum=whole, arrival=s.climb.arrival)),
               mock.patch.object(check.subprocess, "check_output", output)):
             os.chdir(folder)
             for seed in (1, 2, 3):
@@ -427,7 +433,7 @@ class Replay(unittest.TestCase):
             every, last, failed = replay()
             self.assertEqual((len(every), last, failed), (6, "6 of 6 recorded arms of e2-heads repeat, 0 differ, 0 skipped", None),
                              "MISMATCH whole replay")
-            self.assertEqual(self.begin.call_args_list, [mock.call("e2-heads", {exe})], "MISMATCH programs of a replay")
+            self.assertEqual(self.begin.call_args_list, [mock.call({exe})], "MISMATCH programs of a replay")
             self.begin.return_value = {str(path): "other" for path in [next(Path("runs").glob("**/count.json"))]}
             self.assertIn("MISMATCH a program changed", replay()[2] or "", "MISMATCH accepted another program")
             self.begin.return_value = {}

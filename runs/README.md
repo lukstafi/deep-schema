@@ -62,17 +62,19 @@ checksum. It decides nothing.
 | Do two builds differ on any recorded kind of command? | `python3 -B runs/recheck.py builds origin/master` compares that commit with this checkout | A whole replay. Two programs can agree on every short stream and part on a long one |
 
 * **Status.** 0 says that nothing differs, 1 that something does, and 2 that there is no
-  answer. A failed build and a command that neither program takes give 2, never 0. So does a
-  study with a committed file that is changed or missing, and a replay refuses to start on it.
-* **What a record is.** `records` and `builds` read each JSON file in a study's folders, also
-  one that is not committed yet. It must be a whole JSON object with a command, at the top or
+  answer. A failed build and a command that neither program takes give 2, never 0.
+* **Where records come from.** `records`, `builds` and a replay read the records of the last
+  commit from Git, never from the disk. So nothing on the disk can hide or change one. A
+  record that is not committed is not read. Programs are built from the files on the disk.
+* **What a record is.** `records` and `builds` read each JSON file in a study's folders. It
+  must be a whole JSON object with a command, at the top or
   in its `result`. The top one counts if there are both. If it names its `program`, it also
   has `command`, `inputs`, `sha256`, `checksum` and `result`. If not, it has `checksum`,
   `inputs` and `result`, but for the old `stream.json` files of `e2` and `e2-reach`. A file
   that breaks a rule gives 2.
 * **Limits.** A record that was committed in this form with a wrong content is not found by
   the form. The saved checksums find it where a record has them, and otherwise only a replay
-  does. A new record that nobody committed is not missed when it is gone.
+  does.
 * **Digests of streams.** `recheck.py` does not compare them. `check.py --replay` and the
   studies' own `check.py` do.
 * **Records without a program.** Studies older than `e2-clock` did not save the checksum

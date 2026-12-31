@@ -1,5 +1,5 @@
 """Read off whether recorded runs of the workshop studies still count for this checkout. The
-rule itself is in runs/README.md.
+rule itself is in runs/README.md. The records are those of the last commit, whatever the disk holds.
 
   records STUDY...    whether every record of a study came from the bin/e2.exe that this checkout
                       builds
@@ -9,13 +9,12 @@ rule itself is in runs/README.md.
                       4 or 16 times it, so they alone run on a stream as long as a recorded one
 
 Exit status 0 says that nothing differs, 1 that something does and 2 that there is no answer: a
-committed file of a study that is changed or missing, a record that is cut short, lacks a field or
-names no program, a build that failed, a command that neither program takes. If something differs
+record that is cut short, lacks a field or names no program, a study without a record, a build that failed, a command that neither program takes. If something differs
 and something else has no answer, the status is 1 and both are printed. A study with a file that
 cannot be read as a record gets no other answer.
 
 Run it from the root of the checkout under opam exec. It builds the program under _build, and a
-commit in a temporary directory. It reads the records and writes nothing else.
+commit in a temporary directory. It writes nothing else.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -65,7 +64,7 @@ def built(programs=(exe,), root="."):
 
 def announce(programs):
     """Print the commit, whether the tree is clean, and the checksum of each program after building
-    it. Return the checksums."""
+    it. Return the checksums. The records are read from that commit, so say so too."""
     commit, changed = (call(["git", *words]).decode() for words in (("rev-parse", "HEAD"), ("status", "--porcelain", "--untracked-files=normal")))
     changed = changed.splitlines()
     print("commit", commit.strip())
@@ -73,6 +72,7 @@ def announce(programs):
     own = built(programs) if programs else {}
     for path, checksum in own.items():
         print("program", path, checksum, flush=True)
+    print(f"records of commit {commit.strip()}, not of the disk", flush=True)
     return own
 
 
@@ -91,28 +91,35 @@ def generator(command):
     return [command[0], "--generate-change" if before else "--generate", first, group, seed, *before, steps]
 
 
-def inventory(study):
-    """Refuse a study with a file that is not as in the last commit, since an old record has nothing
-    else that shows an edit, and what is left of a study would pass for all of it. The files on disk
-    are held against the commit itself. Git's index may be told to hide a file that is gone."""
-    tree = call(["git", "ls-tree", "-r", "-z", "HEAD", "--", str(Path("runs", study))]).decode().split("\0")[:-1]
-    committed = {path: entry.split()[2] for entry, path in (line.split("\t", 1) for line in tree)}
-    other = [p for p in committed if not Path(p).is_file()]
-    if not other:
-        own = call(["git", "hash-object", "--no-filters", "--stdin-paths"], input="".join(p + "\n" for p in committed).encode()).decode().split()
-        other = [p for p, blob in zip(committed, own) if blob != committed[p]]
-    if other:
-        raise NoAnswer(f"{len(other)} committed files of {study} are changed or missing, first {other[0]}")
+def committed(study):
+    """The records of a study in the last commit: each JSON file in a folder of its folder, with
+    the name of its content. The settings, choices and verdicts lie one level above. A search of
+    the disk could miss one, since links, permissions and Git's own settings can hide a file."""
+    folder = Path("runs", study)
+    tree = call(["git", "ls-tree", "-r", "-z", "HEAD", "--", str(folder)]).decode().split("\0")[:-1]
+    files = {Path(path): entry.split()[2] for entry, path in (line.split("\t", 1) for line in tree)}
+    return {p: files[p] for p in sorted(files) if p.suffix == ".json" and p.parent != folder}
+
+
+def contents(files):
+    """Each of these files with its bytes, one at a time."""
+    with subprocess.Popen(["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as git:
+        for path, name in files.items():
+            git.stdin.write(name.encode() + b"\n")
+            git.stdin.flush()
+            head = git.stdout.readline().split()
+            if head[1:2] != [b"blob"]:
+                raise NoAnswer(f"git cannot read {path} from the last commit")
+            yield path, git.stdout.read(int(head[2]))
+            git.stdout.read(1)
 
 
 def recorded(study):
-    """Each record of a study with its path and its command, one at a time: every JSON file in a
-    folder of its folder. The settings, choices and verdicts lie one level above. The rules for a
-    record are those of runs/README.md, and one that breaks them leaves the question open."""
-    inventory(study)
-    for path in sorted(Path("runs", study).glob("*/**/*.json")):
+    """Each record of a study with its path and its command, one at a time. The rules for a record
+    are those of runs/README.md, and one that breaks them leaves the question open."""
+    for path, data in contents(committed(study)):
         try:
-            record = json.loads(path.read_text())
+            record = json.loads(data)
         except ValueError:
             raise NoAnswer(f"{path} was cut short") from None
         if not isinstance(record, dict):
@@ -142,7 +149,7 @@ def records(study, program, e2):
                 "program" in r and r["inputs"] != e2["digest"]([r["program"], r["command"], r["sha256"]])):
             wrong.append(f"{path} was edited")
     if not by:
-        raise NoAnswer(f"no record in runs/{study}")
+        raise NoAnswer(f"no record in runs/{study} of the last commit")
     print(f"{study}: {sum(map(len, by.values()))} records", flush=True)
     for own, paths in by.items():
         what = "that name no program" if own is None else f"by {own}, " + ("the program built here" if own == program else "ANOTHER PROGRAM")
@@ -200,9 +207,9 @@ def shorten(command):
 def kinds():
     """One short command for each recorded kind, and how many records other programs made."""
     out, others = {}, Counter()
-    # A study whose whole folder is gone is still in the last commit.
-    committed = map(Path, call(["git", "ls-tree", "--name-only", "HEAD", "runs/"]).decode().splitlines())
-    studies = sorted({p.name for p in (*committed, *Path("runs").iterdir()) if p.name.startswith("e2")})
+    names = call(["git", "ls-tree", "--name-only", "HEAD", "runs/"]).decode().splitlines()
+    # Git lists e2 last. The first record of a kind gives its step size, so the order is fixed here.
+    studies = sorted(Path(name).name for name in names if Path(name).name.startswith("e2"))
     for path, _, command in (item for study in studies for item in recorded(study)):
         if command[0] != exe:
             others[command[0]] += 1

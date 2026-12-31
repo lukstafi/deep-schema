@@ -93,7 +93,7 @@ class Recheck(unittest.TestCase):
         self.assertRegex(text, line, f"MISMATCH what is said of {words}")
 
     def test_what_runs(self):
-        self.says(0, f"commit {self.first}\ntree clean\nprogram {exe} {sha256(learner.encode())}\n", "records", "e2-some")
+        self.says(0, f"commit {self.first}\ntree clean\nprogram {exe} {sha256(learner.encode())}\nrecords of commit {self.first}, not of the disk\n", "records", "e2-some")
         self.write("notes.txt", "")
         self.says(0, "TREE NOT CLEAN, 1 paths: notes.txt\n", "records", "e2-some")
         # A program that is older than its source is built again before anything is said of it.
@@ -121,40 +121,52 @@ class Recheck(unittest.TestCase):
             path.write_text(whole.replace(old, new))
             self.commit()
             self.says(1, "DIFFERS .*found.json was edited\n", "records", "e2-some")
-        self.says(2, "NO ANSWER no record in runs/e2-other\n", "records", "e2-other")
+        self.says(2, "NO ANSWER no record in runs/e2-other of the last commit\n", "records", "e2-other")
+
+    def disks(self, path):
+        """Bring the disk into states where a search of it misses or misreads a committed record."""
+        whole, aside = path.read_text(), self.root.parent / "aside"
+        path.unlink()
+        yield "a record that is gone"
+        path.write_text("{}")
+        yield "an edited record"
+        self.git("update-index", "--assume-unchanged", str(path))
+        yield "an edited record that git does not show"
+        self.git("update-index", "--no-assume-unchanged", str(path))
+        path.write_text(whole)
+        self.git("add", str(path))
+        self.git("sparse-checkout", "set", "--no-cone", "/*", f"!{path.name}")
+        self.assertFalse(path.exists(), "MISMATCH a sparse checkout")
+        yield "a sparse checkout"
+        self.git("sparse-checkout", "disable")
+        for folder in (path.parent, path.parent.parent):
+            folder.rename(aside)
+            yield f"no folder {folder.name}"
+            folder.symlink_to(aside)
+            yield f"a link in place of the folder {folder.name}"
+            folder.unlink()
+            aside.rename(folder)
+        path.parent.chmod(0o311)
+        yield "a folder that cannot be listed"
+        path.parent.chmod(0o755)
+        path.rename(path.with_suffix(".JSON"))
+        yield "a name in capitals"
+        path.with_suffix(".JSON").rename(path)
 
     def test_last_commit(self):
-        """A file of a study that is not as committed. An old record has no digest of its command."""
-        self.record("found", found, program=None)
-        self.commit()
-        path = self.root / "runs/e2-some/16-7/found.json"
-        whole, line = path.read_text(), "1 committed files of e2-some are changed or missing, first .*found.json"
-        path.write_text(whole.replace("copies=first", "copies=both"))
-        self.refuses(line)
-        path.unlink()
-        self.refuses(line)
-        self.git("add", ".")
-        self.refuses(line)
-        path.write_text(whole)
-        self.git("add", ".")
-        # Git calls the tree clean in these two states of its index.
-        self.git("sparse-checkout", "set", "--no-cone", "/*", "!found.json")
-        self.assertFalse(path.exists() or self.git("status", "--porcelain"), "MISMATCH a sparse checkout")
-        self.refuses(line)
-        self.git("sparse-checkout", "disable")
-        self.git("update-index", "--assume-unchanged", str(path))
-        path.write_text(whole.replace("copies=first", "copies=both"))
-        self.assertFalse(self.git("status", "--porcelain"), "MISMATCH an edit that git does not show")
-        self.refuses(line)
-        path.write_text(whole)
-        # A new record is read before it is committed, by the same rules, staged or not.
-        self.record("new", found)
-        for _ in range(2):
-            self.says(2, "e2-some: 4 records\n(.*\n)*NO ANSWER 1 records of e2-some name no program\n", "records", "e2-some")
-            self.says(0, "\n7 kinds", "builds", self.first)
-            self.git("add", ".")
-        self.write("runs/e2-some/16-7/new.json", "{}")
-        self.refuses(".*new.json is no record, .*")
+        """Every committed record counts, and no other."""
+        self.write("bin/e2.ml", learner.replace("  --*)", '  *copies=first) echo "{}";;\n  --*)'))
+        for state in self.disks(self.root / "runs/e2-some/16-7/found.json"):
+            with self.subTest(state):
+                self.says(1, "e2-some: 3 records\n", "records", "e2-some")
+                self.says(1, "\n7 kinds of command, 1 differ, .*\n(.*\n)*DIFFERS 16 4 .*copies=first\n", "builds", self.first)
+        self.write("bin/e2.ml", learner)
+        self.record("new", [*found[:-1], "copies=both"])
+        for records, commands in ((3, 7), (3, 7), (4, 8)):
+            self.says(0, f"e2-some: {records} records\n", "records", "e2-some")
+            self.says(0, f"\n{commands} kinds", "builds", self.first)
+            # The new record is staged after the first round and committed after the second.
+            self.commit() if self.git("diff", "--cached", "--name-only") else self.git("add", ".")
 
     def test_form(self):
         """A record that breaks a rule, though it was committed."""
@@ -180,6 +192,9 @@ class Recheck(unittest.TestCase):
         path.write_text(json.dumps(whole)[:-9])
         self.commit()
         self.refuses(".*found.json was cut short")
+        blob = self.git("rev-parse", "HEAD:runs/e2-some/16-7/found.json")
+        (self.root / ".git/objects" / blob[:2] / blob[2:]).unlink()
+        self.refuses("git cannot read .*found.json from the last commit")
 
     def test_old_forms(self):
         """A command in the result, one in both places, and a stream of the first studies."""
@@ -193,6 +208,7 @@ class Recheck(unittest.TestCase):
         self.says(2, "NO ANSWER 1 records of e2 name no program\n", "records", "e2")
         self.says(0, "\n7 kinds", "builds", self.first)
         self.write("runs/e2-some/16-7/stream.json", stream)
+        self.commit()
         self.refuses(".*stream.json is no record, it lacks checksum inputs result")
 
     def test_builds(self):
@@ -213,23 +229,12 @@ class Recheck(unittest.TestCase):
             self.says(status, line, "builds", self.first)
             self.says(status, line.replace("only the old", "only the new"), "builds", exe, self.first)
 
-    def test_missing(self):
-        """What is left of a study does not pass for all of it."""
-        self.write("bin/e2.ml", learner.replace("  --*)", '  *copies=first) echo "{}";;\n  --*)'))
-        path = self.root / "runs/e2-some/16-7/found.json"
-        path.unlink()
-        self.says(2, "NO ANSWER 1 committed files of e2-some are changed or missing, first .*found.json\n", "builds", self.first)
-        # Nor does another study when a whole folder is gone.
-        self.write("runs/e2-other/16-7/found.json", self.git("show", "HEAD:runs/e2-some/16-7/found.json"))
-        shutil.rmtree(self.root / "runs/e2-some")
-        self.says(2, "NO ANSWER 3 committed files of e2-some are changed or missing", "builds", self.first)
-
     def replay(self, study):
         done = subprocess.run([sys.executable, "runs/e2-grouping/check.py", "--replay", study], cwd=self.root, env=self.env, capture_output=True, text=True)
         return done.returncode, done.stdout, done.stderr
 
     def test_replay(self):
-        """A replay builds and names the programs of its own study alone, and first compares its records with the last commit."""
+        """A replay builds and names the programs of its own study alone, and takes the records of the last commit."""
         for name in ("recheck.py", "e2/tables.py", "e2-supplied/study.py", "e2-recovery/study.py", "e2-recovery/settings.json", "e2-climb/study.py", "e2-climb/settings.json"):
             (self.root / "runs" / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(here / name, self.root / "runs" / name)
@@ -256,16 +261,11 @@ class Recheck(unittest.TestCase):
         self.write("bin/e2_recovery.ml", "# broken\n")
         self.assertEqual([self.replay(study)[0] for study in ("e2-heads", "e2-climb")], [0, 1], "MISMATCH a build that a study does not need")
         self.write("bin/e2_recovery.ml", plain)
-        for name, edited in (("e2.json", False), ("stream.json", False), ("e2.json", True)):
-            path = self.root / "runs/e2-climb/report/16-7" / name
-            text = path.read_text()
-            path.unlink()
-            if edited:
-                path.write_text(text + "\n")
-            code, out, error = self.replay("e2-climb")
-            self.assertEqual((code, "recorded arms" in out), (1, False), "MISMATCH a replay without a committed record")
-            self.assertIn(f"1 committed files of e2-climb are changed or missing, first runs/e2-climb/report/16-7/{name}", error, "MISMATCH the missing record")
-            path.write_text(text)
+        for state in self.disks(self.root / "runs/e2-heads/report/16-7/e2.json"):
+            with self.subTest(state):
+                code, text, error = self.replay("e2-heads")
+                self.assertEqual(code, 0, f"MISMATCH a replay with {state}\n{text}{error}")
+                self.assertIn("\n1 of 1 recorded arms of e2-heads repeat, 0 differ", text, f"MISMATCH arms with {state}")
 
     def test_which_builds(self):
         """A program file is compared as it was when the comparison began, though this checkout then
@@ -280,6 +280,7 @@ class Recheck(unittest.TestCase):
         """Items that are there from the start are a kind of their own, whichever record comes first."""
         for name, entries in (("later", "3@9,5@2097152"), ("start", "3@0,5@0")):
             self.record(name, [*supplied[:-1], f"schedule={entries}"])
+        self.commit()
         self.write("bin/e2.ml", learner.replace("  --*)", '  *schedule=3@0,5@0) echo "{}";;\n  --*)'))
         self.says(1, ", 1 differ, .*\n(.*\n)*DIFFERS 64 4 .*schedule:start\n", "builds", self.first)
 
