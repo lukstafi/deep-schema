@@ -26,12 +26,21 @@
      evidence=chosen           an admission leaves the evidence of the waiting handles
                                alone. An item empties that of the handles it chose, as
                                soon as it has looked. For the residual sources with
-                               squares, not with copies=both, stale= or change=
+                               squares, not with copies=both. With stale= only if handles
+                               watch, and with change=BEFORE:kept or fresh only if stale
+                               items go too
      watch=waiting             a handle watches while it waits and asks for an item only
                                after its look, so its item has looked when it comes.
                                Needs evidence=chosen, and of the rules for the heads
                                allows only restart. Adds "waiting_counters", the
-                               counters that all handles together start with
+                               counters that all handles together start with. With
+                               stale=remove a handle also watches while it has an item, and
+                               has a new choice when that item goes
+     watch=again               the same, but every handle looks again over each next LABELS
+                               labels and asks with its newest choice. Needs stale=remove.
+                               With evidence=chosen and stale=remove together "choices" has
+                               a row for each item: the step at which it came, its handle
+                               and the pulls it chose
      copies=first|both         a handle that a looked item chose gets no item, and an
                                item that watches there goes: at that look, or at its
                                own if both items chose the other's handle. For the
@@ -49,7 +58,7 @@
      after=EVERY               also score a block after each admission and each look,
                                reading the heads at one pull in EVERY
      grid=16                   also score 16 checks per doubling where the output has 4, for
-                               any source, not with change=. "checks" has a row for each:
+                               any source. "checks" has a row for each:
                                the step, the error over all handles and those of the
                                convention, sticking and coin handles. "finest" is the
                                arrival on them. It adds no record per item, and nothing
@@ -232,7 +241,7 @@ type settings = {
   weed : bool;
   wrong : R.mistake list;
   chosen : bool;
-  waiting : bool;
+  waiting : R.waiting;
   after : int option;
   dense : bool;
   detailed : bool;
@@ -370,15 +379,14 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
     | Some "chosen" -> true
     | Some _ -> invalid_arg "setting: evidence"
   in
-  if chosen && find "change" <> None then
-    invalid_arg "setting: evidence is kept only where the world does not change";
   let waiting =
     match find "watch" with
-    | None -> false
-    | Some "waiting" -> true
+    | None -> R.Blind
+    | Some "waiting" -> Once
+    | Some "again" -> Again
     | Some _ -> invalid_arg "setting: watch"
   in
-  if waiting && not (List.mem heads_rule [ Keep; At_admission ]) then
+  if waiting <> Blind && not (List.mem heads_rule [ Keep; At_admission ]) then
     invalid_arg "setting: no look comes after an admission to start the heads again";
   let mistake text =
     match String.split_on_char ':' text with
@@ -406,7 +414,6 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
     | Some "16" -> true
     | Some _ -> invalid_arg "setting: grid"
   in
-  if dense && find "change" <> None then invalid_arg "setting: grid with change";
   let change =
     match Option.map (String.split_on_char ':') (find "change") with
     | None -> None
@@ -425,6 +432,13 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
         Some (number at, how)
     | Some _ -> invalid_arg "setting: change"
   in
+  (match change with
+  | Some (_, how)
+    when chosen && not (weed && waiting <> Blind && List.mem how [ Kept; Fresh ]) ->
+      invalid_arg
+        "setting: evidence is kept only where the world does not change, or where \
+         handles watch and stale items go"
+  | _ -> ());
   if change <> None && (after <> None || List.mem name [ "late"; "scheduled" ]) then
     invalid_arg "setting: no change with after or a schedule";
   (match change with
@@ -660,12 +674,19 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           let digest =
             Digest.to_hex (Digest.substring stream 0 (bytes_per_pull w * (at + 1)))
           in
-          stretch parts actions ~origin:0 ~length:at ~digest
+          stretch ~dense parts actions ~origin:0 ~length:at ~digest
       | _ -> last_stretch 0)
   in
   let deletes = match change with Some (_, Deleted, _) -> true | _ -> false in
   let extra = ref [] and failed = ref None in
   let folds = ref [] in
+  let choices = ref [] in
+  (* An item that goes takes its choice with it, so note it when the item comes. *)
+  let note_choice time (r : R.item) =
+    if r.born = time then
+      let pulls = List.filter (R.speaks_for r) (List.init actions Fun.id) in
+      choices := List [ Int time; Int r.host; list (fun a -> Int a) pulls ] :: !choices
+  in
   let note_fold time slot (r : R.item) =
     if r.stale then
       let mean = heads.mean.(slot) in
@@ -822,6 +843,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
               if time mod Discovery.cadence = 0 then R.decide t heads time (R.proposals t));
           let changed = ref (t.events != before) in
           if !changed && heads_rule = At_admission then restart heads;
+          if !changed && chosen && weed then Array.iter (note_choice time) t.rows;
           if looks then
             Array.iteri
               (fun slot (r : R.item) -> if own r then finished_watching slot r)
@@ -915,7 +937,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
            ("means", list (fun m -> Float m) (Array.to_list (Array.sub heads.mean 0 used)));
          ]
        else [])
-    @ (if waiting then [ ("waiting_counters", Int at_first) ] else [])
+    @ (if waiting <> Blind then [ ("waiting_counters", Int at_first) ] else [])
     @ (if dense then
          [
            ("finest", reached checks);
@@ -923,6 +945,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
          ]
        else [])
     @ (if centred && weed then [ ("folds", List (List.rev !folds)) ] else [])
+    @ (if chosen && weed then [ ("choices", List (List.rev !choices)) ] else [])
     @
     match growth with
     | Some t when detailed ->
