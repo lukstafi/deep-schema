@@ -258,7 +258,11 @@ class Check(unittest.TestCase):
     pin = Fraction(1, 100)
 
     def test_pins(self):
-        self.assertEqual(check.pins(Path("reference/expected.txt").read_text()), s.climb.pins, "MISMATCH check pins")
+        text = Path("reference/expected.txt").read_text()
+        pins = check.pins(text)
+        self.assertEqual({n: pins[n] for n in s.climb.pins}, s.climb.pins, "MISMATCH check pins")
+        self.assertEqual(set(pins), {16, 64, 256}, "MISMATCH sizes of the check pins")
+        self.assertEqual(check.pins(text.replace("\n", "  # a = b\n")), pins, "MISMATCH a comment after a pin")
 
     def test_agrees(self):
         step = dict(rule="look", overall=1.02, second_half={16: 1.0, 64: 1.04}, checks=dict(lower=False))

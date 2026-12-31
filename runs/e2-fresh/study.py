@@ -160,8 +160,12 @@ def run(phase, job, data, made_by):
 
 
 def plain(result):
-    """What a learner did, whatever compiler built it and whichever machine ran it."""
-    return checksum({k: v for k, v in result.items() if k not in ("ocaml", "host_id")})
+    """What a learner did, whatever compiler built it and whichever machine ran it. The record at a
+    change, which has times of its own, counts by its own checksum."""
+    own = {k: v for k, v in result.items() if k not in ("ocaml", "host_id")}
+    if own.get("before") is not None:
+        own["before"] = plain(own["before"])
+    return checksum(own)
 
 
 def repeats(job, result):

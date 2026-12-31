@@ -1,7 +1,6 @@
 """Exact fixtures for check.py. No stream is generated and no learner runs."""
 import copy
 from fractions import Fraction
-import json
 import unittest
 
 import check
@@ -66,19 +65,20 @@ class Check(unittest.TestCase):
         for name in ("delayed", "stream"):
             with self.assertRaisesRegex(ValueError, "MISMATCH .* command", msg="MISMATCH command"):
                 check.load(folder / f"{name}.json", command)
-        # Every stream and every run of the recovery learner is there and has the command
-        # that the settings give. The replay in runs/e2-grouping reruns the files it finds,
-        # so it would skip an absent one without a word. The arms repeated from the growth
-        # study's learner, such as idle, are not checked here.
+        # Every stream and every run is there and has the command that the settings give, also
+        # the 18 that repeat the growth study's learner. The replay in runs/e2-grouping reruns
+        # the files it finds, so it would skip an absent one without a word.
+        repeated = 0
         for phase in ("choose", "report"):
             for seed in check.settings[phase]:
-                files = {p.stem for p in (check.root / phase / str(seed)).glob("*.json")
-                         if "e2_recovery" in json.loads(p.read_text()).get("command", [""])[0]}
+                files = {p.stem for p in (check.root / phase / str(seed)).glob("*.json")} - {"stream"}
                 check.load(check.root / phase / str(seed) / "stream.json", check.generator(seed))
                 jobs = check.commands(phase, seed)
                 self.assertEqual(set(jobs), files, "MISMATCH runs")
                 for name, command in jobs.items():
                     check.load(check.root / phase / str(seed) / f"{name}.json", command)
+                    repeated += command[0] == check.study["e2"]["exe"]
+        self.assertEqual(repeated, 18, "MISMATCH runs of the growth study's learner")
 
 
 if __name__ == "__main__":
