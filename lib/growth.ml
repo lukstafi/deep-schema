@@ -43,11 +43,19 @@ open Workshop_heads
     into the bias at one half, as for an item that watches. That is what every item
     answers before it knows anything, and its last value would instead leave one chance
     outcome in every answer for good. Its handle gets a new creation test in the same way.
-    The evidence and the steps of the tests that wait go on. *)
+    The evidence and the steps of the tests that wait go on.
+
+    [wrong] is for experiments alone. It makes an item choose one more pull at its first
+    look, as chance now and then does. The labels of a look train nothing, so from there
+    on the item is one that made the mistake by itself. *)
 
 type update = Pairs | Lines of { fit : Recovery.fit; rule : Recovery.rule; look : int }
 type rule = Supplied | Delayed | Residual | Local | Exhausted | Random_hosts | Prune
 type copies = Keep | First | Both
+
+type mistake = { host : int; born : int; pull : int; mutable made : int option }
+(** One more pull for the item admitted at [host] at the step [born]. [made] is the step
+    of the look that chose it. *)
 
 type watch = {
   evidence : Recovery.evidence;
@@ -56,6 +64,7 @@ type watch = {
   fit : Recovery.fit;
   look : int;
   again : bool;  (** whether to go on looking after the first look *)
+  wrong : mistake list;
 }
 
 type stage = Table | Watching of watch | Learning of Recovery.t
@@ -139,6 +148,12 @@ let anew w = { w with evidence = Recovery.evidence (Array.length w.recent.times)
 let watch (r : item) w ~time ~pair =
   Option.iter
     (fun mask ->
+      List.iter
+        (fun m ->
+          if mask.(m.pull) then invalid_arg "the item chose this pull anyway";
+          mask.(m.pull) <- true;
+          m.made <- Some time)
+        w.wrong;
       let learner = Recovery.create w.fit r.host mask in
       Recovery.advance learner ~last:(-1) ~pair Observed;
       r.stage <- Learning learner;
@@ -212,6 +227,7 @@ type t = {
   update : update;
   copies : copies;
   weed : bool;
+  wrong : mistake list;
   protocol : Discovery.protocol;
   recent : Recovery.history;
   parallel : bool;
@@ -245,10 +261,13 @@ type t = {
 type history = Standard | Long_age | Slow | Both
 
 let create_with_history ?(update = Pairs) ?(restart = false) ?(copies = Keep)
-    ?(weed = false) history ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
+    ?(weed = false) ?(wrong = []) history ~actions ~cap ~clock ~initial ~rule ~parallel
+    ~seed =
   if rule = Prune && update <> Pairs then invalid_arg "pruning needs the pairs update";
   if (copies <> Keep || weed) && (rule <> Residual || update = Pairs) then
     invalid_arg "removing items needs the residual test and items that look";
+  if wrong <> [] && update = Pairs then
+    invalid_arg "only an item that looks can choose a wrong pull";
   let age_limit =
     match history with Long_age | Both -> float (actions / 2) | _ -> 16.
   in
@@ -265,6 +284,7 @@ let create_with_history ?(update = Pairs) ?(restart = false) ?(copies = Keep)
     update;
     copies;
     weed;
+    wrong;
     protocol;
     recent = Recovery.history actions;
     parallel;
@@ -404,7 +424,10 @@ let admit t heads at slot (host, score) =
     | Pairs -> Table
     | Lines { fit; rule; look } ->
         let evidence = Recovery.evidence t.actions in
-        Watching { evidence; recent = t.recent; rule; fit; look; again = t.weed }
+        let wrong =
+          List.filter (fun (m : mistake) -> m.host = host && m.born = at) t.wrong
+        in
+        Watching { evidence; recent = t.recent; rule; fit; look; again = t.weed; wrong }
   in
   let r = item ~born:at ~stage t.actions host in
   let removed =
