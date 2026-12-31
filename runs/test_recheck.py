@@ -16,14 +16,35 @@ import unittest
 
 here = Path(__file__).resolve().parent
 exe = "_build/default/bin/e2.exe"
-# The stand-in prints its words, so each command has an output of its own. It refuses "never".
+# The stand-in prints its words, so each command has an output of its own. It refuses "never". Its
+# streams repeat the group and the seed, whose digits, spaces and line ends are pairs of any size.
 learner = """#!/bin/sh
+D=0.5
 case "$*" in
   *never*) exit 2;;
-  --*) echo "pairs $*";;
-  *) D=0.5; echo "{\\"D\\": $D, \\"words\\": \\"$*\\", \\"before\\": {\\"processor_seconds\\": $$}, \\"processor_seconds\\": $$}";;
+  --generate\\ *) yes "$3 $4" | head -c $(($5 + 1));;
+  --generate-change*) yes "$3 $4" | head -c $(($5 + $6 + 2));;
+  --places*) echo "[1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]";;
+  *) echo "{\\"D\\": $D, \\"words\\": \\"$*\\", \\"stream_digest\\": \\"$(openssl md5 -r | cut -c1-32)\\", \\"failed\\": null, \\"blocks\\": [[1]], \\"before\\": {\\"processor_seconds\\": $$}, \\"processor_seconds\\": $$}";;
 esac
 """
+
+
+def planted(case, program=learner):
+    """The stand-in with a case of its own before all others."""
+    return program.replace("  *never*)", f"  {case};;\n  *never*)")
+
+
+def moved(words, error=.6):
+    """The stand-in with another error on the commands that these words match."""
+    return learner.replace("D=0.5\n", f'D=0.5\ncase "$*" in {words}) D={error};; esac\n')
+
+
+def stream(group, seed, count):
+    """The first pulls that the stand-in makes."""
+    return (f"{group} {seed}\n"*count).encode()[:count]
+
+
 dune = """#!/bin/sh
 shift 3
 land="$LAND-${PWD##*/}"
@@ -168,6 +189,15 @@ else: Path("runs/e2-copies/read").write_text(choice.read_text())
             subprocess.run([sys.executable, "-B", "runs/rebuild.py", "e2-copies"], cwd=root, check=True)
             self.assertEqual(((own / "read").read_text(), (own / "selection.json").read_text()), ("committed", "of the replay"), "MISMATCH the choice of the series")
 
+    def test_names(self):
+        """Every study of the workshop is covered or left out with a reason, and none is both."""
+        known = runpy.run_path(str(here / "rebuild.py"))
+        covered, out = set(known["studies"]), known["left_out"]
+        self.assertEqual(covered & out.keys(), set(), "MISMATCH a study that is covered and left out")
+        self.assertEqual({name.split("/")[0] for name in covered} | out.keys(), {p.name for p in here.glob("e2*") if p.is_dir()},
+                         "MISMATCH the studies that runs/rebuild.py names in studies or left_out")
+        self.assertTrue(all(out.values()), "MISMATCH a study that is left out without a reason")
+
     def test_command(self):
         """A study that asks for another command than the recorded one gets no result."""
         rebuild = runpy.run_path(str(here / "rebuild.py"))
@@ -215,9 +245,7 @@ class Recheck(unittest.TestCase):
 
     def record(self, name, words, **other):
         """A record as runs/e2-fresh/study.py saves it."""
-        before = ["2097152"] if words is changed else []
-        stream = ["--generate-change" if before else "--generate", *words[:3], *before, words[3]]
-        r = dict(program=sha256(learner.encode()), command=[exe, *words], sha256=sha256(f"pairs {' '.join(stream)}\n".encode()), result=dict(D=.5))
+        r = dict(program=sha256(learner.encode()), command=[exe, *words], sha256=sha256(b"stream"), result=dict(D=.5))
         r.update(other)
         r["inputs"] = sha256(json.dumps([r["program"], r["command"], r["sha256"]]).encode())
         r["checksum"] = sha256(json.dumps(r["result"], sort_keys=True).encode())
@@ -296,7 +324,7 @@ class Recheck(unittest.TestCase):
 
     def test_last_commit(self):
         """Every committed record counts, and no other."""
-        self.write("bin/e2.ml", learner.replace("  --*)", '  *copies=first) echo "{}";;\n  --*)'))
+        self.write("bin/e2.ml", moved("*copies=first"))
         for state in self.disks(self.root / "runs/e2-some/16-7/found.json"):
             with self.subTest(state):
                 self.says(1, "e2-some: 3 records\n", "records", "e2-some")
@@ -358,17 +386,68 @@ class Recheck(unittest.TestCase):
         self.write("bin/e2.ml", learner + "# new\n")
         self.says(0, "\n7 kinds of command, 0 differ, 0 without an answer\n", "builds", self.first)
         words = "16 4 residual-age parallel 32 visits pair 1/2"
-        for old, new, status, line in (
+        for new, status, line in (
                 # A last digit, on one kind of command alone.
-                ("D=0.5;", 'D=0.5; case "$*" in *copies=first) D=0.5000000000000001;; esac;', 1,
+                (moved("*copies=first", .5000000000000001), 1,
                  f"\nDIFFERS {words} copies=first\n  rounded numbers that differ: 1, .*at D 0.5.*\n  other changes: 0\n"),
-                ("  --*)", '  *change=150000:kept) echo "{}";;\n  --*)', 1, f"\nDIFFERS {words} change:kept\n"),
-                ("never", "schedule=3@0,5@7500", 1, "DIFFERS 64 4 scheduled .*schedule:both\n  only the old program takes it"),
-                ('"pairs $*"', '"other $*"', 1, "DIFFERS --generate-change 16 4\n  another stream\n")):
-            self.assertIn(old, learner)
-            self.write("bin/e2.ml", learner.replace(old, new))
+                (moved("*change=150000:kept"), 1, f"\nDIFFERS {words} change:kept\n"),
+                (planted("*schedule=3@0,5@7500) exit 2"), 1, "DIFFERS 64 4 scheduled .*schedule:both\n  only the old program takes it"),
+                (planted("--places*) echo [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]"), 1, "DIFFERS --places 16 4\n  another stream\n"),
+                (planted("--generate-change*) yes 5 | head -c 300002"), 1, "DIFFERS --generate-change 16 4\n  another stream\n")):
+            self.assertNotEqual(new, learner)
+            self.write("bin/e2.ml", new)
             self.says(status, line, "builds", self.first)
             self.says(status, line.replace("only the old", "only the new"), "builds", exe, self.first)
+
+    def test_forms(self):
+        """What counts as an output, by the kind of command, and what is refused though it could be read."""
+        sys.path.insert(0, str(here))
+        import recheck
+        arm, data = [exe, *found], stream(4, 7, 9)
+        good = dict(stream_digest=hashlib.md5(data).hexdigest(), failed=None, blocks=[[1]], D=.5)
+        said = lambda **own: json.dumps({**good, **own}).encode()
+        less = lambda name: json.dumps({k: v for k, v in good.items() if k != name}).encode()
+        makes, changes, wide, places = ([exe, *words.split()] for words in (
+            "--generate 16 4 7 8", "--generate-change 16 4 7 3 4", "--generate 256 4 7 1", "--places 16 4 7"))
+        order = json.dumps([1, 0, *range(2, 16)]).encode()
+        for command, printed in ((arm, said()), (arm, said(failed=7, blocks=[])), (arm, said(failed=7)), ([exe, "--supplied", "16", "7", "8", "plain", "0.1"], said()),
+                                 (makes, data), (makes, bytes([63]*9)), (changes, data), (wide, b"\xff\3\0\0"), (places, order)):
+            recheck.read(command, printed, data)
+        for command, printed, says in (
+                (arm, b"", "Expecting value"), (arm, said()[:-9], "."), (arm, said() + b"done", "Extra data"), (arm, b"\xff", "."),
+                (arm, b"{}", "does not name the stream"), (arm, b"[]", "no object"), (arm, b"null", "no object"),
+                (arm, said(stream_digest=hashlib.md5(b"").hexdigest()), "does not name the stream"),
+                (arm, less("failed"), "whether the learner failed"), (arm, said(failed=False), "whether the learner failed"),
+                (arm, less("blocks"), "no blocks"), (arm, said(blocks=[]), "no blocks"), (arm, said(failed=7, blocks={}), "no blocks"),
+                (arm, said(D=float("nan")), "the number NaN"), (arm, said(D=float("-inf")), "the number -Infinity"), (arm, said().replace(b"0.5", b"1e999"), "the number 1e999"),
+                (arm, said()[:-1] + b', "D": 0.5}', "a repeated name"), (arm, said(before={}).replace(b"{}", b'{"D": 1, "D": 2}'), "a repeated name"),
+                (makes, b"", "no stream"), (makes, data[:-1], "no stream"), (makes, data + b"\0", "no stream"), (makes, bytes([64]*9), "no stream"),
+                (changes, data[:-1], "no stream"), (wide, b"\0\4\0\0", "no stream"), (wide, b"\0\0", "no stream"),
+                (places, b"[]", "each drawer once"), (places, order.replace(b"15", b"14"), "each drawer once"), (places, order.replace(b"15", b"15.0"), "each drawer once"),
+                (places, order.replace(b"15", b"16"), "each drawer once"), (places, b"{}", "each drawer once"), (places, b"pairs", "Expecting value")):
+            with self.assertRaisesRegex(ValueError, says, msg=f"MISMATCH accepted {printed[:200]} of {command[1:]}"):
+                recheck.read(command, printed, data)
+
+    def test_broken(self):
+        """Two programs that print the same, which is no result. Every other kind still has its answer."""
+        for case, count, line in (
+                ('*copies=first) echo "{}"', 1, "16 4 .* copies=first: the old program printed no result: it does not name the stream that it was given"),
+                ("--places*) echo", 1, "--places 16 4: the old program printed no result: Expecting value.*"),
+                # Without its stream no arm of this size has an answer either.
+                ("--generate\\ 16*) echo", 2, "--generate 16 4: the old program printed no result: it is no stream of this size and length")):
+            broken = planted(case)
+            self.assertNotEqual(broken, learner)
+            self.write("bin/e2.ml", broken)
+            self.ask("records", "e2-some")
+            shutil.copy(self.root / exe, self.root / "broken")
+            for more in ("", "# new\n"):
+                self.write("bin/e2.ml", broken + more)
+                self.says(2, f"\n7 kinds of command, 0 differ, {count} without an answer\n(.*\n)*NO ANSWER {line}\n", "builds", "broken")
+        # Beside a program whose stream is good, the arms have an answer.
+        self.write("bin/e2.ml", learner)
+        self.says(2, f"\n7 kinds of command, 0 differ, 1 without an answer\nNO ANSWER {line}\n", "builds", "broken")
+        self.write("bin/e2.ml", planted('*copies=first) echo "{}"'))
+        self.says(2, "\nNO ANSWER .* copies=first: the new program printed no result: ", "builds", self.first)
 
     def land(self, name, build="checkout", commit=True):
         """Add a file, and commit it or not, when dune next builds in the folder of this name. That is
@@ -456,7 +535,8 @@ class Recheck(unittest.TestCase):
         Path(two, "replay.json").rename(Path(two, "unfinished.json"))
         self.says(2, "NO ANSWER .*two holds no whole replay", "conclusions", "e2-pick", "--from", one, two)
         self.says(2, "NO ANSWER .*nowhere holds no whole replay", "conclusions", "e2-pick", "--from", "nowhere")
-        self.says(2, "NO ANSWER conclusions covers e2-pick. Left out: e2-some, since it is a stand-in\n", "conclusions", "e2-some")
+        self.says(2, "NO ANSWER conclusions leaves out e2-some, since it is a stand-in\n", "conclusions", "e2-some")
+        self.says(2, "NO ANSWER runs/rebuild.py does not name e2-new. conclusions covers e2-pick, and leaves out e2-some\n", "conclusions", "e2-new")
         # A study whose own records give other tables cannot be judged by a replay.
         path = self.root / "runs/e2-pick/table.csv"
         path.write_text(path.read_text().replace("b,0.5", "b,0.6"))
@@ -475,16 +555,16 @@ class Recheck(unittest.TestCase):
             shutil.copy(here / name, self.root / "runs" / name)
         self.write("reference/expected.txt", (here.parent / "reference/expected.txt").read_text())
         self.write("bin/e2_recovery.ml", learner)
-        other, pairs = "_build/default/bin/e2_recovery.exe", b"pairs --generate 16 4 7 9\n"
+        other, pairs = "_build/default/bin/e2_recovery.exe", stream(4, 7, 10)
         for study, programs in (("e2-heads", (exe,)), ("e2-climb", (exe, other))):
             folder = f"runs/{study}/report/16-7"
             self.write(f"{folder}/stream.json", json.dumps(dict(command=[exe, "--generate", "16", "4", "7", "9"], sha256=sha256(pairs))))
             for program in programs:
-                result = dict(D=.5, words="arm", failed=None, before=None)
+                result = dict(D=.5, words="arm", stream_digest=hashlib.md5(pairs).hexdigest(), failed=None, blocks=[[1]], before=None)
                 own = dict(command=[program, "arm"], checksum=sha256(json.dumps(result, sort_keys=True).encode()), result=result)
                 self.write(f"{folder}/{Path(program).stem}.json", json.dumps(own))
-        # The stand-in saves its process where a learner has none, and says nothing of a failure.
-        plain = learner.replace(', \\"before\\": {\\"processor_seconds\\": $$}', ', \\"failed\\": null, \\"before\\": null')
+        # The stand-in saves its process where a learner has none.
+        plain = learner.replace('\\"before\\": {\\"processor_seconds\\": $$}', '\\"before\\": null')
         for name in ("e2", "e2_recovery"):
             self.write(f"bin/{name}.ml", plain)
         self.commit()
@@ -520,7 +600,7 @@ class Recheck(unittest.TestCase):
         folder = self.root / "runs/e2-heads/report"
         before = self.git("rev-parse", "HEAD")
         self.write("runs/e2-heads/report/64-7/e2.json", (folder / "16-7/e2.json").read_text())
-        self.write("runs/e2-heads/report/64-7/stream.json", json.dumps(dict(command=[exe, "--generate", "64", "4", "7", "9"], sha256=sha256(b"pairs --generate 64 4 7 9\n"))))
+        self.write("runs/e2-heads/report/64-7/stream.json", json.dumps(dict(command=[exe, "--generate", "64", "4", "7", "9"], sha256=sha256(pairs))))
         self.land("runs/e2-heads/report/64-7")
         code, text, error = self.replay("e2-heads", "--seeds", "7")
         self.assertEqual((code, text, error), (2, "", f"NO ANSWER another commit landed after {before}, so run this again\n"), "MISMATCH a commit during the build of a replay")
@@ -553,7 +633,7 @@ class Recheck(unittest.TestCase):
         for name, entries in (("later", "3@9,5@2097152"), ("start", "3@0,5@0")):
             self.record(name, [*supplied[:-1], f"schedule={entries}"])
         self.commit()
-        self.write("bin/e2.ml", learner.replace("  --*)", '  *schedule=3@0,5@0) echo "{}";;\n  --*)'))
+        self.write("bin/e2.ml", moved("*schedule=3@0,5@0"))
         self.says(1, ", 1 differ, .*\n(.*\n)*DIFFERS 64 4 .*schedule:start\n", "builds", self.first)
 
     def test_wrong_choices(self):
@@ -561,7 +641,7 @@ class Recheck(unittest.TestCase):
         for name, entry in (("one", "3@9:5,4@2097152:6"), ("two", "4@8:6")):
             self.record(name, [*supplied[:-1], f"wrong={entry}"])
         self.commit()
-        self.write("bin/e2.ml", learner.replace("  --*)", '  *wrong=3@9:5,4@15000:6) echo "{}";;\n  --*)'))
+        self.write("bin/e2.ml", moved("*wrong=3@9:5,4@15000:6"))
         self.says(1, ", 1 differ, .*\n(.*\n)*DIFFERS 64 4 .*wrong\n", "builds", self.first)
 
     def test_no_answer(self):
@@ -574,7 +654,7 @@ class Recheck(unittest.TestCase):
         self.record("found", found)
         self.commit()
         for program, status, line in ((learner, 1, "DIFFERS --generate 16 4\n"), (learner + "# new\n", 1, "DIFFERS --generate 16 4\n")):
-            self.write("bin/e2.ml", program.replace("  --*", "  --generate\\ *) exit 2;;\n  --*"))
+            self.write("bin/e2.ml", planted("--generate\\ *) exit 2", program))
             self.says(status, line, "builds", self.first)
             self.says(status, line, "builds", exe, self.first)
             shutil.copy(self.root / exe, self.root / "mute")

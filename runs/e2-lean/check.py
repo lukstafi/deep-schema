@@ -152,10 +152,12 @@ def replays(program):
 
 
 def frozen(commits):
+    """Refuse a run made under other files than these. Two of them belong to runs/e2-change, so say
+    whose records an edit there costs."""
     for commit in commits:
         for path in decisive:
             if subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True).stdout != path.read_bytes():
-                raise ValueError(f"MISMATCH {path} at {commit}")
+                raise ValueError(f"MISMATCH {path} at {commit}. The records of {root} are frozen to that version, so any edit of the file voids them")
 
 
 def main():

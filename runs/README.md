@@ -68,15 +68,16 @@ checksum. It decides nothing.
 | Do two builds differ on any recorded kind of command? | `python3 -B runs/recheck.py builds origin/master` compares that commit with this checkout | A whole replay. Two programs can agree on every short stream and part on a long one |
 
 * **Status.** 0 says that nothing differs, 1 that something does, and 2 that there is no
-  answer. A failed build and a command that neither program takes give 2, never 0.
+  answer. A failed build, a command that neither program takes and an output that is no
+  result give 2, never 0.
 * **Where records come from.** `records`, `builds` and a replay read the records of the last
   commit from Git, never from the disk. So nothing on the disk can hide or change one. A
   record that is not committed is not read. Programs are built from the files on the disk.
   A commit that lands before the program is built gives 2. Do not edit or commit in a checkout
   while the tool runs in it, since it does not promise to notice other changes.
 * **A replay starts from the arms.** An arm whose folder has no committed stream gives 2. A
-  `count.json` is not an arm. Without `--replay`, `runs/e2-grouping/check.py` checks those of
-  the reporting streams.
+  `count.json` is not an arm. Without `--replay`, `runs/e2-grouping/check.py` checks all of
+  those, of the seeds that made the choice and of those that report.
 * **What a record is.** `records` and `builds` read each JSON file in a study's folders. It
   must be a whole JSON object with a command, at the top or
   in its `result`. The top one counts if there are both. If it names its `program`, it also
@@ -100,11 +101,10 @@ checksum. It decides nothing.
   all of them after `--from`, and the same programs for all. If an arm has no result there,
   the status is never 0: it is 1 if something differs all the same, and otherwise 2. A
   result that the study's own runner refuses stops the study, as any error does. A replay whose programs changed meanwhile is not taken.
-  [rebuild.py](rebuild.py) knows how to run the twelve studies that a replay takes. It leaves
-  out `e2-256`, `e2-centre` and `e2-search`, whose own replays have no stream beside them,
-  `e2-pair` and `e2-again`, which saved no stream, `e2-wait`, whose arms read only parts of its streams, `e2-look`, which has no verdict and learns on streams to
-  make its tables, and the parts of `e2` other than its confirmation. `e2-change/looks.csv`
-  reads no arm and is not compared.
+  [rebuild.py](rebuild.py) knows how to run the twelve studies that a replay takes. Its list
+  `left_out` has every other study of the workshop with the reason, and `conclusions` prints
+  that reason when it is asked about one. A new study goes into one of the two lists, or
+  `test_recheck.py` fails. `e2-change/looks.csv` reads no arm and is not compared.
 * **Digests of streams.** `recheck.py` does not compare them. `check.py --replay` and the
   studies' own `check.py` do.
 * **Records without a program.** Studies older than `e2-clock` did not save the checksum
@@ -118,6 +118,18 @@ checksum. It decides nothing.
   `builds` leaves out the times, the memory and the compiler's name, and it
   covers `bin/e2.exe` only: it counts the records of `e2_recovery.exe` and `e2_grouping.exe`
   that it did not compare.
+* **What an output is.** `builds` reads what a program prints before it compares it. A stream
+  must have the length and the pairs that its command asks for. A learner must print one whole
+  JSON object that has its blocks, or the step at which it failed, and the digest of the stream
+  it was given. The head of `recheck.py` has the exact forms. Anything else gives no answer,
+  even if both programs print it. Two programs that print the same wrong figure still count
+  as equal.
+* **Files that another study froze.** Do not edit `runs/e2-change/tables.py` or
+  `runs/e2-change/settings.json`, not even to add a column. `runs/e2-lean` took its rule from
+  them, and its check and tables refuse all 90 of its records if either file is no longer what
+  it was when they ran. The files do not say so, since a note in them would be such an edit.
+  `python3 -B runs/e2-change/test_study.py` fails after one. A new study that borrows a rule
+  should freeze a small file with the rule alone, as `runs/e2-256/rule.py` is.
 * **Tests.** `python3 -B runs/test_recheck.py` plants a difference for each question.
 
 ## Two predictions on Float-Reset
@@ -544,8 +556,10 @@ later code can still test the records, with
   conditions in [settings.json](e2-grouping/settings.json) to `new` at
   each size. `both` is true only if both sizes pass.
 * **Checks.** Under `opam exec --`, after a build, `python3 -B runs/e2-grouping/check.py`
-  rebuilds every reporting selection from the streams, independently of
-  the OCaml code. With `--replay` and the name of a study it reruns every
+  makes the stream behind each `count.json` again, compares its digest and
+  rebuilds the selections from it, independently of the OCaml code. It does so for the
+  choosing seeds at all three waits and for the reporting seeds, in under a minute.
+  With `--replay` and the name of a study it reruns every
   recorded arm of that study instead and compares the results. A replay builds its
   programs, and first says [what it runs](#do-recorded-runs-still-count). It knows
   `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found`,
@@ -808,7 +822,8 @@ verdict.
 * **Frozen.** The arms, settings, rule and seeds were pushed as commit
   `b2540916e4cd4c1f431f5f77f29f00405cc537d0` before the first stream of the
   series, 20241 to 20270. Every record names that commit. The tables refuse
-  records made with other settings.
+  records made with other settings. `tables.py` and `settings.json` must also stay as they are
+  for [another study](#do-recorded-runs-still-count).
 * **Making the series again.** The runner never replaces a record of another
   program, and the program has changed since. So use a checkout of the frozen
   commit, which has no series yet:
@@ -1277,6 +1292,7 @@ the details.
   commit `07a48df748d83a3f7fcd46d1c393d81e6aa95166` before the first of these streams was made. The
   streams' records name it. Those of the runs name the next commit, which only adds the streams. The
   tables and the check refuse records made under other settings, another rule or another runner.
+  Two of the files they hold fixed are those of `e2-change`, `tables.py` and `settings.json`.
 * **Two programs.** The series ran on the program with SHA-256 `c09a7aad…`, on an Apple machine that
   repeats the records of `e2-pair` made on another. A wider search came to `bin/e2.ml` later, and with
   it the program is `8657d1ad…`. `recheck.py builds` finds that both answer alike on each recorded
