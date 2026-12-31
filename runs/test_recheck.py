@@ -164,6 +164,10 @@ class Recheck(unittest.TestCase):
         path = self.root / "runs/e2-some/16-7/found.json"
         path.unlink()
         self.says(2, "NO ANSWER 1 committed files of e2-some are missing, first .*found.json\n", "builds", self.first)
+        # Nor does another study when a whole folder is gone.
+        self.write("runs/e2-other/16-7/found.json", self.git("show", "HEAD:runs/e2-some/16-7/found.json"))
+        shutil.rmtree(self.root / "runs/e2-some")
+        self.says(2, "NO ANSWER 3 committed files of e2-some are missing", "builds", self.first)
 
     def replay(self, study):
         done = subprocess.run([sys.executable, "runs/e2-grouping/check.py", "--replay", study], cwd=self.root, env=self.env, capture_output=True, text=True)

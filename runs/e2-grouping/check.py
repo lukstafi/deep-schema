@@ -362,9 +362,11 @@ def replay(study, quick=False, seeds=None, cells=False):
         own = {stream["command"][0], *(r["command"][0] for _, r in jobs)}
         if own - set(programs):
             raise ValueError(f"MISMATCH {path.parent} program")
-        work.append((path, stream, jobs, own))
+        # A whole study's results would take most of a gigabyte, so only their paths stay.
+        work.append((path, stream, [p for p, _ in jobs], own))
     before = begin(study, set().union(*(own for *_, own in work)))
-    for path, stream, jobs, _ in work:
+    for path, stream, paths, _ in work:
+        jobs = [(p, json.loads(p.read_text())) for p in paths]
         pairs = subprocess.check_output(stream["command"])
         if hashlib.sha256(pairs).hexdigest() != stream["sha256"]:
             raise ValueError(f"MISMATCH {path.parent} stream")

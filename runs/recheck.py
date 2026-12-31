@@ -234,7 +234,8 @@ def kinds():
     """One short command for each recorded kind, and how many records other programs made."""
     out, others = {}, Counter()
     every = {}
-    for folder in sorted(Path("runs").glob("e2*")):
+    committed = map(Path, call(["git", "ls-tree", "--name-only", "HEAD", "runs/"]).decode().splitlines())
+    for folder in sorted({p for p in (*committed, *Path("runs").iterdir()) if p.name.startswith("e2")}):
         # A new study has a folder before it has a record. One that lost them all is not new.
         if any(folder.glob("*/**/*.json")):
             every |= recorded(folder.name)
