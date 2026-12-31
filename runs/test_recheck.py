@@ -106,6 +106,20 @@ class Conclusions(unittest.TestCase):
                     if name == "figure":
                         self.assertEqual((any("beside" in line for line in wrong), unknown), (True, []), f"MISMATCH {name} in {study}\n{said}")
 
+    def test_streams(self):
+        """The two studies that make their streams again refuse a program that makes others."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "clone"
+            subprocess.run(["git", "clone", "-q", "--shared", str(here.parent), str(root)], check=True)
+            shutil.copy(here / "rebuild.py", root / "runs")
+            own = root / exe
+            own.parent.mkdir(parents=True)
+            own.write_text("#!/bin/sh\necho another\n")
+            own.chmod(0o755)
+            for study in ("e2-clock", "e2-grouping"):
+                done = subprocess.run([sys.executable, "-B", "runs/rebuild.py", study], cwd=root, capture_output=True, text=True)
+                self.assertIn("MISMATCH the program makes another stream", done.stderr, f"MISMATCH the streams of {study}")
+
     def test_series(self):
         """The series of e2-copies reads the committed choice, and the trial's own one is left to compare."""
         with tempfile.TemporaryDirectory() as folder:

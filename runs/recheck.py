@@ -435,7 +435,7 @@ def conclusions(study, folders, commit):
         known = runpy.run_path(str(clone / "runs/rebuild.py"))
         if study not in known["studies"]:
             raise NoAnswer(f"conclusions covers {' '.join(known['studies'])}. Left out: " + ". ".join(f"{k}, since {v}" for k, v in known["left_out"].items()))
-        # One study makes its streams again.
+        # Two studies make their streams again.
         if Path(exe).exists():
             (clone / exe).parent.mkdir(parents=True)
             shutil.copy(exe, clone / exe)

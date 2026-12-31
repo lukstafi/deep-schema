@@ -35,6 +35,14 @@ def saved(path, command):
     return record["result"]
 
 
+def recorded(data, folders):
+    """Two studies make streams again. Refuse one that is not the recorded one."""
+    streams = [json.loads((folder / "stream.json").read_text()) for folder in folders]
+    if hashlib.sha256(data).hexdigest() not in {stream.get("result", stream)["sha256"] for stream in streams}:
+        raise ValueError(f"MISMATCH the program makes another stream than that of {folders[0]}")
+    return data
+
+
 def main_of(study, *words):
     """Run a study's own main."""
     sys.argv = ["study.py", *words]
@@ -74,6 +82,8 @@ def grouping():
     climbing(s.climb)
     s.counted = lambda phase, n, seed, waits, rules: saved(
         s.root / phase / f"{n}-{seed}" / "count.json", [s.exe, str(n), str(seed), ",".join(map(str, waits)), *rules])
+    masks = s.same_masks
+    s.same_masks = lambda n, data, *others: masks(n, recorded(data, sorted((s.root / "report").glob(f"{n}-*"))), *others)
     s.choose(True)
     s.tables(json.loads(s.selection.read_text())["winner"], True)
 
@@ -100,10 +110,7 @@ def clock():
 
     def batch(phase, n, seed, resume):
         folder = s.root / phase / f"{n}-{seed}"
-        command = [exe, "--generate", str(n), "4", str(seed), str(65536*n)]
-        data, stream = subprocess.check_output(command), json.loads((folder / "stream.json").read_text())
-        if stream["command"] != command or hashlib.sha256(data).hexdigest() != stream["sha256"]:
-            raise ValueError(f"MISMATCH {folder} has another stream than the program makes")
+        data = recorded(subprocess.check_output([exe, "--generate", str(n), "4", str(seed), str(65536*n)]), [folder])
         return {name: saved(folder / f"{name}.json", command) for name, command in s.arms(n, seed).items()}, data
     s.batch = batch
     for phase in ("choose", "report"):
