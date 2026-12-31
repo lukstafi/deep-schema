@@ -3145,8 +3145,9 @@ No run leaves out a cause, gives a coin an item or removes an item wrongly.
 
 **Result at 256 drawers**, with at most N/2 items and copies removed. The first two rows come from
 the [recorded runs](#why-do-accurate-items-miss-at-256-drawers). Ranges are over the
-[three streams](../runs/e2-search/seeds.csv), in million pulls. Both errors are means, at 65,536
-and 131,072 pulls per drawer.
+[three streams](../runs/e2-search/seeds.csv), in million pulls. Both errors are means at a check of the
+doubling grid, the last that fits the usual length and the last that fits twice that. These stand at
+16,384,000 and 32,768,000 pulls.
 
 | Learner | Copies made | All conventions have an item | Last cause ready | Arrival, finer grid | Error, usual length | Error, twice that |
 |---|---:|---:|---:|---:|---:|---:|

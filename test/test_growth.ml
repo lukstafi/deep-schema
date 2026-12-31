@@ -299,21 +299,23 @@ let carry () =
   require "observation context" (not (Discovery.exhausted c ~refine:false))
 
 (* The next label moves both fits by the bare step, since each error is one and each input
-   a single one. Both copies of the rule must agree, on 3,000 fits and one admission. *)
+   a single one. *)
+let moves name step (c : Discovery.candidate) =
+  let unit n = Array.init n (fun i -> if i = 0 then 1. else 0.) in
+  let head = c.head.(0) and u = c.u.(0) in
+  Discovery.label c
+    {
+      ready = true;
+      x = unit (Array.length c.head);
+      psi = unit (Array.length c.u);
+      y = 0.;
+      r = 0.;
+    }
+    ~step:1 ~obs:1;
+  require name (close (c.head.(0) -. head) step && close (c.u.(0) -. u) step)
+
+(* Both copies of the rule must agree, on 3,000 fits and one admission. *)
 let clocks () =
-  let label c =
-    let dim = Array.length c.Discovery.head and hidden = Array.length c.u in
-    let unit n = Array.init n (fun i -> if i = 0 then 1. else 0.) in
-    let head = c.head.(0) and u = c.u.(0) in
-    Discovery.label c
-      { ready = true; x = unit dim; psi = unit hidden; y = 0.; r = 0. }
-      ~step:1 ~obs:1;
-    (c.head.(0) -. head, c.u.(0) -. u)
-  in
-  let moves name step (c : Discovery.candidate) =
-    let head, u = label c in
-    require name (close head step && close u step)
-  in
   let old = 0.1 /. 4.001 and fresh = 0.1 /. 1.001 in
   let age (c : Discovery.candidate) =
     c.fits <- 3000;
@@ -680,21 +682,6 @@ let kept () =
   let is_empty (c : Discovery.candidate) =
     c.filled = 0 && c.successes = 0 && Array.for_all (( = ) (0, 0., 0.)) c.ring
   in
-  (* The next label's step, on an error of one and an input of length one. *)
-  let step (c : Discovery.candidate) =
-    let unit n = Array.init n (fun i -> if i = 0 then 1. else 0.) in
-    let before = c.u.(0) in
-    Discovery.label c
-      {
-        ready = true;
-        x = unit (Array.length c.head);
-        psi = unit (Array.length c.u);
-        y = 0.;
-        r = 0.;
-      }
-      ~step:1 ~obs:1;
-    c.u.(0) -. before
-  in
   let old = 0.1 /. 4.001 and fresh = 0.1 /. 1.001 in
   let explained (c : Discovery.candidate) obs =
     let d = float obs -. 0.5 in
@@ -711,13 +698,17 @@ let kept () =
   let qualifies = Discovery.qualifies Items.reference in
   let t, h = make Keep in
   fill_all t;
-  let head = Array.copy (candidate t 4).head in
+  (* Weights that no fit starts with. *)
+  let c = candidate t 4 in
+  c.head.(0) <- 0.4;
+  Array.iteri (fun i _ -> c.u.(i) <- 0.2 +. float i) c.u;
+  let u = Array.copy c.u in
   R.decide t h 1000 [ (0, 0.9); (1, 0.8) ];
   require "an admission leaves the evidence of the others"
-    (hosts t = [ 0; 1 ]
-    && List.for_all (fun a -> is_kept (candidate t a)) [ 2; 3; 4; 5 ]
-    && (candidate t 4).head = Array.append head [| 0.; 0. |]);
-  require "and starts their step again" (close (step (candidate t 4)) fresh);
+    (hosts t = [ 0; 1 ] && List.for_all (fun a -> is_kept (candidate t a)) [ 2; 3; 4; 5 ]);
+  require "and the weights of both fits, with zeros for the new items"
+    ((candidate t 4).head = [| 0.4; 0.; 0. |] && (candidate t 4).u = u);
+  moves "and starts their step again" fresh (candidate t 4);
   List.iter
     (fun (name, copies) ->
       let t, h = make copies in
@@ -729,10 +720,8 @@ let kept () =
       let chosen = candidate t 3 and other = candidate t 4 in
       require (name ^ ": a look empties what it chose") (is_empty chosen);
       require (name ^ ": and spares the rest") (is_kept other);
-      require
-        (name ^ ": the step of the chosen handle starts again")
-        (close (step chosen) fresh);
-      require (name ^ ": the step of another goes on") (close (step other) old))
+      moves (name ^ ": the step of the chosen handle starts again") fresh chosen;
+      moves (name ^ ": the step of another goes on") old other)
     [ ("copies kept", R.Keep); ("copies removed", First) ];
   let t, h = make Keep in
   R.decide t h 1000 [ (0, 0.9) ];
@@ -780,15 +769,14 @@ let kept () =
   c.updates <- 3000;
   c.fits <- 3000;
   c.matches <- 511;
-  let last = step c in
-  let first = step c in
-  require "the clock of a window ends at its last label" (close last (0.1 /. 1.512));
-  require "and starts again at the next" (close first fresh);
+  moves "the clock of a window ends at its last label" (0.1 /. 1.512) c;
+  moves "and starts again at the next" fresh c;
   c.matches <- 300;
   chose t 0 [ 0 ];
   R.decide t h 1000 [ (0, 0.9) ];
   let c = candidate t 2 in
-  require "an admission starts it too" (close (step c) fresh && c.matches = 1);
+  moves "an admission starts it too" fresh c;
+  require "from its first label" (c.matches = 1);
   (* On a stream, beside an item that watches the same labels. *)
   let actions = 32 and host = 3 in
   let stream = S.generate (Workshop.make ~drawers:16 ()) 7 6001 in

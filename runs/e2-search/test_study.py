@@ -107,6 +107,9 @@ class Parts(unittest.TestCase):
         self.assertEqual(check.replays(program, digests), 14)
         with self.assertRaisesRegex(ValueError, "MISMATCH stream of the receipt"):
             check.replays(program, digests | {(64, 20033): digests[64, 20032]})
+        # Replays may be there before any form has run on their stream, so before its folder.
+        some = {key: sha for key, sha in digests.items() if key not in ((256, 20031), (16, 20032))}
+        self.assertEqual(check.completed(some), digests, "MISMATCH streams of the replays alone")
 
 
 class Commands(unittest.TestCase):
@@ -143,21 +146,32 @@ class Commands(unittest.TestCase):
 class Program(unittest.TestCase):
     """What e2.exe takes. Needs a build."""
     def test_refusals(self):
-        n, seed, steps = 16, study.seeds[0], 20000
-        data = subprocess.check_output([study.centre.exe, "--generate", str(n), "4", str(seed), str(steps)])
-        plain = study.centre.command(n, seed, "first-half", "centred", steps)
+        """Each command that is refused is one that runs, with a word more or less. It is refused for
+        the reason given."""
+        n, seed, steps, change = "16", str(study.seeds[0]), "20000", "change=9000:kept"
+        make = [study.centre.exe, "--generate", n, "4", seed, steps], [study.centre.exe, "--generate-change", n, "4", seed, "9000", steps]
+        plain, changed = (subprocess.check_output(own) for own in make)
+        # Blocks after an admission exclude stale= and change= by themselves.
+        base = [w for w in study.centre.command(16, seed, "first-half", "centred", int(steps)) if not w.startswith("after=")]
 
-        def refused(words):
-            own = [w for w in plain if w.split("=")[0] not in {x.split("=")[0] for x in words}]
-            return subprocess.run([*own, *words], input=data, capture_output=True).returncode != 0
+        def error(words):
+            own = [w for w in base if w.split("=")[0] not in {x.split("=")[0] for x in words}]
+            out = subprocess.run([*own, *words], input=changed if change in words else plain, capture_output=True, text=False)
+            return out.stderr.decode() if out.returncode else None
 
-        kept = ["evidence=chosen"]
-        bad = (["evidence=all"], ["watch=always", *kept], ["watch=waiting"], ["fits=window"], ["fits=window", *kept], [*kept, "copies=both"],
-               [*kept, "stale=remove"], [*kept, "change=9000:kept"], [*kept, "watch=waiting", "heads=look"])
-        good = (kept, [*kept, "watch=waiting"], [*kept, "watch=waiting", "fits=window"])
+        kept, waiting = "evidence=chosen", "watch=waiting"
+        cases = (([], ["evidence=all"], "setting: evidence"), ([kept], ["watch=always"], "setting: watch"),
+                 ([], [waiting], "watching while waiting needs kept evidence"), ([kept, waiting], [], None),
+                 ([kept], ["fits=window"], "a step for each window needs"), ([kept, waiting, "fits=window"], [], None),
+                 (["copies=both"], [kept], "keeping evidence needs"), (["stale=remove"], [kept], "keeping evidence needs"),
+                 ([change], [kept], "evidence is kept only where"), ([kept, "heads=look"], [waiting], "no look comes after an admission"))
         with ThreadPoolExecutor(3) as pool:
-            for words, no, expected in zip((*bad, *good), pool.map(refused, (*bad, *good)), [True]*len(bad) + [False]*len(good)):
-                self.assertEqual(no, expected, f"MISMATCH {words}")
+            alone, more = (list(pool.map(error, own)) for own in ([a for a, *_ in cases], [a + b for a, b, _ in cases]))
+        for (words, added, why), one, two in zip(cases, alone, more):
+            with self.subTest(words=words, added=added):
+                self.assertIsNone(one, f"MISMATCH {words} is refused")
+                if why:
+                    self.assertIn(why, two or "", f"MISMATCH {added} beside {words} is not refused for this reason")
 
 
 if __name__ == "__main__":

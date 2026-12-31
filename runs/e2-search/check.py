@@ -156,6 +156,19 @@ def repeated(n):
     return 4194304 if n == 256 else full[n]
 
 
+replayed = [(n, seed) for n, own in ((16, seeds), (64, seeds), (256, seeds[:1])) for seed in own]
+
+
+def completed(digests):
+    """The digests of the pulls that every replay reads. A stream on which no form ran yet has no
+    folder, so it is made here."""
+    out = {key: digests[key] for key in replayed if key in digests}
+    for n, seed in replayed:
+        if (n, seed) not in out:
+            out[n, seed] = hashlib.sha256(subprocess.check_output([generator, "--generate", str(n), "4", str(seed), str(repeated(n))])).hexdigest()
+    return out
+
+
 def beside(by):
     """The recorded run of every seed, for each size, source and length at which some form ran."""
     out = {}
@@ -256,7 +269,7 @@ def summed(by):
 
 def replays(program, digests):
     """Hold the receipts against the records and the streams made again."""
-    want = {(n, seed, source): repeated(n) for n, own in ((16, seeds), (64, seeds), (256, seeds[:1])) for seed in own for source in sources}
+    want = {(n, seed, source): repeated(n) for n, seed in replayed for source in sources}
     if {p.name for p in (root / "replay").iterdir()} != {f"{n}-{seed}-{source}.json" for n, seed, source in want}:
         raise ValueError("MISMATCH replays")
     for (n, seed, source), steps in want.items():
@@ -266,7 +279,7 @@ def replays(program, digests):
         r = own["result"]
         if (r["repeats"], r["pulls"], r["plain"], own["program"]) != (str(there), steps, digest({k: v for k, v in old.items() if k not in volatile}), program):
             raise ValueError(f"MISMATCH receipt of {there}")
-        if own["sha256"] != digests.get((n, seed)):
+        if own["sha256"] != digests[n, seed]:
             raise ValueError(f"MISMATCH stream of the receipt of {there}")
     return len(want)
 
@@ -287,7 +300,7 @@ def main():
     matched("table", ("drawers", "source", "form", "pulls", "figure"), summed(by))
     if not close(json.loads((root / "verdict.json").read_text()), json.loads(json.dumps(verdict(by)))):
         raise ValueError("MISMATCH verdict")
-    print(f"{len(folders)} streams, {len(by)} rows, {looks} looks, {replays(*programs, digests)} replays, the tables and the verdict agree", flush=True)
+    print(f"{len(folders)} streams, {len(by)} rows, {looks} looks, {replays(*programs, completed(digests))} replays, the tables and the verdict agree", flush=True)
 
 
 if __name__ == "__main__":
