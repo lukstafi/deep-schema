@@ -315,10 +315,7 @@ def read(command, printed, data):
         if pulls(command, printed) is None:
             raise ValueError("it is no stream of this size and length")
         return printed
-    try:
-        out = json.loads(printed, object_pairs_hook=whole, parse_float=finite, parse_constant=finite)
-    except RecursionError:
-        raise ValueError("it is nested too deep") from None
+    out = json.loads(printed, object_pairs_hook=whole, parse_float=finite, parse_constant=finite)
     if command[1] == "--places":
         if not isinstance(out, list) or any(type(d) is not int for d in out) or sorted(out) != list(range(int(command[2]))):
             raise ValueError("it does not place each drawer once")
@@ -366,7 +363,13 @@ def compare(old, new, command, explain):
     if makes:
         return [] if one == two else ["another stream"]
     one, two = settled(one), settled(two)
-    return [] if one == two else list(explain(one, two))
+    if one == two:
+        return []
+    try:
+        return list(explain(one, two))
+    except Exception as error:
+        # A number too large to divide, say. That the results differ is known all the same.
+        return [f"the results differ, but not how far: {error!r}"]
 
 
 def builds(old, new, commit, workers):
@@ -383,6 +386,9 @@ def builds(old, new, commit, workers):
             return name, compare(old, new, command, explain), None
         except NoAnswer as error:
             return name, [], str(error)
+        # Whatever this script cannot do with one command, the others keep their answers.
+        except Exception as error:
+            return name, [], repr(error)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for name, lines, why in pool.map(one, every.items()):

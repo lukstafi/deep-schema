@@ -13,7 +13,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 here = Path(__file__).resolve().parent
 exe = "_build/default/bin/e2.exe"
@@ -36,9 +35,9 @@ def planted(case, program=learner):
     return program.replace("  *never*)", f"  {case};;\n  *never*)")
 
 
-def moved(words, error=.6):
+def moved(words, error=.6, program=learner):
     """The stand-in with another error on the commands that these words match."""
-    return learner.replace("D=0.5\n", f'D=0.5\ncase "$*" in {words}) D={error};; esac\n')
+    return program.replace("D=0.5\n", f'D=0.5\ncase "$*" in {words}) D={error};; esac\n')
 
 
 def stream(group, seed, count):
@@ -195,7 +194,7 @@ else: Path("runs/e2-copies/read").write_text(choice.read_text())
         known = runpy.run_path(str(here / "rebuild.py"))
         covered, out = set(known["studies"]), known["left_out"]
         self.assertEqual(covered & out.keys(), set(), "MISMATCH a study that is covered and left out")
-        self.assertEqual({name.split("/")[0] for name in covered} | out.keys(), {p.name for p in here.glob("e2*") if p.is_dir()},
+        self.assertEqual(covered | out.keys(), {"e2/confirmation", *(p.name for p in here.glob("e2*") if p.is_dir())},
                          "MISMATCH the studies that runs/rebuild.py names in studies or left_out")
         self.assertTrue(all(out.values()), "MISMATCH a study that is left out without a reason")
 
@@ -433,9 +432,6 @@ class Recheck(unittest.TestCase):
                 (places, order.replace(b"15", b"16"), "each drawer once"), (places, b"{}", "each drawer once"), (places, b"pairs", "Expecting value")):
             with self.assertRaisesRegex(ValueError, says, msg=f"MISMATCH accepted {printed[:200]} of {command[1:]}"):
                 recheck.read(command, printed, data)
-        # How deep the parser goes depends on the machine.
-        with mock.patch.object(recheck.json, "loads", side_effect=RecursionError), self.assertRaisesRegex(ValueError, "nested too deep", msg="MISMATCH a deep output"):
-            recheck.read(arm, said(), data)
 
     def test_broken(self):
         """Two programs that print the same, which is no result. Every other kind still has its answer."""
@@ -457,6 +453,20 @@ class Recheck(unittest.TestCase):
         self.says(2, f"\n7 kinds of command, 0 differ, 1 without an answer\nNO ANSWER {line}\n", "builds", "broken")
         self.write("bin/e2.ml", planted('*copies=first) echo "{}"'))
         self.says(2, "\nNO ANSWER .* copies=first: the new program printed no result: ", "builds", self.first)
+
+    def test_one_command(self):
+        """What the tool cannot do with one command takes no answer from another."""
+        change = "DIFFERS 16 4 .*change:kept\n  rounded numbers that differ: 1, "
+        # The results differ, though the size of the difference is no number.
+        self.write("bin/e2.ml", moved("*change=150000:kept", program=moved("*copies=first", 10**400)))
+        self.says(1, f"{change}(.*\n)*DIFFERS 16 4 .*copies=first\n  the results differ, but not how far: OverflowError.*\n(.*\n)*7 kinds of command, 2 differ, 0 without", "builds", self.first)
+        # Nested deeper than Python follows, on both sides. Which step gives up depends on its version.
+        deep = moved("*copies=first", "'" + '{"x": '*2000 + "0" + "}"*2000 + "'")
+        self.write("bin/e2.ml", deep)
+        self.ask("records", "e2-some")
+        shutil.copy(self.root / exe, self.root / "deep")
+        self.write("bin/e2.ml", moved("*change=150000:kept", program=deep))
+        self.says(1, f"{change}(.*\n)*7 kinds of command, 1 differ, 1 without an answer\n(.*\n)*NO ANSWER 16 4 .*copies=first: RecursionError", "builds", "deep")
 
     def land(self, name, build="checkout", commit=True):
         """Add a file, and commit it or not, when dune next builds in the folder of this name. That is
