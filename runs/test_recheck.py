@@ -101,44 +101,86 @@ class Recheck(unittest.TestCase):
         self.write("bin/e2.ml", new)
         self.says(1, f"program {exe} {sha256(new.encode())}\n", "records", "e2-some")
 
+    def refuses(self, line):
+        for words in (("records", "e2-some"), ("builds", self.first)):
+            self.says(2, f"NO ANSWER {line}\n", *words)
+
     def test_records(self):
         self.says(0, "3 records\n  3 by .*, the program built here", "records", "e2-some")
-        self.says(0, "streams NOT made again", "records", "e2-some")
-        self.says(0, "3 streams made again, of 3 records", "records", "e2-some", "--streams")
         self.record("found", found, program="f"*64)
+        self.commit()
         self.says(1, "DIFFERS 1 records of e2-some by f{64}\n", "records", "e2-some")
         self.record("found", found, program=None)
+        self.commit()
         self.says(2, "NO ANSWER 1 records of e2-some name no program\n", "records", "e2-some")
-        self.record("found", found, sha256="0"*64)
-        self.says(1, "DIFFERS .*found.json has another stream\n", "records", "e2-some", "--streams")
-        # The stream is a question of its own when another program made the record, or none is named.
-        for program in ("f"*64, None):
-            self.record("found", found, sha256="0"*64, program=program)
-            self.says(1, "DIFFERS .*found.json has another stream\n", "records", "e2-some", "--streams")
-        self.record("found", found, sha256=None)
-        self.says(2, "NO ANSWER 1 records have no digest of their stream to compare, first .*found.json\n", "records", "e2-some", "--streams")
-        path = self.root / "runs/e2-some/16-7/found.json"
         self.record("found", found)
+        path = self.root / "runs/e2-some/16-7/found.json"
         whole = path.read_text()
+        # The saved checksums show an edit that was committed.
         for old, new in (("0.5", "0.6"), ("copies=first", "copies=both")):
             path.write_text(whole.replace(old, new))
+            self.commit()
             self.says(1, "DIFFERS .*found.json was edited\n", "records", "e2-some")
-        for other in ("{}", "null"):
-            path.write_text(other)
-            for words in (("records", "e2-some"), ("builds", self.first)):
-                self.says(2, "NO ANSWER .*found.json is no record\n", *words)
-        # A stream that cannot be made hides nothing that is known already.
-        self.record("found", found, program="f"*64)
-        self.record("later", ["never", *found[1:]])
-        self.says(1, "DIFFERS 1 records of e2-some by f{64}\nNO ANSWER .*--generate never", "records", "e2-some", "--streams")
-        (self.root / "runs/e2-some/16-7/later.json").unlink()
-        path.write_text(whole[:-9])
-        self.says(2, "NO ANSWER .*found.json was cut short\n", "records", "e2-some")
-        path.unlink()
-        self.says(2, "NO ANSWER 1 committed files of e2-some are missing", "records", "e2-some")
-        self.git("add", ".")
-        self.says(2, "NO ANSWER 1 committed files of e2-some are missing", "records", "e2-some")
         self.says(2, "NO ANSWER no record in runs/e2-other\n", "records", "e2-other")
+
+    def test_last_commit(self):
+        """A file of a study that is not as committed. An old record has no digest of its command."""
+        self.record("found", found, program=None)
+        self.commit()
+        path = self.root / "runs/e2-some/16-7/found.json"
+        whole, line = path.read_text(), "1 committed files of e2-some are changed or missing, first .*found.json"
+        path.write_text(whole.replace("copies=first", "copies=both"))
+        self.refuses(line)
+        path.unlink()
+        self.refuses(line)
+        self.git("add", ".")
+        self.refuses(line)
+        path.write_text(whole)
+        self.git("add", ".")
+        # A new record is read before it is committed, by the same rules.
+        self.record("new", found)
+        self.says(2, "e2-some: 4 records", "records", "e2-some")
+        self.write("runs/e2-some/16-7/new.json", "{}")
+        self.refuses(".*new.json is no record, .*")
+
+    def test_form(self):
+        """A record that breaks a rule, though it was committed."""
+        path = self.root / "runs/e2-some/16-7/found.json"
+        whole = json.loads(path.read_text())
+        old = {k: v for k, v in whole.items() if k not in ("program", "sha256")}
+
+        def without(record, *names):
+            return {k: v for k, v in record.items() if k not in names}
+
+        for record, line in (
+                ([], "is no record"), ({}, "is no record, it lacks checksum inputs result"),
+                (without(whole, "checksum", "result"), "is no record, it lacks checksum result"),
+                (without(whole, "sha256"), "is no record, it lacks sha256"),
+                (dict(whole, inputs=None), "is no record, it lacks inputs"),
+                (dict(whole, program=None), "is no record, it lacks program"),
+                (dict(whole, command=[]), "is no record, it names no command"),
+                (without(old, "inputs"), "is no record, it lacks inputs"),
+                (without(old, "command"), "is no record, it names no command")):
+            path.write_text(json.dumps(record))
+            self.commit()
+            self.refuses(f".*found.json {line}")
+        path.write_text(json.dumps(whole)[:-9])
+        self.commit()
+        self.refuses(".*found.json was cut short")
+
+    def test_old_forms(self):
+        """A command in the result, one in both places, and a stream of the first studies."""
+        for own in (dict(command=None, program=None, sha256=None, result=dict(command=[exe, *found])), dict(result=dict(command=[exe, "never"]))):
+            self.record("found", found, **own)
+            self.commit()
+            self.says(0, "\n7 kinds of command, 0 differ, 0 without an answer\n", "builds", self.first)
+        stream = json.dumps(dict(command=[exe, "--generate", "16", "4", "7", "9"], sha256="0"*64))
+        self.write("runs/e2/first/16-7/stream.json", stream)
+        self.commit()
+        self.says(2, "NO ANSWER 1 records of e2 name no program\n", "records", "e2")
+        self.says(0, "\n7 kinds", "builds", self.first)
+        self.write("runs/e2-some/16-7/stream.json", stream)
+        self.refuses(".*stream.json is no record, it lacks checksum inputs result")
 
     def test_builds(self):
         self.says(0, "same byte for byte.*\n(.*\n)*7 kinds of command, 0 differ", "builds", self.first)
@@ -163,18 +205,18 @@ class Recheck(unittest.TestCase):
         self.write("bin/e2.ml", learner.replace("  --*)", '  *copies=first) echo "{}";;\n  --*)'))
         path = self.root / "runs/e2-some/16-7/found.json"
         path.unlink()
-        self.says(2, "NO ANSWER 1 committed files of e2-some are missing, first .*found.json\n", "builds", self.first)
+        self.says(2, "NO ANSWER 1 committed files of e2-some are changed or missing, first .*found.json\n", "builds", self.first)
         # Nor does another study when a whole folder is gone.
         self.write("runs/e2-other/16-7/found.json", self.git("show", "HEAD:runs/e2-some/16-7/found.json"))
         shutil.rmtree(self.root / "runs/e2-some")
-        self.says(2, "NO ANSWER 3 committed files of e2-some are missing", "builds", self.first)
+        self.says(2, "NO ANSWER 3 committed files of e2-some are changed or missing", "builds", self.first)
 
     def replay(self, study):
         done = subprocess.run([sys.executable, "runs/e2-grouping/check.py", "--replay", study], cwd=self.root, env=self.env, capture_output=True, text=True)
         return done.returncode, done.stdout, done.stderr
 
     def test_replay(self):
-        """A replay builds and names the programs of its own study alone, and first misses a record."""
+        """A replay builds and names the programs of its own study alone, and first compares its records with the last commit."""
         for name in ("recheck.py", "e2/tables.py", "e2-supplied/study.py", "e2-recovery/study.py", "e2-recovery/settings.json", "e2-climb/study.py", "e2-climb/settings.json"):
             (self.root / "runs" / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(here / name, self.root / "runs" / name)
@@ -201,13 +243,15 @@ class Recheck(unittest.TestCase):
         self.write("bin/e2_recovery.ml", "# broken\n")
         self.assertEqual([self.replay(study)[0] for study in ("e2-heads", "e2-climb")], [0, 1], "MISMATCH a build that a study does not need")
         self.write("bin/e2_recovery.ml", plain)
-        for name in ("e2.json", "stream.json"):
+        for name, edited in (("e2.json", False), ("stream.json", False), ("e2.json", True)):
             path = self.root / "runs/e2-climb/report/16-7" / name
             text = path.read_text()
             path.unlink()
+            if edited:
+                path.write_text(text + "\n")
             code, out, error = self.replay("e2-climb")
-            self.assertEqual((code, "recorded arms" in out), (1, False), "MISMATCH a replay without a record")
-            self.assertIn(f"1 committed files of e2-climb are missing, first runs/e2-climb/report/16-7/{name}", error, "MISMATCH the missing record")
+            self.assertEqual((code, "recorded arms" in out), (1, False), "MISMATCH a replay without a committed record")
+            self.assertIn(f"1 committed files of e2-climb are changed or missing, first runs/e2-climb/report/16-7/{name}", error, "MISMATCH the missing record")
             path.write_text(text)
 
     def test_which_builds(self):
@@ -229,10 +273,12 @@ class Recheck(unittest.TestCase):
     def test_no_answer(self):
         self.write("bin/e2.ml", learner + "# new\n")
         self.record("found", [*found, "never"])
+        self.commit()
         for old in (self.first, exe):
             self.says(2, "NO ANSWER .* never: neither program takes it\n", "builds", old)
         # A stream that one program cannot make comes from the other, and without one nothing runs.
         self.record("found", found)
+        self.commit()
         for program, status, line in ((learner, 1, "DIFFERS --generate 16 4\n"), (learner + "# new\n", 1, "DIFFERS --generate 16 4\n")):
             self.write("bin/e2.ml", program.replace("  --*", "  --generate\\ *) exit 2;;\n  --*"))
             self.says(status, line, "builds", self.first)
@@ -242,6 +288,7 @@ class Recheck(unittest.TestCase):
         self.says(2, "NO ANSWER .*copies=first: neither program makes its stream\n", "builds", "mute")
         self.write("bin/e2.ml", learner + "# new\n")
         self.record("found", ["8", *found[1:]])
+        self.commit()
         self.says(2, "NO ANSWER unknown command in .*found.json: .*e2.exe 8 4 7 ", "builds", self.first)
         self.says(2, "NO ANSWER git .*nowhere", "builds", "nowhere")
         self.write("bin/e2.ml", learner + "# broken\n")

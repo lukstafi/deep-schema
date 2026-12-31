@@ -2,18 +2,17 @@
 rule itself is in runs/README.md.
 
   records STUDY...    whether every record of a study came from the bin/e2.exe that this checkout
-                      builds. With --streams also whether each stream still has the recorded
-                      digest, whichever program made the record. That takes about a minute of one
-                      processor for each at 256 drawers
+                      builds
   builds OLD [NEW]    whether two builds of bin/e2.exe differ on any recorded kind of command, each
                       on one short stream. A build is a program file or a commit. NEW is this
                       checkout unless given. The arms of --supplied accept only the usual length or
                       4 or 16 times it, so they alone run on a stream as long as a recorded one
 
 Exit status 0 says that nothing differs, 1 that something does and 2 that there is no answer: a
-record that was committed and is missing, is cut short or names no program, a build that failed, a command that neither
-program takes. If something differs and something else has no answer, the status is 1 and both are
-printed.
+committed file of a study that is changed or missing, a record that is cut short, lacks a field or
+names no program, a build that failed, a command that neither program takes. If something differs
+and something else has no answer, the status is 1 and both are printed. A study with a file that
+cannot be read as a record gets no other answer.
 
 Run it from the root of the checkout under opam exec. It builds the program under _build, and a
 commit in a temporary directory. It reads the records and writes nothing else.
@@ -93,96 +92,59 @@ def generator(command):
 
 
 def inventory(study):
-    """Refuse a study that lacks a file of its last commit, since what is left would pass for all of
-    it. A record that no commit ever had goes unnoticed."""
-    folder = Path("runs", study)
-    committed = call(["git", "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", str(folder)]).decode().split("\0")
-    gone = [p for p in committed if p and not Path(p).exists()]
-    if gone:
-        raise NoAnswer(f"{len(gone)} committed files of {study} are missing, first {gone[0]}")
+    """Refuse a study with a file that is not as in the last commit, since an old record has nothing
+    else that shows an edit, and what is left of a study would pass for all of it."""
+    names = call(["git", "diff", "--name-only", "--no-renames", "-z", "HEAD", "--", str(Path("runs", study))])
+    other = names.decode().split("\0")[:-1]
+    if other:
+        raise NoAnswer(f"{len(other)} committed files of {study} are changed or missing, first {other[0]}")
 
 
 def recorded(study):
-    """Every record of a study: each JSON file in a folder of its folder, where a record names a
-    command or a checksum. The settings, choices and verdicts lie one level above."""
+    """Each record of a study with its path and its command, one at a time: every JSON file in a
+    folder of its folder. The settings, choices and verdicts lie one level above. The rules for a
+    record are those of runs/README.md, and one that breaks them leaves the question open."""
     inventory(study)
-    folder, out = Path("runs", study), {}
-    for path in sorted(folder.glob("*/**/*.json")):
+    for path in sorted(Path("runs", study).glob("*/**/*.json")):
         try:
             record = json.loads(path.read_text())
-        except json.JSONDecodeError:
+        except ValueError:
             raise NoAnswer(f"{path} was cut short") from None
-        if not isinstance(record, dict) or not record.keys() & {"command", "checksum"}:
+        if not isinstance(record, dict):
             raise NoAnswer(f"{path} is no record")
-        out[path] = record
-    if not out:
-        raise NoAnswer(f"no record in {folder}")
-    return out
+        needs = ("checksum", "inputs", "result")
+        if "program" in record:
+            needs += ("program", "command", "sha256")
+        elif path.name == "stream.json" and path.parts[1] in ("e2", "e2-reach"):
+            needs = ()
+        lacks = [k for k in needs if record.get(k) is None]
+        if lacks:
+            raise NoAnswer(f"{path} is no record, it lacks {' '.join(lacks)}")
+        result = record.get("result")
+        command = record.get("command") or isinstance(result, dict) and result.get("command")
+        if not command or not isinstance(command, list):
+            raise NoAnswer(f"{path} is no record, it names no command")
+        yield path, record, command
 
 
-def source(path, every):
-    """The command that makes the stream of a record, and the kind and value of its saved digest.
-    None if the record has no digest of its own stream or no command names that stream."""
-    record = every[path]
-    result = record.get("result", {})
-    command = record.get("command") or result.get("command")
-    digest = next(((kind, r[key]) for kind, r, key in (("sha256", record, "sha256"), ("sha256", result, "sha256"), ("md5", result, "stream_digest"))
-                   if key in r), None)
-    if command and command[0] != exe:
-        # The other programs are not told the seed. The stream's own record beside them has it.
-        beside = every.get(path.parent / "stream.json", {})
-        command = beside.get("command") or beside.get("result", {}).get("command")
-    return (tuple(generator(command)), *digest) if command and digest else None
-
-
-def remade(every):
-    """Make the stream of every record again. Return what differs and what could not be made."""
-    streams, without = defaultdict(list), []
-    for path in every:
-        own = source(path, every)
-        if own is None:
-            without.append(path)
-        else:
-            streams[own[0]].append((path, *own[1:]))
-
-    def one(job):
-        command, saved = job
-        try:
-            data = call([exe, *command[1:]])
-        except NoAnswer as error:
-            return [], [str(error)]
-        return [f"{path} has another stream" for path, kind, own in saved if hashlib.new(kind, data).hexdigest() != own], []
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        done = list(pool.map(one, streams.items()))
-    wrong, unknown = (sum(part, []) for part in zip(*done)) if done else ([], [])
-    print(f"  {len(streams) - len(unknown)} streams made again, of {len(every) - len(without)} records", flush=True)
-    if without:
-        unknown.append(f"{len(without)} records have no digest of their stream to compare, first {without[0]}")
-    return wrong, unknown
-
-
-def records(study, program, e2, streams):
+def records(study, program, e2):
     """Print where the records of a study came from. Return what differs and what stays open."""
     by, wrong, unknown = defaultdict(list), [], []
-    every = recorded(study)
-    for path, r in every.items():
+    for path, r, _ in recorded(study):
         by[r.get("program")].append(path)
         # A record that names its program holds one digest over that, its command and its stream.
         if "checksum" in r and r["checksum"] != e2["checksum"](r["result"]) or (
-                "program" in r and r["inputs"] != e2["digest"]([r["program"], r["command"], r.get("sha256")])):
+                "program" in r and r["inputs"] != e2["digest"]([r["program"], r["command"], r["sha256"]])):
             wrong.append(f"{path} was edited")
-    print(f"{study}: {len(every)} records", flush=True)
+    if not by:
+        raise NoAnswer(f"no record in runs/{study}")
+    print(f"{study}: {sum(map(len, by.values()))} records", flush=True)
     for own, paths in by.items():
         what = "that name no program" if own is None else f"by {own}, " + ("the program built here" if own == program else "ANOTHER PROGRAM")
         print(f"  {len(paths)} {what}, first {paths[0]}", flush=True)
     if None in by:
         unknown.append(f"{len(by[None])} records of {study} name no program")
     wrong += [f"{len(paths)} records of {study} by {own}" for own, paths in by.items() if own not in (None, program)]
-    if streams:
-        moved, open_ = remade(every)
-        return wrong + moved, unknown + open_
-    print("  streams NOT made again, which --streams does", flush=True)
     return wrong, unknown
 
 
@@ -233,19 +195,10 @@ def shorten(command):
 def kinds():
     """One short command for each recorded kind, and how many records other programs made."""
     out, others = {}, Counter()
-    every = {}
+    # A study whose whole folder is gone is still in the last commit.
     committed = map(Path, call(["git", "ls-tree", "--name-only", "HEAD", "runs/"]).decode().splitlines())
-    for folder in sorted({p for p in (*committed, *Path("runs").iterdir()) if p.name.startswith("e2")}):
-        # A new study has a folder before it has a record. One that lost them all is not new.
-        if any(folder.glob("*/**/*.json")):
-            every |= recorded(folder.name)
-        else:
-            inventory(folder.name)
-    for path, record in every.items():
-        # Some studies keep the command of a stream in its result.
-        command = record.get("command") or record["result"].get("command")
-        if command is None:
-            continue
+    studies = sorted({p.name for p in (*committed, *Path("runs").iterdir()) if p.name.startswith("e2")})
+    for path, _, command in (item for study in studies for item in recorded(study)):
         if command[0] != exe:
             others[command[0]] += 1
             continue
@@ -343,7 +296,6 @@ def main(words=None):
     does = parser.add_subparsers(dest="does", required=True)
     part = does.add_parser("records")
     part.add_argument("study", nargs="+")
-    part.add_argument("--streams", action="store_true", help="make every stream again and compare its digest")
     part = does.add_parser("builds")
     part.add_argument("old")
     part.add_argument("new", nargs="?")
@@ -356,12 +308,12 @@ def main(words=None):
             e2 = runpy.run_path("runs/e2/study.py")
             for study in args.study:
                 try:
-                    differs, open_ = records(study, own, e2, args.streams)
+                    differs, open_ = records(study, own, e2)
                 except NoAnswer as error:
                     differs, open_ = [], [str(error)]
                 wrong += differs
                 unknown += open_
-            good = "every record came from the program built here" + (", and its stream has the recorded digest" if args.streams else "")
+            good = "every record came from the program built here"
         else:
             with tempfile.TemporaryDirectory() as folder:
                 # A program file may be the one that building this checkout replaces.

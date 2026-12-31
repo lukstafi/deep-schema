@@ -6,7 +6,7 @@ results without times, heap or host. With --quick or --seeds only a piece of the
 runs, and the closing count says how many arms it skipped. The trained cells at 64 drawers
 in e2/confirmation run only with --cells, since they take up to 52 minutes a seed. Only the
 whole study is evidence that the records repeat, in one run or in pieces that share no seed
-and skip none. A replay refuses a study that lacks a committed record. Then it builds the programs
+and skip none. A replay refuses a study with a committed file that is changed or missing. Then it builds the programs
 that it runs, and says at which commit, whether the tree is clean and the checksum of each. The comparison is exact. Under an arm that differs, a few lines say how far its numbers moved
 and whether anything but a rounded number changed. They do not alter the verdict.
 
@@ -277,7 +277,7 @@ def close(study, count, wrong, skipped, left, cells=0):
 
 
 def begin(study, own):
-    """Refuse a study that lacks a committed record. Build the programs that a replay runs, print
+    """Refuse a study with a committed file that is changed or missing. Build the programs that a replay runs, print
     what runs and return their checksums."""
     recheck = runpy.run_path("runs/recheck.py")
     recheck["inventory"](study)
