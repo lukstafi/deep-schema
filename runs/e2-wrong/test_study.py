@@ -86,7 +86,7 @@ class Draw(unittest.TestCase):
     def test_both_scripts(self):
         plain = record(RIGHT)
         plain["growth"]["events"] = [[b, h, i, 0.5, None] for i, (h, b, *_) in enumerate(RIGHT)]
-        for seed, count in ((20031, 37), (20231, 15)):
+        for seed, count in ((20031, 37), (20032, 37), (20033, 37), (20231, 15)):
             both = s.two(16, seed, plain)
             own = {((m["host"], m["pull"]),) for m in s.cases(16, seed, plain)} | ({tuple((m["host"], m["pull"]) for m in both)} if both else set())
             self.assertEqual((own, len(own)), (check.drawn(16, seed, s.sets[seed], plain)[1], count), "MISMATCH cases")
