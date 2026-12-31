@@ -299,21 +299,23 @@ let carry () =
   require "observation context" (not (Discovery.exhausted c ~refine:false))
 
 (* The next label moves both fits by the bare step, since each error is one and each input
-   a single one. Both copies of the rule must agree, on 3,000 fits and one admission. *)
+   a single one. *)
+let moves name step (c : Discovery.candidate) =
+  let unit n = Array.init n (fun i -> if i = 0 then 1. else 0.) in
+  let head = c.head.(0) and u = c.u.(0) in
+  Discovery.label c
+    {
+      ready = true;
+      x = unit (Array.length c.head);
+      psi = unit (Array.length c.u);
+      y = 0.;
+      r = 0.;
+    }
+    ~step:1 ~obs:1;
+  require name (close (c.head.(0) -. head) step && close (c.u.(0) -. u) step)
+
+(* Both copies of the rule must agree, on 3,000 fits and one admission. *)
 let clocks () =
-  let label c =
-    let dim = Array.length c.Discovery.head and hidden = Array.length c.u in
-    let unit n = Array.init n (fun i -> if i = 0 then 1. else 0.) in
-    let head = c.head.(0) and u = c.u.(0) in
-    Discovery.label c
-      { ready = true; x = unit dim; psi = unit hidden; y = 0.; r = 0. }
-      ~step:1 ~obs:1;
-    (c.head.(0) -. head, c.u.(0) -. u)
-  in
-  let moves name step (c : Discovery.candidate) =
-    let head, u = label c in
-    require name (close head step && close u step)
-  in
   let old = 0.1 /. 4.001 and fresh = 0.1 /. 1.001 in
   let age (c : Discovery.candidate) =
     c.fits <- 3000;
@@ -329,10 +331,10 @@ let clocks () =
     && c.u.(0) = 0.2
   in
   List.iter
-    (fun (name, restart, protocol, after) ->
+    (fun (name, fits, protocol, after) ->
       let grown () =
         let t =
-          R.create_with_history ~restart Standard ~actions:4 ~cap:2 ~clock:Visits
+          R.create_with_history ~fits Standard ~actions:4 ~cap:2 ~clock:Visits
             ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
         in
         Option.iter age t.candidates.(3);
@@ -361,8 +363,8 @@ let clocks () =
       require (name ^ " keeps the rest in E1") (c.path = other.path && kept c);
       moves (name ^ " after an admission in E1") after c)
     [
-      ("the kept clock", false, Discovery.Carry 128, old);
-      ("the restarted clock", true, Carry_restart 128, fresh);
+      ("the kept clock", R.Continue, Discovery.Carry 128, old);
+      ("the restarted clock", Restart, Carry_restart 128, fresh);
     ]
 
 let reach () =
@@ -542,7 +544,7 @@ let copies () =
   let update = R.Lines { fit; rule = Recovery.rule "evidence:3:A/2"; look = 60 } in
   let grown ?(hosts = [ 0; 1; 2; 3 ]) copies =
     let t =
-      R.create_with_history ~update ~restart:true ~copies Standard ~actions:6 ~cap:4
+      R.create_with_history ~update ~fits:Restart ~copies Standard ~actions:6 ~cap:4
         ~clock:Pair ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
     and h = H.create 6 4 Visits in
     Recovery.remember t.recent 700 3;
@@ -636,6 +638,217 @@ let copies () =
         | _ -> false))
     [ ("no test to give back", R.Delayed, update); ("no look to read", Residual, Pairs) ]
 
+(* Waiting handles that keep their evidence. Of six handles, the first few get items. A look
+   is made by hand from the pulls it chose, or a handle has made it while it waited. *)
+let kept () =
+  let fit = Recovery.(Squares (0., limit "value")) in
+  let rule = Recovery.rule "evidence:3:A/2" in
+  let update = R.Lines { fit; rule; look = 60 } in
+  let make ?(actions = 6) ?(fits = R.Restart) ?(waiting = false) copies =
+    ( R.create_with_history ~update ~fits ~copies ~chosen:true ~waiting Standard ~actions
+        ~cap:4 ~clock:Pair ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0,
+      H.create actions 4 Visits )
+  in
+  let candidate (t : R.t) a = Option.get t.candidates.(a) in
+  (* A window that has gone round once and passes: half its labels succeed, and the second
+     fit explains three quarters of the error. *)
+  let fill (c : Discovery.candidate) =
+    Array.iteri
+      (fun i _ -> c.ring.(i) <- (i mod 2, float (i + 1), float (i + 1) /. 4.))
+      c.ring;
+    c.filled <- 600;
+    c.successes <- 256;
+    c.updates <- 3000;
+    c.fits <- 3000;
+    c.matches <- 3000
+  in
+  let fill_all (t : R.t) = Array.iter (Option.iter fill) t.candidates in
+  let hosts (t : R.t) = Array.to_list (Array.map (fun (r : R.item) -> r.host) t.rows) in
+  let mask chosen = Array.init 6 (fun a -> List.mem a chosen) in
+  let look (t : R.t) h at host chosen =
+    let r = List.find (fun (r : R.item) -> r.host = host) (Array.to_list t.rows) in
+    r.stage <- Learning (Recovery.create fit host (mask chosen));
+    r.looked <- Some at;
+    R.yield t h at
+  in
+  let is_kept (c : Discovery.candidate) =
+    c.filled = 600 && c.successes = 256
+    && Array.for_all Fun.id
+         (Array.mapi
+            (fun i v -> v = (i mod 2, float (i + 1), float (i + 1) /. 4.))
+            c.ring)
+    && Discovery.share c = 0.75
+  in
+  let is_empty (c : Discovery.candidate) =
+    c.filled = 0 && c.successes = 0 && Array.for_all (( = ) (0, 0., 0.)) c.ring
+  in
+  let old = 0.1 /. 4.001 and fresh = 0.1 /. 1.001 in
+  let explained (c : Discovery.candidate) obs =
+    let d = float obs -. 0.5 in
+    Discovery.label c
+      {
+        ready = true;
+        x = Array.make (Array.length c.head) 0.;
+        psi = Array.make (Array.length c.u) 0.;
+        y = 0.5;
+        r = d;
+      }
+      ~step:1 ~obs
+  in
+  let qualifies = Discovery.qualifies Items.reference in
+  let t, h = make Keep in
+  fill_all t;
+  (* Weights that no fit starts with. *)
+  let c = candidate t 4 in
+  c.head.(0) <- 0.4;
+  Array.iteri (fun i _ -> c.u.(i) <- 0.2 +. float i) c.u;
+  let u = Array.copy c.u in
+  R.decide t h 1000 [ (0, 0.9); (1, 0.8) ];
+  require "an admission leaves the evidence of the others"
+    (hosts t = [ 0; 1 ] && List.for_all (fun a -> is_kept (candidate t a)) [ 2; 3; 4; 5 ]);
+  require "and the weights of both fits, with zeros for the new items"
+    ((candidate t 4).head = [| 0.4; 0.; 0. |] && (candidate t 4).u = u);
+  moves "and starts their step again" fresh (candidate t 4);
+  List.iter
+    (fun (name, copies) ->
+      let t, h = make copies in
+      R.decide t h 1000 [ (0, 0.9) ];
+      fill_all t;
+      R.yield t h 1400;
+      require (name ^ ": no look, nothing emptied") (is_kept (candidate t 3));
+      look t h 1500 0 [ 0; 3 ];
+      let chosen = candidate t 3 and other = candidate t 4 in
+      require (name ^ ": a look empties what it chose") (is_empty chosen);
+      require (name ^ ": and spares the rest") (is_kept other);
+      moves (name ^ ": the step of the chosen handle starts again") fresh chosen;
+      moves (name ^ ": the step of another goes on") old other)
+    [ ("copies kept", R.Keep); ("copies removed", First) ];
+  let t, h = make Keep in
+  R.decide t h 1000 [ (0, 0.9) ];
+  fill_all t;
+  look t h 1500 0 [ 0; 3 ];
+  for i = 1 to 511 do
+    explained (candidate t 3) (i mod 2)
+  done;
+  let early = qualifies (candidate t 3) in
+  explained (candidate t 3) 0;
+  require "a chosen handle needs a whole new window"
+    ((not early) && qualifies (candidate t 3) && (candidate t 3).successes = 256);
+  let t, h = make Keep in
+  R.decide t h 1000 [ (0, 0.9) ];
+  List.iter (fun a -> fill (candidate t a)) [ 3; 4 ];
+  look t h 2000 0 [ 0; 3 ];
+  R.decide t h 2000 (R.proposals t);
+  require "a look at a check comes before the ranking" (hosts t = [ 0; 4 ]);
+  let chose (t : R.t) a chosen = t.prospects.(a) <- Chose (mask chosen) in
+  List.iter
+    (fun (name, copies, silenced) ->
+      let t, h = make ~waiting:true copies in
+      fill_all t;
+      chose t 0 [ 0; 3; 5 ];
+      chose t 1 [ 1 ];
+      chose t 3 [ 0; 3; 5 ];
+      R.decide t h 1000 [ (0, 0.9); (3, 0.8); (1, 0.7) ];
+      require
+        (name ^ ": one item for two siblings at a check, and one for a stranger")
+        (hosts t = [ 0; 1 ]);
+      require
+        (name ^ ": the sibling held back is no request")
+        (t.requests = [| 1; 1; 0; 0; 0; 0 |] && t.silenced.(3) = silenced);
+      require
+        (name ^ ": an item that comes with its look empties what it chose")
+        (is_empty (candidate t 3) && is_empty (candidate t 5) && is_kept (candidate t 4));
+      R.decide t h 2000 [ (3, 0.8) ];
+      require
+        (name ^ ": later the sibling asks if copies may stay")
+        (hosts t = if copies = Keep then [ 0; 1; 3 ] else [ 0; 1 ]))
+    [ ("copies kept", R.Keep, 0); ("copies removed", First, 1) ];
+  (* The clock of a step for each window, at the labels on both sides of its end. *)
+  let t, h = make ~waiting:true ~fits:Window Keep in
+  let c = candidate t 2 in
+  c.updates <- 3000;
+  c.fits <- 3000;
+  c.matches <- 511;
+  moves "the clock of a window ends at its last label" (0.1 /. 1.512) c;
+  moves "and starts again at the next" fresh c;
+  c.matches <- 300;
+  chose t 0 [ 0 ];
+  R.decide t h 1000 [ (0, 0.9) ];
+  let c = candidate t 2 in
+  moves "an admission starts it too" fresh c;
+  require "from its first label" (c.matches = 1);
+  (* On a stream, beside an item that watches the same labels. *)
+  let actions = 32 and host = 3 in
+  let stream = S.generate (Workshop.make ~drawers:16 ()) 7 6001 in
+  let pair i = Char.code stream.[i] in
+  let t, h = make ~actions ~waiting:true First in
+  let watcher =
+    R.create_with_history ~update Standard ~actions ~cap:4 ~clock:Pair ~initial:0.1
+      ~rule:Delayed ~parallel:true ~seed:0
+  in
+  R.supply watcher h 0 [ host ];
+  List.iter (fun t -> R.prime t ~action:(pair 0 / 2) ~obs:(pair 0 mod 2)) [ t; watcher ];
+  require "the counters of every watch"
+    (R.waiting_counters t = actions * ((4 * actions) + 2));
+  let seen = Array.make actions 0 and right = ref true in
+  let x = [| 1.; 0.; 0.; 0.; 0. |] in
+  let asks a = List.mem_assoc a (R.proposals t) in
+  let admitted = ref None and hand = ref None and same = ref true in
+  require "a handle that still watches gets no item"
+    (match R.decide t h 0 [ (host, 0.5) ] with
+    | exception Invalid_argument _ -> true
+    | _ -> false);
+  Array.fill t.requests 0 actions 0;
+  for time = 1 to 6000 do
+    let p = pair time and last = pair (time - 1) in
+    let a = p / 2 in
+    Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.rows;
+    R.observe t ~time ~last ~pair:p ~x;
+    R.observe watcher ~time ~last ~pair:p ~x;
+    seen.(a) <- seen.(a) + 1;
+    if !admitted = None then (
+      Option.iter fill t.candidates.(a);
+      if asks a <> (seen.(a) >= 60) then right := false);
+    Option.iter (fun m -> Recovery.advance m ~last ~pair:p Observed) !hand;
+    Option.iter
+      (fun (m : Recovery.t) -> if t.rows.(0).value <> m.value then same := false)
+      !hand;
+    (* The next pull is the item's own, so its first label comes at once. *)
+    if !admitted = None && time > 3000 && pair (time + 1) / 2 = host then (
+      R.decide t h time [ (host, 0.5) ];
+      admitted := Some time;
+      let own = match t.prospects.(host) with Chose m -> m | Watches _ -> [||] in
+      let m = Recovery.create fit host own in
+      m.previous <- 0.5;
+      hand := Some m)
+  done;
+  require "a handle asks from its last watched label on" !right;
+  (match (t.rows.(0).stage, watcher.rows.(0).stage) with
+  | Learning m, Learning w ->
+      let choice m = List.init actions (R.selected m) in
+      require "the choice of an item that watched the same labels"
+        (choice m = choice w && List.mem true (choice m) && List.mem false (choice m))
+  | _ -> require "both have looked" false);
+  require "it has looked when it comes" (t.rows.(0).looked = !admitted);
+  require "it learns from one half on" !same;
+  List.iter
+    (fun (name, make) ->
+      require name
+        (match make () with exception Invalid_argument _ -> true | _ -> false))
+    (let make ?(update = update) ?(copies = R.Keep) ?weed ?(chosen = true) ?waiting ?fits
+         ?(rule = R.Residual) () =
+       R.create_with_history ~update ~copies ?weed ~chosen ?waiting ?fits Standard
+         ~actions:4 ~cap:2 ~clock:Pair ~initial:0.1 ~rule ~parallel:true ~seed:0
+     in
+     [
+       ("kept evidence without a test", fun () -> make ~rule:Delayed ());
+       ("kept evidence without a look", fun () -> make ~update:Pairs ());
+       ("kept evidence with looks on both sides", fun () -> make ~copies:Both ());
+       ("kept evidence with later looks", fun () -> make ~weed:true ());
+       ("watching while waiting without it", fun () -> make ~chosen:false ~waiting:true ());
+       ("a step for each window without a watch", fun () -> make ~fits:Window ());
+     ])
+
 (* Items that have learned go: one that a later look shows to be stale, or all of them. *)
 let weeds () =
   let fit = Recovery.(Squares (0., limit "value")) in
@@ -644,7 +857,7 @@ let weeds () =
     let t =
       R.create_with_history
         ~update:(Lines { fit; rule; look = 60 })
-        ~restart:true ~copies ~weed:true Standard ~actions:6 ~cap:4 ~clock:Pair
+        ~fits:Restart ~copies ~weed:true Standard ~actions:6 ~cap:4 ~clock:Pair
         ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
     and h = H.create ~centred 6 4 Visits in
     Recovery.remember t.recent 700 3;
@@ -823,14 +1036,15 @@ let weeds () =
 let mistakes () =
   let fit = Recovery.(Squares (0., limit "value")) in
   let rule = Recovery.rule "evidence:0.001:A/2" in
-  let learner ?(update = R.Lines { fit; rule; look = 60 }) ?(weed = false) wrong =
+  let learner ?(update = R.Lines { fit; rule; look = 60 }) ?(weed = false)
+      ?(waiting = false) wrong =
     let wrong =
       List.map (fun (host, born, pull) -> { R.host; born; pull; made = None }) wrong
     in
     R.create_with_history ~update
       ~copies:(if update = Pairs then Keep else First)
-      ~weed ~wrong Standard ~actions:6 ~cap:4 ~clock:Pair ~initial:0.1 ~rule:Residual
-      ~parallel:true ~seed:0
+      ~weed ~chosen:waiting ~waiting ~wrong Standard ~actions:6 ~cap:4 ~clock:Pair
+      ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
   in
   let ask t h at hosts = R.decide t h at (List.map (fun a -> (a, 0.5)) hosts) in
   let grown ?weed wrong =
@@ -897,7 +1111,9 @@ let mistakes () =
   require "a pull that was chosen anyway is no mistake"
     (refused (fun () -> look (grown [ (0, 1000, 1) ])));
   require "an item that never looks makes no mistake"
-    (refused (fun () -> learner ~update:Pairs [ (0, 1000, 4) ]))
+    (refused (fun () -> learner ~update:Pairs [ (0, 1000, 4) ]));
+  require "nor one that looked before it was made"
+    (refused (fun () -> learner ~waiting:true [ (0, 1000, 4) ]))
 
 let () =
   List.iter (filter 64) [ 2; 4; 8; 16 ];
@@ -912,6 +1128,7 @@ let () =
   reach ();
   lines ();
   copies ();
+  kept ();
   weeds ();
   mistakes ();
   first_pull ();

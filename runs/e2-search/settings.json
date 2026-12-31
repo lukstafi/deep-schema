@@ -1,0 +1,53 @@
+{
+  "seeds": [20031, 20032, 20033],
+  "pulls": {"16": 1048576, "64": 4194304, "256": 33554432},
+  "long": 67108864,
+  "prefix": 4194304,
+  "sources": {
+    "first-half": "Items the learner finds itself, at most N/2, copies removed.",
+    "found-wide": "Items the learner finds itself, at most 2N, copies kept."
+  },
+  "forms": {
+    "chosen": {
+      "words": ["evidence=chosen"],
+      "is": "An admission empties nobody's evidence. An item empties that of the handles it chose, as soon as it has looked."
+    },
+    "waiting": {
+      "words": ["evidence=chosen", "watch=waiting"],
+      "is": "The same, and a handle watches while it waits. It asks for an item only after its look, so the item has looked when it comes."
+    },
+    "window": {
+      "words": ["evidence=chosen", "watch=waiting"],
+      "instead": {"fits=restart": "fits=window"},
+      "is": "The same again, and the step of a waiting fit also starts again after every 512 labels since its last start."
+    }
+  },
+  "phases": {
+    "replay": "The recorded arms again with this program: whole at 16 and 64, and the first pulls on the first seed at 256. Each must repeat its record in runs/e2-centre.",
+    "small": "Every form with both sources, at 16 and 64.",
+    "large": "At 256, a form with a source that passed at 16 and at 64.",
+    "diagnosis": "At 256, waiting with first-half on the first seed. Only if no form passed with any source.",
+    "long": "At 256, four times the usual length, for what is still open."
+  },
+  "rule": {
+    "written": "Before any of these forms ran on a workshop stream.",
+    "against": "The centred arms of runs/e2-centre on the same seeds. At 256 they are cut at the same pull.",
+    "none": ["not_ready", "coin_items", "wrongly_removed"],
+    "copies": "No more copies made than recorded, summed over the streams.",
+    "ready": {"16": 1, "64": 0.9, "256": 1},
+    "ready_is": "The geometric mean over the seeds of the ratios of all_ready_at, the form over the record. At most this at 16 and at 64. Below it at 256.",
+    "arrival": "As many streams arrive, and the median arrival is no later, on either grid. A miss is later than any time.",
+    "error": 1.1,
+    "error_is": "The geometric means over the seeds of the ratios of the final and of the second-half error are at most this. At 256 it is the error at the last check of the doubling grid that fits.",
+    "passes": "A form passes with a source if all of this holds at 16 and at 64. Each source is judged alone.",
+    "open": "At 256 a run is open if a cause has no item that has looked or if it has not arrived."
+  },
+  "predictions": {
+    "chosen": "More copies made with both sources, so it fails.",
+    "waiting and window, first-half": "No copies. The last cause is ready at 64 after 0.5 to 0.9 million pulls, where 1.37 to 1.60 was recorded.",
+    "waiting and window, found-wide": "No copies before the first look of their cause, but more after it, so they fail at 64.",
+    "window, first-half, 256": "Conventions by about 0.6 million pulls, the last cause at 8 to 14 million where 22 to 24 was recorded, arrival at about 16 million.",
+    "waiting, first-half, 256": "Later than window on sticking drawers, or some missed."
+  },
+  "decides": "Nothing. These are development seeds, spent on earlier choices, and there are three of them."
+}

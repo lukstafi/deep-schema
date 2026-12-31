@@ -1,0 +1,378 @@
+"""Plant a difference for each question that recheck.py answers. A shell script stands in for the
+learner and another for dune, in a repository of their own under a temporary directory. No learner
+runs, and nothing is written elsewhere."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+here = Path(__file__).resolve().parent
+exe = "_build/default/bin/e2.exe"
+# The stand-in prints its words, so each command has an output of its own. It refuses "never".
+learner = """#!/bin/sh
+case "$*" in
+  *never*) exit 2;;
+  --*) echo "pairs $*";;
+  *) D=0.5; echo "{\\"D\\": $D, \\"words\\": \\"$*\\", \\"before\\": {\\"processor_seconds\\": $$}, \\"processor_seconds\\": $$}";;
+esac
+"""
+dune = """#!/bin/sh
+shift 3
+land="$LAND-${PWD##*/}"
+if [ -f "$land" ]; then sh "$land"; fi
+mkdir -p _build/default/bin
+for exe; do
+  source="${exe%.exe}.ml"
+  if grep -q broken "$source"; then echo "Error: broken $source" >&2; exit 1; fi
+  rm -f "_build/default/$exe" && cp "$source" "_build/default/$exe" && chmod +x "_build/default/$exe"
+done
+"""
+found = ["16", "4", "7", "1048576", "residual-age", "parallel", "32", "visits", "pair", "0.1", "1/2", "copies=first"]
+supplied = ["64", "4", "7", "4194304", "scheduled", "fixed", "32", "visits", "pair", "0.1", "1/2", "schedule=3@0,5@2097152"]
+changed = ["16", "4", "7", "1048576", "residual-age", "parallel", "32", "visits", "pair", "0.1", "1/2", "change=2097152:kept"]
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class Recheck(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name) / "checkout"
+        for name in ("e1-items/table.py", "e2/study.py", "e2/settings.json", "e2-grouping/check.py"):
+            (self.root / "runs" / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(here / name, self.root / "runs" / name)
+        tools = Path(folder.name) / "tools"
+        tools.mkdir()
+        (tools / "dune").write_text(dune)
+        (tools / "dune").chmod(0o755)
+        self.env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", GIT_CONFIG_GLOBAL="/dev/null", PYTHONDONTWRITEBYTECODE="1",
+                        LAND=str(self.root / ".git/land"))
+        self.write(".gitignore", "_build/\n")
+        self.write("bin/e2.ml", learner)
+        self.git("init", "-q")
+        for name, words in (("found", found), ("supplied", supplied), ("changed", changed)):
+            self.record(name, words)
+        self.first = self.commit()
+
+    def write(self, name, text):
+        (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / name).write_text(text)
+
+    def git(self, *words):
+        done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *words], cwd=self.root, env=self.env, check=True, capture_output=True)
+        return done.stdout.decode().strip()
+
+    def commit(self):
+        self.git("add", ".")
+        self.git("commit", "-qm", "state")
+        return self.git("rev-parse", "HEAD")
+
+    def record(self, name, words, **other):
+        """A record as runs/e2-fresh/study.py saves it."""
+        before = ["2097152"] if words is changed else []
+        stream = ["--generate-change" if before else "--generate", *words[:3], *before, words[3]]
+        r = dict(program=sha256(learner.encode()), command=[exe, *words], sha256=sha256(f"pairs {' '.join(stream)}\n".encode()), result=dict(D=.5))
+        r.update(other)
+        r["inputs"] = sha256(json.dumps([r["program"], r["command"], r["sha256"]]).encode())
+        r["checksum"] = sha256(json.dumps(r["result"], sort_keys=True).encode())
+        self.write(f"runs/e2-some/16-7/{name}.json", json.dumps({k: v for k, v in r.items() if v is not None}))
+
+    def ask(self, *words):
+        done = subprocess.run([sys.executable, str(here / "recheck.py"), *words], cwd=self.root, env=self.env, capture_output=True, text=True)
+        self.assertEqual("SAME:" in done.stdout, done.returncode == 0, f"MISMATCH what is said and the status\n{done.stdout}{done.stderr}")
+        return done.returncode, done.stdout
+
+    def says(self, status, line, *words):
+        code, text = self.ask(*words)
+        self.assertEqual(code, status, f"MISMATCH status of {words}\n{text}")
+        self.assertRegex(text, line, f"MISMATCH what is said of {words}")
+
+    def test_what_runs(self):
+        self.says(0, f"commit {self.first}\ntree clean\nprogram {exe} {sha256(learner.encode())}\nrecords of commit {self.first}, not of the disk\n", "records", "e2-some")
+        self.write("notes.txt", "")
+        self.says(0, "TREE NOT CLEAN, 1 paths: notes.txt\n", "records", "e2-some")
+        # A program that is older than its source is built again before anything is said of it.
+        new = learner + "# new\n"
+        self.write("bin/e2.ml", new)
+        self.says(1, f"program {exe} {sha256(new.encode())}\n", "records", "e2-some")
+
+    def refuses(self, line):
+        for words in (("records", "e2-some"), ("builds", self.first)):
+            self.says(2, f"NO ANSWER {line}\n", *words)
+
+    def test_records(self):
+        self.says(0, "3 records\n  3 by .*, the program built here", "records", "e2-some")
+        self.record("found", found, program="f"*64)
+        self.commit()
+        self.says(1, "DIFFERS 1 records of e2-some by f{64}\n", "records", "e2-some")
+        self.record("found", found, program=None)
+        self.commit()
+        self.says(2, "NO ANSWER 1 records of e2-some name no program\n", "records", "e2-some")
+        self.record("found", found)
+        path = self.root / "runs/e2-some/16-7/found.json"
+        whole = path.read_text()
+        # The saved checksums show an edit that was committed.
+        for old, new in (("0.5", "0.6"), ("copies=first", "copies=both")):
+            path.write_text(whole.replace(old, new))
+            self.commit()
+            self.says(1, "DIFFERS .*found.json was edited\n", "records", "e2-some")
+        self.says(2, "NO ANSWER no record in runs/e2-other of commit .*\n", "records", "e2-other")
+
+    def disks(self, path):
+        """Bring the disk into states where a search of it misses or misreads a committed record."""
+        whole, aside = path.read_text(), self.root.parent / "aside"
+        path.unlink()
+        yield "a record that is gone"
+        path.write_text("{}")
+        yield "an edited record"
+        self.git("update-index", "--assume-unchanged", str(path))
+        yield "an edited record that git does not show"
+        self.git("update-index", "--no-assume-unchanged", str(path))
+        path.write_text(whole)
+        self.git("add", str(path))
+        self.git("sparse-checkout", "set", "--no-cone", "/*", f"!{path.name}")
+        self.assertFalse(path.exists(), "MISMATCH a sparse checkout")
+        yield "a sparse checkout"
+        self.git("sparse-checkout", "disable")
+        for folder in (path.parent, path.parent.parent):
+            folder.rename(aside)
+            yield f"no folder {folder.name}"
+            folder.symlink_to(aside)
+            yield f"a link in place of the folder {folder.name}"
+            folder.unlink()
+            aside.rename(folder)
+        path.parent.chmod(0o311)
+        yield "a folder that cannot be listed"
+        path.parent.chmod(0o755)
+        path.rename(path.with_suffix(".JSON"))
+        yield "a name in capitals"
+        path.with_suffix(".JSON").rename(path)
+
+    def test_last_commit(self):
+        """Every committed record counts, and no other."""
+        self.write("bin/e2.ml", learner.replace("  --*)", '  *copies=first) echo "{}";;\n  --*)'))
+        for state in self.disks(self.root / "runs/e2-some/16-7/found.json"):
+            with self.subTest(state):
+                self.says(1, "e2-some: 3 records\n", "records", "e2-some")
+                self.says(1, "\n7 kinds of command, 1 differ, .*\n(.*\n)*DIFFERS 16 4 .*copies=first\n", "builds", self.first)
+        self.write("bin/e2.ml", learner)
+        self.record("new", [*found[:-1], "copies=both"])
+        for records, commands in ((3, 7), (3, 7), (4, 8)):
+            self.says(0, f"e2-some: {records} records\n", "records", "e2-some")
+            self.says(0, f"\n{commands} kinds", "builds", self.first)
+            # The new record is staged after the first round and committed after the second.
+            self.commit() if self.git("diff", "--cached", "--name-only") else self.git("add", ".")
+
+    def test_form(self):
+        """A record that breaks a rule, though it was committed."""
+        path = self.root / "runs/e2-some/16-7/found.json"
+        whole = json.loads(path.read_text())
+        old = {k: v for k, v in whole.items() if k not in ("program", "sha256")}
+
+        def without(record, *names):
+            return {k: v for k, v in record.items() if k not in names}
+
+        for record, line in (
+                ([], "is no record"), ({}, "is no record, it lacks checksum inputs result"),
+                (without(whole, "checksum", "result"), "is no record, it lacks checksum result"),
+                (without(whole, "sha256"), "is no record, it lacks sha256"),
+                (dict(whole, inputs=None), "is no record, it lacks inputs"),
+                (dict(whole, program=None), "is no record, it lacks program"),
+                (dict(whole, command=[]), "is no record, it names no command"),
+                (without(old, "inputs"), "is no record, it lacks inputs"),
+                (without(old, "command"), "is no record, it names no command")):
+            path.write_text(json.dumps(record))
+            self.commit()
+            self.refuses(f".*found.json {line}")
+        path.write_text(json.dumps(whole)[:-9])
+        self.commit()
+        self.refuses(".*found.json was cut short")
+        blob = self.git("rev-parse", "HEAD:runs/e2-some/16-7/found.json")
+        (self.root / ".git/objects" / blob[:2] / blob[2:]).unlink()
+        self.refuses("git cannot read .*found.json as it was committed")
+
+    def test_old_forms(self):
+        """A command in the result, one in both places, and a stream of the first studies."""
+        for own in (dict(command=None, program=None, sha256=None, result=dict(command=[exe, *found])), dict(result=dict(command=[exe, "never"]))):
+            self.record("found", found, **own)
+            self.commit()
+            self.says(0, "\n7 kinds of command, 0 differ, 0 without an answer\n", "builds", self.first)
+        stream = json.dumps(dict(command=[exe, "--generate", "16", "4", "7", "9"], sha256="0"*64))
+        self.write("runs/e2/first/16-7/stream.json", stream)
+        self.commit()
+        self.says(2, "NO ANSWER 1 records of e2 name no program\n", "records", "e2")
+        self.says(0, "\n7 kinds", "builds", self.first)
+        self.write("runs/e2-some/16-7/stream.json", stream)
+        self.commit()
+        self.refuses(".*stream.json is no record, it lacks checksum inputs result")
+
+    def test_builds(self):
+        self.says(0, "same byte for byte.*\n(.*\n)*7 kinds of command, 0 differ", "builds", self.first)
+        # Another file that does the same. The figures of the machine differ on every run.
+        self.write("bin/e2.ml", learner + "# new\n")
+        self.says(0, "\n7 kinds of command, 0 differ, 0 without an answer\n", "builds", self.first)
+        words = "16 4 residual-age parallel 32 visits pair 1/2"
+        for old, new, status, line in (
+                # A last digit, on one kind of command alone.
+                ("D=0.5;", 'D=0.5; case "$*" in *copies=first) D=0.5000000000000001;; esac;', 1,
+                 f"\nDIFFERS {words} copies=first\n  rounded numbers that differ: 1, .*at D 0.5.*\n  other changes: 0\n"),
+                ("  --*)", '  *change=150000:kept) echo "{}";;\n  --*)', 1, f"\nDIFFERS {words} change:kept\n"),
+                ("never", "schedule=3@0,5@7500", 1, "DIFFERS 64 4 scheduled .*schedule:both\n  only the old program takes it"),
+                ('"pairs $*"', '"other $*"', 1, "DIFFERS --generate-change 16 4\n  another stream\n")):
+            self.assertIn(old, learner)
+            self.write("bin/e2.ml", learner.replace(old, new))
+            self.says(status, line, "builds", self.first)
+            self.says(status, line.replace("only the old", "only the new"), "builds", exe, self.first)
+
+    def land(self, name, build="checkout", commit=True):
+        """Add a file, and commit it or not, when dune next builds in the folder of this name. That is
+        the checkout, or old or new for a build of a commit."""
+        lines = [f'rm "$LAND-{build}"', f"cd '{self.root}'", *([f"git add {name}", "git -c user.name=t -c user.email=t@t commit -qm landed"] if commit else [f"echo >> {name}"])]
+        (self.root / f".git/land-{build}").write_text("\n".join(lines) + "\n")
+
+    def test_moved(self):
+        """A commit that lands before the tool speaks leaves no answer. One that lands later changes
+        nothing, since the records are those of the commit that was named."""
+        def landed(name, status, line, *words, **when):
+            before = self.git("rev-parse", "HEAD")
+            self.land(name, **when)
+            self.says(status, line.format(before), *words)
+            self.assertNotEqual(self.git("rev-parse", "HEAD"), before, "MISMATCH nothing landed")
+
+        again = "^NO ANSWER another commit landed after {}, so run this again\n$"
+        self.record("both", [*found[:-1], "copies=both"])
+        landed("runs/e2-some/16-7/both.json", 2, again, "records", "e2-some")
+        self.says(0, "tree clean\n(.*\n)*e2-some: 4 records\n", "records", "e2-some")
+        self.write("bin/e2.ml", learner + "# new\n")
+        landed("bin/e2.ml", 2, "\n" + again[1:], "builds", self.first, build="old")
+        self.record("last", [*found[:-1], "copies=last"])
+        landed("runs/e2-some/16-7/last.json", 0, "records of commit {}, not of the disk\n(.*\n)*8 kinds", "builds", self.first, "HEAD", build="new")
+        self.says(0, "\n9 kinds", "builds", self.first)
+        # An edit during the build is seen, since the tree is looked at afterwards.
+        self.land("notes.txt", commit=False)
+        self.says(1, "TREE NOT CLEAN, 1 paths: notes.txt\n", "records", "e2-some")
+
+    def replay(self, study, *words):
+        done = subprocess.run([sys.executable, "runs/e2-grouping/check.py", "--replay", study, *words], cwd=self.root, env=self.env, capture_output=True, text=True)
+        return done.returncode, done.stdout, done.stderr
+
+    def test_replay(self):
+        """A replay builds and names the programs of its own study alone, and takes the records of the last commit."""
+        for name in ("recheck.py", "e2/tables.py", "e2-supplied/study.py", "e2-recovery/study.py", "e2-recovery/settings.json", "e2-climb/study.py", "e2-climb/settings.json"):
+            (self.root / "runs" / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(here / name, self.root / "runs" / name)
+        self.write("reference/expected.txt", (here.parent / "reference/expected.txt").read_text())
+        self.write("bin/e2_recovery.ml", learner)
+        other, pairs = "_build/default/bin/e2_recovery.exe", b"pairs --generate 16 4 7 9\n"
+        for study, programs in (("e2-heads", (exe,)), ("e2-climb", (exe, other))):
+            folder = f"runs/{study}/report/16-7"
+            self.write(f"{folder}/stream.json", json.dumps(dict(command=[exe, "--generate", "16", "4", "7", "9"], sha256=sha256(pairs))))
+            for program in programs:
+                result = dict(D=.5, words="arm", failed=None)
+                own = dict(command=[program, "arm"], checksum=sha256(json.dumps(result, sort_keys=True).encode()), result=result)
+                self.write(f"{folder}/{Path(program).stem}.json", json.dumps(own))
+        # The stand-in saves its process where a learner has none, and says nothing of a failure.
+        plain = learner.replace(', \\"before\\": {\\"processor_seconds\\": $$}', ', \\"failed\\": null')
+        for name in ("e2", "e2_recovery"):
+            self.write(f"bin/{name}.ml", plain)
+        self.commit()
+        said = {study: self.replay(study) for study in ("e2-heads", "e2-climb")}
+        for study, programs in (("e2-heads", [exe]), ("e2-climb", [exe, other])):
+            code, text, error = said[study]
+            self.assertEqual(code, 0, f"MISMATCH a replay of {study}\n{text}{error}")
+            self.assertEqual([line.split()[1] for line in text.splitlines() if line.startswith("program ")], programs, f"MISMATCH programs of {study}")
+        self.write("bin/e2_recovery.ml", "# broken\n")
+        self.assertEqual([self.replay(study)[0] for study in ("e2-heads", "e2-climb")], [0, 2], "MISMATCH a build that a study does not need")
+        self.write("bin/e2_recovery.ml", plain)
+        for state in self.disks(self.root / "runs/e2-heads/report/16-7/e2.json"):
+            with self.subTest(state):
+                code, text, error = self.replay("e2-heads")
+                self.assertEqual(code, 0, f"MISMATCH a replay with {state}\n{text}{error}")
+                self.assertIn("\n1 of 1 recorded arms of e2-heads repeat, 0 differ", text, f"MISMATCH arms with {state}")
+        # Another size of the same seed, and then a stream that is on the disk alone.
+        folder = self.root / "runs/e2-heads/report"
+        before = self.git("rev-parse", "HEAD")
+        self.write("runs/e2-heads/report/64-7/e2.json", (folder / "16-7/e2.json").read_text())
+        self.write("runs/e2-heads/report/64-7/stream.json", json.dumps(dict(command=[exe, "--generate", "64", "4", "7", "9"], sha256=sha256(b"pairs --generate 64 4 7 9\n"))))
+        self.land("runs/e2-heads/report/64-7")
+        code, text, error = self.replay("e2-heads", "--seeds", "7")
+        self.assertEqual((code, text, error), (2, "", f"NO ANSWER another commit landed after {before}, so run this again\n"), "MISMATCH a commit during the build of a replay")
+        code, text, error = self.replay("e2-heads", "--seeds", "7")
+        self.assertEqual(code, 0, f"MISMATCH a replay of two sizes\n{text}{error}")
+        self.assertIn(f"records of commit {self.git('rev-parse', 'HEAD')}", text, "MISMATCH the commit of a replay")
+        self.assertIn("\n2 of 2 recorded arms", text, "MISMATCH the arms of a commit")
+        self.git("rm", "-q", "--cached", "runs/e2-heads/report/16-7/stream.json")
+        self.git("commit", "-qm", "no stream")
+        code, text, error = self.replay("e2-heads", "--seeds", "7")
+        self.assertEqual((code, text, error), (2, "", "NO ANSWER runs/e2-heads/report/16-7 has arms and no committed stream\n"), "MISMATCH arms without a stream")
+        self.commit()
+        blob = self.git("rev-parse", "HEAD:runs/e2-heads/report/64-7/stream.json")
+        (self.root / ".git/objects" / blob[:2] / blob[2:]).unlink()
+        code, text, error = self.replay("e2-heads")
+        self.assertEqual((code, text, error), (2, "", "NO ANSWER git cannot read runs/e2-heads/report/64-7/stream.json as it was committed\n"),
+                         "MISMATCH a record that git cannot read")
+
+    def test_which_builds(self):
+        """A program file is compared as it was when the comparison began, though this checkout then
+        builds another in its place. A file named without a folder is not looked up elsewhere."""
+        self.says(0, "tree clean", "records", "e2-some")
+        shutil.copy(self.root / exe, self.root / "true")
+        self.write("bin/e2.ml", learner.replace("D=0.5", "D=0.6"))
+        for old in (exe, "true"):
+            self.says(1, ", 3 differ, 0 without", "builds", old)
+
+    def test_kinds(self):
+        """Items that are there from the start are a kind of their own, whichever record comes first."""
+        for name, entries in (("later", "3@9,5@2097152"), ("start", "3@0,5@0")):
+            self.record(name, [*supplied[:-1], f"schedule={entries}"])
+        self.commit()
+        self.write("bin/e2.ml", learner.replace("  --*)", '  *schedule=3@0,5@0) echo "{}";;\n  --*)'))
+        self.says(1, ", 1 differ, .*\n(.*\n)*DIFFERS 64 4 .*schedule:start\n", "builds", self.first)
+
+    def test_wrong_choices(self):
+        """Every wrong choice is of one kind, whatever it names."""
+        for name, entry in (("one", "3@9:5"), ("two", "4@8:6,2@8:7")):
+            self.record(name, [*supplied[:-1], f"wrong={entry}"])
+        self.commit()
+        self.write("bin/e2.ml", learner.replace("  --*)", '  *wrong=*) echo "{}";;\n  --*)'))
+        self.says(1, ", 1 differ, .*\n(.*\n)*DIFFERS 64 4 .*wrong\n", "builds", self.first)
+
+    def test_no_answer(self):
+        self.write("bin/e2.ml", learner + "# new\n")
+        self.record("found", [*found, "never"])
+        self.commit()
+        for old in (self.first, exe):
+            self.says(2, "NO ANSWER .* never: neither program takes it\n", "builds", old)
+        # A stream that one program cannot make comes from the other, and without one nothing runs.
+        self.record("found", found)
+        self.commit()
+        for program, status, line in ((learner, 1, "DIFFERS --generate 16 4\n"), (learner + "# new\n", 1, "DIFFERS --generate 16 4\n")):
+            self.write("bin/e2.ml", program.replace("  --*", "  --generate\\ *) exit 2;;\n  --*"))
+            self.says(status, line, "builds", self.first)
+            self.says(status, line, "builds", exe, self.first)
+            shutil.copy(self.root / exe, self.root / "mute")
+        self.write("bin/e2.ml", (self.root / "mute").read_text() + "# other\n")
+        self.says(2, "NO ANSWER .*copies=first: neither program makes its stream\n", "builds", "mute")
+        self.write("bin/e2.ml", learner + "# new\n")
+        self.record("found", ["8", *found[1:]])
+        self.commit()
+        self.says(2, "NO ANSWER unknown command in .*found.json: .*e2.exe 8 4 7 ", "builds", self.first)
+        self.says(2, "NO ANSWER git .*nowhere", "builds", "nowhere")
+        self.write("bin/e2.ml", learner + "# broken\n")
+        for words in (("records", "e2-some"), ("builds", self.first)):
+            self.says(2, "NO ANSWER dune build .* Error: broken", *words)
+        broken = self.commit()
+        self.write("bin/e2.ml", learner)
+        self.says(2, "NO ANSWER dune build .* Error: broken", "builds", broken)
+
+
+if __name__ == "__main__":
+    unittest.main()

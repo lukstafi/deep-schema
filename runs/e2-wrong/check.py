@@ -247,7 +247,7 @@ def chance(rows, can):
                          for v in record["result"]["items"] if v["looked"] is not None and cause(int(own[1]), v["host"])}
     kind = lambda n, a: (cause(n, a) or ("coin",))[0]
     wrong = [dict(drawers=n, seed=seed, host=h, looked=at, pull=p, kind=kind(n, h), named=kind(n, p)) for n, seed, h, at, *own in seen for p in own]
-    compare("natural.csv", wrong, ("drawers", "seed", "host", "pull"))
+    compare("natural.csv", wrong, ("drawers", "seed", "host", "looked", "pull"))
     saved = json.loads((root / "rates.json").read_text())
     need(set(saved) == {str(v[0]) for v in seen}, "sizes of rates.json")
     for key, own in saved.items():

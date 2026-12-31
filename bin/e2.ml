@@ -21,6 +21,17 @@
                                each head. It adds no record per item
      fits=restart              the creation test's fits start their step again when
                                items arrive, for the residual sources alone
+     fits=window               they do so after every 512 labels since then too. Needs
+                               watch=waiting
+     evidence=chosen           an admission leaves the evidence of the waiting handles
+                               alone. An item empties that of the handles it chose, as
+                               soon as it has looked. For the residual sources with
+                               squares, not with copies=both, stale= or change=
+     watch=waiting             a handle watches while it waits and asks for an item only
+                               after its look, so its item has looked when it comes.
+                               Needs evidence=chosen, and of the rules for the heads
+                               allows only restart. Adds "waiting_counters", the
+                               counters that all handles together start with
      copies=first|both         a handle that a looked item chose gets no item, and an
                                item that watches there goes: at that look, or at its
                                own if both items chose the other's handle. For the
@@ -216,10 +227,12 @@ type settings = {
   schedule : (int * int) list;
   heads_rule : heads_rule;
   centred : bool;
-  restart_fits : bool;
+  fits : R.fits;
   copies : R.copies;
   weed : bool;
   wrong : R.mistake list;
+  chosen : bool;
+  waiting : bool;
   after : int option;
   dense : bool;
   detailed : bool;
@@ -254,6 +267,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
                "heads";
                "step";
                "fits";
+               "evidence";
+               "watch";
                "copies";
                "stale";
                "wrong";
@@ -323,13 +338,14 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   in
   if centred && heads_rule = At_look Weights then
     invalid_arg "setting: centred heads have one step each";
-  let restart_fits =
+  let fits =
     match find "fits" with
-    | None -> false
-    | Some "restart" -> true
+    | None -> R.Continue
+    | Some "restart" -> Restart
+    | Some "window" -> Window
     | Some _ -> invalid_arg "setting: fits"
   in
-  if restart_fits && not (String.starts_with ~prefix:"residual" name) then
+  if fits <> Continue && not (String.starts_with ~prefix:"residual" name) then
     invalid_arg "setting: only the residual test fits predictions";
   let copies =
     match find "copies" with
@@ -348,6 +364,22 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   in
   if weed && (find "after" <> None || not (List.mem heads_rule [ Keep; At_admission ]))
   then invalid_arg "setting: stale with after or a rule for looks";
+  let chosen =
+    match find "evidence" with
+    | None -> false
+    | Some "chosen" -> true
+    | Some _ -> invalid_arg "setting: evidence"
+  in
+  if chosen && find "change" <> None then
+    invalid_arg "setting: evidence is kept only where the world does not change";
+  let waiting =
+    match find "watch" with
+    | None -> false
+    | Some "waiting" -> true
+    | Some _ -> invalid_arg "setting: watch"
+  in
+  if waiting && not (List.mem heads_rule [ Keep; At_admission ]) then
+    invalid_arg "setting: no look comes after an admission to start the heads again";
   let mistake text =
     match String.split_on_char ':' text with
     | [ item; pull ] ->
@@ -413,10 +445,12 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
     schedule;
     heads_rule;
     centred;
-    restart_fits;
+    fits;
     copies;
     weed;
     wrong;
+    chosen;
+    waiting;
     after;
     dense;
     detailed;
@@ -504,10 +538,12 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       schedule;
       heads_rule;
       centred;
-      restart_fits;
+      fits;
       copies;
       weed;
       wrong;
+      chosen;
+      waiting;
       after;
       dense;
       detailed;
@@ -571,8 +607,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           | _ -> invalid_arg "source"
         in
         let t =
-          R.create_with_history ~update ~restart:restart_fits ~copies ~weed ~wrong history
-            ~rule ~parallel ~cap ~clock:item_clock ~initial ~actions ~seed
+          R.create_with_history ~update ~fits ~copies ~weed ~chosen ~waiting ~wrong
+            history ~rule ~parallel ~cap ~clock:item_clock ~initial ~actions ~seed
         in
         ( passive cap (fun x ->
               Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.rows;
@@ -582,6 +618,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           Some t )
   in
   if detailed && growth = None then invalid_arg "settings without items";
+  let at_first = Option.fold ~none:0 ~some:R.waiting_counters growth in
   (match change with
   | Some (_, Steps, _) when growth <> None || head_clock <> Visits ->
       invalid_arg "only heads and cells can start their steps again"
@@ -878,6 +915,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
            ("means", list (fun m -> Float m) (Array.to_list (Array.sub heads.mean 0 used)));
          ]
        else [])
+    @ (if waiting then [ ("waiting_counters", Int at_first) ] else [])
     @ (if dense then
          [
            ("finest", reached checks);
