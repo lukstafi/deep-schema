@@ -2626,9 +2626,10 @@ The last two columns are what the rate gives for the learner here.
   coin. A quarter of all handles are coins, and we planted none there, since a coin needs no item.
   More of ours than of theirs name the serving handle, because only there is a wait to be expected.
 
-**What a run takes.** The [means](../runs/e2-wrong/costs.csv) are over the runs without the mistake, on
-mac-studio in OCaml with float64, one process a run and at most two at once. A mistake changes no figure here by more than
-7%.
+**What a run takes.** Every record has it. The [means](../runs/e2-wrong/costs.csv) here are over the 32 runs
+without a mistake, on mac-studio in OCaml with float64, one process a run and at most two at once. Over the 606 runs
+with one, at most four at once, no mean in the table differs from these by more than 4%. A single run can differ
+more from the same run without its mistake. It has up to 17% fewer source updates.
 
 | Drawers | Stale items | Readout updates | Source updates | Test fits | Readout weights | Source weights | Test weights | Steps per second | Peak heap |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
