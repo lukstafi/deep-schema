@@ -23,6 +23,7 @@ spec = importlib.util.spec_from_file_location("change", "runs/e2-change/study.py
 change = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(change)
 fresh = change.fresh
+plain = fresh.plain
 root = fresh.directory(Path("runs/e2-pair"))
 settings = json.loads((root / "settings.json").read_text())
 arms, sources, seeds, sizes = settings["arms"], settings["sources"], settings["seeds"], change.sizes
@@ -69,13 +70,6 @@ def made(r):
         return None
     return dict(items=r.get("items"), growth=r["growth"], removals=r.get("removals"), silenced=r.get("silenced_by_host"),
                 errors=[[b[0], b[7]] for b in (*r["blocks"], r["final"])], before=made(r.get("before")))
-
-
-def plain(r):
-    """What a learner did, without the machine's times, which the record at the change has too."""
-    if r["before"] is None:
-        return fresh.plain(r)
-    return fresh.plain(dict(r, before=fresh.plain(r["before"])))
 
 
 def jobs():
