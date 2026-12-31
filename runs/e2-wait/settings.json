@@ -1,0 +1,51 @@
+{
+  "seeds": [20031, 20032, 20033],
+  "follow": 512,
+  "arms": {
+    "waiting": {
+      "words": [],
+      "pulls": {"64": 1048576, "256": 7340032},
+      "is": "The recorded learner of runs/e2-search, first-half-waiting. The fits of its creation test read the last outcome, the age, the previous action and the averaged history."
+    },
+    "constant": {
+      "words": ["test=constant"],
+      "pulls": {"64": 1048576, "256": 4194304},
+      "is": "They also read a constant."
+    },
+    "sign": {
+      "words": ["test=sign"],
+      "pulls": {"64": 1048576, "256": 7340032},
+      "is": "They read 1 or -1 instead, by the side of the previous pull. It adds as much to the squared input length as the constant."
+    },
+    "own": {
+      "words": ["test=own"],
+      "pulls": {"64": 1048576, "256": 7340032},
+      "is": "They read only the last outcome and the age."
+    },
+    "own-constant": {
+      "words": ["test=own-constant"],
+      "pulls": {"64": 1048576, "256": 4194304},
+      "is": "They read the last outcome, the age and a constant."
+    }
+  },
+  "rule": {
+    "written": "Before any of these arms ran at 64 or 256 drawers. All five had a short trial at 16 on seed 20031, after the predictions were posted on #130.",
+    "last": "The step at which the last sticking drawer gets its first item. A drawer without one counts as later than any time. Ratios are over waiting on the same stream, as geometric means over the seeds.",
+    "constant": {"64": 0.75, "256": 0.4},
+    "constant_is": "The ratio of constant is at most this.",
+    "growth": 1.5,
+    "growth_is": "The median wait of constant at 256 is at most so many times that at 64. A wait is the number of labels that the handle had when it got the first item of its drawer.",
+    "sign": 0.9,
+    "sign_is": "The ratio of sign is at least this at both sizes.",
+    "own_is": "own is no sooner than waiting on any stream.",
+    "named": "A constant input is what a waiting handle lacks if all four hold."
+  },
+  "predictions": {
+    "waiting": "The last sticking item as recorded. The constant that the fit puts together grows slowly from about zero, and several times slower in labels at 256 than at 64.",
+    "constant": "The median sticking item after 1,024 to 1,400 labels at both sizes. The last by 0.35 million pulls at 64 and by 1.6 million at 256.",
+    "sign": "About as waiting.",
+    "own": "Most sticking drawers get no item at either size.",
+    "own-constant": "The last sticking item by 0.5 million pulls at 64 and by 2 million at 256."
+  },
+  "decides": "Nothing about a verdict or a learner. These are development seeds, spent on earlier choices."
+}

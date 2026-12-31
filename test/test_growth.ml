@@ -398,6 +398,103 @@ let reach () =
   run Slow 1. 384;
   run Both 0.5 384
 
+(* What the fits of a waiting candidate read in the experiments, for the handle 3 of 128. *)
+let inputs () =
+  let make ?(history = R.Long_age) ?(rule = R.Residual) test =
+    R.create_with_history ~test history ~actions:128 ~cap:8 ~clock:Pair ~initial:0.1 ~rule
+      ~parallel:true ~seed:0
+  in
+  let rate = 0.1 /. 1.001 in
+  let run name test size last more norm =
+    let t = make test in
+    R.prime t ~action:3 ~obs:1;
+    R.remember t ~action:3 ~obs:1;
+    for _ = 1 to 31 do
+      R.remember t ~action:(last / 2) ~obs:0
+    done;
+    let c = Option.get t.candidates.(3) in
+    require (name ^ " size") (Array.length c.u = size && R.test_inputs t = size);
+    R.observe t ~time:32 ~last ~pair:7 ~x:[| 1. |];
+    (* The first error is a half and moves each weight by its input. The other inputs are
+       the last outcome, 1, and the age, a half. *)
+    let sparse = Array.sub c.u 2 (size - 2 - List.length more) in
+    let read = Array.fold_left (fun sum v -> sum +. (v *. v)) 0. sparse in
+    let step = c.u.(0) in
+    let seen = 1. +. 0.25 +. norm +. (read /. (step *. step)) in
+    require (name ^ " age") (close (c.u.(1) /. step) 0.5);
+    require (name ^ " further")
+      (List.for_all2
+         (fun v u -> close (u /. step) v)
+         more
+         (Array.to_list (Array.sub c.u (size - List.length more) (List.length more))));
+    require (name ^ " step") (close step (rate *. 0.5 /. Float.max 1. seen));
+    require (name ^ " pulls") (read > 0. = (size > 100));
+    (* A candidate made after a removal reads the same. *)
+    let h = H.create 128 8 Visits in
+    R.decide t h 1000 [ (3, 0.5) ];
+    R.remove t h 2000 0 None;
+    require (name ^ " made again") (Array.length (Option.get t.candidates.(3)).u = size);
+    t
+  in
+  let left = 4 and right = 10 in
+  ignore (run "whole" Whole 898 left [] 0.);
+  ignore (run "constant" Constant 899 left [ 1. ] 1.);
+  ignore (run "sign, left" Sign 899 left [ 1. ] 1.);
+  ignore (run "sign, right" Sign 899 right [ -1. ] 1.);
+  ignore (run "own" Own 2 left [] 0.);
+  ignore (run "own and constant" Own_constant 3 left [ 1. ] 1.);
+  (* Two labels with the same error after pulls on both sides: a constant adds them up and a
+     sign takes them off each other. *)
+  let twice test =
+    let t = make test in
+    let c = Option.get t.candidates.(3) in
+    let label last =
+      c.head.(0) <- 0.5;
+      R.observe t ~time:640 ~last ~pair:7 ~x:[| 1. |];
+      c.last <- -1;
+      c.outcome <- 0
+    in
+    label 4;
+    let first = c.u.(898) in
+    label 10;
+    (first, c.u.(898))
+  in
+  let first, both = twice Constant in
+  require "a constant adds up" (first > 0. && both > 1.4 *. first);
+  let first, both = twice Sign in
+  require "a sign cancels" (first > 0. && Float.abs both < 0.6 *. first);
+  (* Each block counts by the mean of its weights. *)
+  let offset test more =
+    let t = make test in
+    let c = Option.get t.candidates.(3) in
+    let fill from n v = Array.fill c.u from n v in
+    c.u.(0) <- 100.;
+    c.u.(1) <- 200.;
+    if Array.length c.u > 100 then (
+      fill 2 128 1.;
+      fill 130 128 2.;
+      fill 258 128 0.;
+      fill 386 128 8.;
+      fill 514 128 8.;
+      fill 642 256 16.);
+    if more then c.u.(Array.length c.u - 1) <- 32.;
+    R.offset t c
+  in
+  require "offset of the blocks" (offset Whole false = 31.);
+  require "offset with a constant" (offset Constant true = 63.);
+  require "a sign is no offset" (offset Sign true = 31.);
+  require "no offset without pulls" (offset Own false = 0.);
+  require "offset of a constant alone" (offset Own_constant true = 32.);
+  List.iter
+    (fun (name, make) ->
+      require name
+        (match make () with exception Invalid_argument _ -> true | _ -> false))
+    [
+      ("other inputs with slow averages", fun () -> make ~history:Slow R.Constant);
+      ("other inputs with both histories", fun () -> make ~history:Both R.Own);
+      ("other inputs without a test", fun () -> make ~rule:Delayed R.Sign);
+    ]
+
 let first_pull () =
   let t, _ = setup Residual true 2 in
   R.prime t ~action:0 ~obs:1;
@@ -1126,6 +1223,7 @@ let () =
   carry ();
   clocks ();
   reach ();
+  inputs ();
   lines ();
   copies ();
   kept ();
