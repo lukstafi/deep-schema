@@ -120,6 +120,7 @@ def work(phase, job, made_by):
     each process."""
     (seed, arm), own, (data, sha) = job, command(*job), make(job[0])
     md5, kept = hashlib.md5(data).hexdigest(), path(phase, seed, arm)
+    fresh.directory(kept.parent)
     if phase == "series":
         made = fresh.load(path(phase, seed, "stream"))
         if made is None or not fresh.matches(made, made_by, change.generator(n, seed), sha):
@@ -140,7 +141,6 @@ def work(phase, job, made_by):
             if (result["repeats"], result["plain"]) != (str(there), pair.plain(old)):
                 raise ValueError(f"MISMATCH receipt of {there}")
 
-        fresh.directory(kept.parent)
         result, new = fresh.keep("series", kept, made_by, own, sha, produce, valid)
     print(*job, "failed" if result["failed"] is not None else f"T {result['T']} finer {result['fine']}",
           "seconds", round(result["processor_seconds"]), "new" if new else "kept", flush=True)
@@ -164,8 +164,8 @@ def main():
     parser.add_argument("--workers-file", type=Path)
     parser.add_argument("--seeds", type=int, nargs="+")
     args = parser.parse_args()
-    if not set(args.seeds or []) <= set(seeds(args.phase)):
-        parser.error("seed outside phase")
+    if not set(args.seeds or []) <= set(seeds(args.phase)) or len(set(args.seeds or [])) != len(args.seeds or []):
+        parser.error("seed outside phase or named twice")
     check_commands()
     if fresh.git("status", "--porcelain"):
         parser.error("commit everything first, the records of the last piece too")
@@ -178,7 +178,7 @@ def main():
     now, chosen = batches.limit(args.workers, args.workers_file), args.seeds or seeds(args.phase)
     fresh.directory(root / ("replay" if args.phase == "replay" else "series"))
     if args.phase == "streams":
-        batches.queue(chosen, now, lambda seed: stream(seed, made_by))
+        batches.queue([(seed,) for seed in chosen], now, lambda job: stream(*job, made_by))
         print(f"{len(chosen)} streams whole, program {made_by}", flush=True)
         return
     # The fresh start is the shortest run, so a seed's other two start first.

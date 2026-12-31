@@ -30,7 +30,7 @@ spec.loader.exec_module(change)
 fresh, root, n, seeds = change.fresh, Path("runs/e2-lean"), 64, range(20271, 20301)
 starts = {"lean-kept": ("kept", ""), "lean-weeded": ("kept", "stale=remove"), "lean-fresh": ("fresh", "")}
 rivals = {("lean-kept", "lean-fresh"), ("lean-kept", "lean-weeded"), ("lean-weeded", "lean-fresh")}
-decisive = (*(root / name for name in ("settings.json", "rule.py", "study.py")), Path("runs/e2-change/tables.py"))
+decisive = (*(root / name for name in ("settings.json", "rule.py", "study.py")), Path("runs/e2-change/tables.py"), Path("runs/e2-change/settings.json"))
 tables = (("seeds", ("drawers", "arm", "seed")), ("table", ("drawers", "arm")), ("pairs", ("drawers", "grid", "arm", "against")))
 usual_read, usual_beside = change.read, change.beside_kept
 
@@ -72,7 +72,10 @@ change.expected, change.read, change.beside_kept = expected, read, beside_kept
 
 
 def one(job):
-    return change.one(job)
+    """The work on one stream, with the commit that its own record names beside those of the runs."""
+    n, seed, rows, programs, commits, *more = change.one(job)
+    made = json.loads((change.root / job[0] / f"{n}-{seed}" / "stream.json").read_text())["commit"]
+    return n, seed, rows, programs, commits | {made}, *more
 
 
 def judge(earlier, later):
@@ -95,15 +98,13 @@ def judge(earlier, later):
 
     def well(arm):
         start = versus[arm]["lean-fresh"]
-        if not judged:
-            return "undecided"
         if came[arm] <= 14 or start == "slower":
             return "no"
         return "yes" if came[arm] >= 16 and start != "no verdict" else "undecided"
-    kept, first = well("lean-kept"), well("lean-weeded")
     if not judged:
-        second = "undecided"
-    elif kept == "yes":
+        return dict(judged=False, arms={"lean-fresh": dict(recovers=recovers["lean-fresh"])}, first="undecided", second="undecided", exit_test="not met")
+    kept, first = well("lean-kept"), well("lean-weeded")
+    if kept == "yes":
         second = "no"
     elif first == "no":
         second = "does not arise"
@@ -117,11 +118,10 @@ def judge(earlier, later):
                 first=first, second=second, exit_test="not met" if {first, second} & {"undecided", "not shown"} else "met")
 
 
-def compare(settings, runs, written):
-    """The three tables against the rows worked out here. Runs holds each arm's rows in the order
-    of the seeds."""
+def compare(settings, runs, written, order):
+    """The three tables against the rows worked out here. Runs holds each arm's rows in this
+    order of the seeds, and the tables must name these seeds and no others."""
     by_seed, by_arm, pairs = written
-    order = sorted({int(seed) for *_, seed in by_seed})
     if by_seed.keys() != {(str(n), arm, str(seed)) for arm in starts for seed in order} or by_arm.keys() != {(str(n), arm) for arm in starts}:
         raise ValueError("MISMATCH rows")
     if pairs.keys() != {(str(n), grid, a, b) for grid in ("T", "fine") for a, b in rivals}:
@@ -174,7 +174,7 @@ def main():
         raise ValueError("MISMATCH programs")
     replays(*programs)
     frozen(commits)
-    compare(settings, runs, [fresh.rows(f"{name}.csv", *keys) for name, keys in tables])
+    compare(settings, runs, [fresh.rows(f"{name}.csv", *keys) for name, keys in tables], seeds)
     saved, again = json.loads((root / "verdict.json").read_text()), judge(
         {arm: [r["before_fine"] for r in runs[arm]] for arm in ("lean-kept", "lean-weeded")}, {arm: [r["fine"] for r in runs[arm]] for arm in starts})
     again.update(says=f"{settings['says']['first'][again['first']]} {settings['says']['second'][again['second']]}",

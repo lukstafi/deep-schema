@@ -25,7 +25,7 @@ arms, n = study.arms, study.n
 against = {"lean-kept": ("lean-fresh", "lean-weeded"), "lean-weeded": ("lean-fresh",), "lean-fresh": ()}
 # They look up the arms and what each is set beside by these names.
 q3.arms, q3.others = arms, against.__getitem__
-decisive = (*(str(study.root / name) for name in ("settings.json", "rule.py", "study.py")), "runs/e2-change/tables.py")
+decisive = (*(str(study.root / name) for name in ("settings.json", "rule.py", "study.py")), "runs/e2-change/tables.py", "runs/e2-change/settings.json")
 
 
 def frozen(commits):
@@ -71,13 +71,16 @@ def verdict(rows):
         raise ValueError("MISMATCH number of seeds")
     judged = q3.recovers(earlier["lean-kept"]) == "yes"
     out = dict(judged=judged, failed=[f"{r['arm']} on {r['seed']}" for r in rows if r["failed_at"] is not None],
-               arms={arm: dict(recovers=q3.recovers(later[arm])) for arm in arms})
+               arms={arm: dict(recovers=q3.recovers(later[arm])) for arm in arms if judged or not against[arm]})
+    # Without the gate the arms that go on get no verdict at all, as in runs/e2-change.
     for arm, own in out["arms"].items():
         if against[arm]:
             own["against"] = {other: q3.against(later[arm], later[other]) for other in against[arm]}
-            own["as_well"] = q3.enough(own["recovers"], own["against"]["lean-fresh"]) if judged else "undecided"
-    kept, weeded = out["arms"]["lean-kept"], out["arms"]["lean-weeded"]
-    first, second = rule.answers(judged, kept["as_well"], weeded["as_well"], kept["against"]["lean-weeded"])
+            own["as_well"] = q3.enough(own["recovers"], own["against"]["lean-fresh"])
+    first = second = "undecided"
+    if judged:
+        kept, weeded = out["arms"]["lean-kept"], out["arms"]["lean-weeded"]
+        first, second = rule.answers(kept["as_well"], weeded["as_well"], kept["against"]["lean-weeded"])
     says = study.settings["says"]
     return dict(out, first=first, second=second, exit_test="met" if rule.met(first, second) else "not met",
                 says=f"{says['first'][first]} {says['second'][second]}")

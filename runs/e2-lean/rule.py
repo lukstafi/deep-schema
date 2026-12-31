@@ -2,11 +2,10 @@
 words are explained in settings.json. Reads and writes nothing."""
 
 
-def answers(judged, kept, weeded, apart):
+def answers(kept, weeded, apart):
     """Kept and weeded say whether each arm recovers as well as the fresh start: yes, no or
-    undecided. Apart is the kept arm against the weeded one."""
-    if not judged:
-        return "undecided", "undecided"
+    undecided. Apart is the kept arm against the weeded one. Where the arms are not judged, neither
+    question is answered and this is not asked."""
     if kept == "yes":
         return weeded, "no"
     if weeded == "no":

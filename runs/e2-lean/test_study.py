@@ -98,12 +98,13 @@ class Rule(unittest.TestCase):
             out = both(ALL, kept, weeded, fresh)
             self.assertEqual((out["first"], out["second"], out["exit_test"]), (first, second, exit_test), "MISMATCH answers")
             self.assertEqual(out["says"], f"{s.settings['says']['first'][first]} {s.settings['says']['second'][second]}", "MISMATCH words")
-        self.assertEqual(rule.answers(True, "undecided", "yes", "slower"), ("yes", "undecided"), "MISMATCH answers")
+        self.assertEqual(rule.answers("undecided", "yes", "slower"), ("yes", "undecided"), "MISMATCH answers")
 
     def test_gate(self):
         for count, first in ((15, "undecided"), (16, "yes")):
             out = both(runs((count, 1)), NONE, ALL, ALL)
             self.assertEqual((out["judged"], out["first"]), (count == 16, first), "MISMATCH gate")
+            self.assertEqual("lean-weeded" in out["arms"], count == 16, "MISMATCH a verdict on an arm that is not judged")
 
     def test_failed(self):
         """A failed run counts as a miss and is named."""
@@ -139,7 +140,9 @@ def developed(folder, seed):
     """All that check.py does with one development stream, and what it refuses."""
     check.change.root = Path(folder)
     settings, pin = s.settings, check.fresh.pins(Path("reference/expected.txt").read_text())[64]
-    _, _, rows, *_ = check.one(("series", 64, seed, settings, pin))
+    _, _, rows, _, commits, *_ = check.one(("series", 64, seed, settings, pin))
+    if commits != {"c", "s"}:
+        raise ValueError("MISMATCH the commit of a stream's record")
     if seed != DEVELOPMENT[0]:
         return rows, None, []
     data, _ = s.make(seed)
@@ -179,13 +182,14 @@ class Development(unittest.TestCase):
                     s.work("series", (20031, "lean-kept"), made_by)
                 with self.assertRaisesRegex(ValueError, "MISMATCH this program has no replay"):
                     s.replayed("another program")
-                for seed in DEVELOPMENT:
-                    s.stream(seed, made_by)
+                with mock.patch.object(s.fresh, "commit", "s"):
+                    for seed in DEVELOPMENT:
+                        s.stream(seed, made_by)
                 jobs = [(seed, arm) for seed in DEVELOPMENT for arm in s.arms]
                 self.assertTrue(all(s.work("series", job, made_by) for job in jobs), "MISMATCH a new run")
                 self.assertEqual(s.work("series", jobs[0], made_by), 0, "MISMATCH a run that is there")
                 results, commits = t.collect()
-                self.assertEqual((len(results), commits), (9, {"c"}), "MISMATCH runs")
+                self.assertEqual((len(results), commits), (9, {"c", "s"}), "MISMATCH runs")
                 built = t.build(results)
                 for name, own in built.items():
                     t.write(name, own)
@@ -198,13 +202,15 @@ class Development(unittest.TestCase):
             with ProcessPoolExecutor(max_workers=3) as pool:
                 read = list(pool.map(developed, [folder]*3, DEVELOPMENT))
         rows = {arm: [own[0][arm] for own in read] for arm in s.arms}
-        check.compare(s.settings, rows, written)
+        check.compare(s.settings, rows, written, DEVELOPMENT)
+        with self.assertRaisesRegex(ValueError, "MISMATCH rows"):
+            check.compare(s.settings, rows, written, [seed + 1 for seed in DEVELOPMENT])
         for table, column in ((0, "coin_new"), (1, "missed_convention"), (2, "earlier")):
             altered = copy.deepcopy(written)
             row = next(r for r in altered[table].values() if r[column])
             row[column] = str(float(row[column]) + 1)
             with self.assertRaisesRegex(ValueError, "MISMATCH", msg=f"MISMATCH accepted {column}"):
-                check.compare(s.settings, rows, altered)
+                check.compare(s.settings, rows, altered, DEVELOPMENT)
         self.assertEqual(read[0][2], [True]*5, "MISMATCH accepted an altered record")
         # Failed runs leave only their arrivals, in both scripts, and then a table without means.
         for own, (arm, at) in zip(read[0][1], (("lean-weeded", s.before + 1001), ("lean-kept", 1000), ("lean-fresh", 1000))):
@@ -214,8 +220,21 @@ class Development(unittest.TestCase):
             two = [row, *(r for r in built["seeds"] if r["arm"] == arm and r["seed"] != 20031)]
             check.fresh.compare(text([t.q3.summarise(two)], "arm")[arm,], check.change.total_row(arm, s.arms[arm], [own, *rows[arm][1:]]), arm)
 
+    def test_folder(self):
+        """A seed's folder that is a link is refused before anything is read or written there."""
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder).resolve()
+            (folder / "elsewhere").mkdir()
+            (folder / "series").mkdir()
+            (folder / "series/64-20031").symlink_to(folder / "elsewhere")
+            with mock.patch.multiple(s, root=folder, make=lambda seed: (b"", "")), self.assertRaises((ValueError, OSError)) as caught:
+                s.work("series", (20031, "lean-kept"), "p")
+        self.assertNotIn("no record", str(caught.exception), "MISMATCH a linked folder was read")
+
     def test_frozen(self):
         """A commit that has none of the files that decide is refused."""
+        self.assertEqual([*map(str, check.decisive)], [*t.decisive], "MISMATCH files that decide")
+        self.assertIn("runs/e2-change/settings.json", t.decisive, "MISMATCH the numbers of the rule")
         for script in (t, check):
             script.frozen([])
             with self.assertRaisesRegex(ValueError, "MISMATCH .*settings.json"):
