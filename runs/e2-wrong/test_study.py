@@ -116,6 +116,7 @@ class Tables(unittest.TestCase):
         for what, change in (("a missing run", lambda r: None),
                              ("a run without its peak heap", lambda r: dict(r, result={k: v for k, v in r["result"].items() if k != "peak_heap_bytes"}))):
             with (self.subTest(what), mock.patch.object(t, "write") as write, mock.patch.object(t.fresh, "matches", lambda record, *_: record is not None),
+                  mock.patch.object(t, "look", lambda n, seed, host, born: born),
                   mock.patch.object(t.fresh, "load", lambda path: change(load(path)) if path == broken else load(path))):
                 with self.assertRaisesRegex(ValueError, "MISMATCH .*64-20033/weeded-plain"):
                     t.main()
