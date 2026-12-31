@@ -388,7 +388,7 @@ The learner with N/2 slots removes its copies and ends with one item for each ca
 the time is the search for the last causes. We had
 [predicted](docs/experiments.md#does-finding-hold-at-256-drawers) that every run arrives and that
 finding holds at both limits, with ratios of about 1.65 and 2.0. The second was called close to a
-coin toss. We had also foreseen the final errors, the copies and the time of the last item.
+coin toss. The final errors, the copies and the time of the last item also came out about as predicted.
 
 This is not the third point of a curve. The verdicts at 16 and 64 drawers rest on the older
 heads, and with N/2 slots on a learner that did not remove copies yet.
