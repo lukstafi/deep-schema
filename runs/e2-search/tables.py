@@ -68,7 +68,7 @@ def search(n, r, end):
 def row(n, seed, source, form, r, end):
     owner, pin, whole = fresh.found.owners(n), study.centre.pin(n), end == r["head_updates"]
     blocks = [b for b in r["blocks"] if b[0] + block <= end]
-    coarse = study.centre.doubling(dict(blocks=blocks))
+    coarse = study.centre.doubling(blocks)
     made = centre.grown(n, r, end)
     # A coin's two handles share no hidden cause, so neither can be a copy of the other.
     gone = [(owner[host], owner[by]) for at, host, _, by in r.get("removals", []) if at <= end]

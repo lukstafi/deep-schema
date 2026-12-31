@@ -22,7 +22,8 @@ import look
 import replay
 
 fresh, found = look.fresh, look.fresh.found
-arrives = found.runpy.run_path("runs/e2-heads/check.py")["arrives"]
+heads = found.runpy.run_path("runs/e2-heads/check.py")
+arrives, doubling = heads["arrives"], heads["doubling"]
 block, kinds, item_arms = replay.block, ("convention", "sticking", "coin"), ("supplied", "found-half", "found-wide")
 sizes = (16, 64, look.n)
 pin = {n: found.climb.Fraction(p) for n, p in look.pins().items()}
@@ -94,7 +95,7 @@ def grown(n, items, end):
 def shown(n, seed, arm, r, items, end):
     """What the run would have shown at this length."""
     blocks = [b for b in r["blocks"] if b[0] + block <= end]
-    coarse = [b for b in blocks if b[0] % 1000 == 0 and (b[0]//1000).bit_count() == 1]
+    coarse = doubling(blocks)
     last = coarse[-1]
     return dict(drawers=n, seed=seed, arm=arm, pulls=end, T=arrives(coarse, pin[n]), fine=arrives(blocks, pin[n]), check=last[0],
                 D=last[1], below=int(last[1] < pin[n]), **by_kind(n, last), **(grown(n, items, end) if arm in item_arms else {}))

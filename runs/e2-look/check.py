@@ -22,7 +22,6 @@ from array import array
 from bisect import bisect_left
 from concurrent.futures import ProcessPoolExecutor
 import csv
-from fractions import Fraction
 import hashlib
 import json
 from math import isclose
@@ -60,9 +59,7 @@ class Pulls(array):
 
 
 def pins():
-    lines = (line.split("#")[0] for line in Path("reference/expected.txt").read_text().splitlines())
-    rows = dict(map(str.strip, line.split("=", 1)) for line in lines if "=" in line)
-    return {n: Fraction(rows[f"workshop.threshold.{n}.pinned"]) for n in (16, 64, big)}
+    return fresh["pins"](Path("reference/expected.txt").read_text())
 
 
 def words(n, arm):

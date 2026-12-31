@@ -26,8 +26,9 @@ def looks(folder):
 
 
 def pins(text):
-    rows = dict(map(str.strip, line.split("=", 1)) for line in text.splitlines() if "=" in line)
-    return {n: Fraction(rows[f"workshop.threshold.{n}.pinned"]) for n in (16, 64)}
+    lines = (line.split("#")[0] for line in text.splitlines())
+    rows = dict(map(str.strip, line.split("=", 1)) for line in lines if "=" in line)
+    return {n: Fraction(rows[f"workshop.threshold.{n}.pinned"]) for n in (16, 64, 256)}
 
 
 def arrives(blocks, pin):
