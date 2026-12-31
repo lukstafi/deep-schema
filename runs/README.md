@@ -61,6 +61,7 @@ checksum. It decides nothing.
 |---|---|---|
 | What did a replay run? | `python3 -B runs/e2-grouping/check.py --replay e2-heads` prints it first | A clean tree. It says that a tree has uncommitted files and runs all the same |
 | Did every record come from the program built here? | `python3 -B runs/recheck.py records e2-256` | The study's own `check.py`, which holds commands, streams, tables and verdict against the records |
+| Do a study's choices, verdicts and tables survive a replay? | `python3 -B runs/e2-grouping/check.py --replay e2-climb --keep DIR`, then `python3 -B runs/recheck.py conclusions e2-climb --from DIR` | The replay's own exact comparison, and a reading of what moved. It says that a figure changed, not whether that matters |
 | Do two builds differ on any recorded kind of command? | `python3 -B runs/recheck.py builds origin/master` compares that commit with this checkout | A whole replay. Two programs can agree on every short stream and part on a long one |
 
 * **Status.** 0 says that nothing differs, 1 that something does, and 2 that there is no
@@ -82,6 +83,25 @@ checksum. It decides nothing.
 * **Limits.** A record that was committed in this form with a wrong content is not found by
   the form. The saved checksums find it where a record has them, and otherwise only a replay
   does. No tool here knows of an arm that was never committed. The study's own `check.py` does.
+* **Conclusions.** `conclusions` lets a study's own functions write its summaries again in a
+  temporary clone, first from its records. They must give the committed ones, and the script
+  must ask for the recorded commands. This alone answers without `--from`. Then the results
+  of the replay stand in the records. A number that moves by at most 1e-8 of its size is a
+  last digit, as in a replay, and gives 0. Any other difference gives 1, and the output
+  tells a flipped choice or verdict from other numbers in them and from entries of tables.
+  If nothing flips, it says that every choice and verdict stands, and names their files. A
+  verdict that stands only in this README is not read: look for its figures in the tables.
+  `e2-reach` and the confirmation of `e2` saved no choice or verdict, only tables.
+  A last digit can break a tie, and then a count in a table changes though each verdict
+  stands. Times and memory stay as recorded. A replay in pieces needs one folder for each,
+  all of them after `--from`, and the same programs for all. If an arm has no result there,
+  the status is never 0: it is 1 if something differs all the same, and otherwise 2. A
+  result that the study's own runner refuses stops the study, as any error does. A replay whose programs changed meanwhile is not taken.
+  [rebuild.py](rebuild.py) knows how to run the twelve studies that a replay takes. It leaves
+  out `e2-256`, `e2-centre` and `e2-search`, whose own replays have no stream beside them,
+  `e2-pair`, which saved no stream, `e2-look`, which has no verdict and learns on streams to
+  make its tables, and the parts of `e2` other than its confirmation. `e2-change/looks.csv`
+  reads no arm and is not compared.
 * **Digests of streams.** `recheck.py` does not compare them. `check.py --replay` and the
   studies' own `check.py` do.
 * **Records without a program.** Studies older than `e2-clock` did not save the checksum
@@ -526,10 +546,11 @@ later code can still test the records, with
   recorded arm of that study instead and compares the results. A replay builds its
   programs, and first says [what it runs](#do-recorded-runs-still-count). It knows
   `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found`,
-  `e2-heads`, `e2-clock`, `e2/confirmation` and `e1-startup`.
-* **The slow cells.** In `e2/confirmation` the trace cell and the GRU at 64
-  drawers take up to 52 minutes a seed. A replay leaves them out and says how
-  many, unless `--cells` asks for them. The other arms take about 38
+  `e2-heads`, `e2-clock`, `e2/confirmation`, `e2-supplied`, `e2-fresh`,
+  `e2-copies`, `e2-change` and `e1-startup`.
+* **The slow cells.** In `e2/confirmation` and `e2-fresh` the trace cell and
+  the GRU at 64 drawers take up to 52 minutes a seed. A replay leaves them out and says how
+  many, unless `--cells` asks for them. The other arms of `e2/confirmation` take about 38
   core-minutes a seed, and 19 core-hours for all 30 seeds.
 * **Replays in pieces.** `--quick` reruns only the first seed of each phase
   and size, or of each phase and world in `e1-startup`. `--seeds 20031 20081`

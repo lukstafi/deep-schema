@@ -150,6 +150,8 @@ class Explain(unittest.TestCase):
         for old, new, size, where in (
                 (dict(grid=[[2000, 2200202486057581], [4000, .5]]), dict(grid=[[2000, 2200202486057919], [4000, .5*(1 + 2**-40)]]),
                  "2, at most by 9.1e-13", "grid[1][1] 0.5 -> 0.5000000000004547"),
+                (dict(before=dict(blocks=[[1000, 2200202486057581]])), dict(before=dict(blocks=[[1000, 2200202486057919]])),
+                 "1, at most by 1.5e-13", "before.blocks[0][1] 2200202486057581 -> 2200202486057919"),
                 (dict(blocks=[dict(sticking=dict(idle=dict(variance=4800735825679556)))]),
                  dict(blocks=[dict(sticking=dict(idle=dict(variance=4800735825679557)))]),
                  "1, at most by 2.1e-16", "blocks[0].sticking.idle.variance 4800735825679556 -> 4800735825679557")):
@@ -197,7 +199,8 @@ class Explain(unittest.TestCase):
                 for arm in set(path.parent.glob("*.json")) - {path, path.parent / "count.json"}:
                     found.update(points(json.loads(arm.read_text())["result"], ()))
             self.assertTrue(found, f"MISMATCH no records of {study}")
-            self.assertEqual({p for p in found if not check.fractions.fullmatch(p)}, timed, f"MISMATCH places of {study}")
+            self.assertEqual({p for p in found if not check.fractions.fullmatch(p)}, timed | {f"before.{p}" for p in timed if f"before.{p}" in found},
+                             f"MISMATCH places of {study}")
 
     def test_chains(self):
         """An arm of e1-startup, where a creation is known by its step and history."""
@@ -247,7 +250,8 @@ class Replay(unittest.TestCase):
     def test_piece(self):
         first = {"e2-recovery": {20031, 20051}, "e2-climb": {20031, 20061, 20071}, "e2-grouping": {20031, 20081, 20091},
                  "e2-reach": {20031}, "e2-found": {20031, 20141, 20151}, "e2-heads": {20031, 20161, 20171},
-                 "e2-clock": {20031, 20181, 20191}, "e2/confirmation": {20101}, "e1-startup": {31, 101}}
+                 "e2-clock": {20031, 20181, 20191}, "e2/confirmation": {20101}, "e1-startup": {31, 101},
+                 "e2-supplied": {20031, 20041}, "e2-fresh": {20031, 20201}, "e2-copies": {20031, 20231}, "e2-change": {20031, 20241}}
         self.assertEqual(set(first), set(check.studies), "MISMATCH studies")
         for study, expected in first.items():
             # No learner runs. What a piece would rerun is read off the seeds it reaches.
@@ -289,10 +293,10 @@ class Replay(unittest.TestCase):
         for words, asked in (([], (False, None)), (["--quick"], (True, None)), (["--seeds", "20031", "20161"], (False, [20031, 20161]))):
             with mock.patch.object(check, "replay") as replay:
                 check.main(["--replay", "e2-heads", *words])
-            self.assertEqual(replay.call_args_list, [mock.call("e2-heads", *asked, False)], f"MISMATCH meaning of {words}")
+            self.assertEqual(replay.call_args_list, [mock.call("e2-heads", *asked, False, None)], f"MISMATCH meaning of {words}")
         with mock.patch.object(check, "replay") as replay:
             check.main(["--replay", "e2/confirmation", "--quick", "--cells"])
-        self.assertEqual(replay.call_args_list, [mock.call("e2/confirmation", True, None, True)], "MISMATCH meaning of --cells")
+        self.assertEqual(replay.call_args_list, [mock.call("e2/confirmation", True, None, True, None)], "MISMATCH meaning of --cells")
 
     def told(self, *args):
         """The lines of a replay and its refusal, if any."""
@@ -432,7 +436,7 @@ class Replay(unittest.TestCase):
             every, last, failed = replay()
             self.assertEqual((len(every), last, failed), (6, "6 of 6 recorded arms of e2-heads repeat, 0 differ, 0 skipped", None),
                              "MISMATCH whole replay")
-            self.assertEqual(self.begin.call_args_list, [mock.call({exe}, "commit")], "MISMATCH programs of a replay")
+            self.assertEqual(self.begin.call_args_list, [mock.call({exe}, "commit", None)], "MISMATCH programs of a replay")
             self.begin.return_value = {str(path): "other" for path in [next(Path("runs").glob("**/count.json"))]}
             self.assertIn("MISMATCH a program changed", replay()[2] or "", "MISMATCH accepted another program")
             self.begin.return_value = {}

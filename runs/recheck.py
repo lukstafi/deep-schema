@@ -3,13 +3,18 @@ rule itself is in runs/README.md. The records are those of the last commit, what
 
   records STUDY...    whether every record of a study came from the bin/e2.exe that this checkout
                       builds
+  conclusions STUDY   whether the study's own functions give its committed choices, tables and
+                      verdicts again from its records, whose commands must be those that the study
+                      asks for now. With --from DIR... the results that runs/e2-grouping/check.py
+                      --replay STUDY --keep DIR left there stand in the records instead. Then it
+                      says how far each figure moves, and which choice or verdict flips
   builds OLD [NEW]    whether two builds of bin/e2.exe differ on any recorded kind of command, each
                       on one short stream. A build is a program file or a commit. NEW is this
                       checkout unless given. The arms of --supplied accept only the usual length or
                       4 or 16 times it, so they alone run on a stream as long as a recorded one
 
 Exit status 0 says that nothing differs, 1 that something does and 2 that there is no answer: a
-record that is cut short, lacks a field or names no program, a study without a record, a build that failed, a commit that lands before the program is built, a command that neither program takes. If something differs
+record that is cut short, lacks a field or names no program, a study without a record, a build that failed, a commit that lands before the program is built, a command that neither program takes, a replay without all arms of its study. If something differs
 and something else has no answer, the status is 1 and both are printed. A study with a file that
 cannot be read as a record gets no other answer.
 
@@ -19,10 +24,14 @@ commit in a temporary directory. It writes nothing else.
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+import csv
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
+import platform
+import re
 import runpy
 import shutil
 import subprocess
@@ -67,10 +76,11 @@ def head():
     return call(["git", "rev-parse", "--verify", "HEAD^{commit}"]).decode().strip()
 
 
-def announce(programs, commit):
+def announce(programs, commit, keep=None):
     """Print the commit, whether the tree is clean, and the checksum of each program after building
     it. Return the checksums. The records are read from that commit, so say so too. If another has
-    landed since the run began, the program may be of either, so nothing is said."""
+    landed since the run began, the program may be of either, so nothing is said. With a new folder
+    to keep results in, make it and leave the same facts there, as those of an unfinished replay."""
     own = built(programs) if programs else {}
     changed = call(["git", "status", "--porcelain", "--untracked-files=normal"]).decode().splitlines()
     if head() != commit:
@@ -80,6 +90,10 @@ def announce(programs, commit):
     for path, checksum in own.items():
         print("program", path, checksum, flush=True)
     print(f"records of commit {commit}, not of the disk", flush=True)
+    if keep:
+        Path(keep).mkdir()
+        facts = dict(commit=commit, clean=not changed, programs=own, machine=f"{platform.system()} {platform.machine()}")
+        (Path(keep) / "unfinished.json").write_text(json.dumps(facts) + "\n")
     return own
 
 
@@ -310,11 +324,155 @@ def program(name, folder):
     return str(folder / exe)
 
 
+# Conclusions.
+
+def summaries(folder):
+    """The choices, verdicts and tables of a study, which its own functions write."""
+    return {p.name: p.read_text() for p in sorted(folder.iterdir())
+            if p.suffix == ".csv" or p.suffix == ".json" and "settings" not in p.name}
+
+
+def rebuilt(clone, study):
+    """The summaries that the records in a clone give, and what stopped the study, if anything did."""
+    folder = clone / "runs" / study
+    for name in summaries(folder):
+        (folder / name).unlink()
+    done = subprocess.run([sys.executable, "-B", "runs/rebuild.py", study], cwd=clone, capture_output=True, text=True)
+    why = [] if done.returncode == 0 else [f"{study} stopped: {(done.stderr.strip().splitlines() or ['no reason given'])[-1]}"]
+    return summaries(folder), why
+
+
+def cells(text):
+    """A table by line and column, with numbers as numbers, also those within a cell, as in 8=0.25."""
+    def value(cell):
+        for read in (int, float):
+            try:
+                return read(cell)
+            except ValueError:
+                pass
+        parts = re.split("[ =]", cell)
+        return dict(enumerate(map(value, parts))) if len(parts) > 1 else cell or None
+
+    header, *rows = csv.reader(io.StringIO(text))
+    return dict(columns=dict(enumerate(header)), lines={i: dict(zip(header, map(value, row))) for i, row in enumerate(rows, 2)})
+
+
+def moves(file, old, new, helpers):
+    """Each difference between two versions of a summary: what kind it is, its size and its place."""
+    judged = file.endswith(".json")
+    if judged:
+        # The digest of the code that a choice names is no result.
+        old, new = ({k: v for k, v in json.loads(text).items() if k != "code"} for text in (old, new))
+    else:
+        old, new = cells(old), cells(new)
+    for place, a, b in helpers["changes"](old, new):
+        shown = f"{file} {helpers['name'](place)} {a} -> {b}"
+        # A choice may be a number of a grid.
+        if judged and {"step", "parameters"} & set(place):
+            yield "flip", 0, shown
+        elif {type(a), type(b)} <= {int, float} and float in (type(a), type(b)):
+            size = abs(a - b)/abs(a) if a else float("inf")
+            yield "last" if size <= helpers["rounding"] else "number" if judged else "figure", size, shown
+        elif judged and not ({type(a), type(b)} <= {int, float, type(None)} and place[-1] != "length"):
+            yield "flip", 0, shown
+        else:
+            yield "number" if judged else "figure", 0, shown
+
+
+def told(study, committed, new, helpers):
+    """Print how the summaries differ from the committed ones. Return what differs."""
+    found = sorted((move for file, text in committed.items() if file in new for move in moves(file, text, new[file], helpers)),
+                   key=lambda move: -move[1])
+    out = []
+    for kind, what in (("flip", "choices or verdicts"), ("number", "other numbers beside a choice or verdict"), ("figure", "entries of tables")):
+        own = [shown for k, _, shown in found if k == kind]
+        print("\n    ".join([f"  {what} that changed: {len(own)}", *own[:5], *(["..."] if len(own) > 5 else [])]), flush=True)
+        out += [f"{study}: {len(own)} {what} changed"] if own else []
+    last = [size for kind, size, _ in found if kind == "last"]
+    print(f"  numbers that moved by at most {helpers['rounding']:g} of their size: {len(last)}" + (f", the largest by {max(last):.2g}" if last else ""), flush=True)
+    return out
+
+
+def replace(clone, study, folders, checksum):
+    """Put the results of a replay into the records of a clone. Return how many arms have none."""
+    arms = {p for p in (clone / "runs" / study).glob("*/**/*.json") if p.name not in ("stream.json", "count.json")}
+    done, differ, programs = set(), 0, {}
+    for folder in map(Path, folders):
+        try:
+            facts = json.loads((folder / "replay.json").read_text())
+            print(f"replay {folder}: {json.dumps(facts)}", flush=True)
+            for name, own in facts["programs"].items():
+                if programs.setdefault(name, own) != own:
+                    raise NoAnswer(f"{folder} ran another {name} than the replay before it")
+            for path in sorted((folder / study).glob("*/**/*.json")):
+                there, new = clone / "runs" / path.relative_to(folder), json.loads(path.read_text())
+                if there not in arms or there in done:
+                    raise NoAnswer(f"{path} belongs to no arm, or to one that another replay has too")
+                record = json.loads(there.read_text())
+                old = record["result"]
+                if new["command"] != record["command"] or new["result"]["stream_digest"] != old["stream_digest"]:
+                    raise NoAnswer(f"{path} had another command or stream than the record")
+                # A table may show the times of the machine, which are the recorded ones here.
+                result = settled(new["result"]) | {k: v for k, v in old.items() if k in machine}
+                if isinstance(result.get("before"), dict):
+                    result["before"] |= {k: v for k, v in old["before"].items() if k in machine}
+                differ += checksum(result) != record["checksum"]
+                there.write_text(json.dumps(record | dict(checksum=checksum(result), result=result)))
+                done.add(there)
+        except (OSError, ValueError, KeyError) as error:
+            raise NoAnswer(f"{folder} holds no whole replay of {study}: {error!r}") from None
+    print(f"{len(done)} of {len(arms)} arms replaced, {differ} of them by another result", flush=True)
+    return len(arms - done)
+
+
+def conclusions(study, folders, commit):
+    """Rebuild a study in a clone, from its records and then with the results of a replay."""
+    helpers, checksum = runpy.run_path("runs/e2-grouping/check.py"), runpy.run_path("runs/e2/study.py")["checksum"]
+    with tempfile.TemporaryDirectory() as temporary:
+        clone = Path(temporary) / "clone"
+        call(["git", "clone", "-q", "--shared", "--no-checkout", ".", str(clone)])
+        call(["git", "checkout", "-q", "--detach", commit], cwd=clone)
+        known = runpy.run_path(str(clone / "runs/rebuild.py"))
+        if study not in known["studies"]:
+            raise NoAnswer(f"conclusions covers {' '.join(known['studies'])}. Left out: " + ". ".join(f"{k}, since {v}" for k, v in known["left_out"].items()))
+        # Two studies make their streams again.
+        if Path(exe).exists():
+            (clone / exe).parent.mkdir(parents=True)
+            shutil.copy(exe, clone / exe)
+        before = summaries(clone / "runs" / study)
+        for name in known["no_arm"].get(study, ()):
+            del before[name]
+            print(f"not compared: {name}, which reads no arm", flush=True)
+
+        def rebuild(what):
+            print(f"{study}, {what}", flush=True)
+            new, why = rebuilt(clone, study)
+            return told(study, before, new, helpers), why + [f"{study} did not write {name}" for name in before if name not in new] + [
+                f"{study} wrote {name}, which is not in the commit" for name in new if name not in before]
+
+        wrong, unknown = rebuild("from its records")
+        if not folders:
+            return wrong, unknown
+        if wrong or unknown:
+            return [], [*wrong, *unknown, f"{study} does not give its committed tables from its own records, so a replay says nothing"]
+        left = replace(clone, study, folders, checksum)
+        wrong, unknown = rebuild("with the replay")
+        if left:
+            unknown.append(f"{left} arms of {study} have no result there, so the recorded ones stood in")
+        elif not unknown and not any("choices or verdicts" in line for line in wrong):
+            judged = [name for name in before if name.endswith(".json")]
+            print(f"  EVERY CHOICE AND VERDICT STANDS in {' '.join(judged)}" if judged else f"  {study} saved no choice or verdict, so only its tables were compared", flush=True)
+    return wrong, unknown
+
+
 def main(words=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     does = parser.add_subparsers(dest="does", required=True)
     part = does.add_parser("records")
     part.add_argument("study", nargs="+")
+    part = does.add_parser("conclusions")
+    part.add_argument("study")
+    part.add_argument("--from", nargs="+", metavar="DIR", dest="folders", default=[], help="folders that check.py --replay STUDY --keep made")
     part = does.add_parser("builds")
     part.add_argument("old")
     part.add_argument("new", nargs="?")
@@ -334,6 +492,10 @@ def main(words=None):
                 wrong += differs
                 unknown += open_
             good = "every record came from the program built here"
+        elif args.does == "conclusions":
+            announce([exe], commit)
+            wrong, unknown = conclusions(args.study, args.folders, commit)
+            good = "every choice, table and verdict stands" + (", but for last digits at most" if args.folders else " as committed")
         else:
             with tempfile.TemporaryDirectory() as folder:
                 # A program file may be the one that building this checkout replaces.
