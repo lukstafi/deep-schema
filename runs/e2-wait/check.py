@@ -10,7 +10,6 @@ test/test_growth.ml.
 
 Reads fixed records and writes nothing. Runs only the generator built in this checkout.
 """
-from array import array
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import csv
@@ -19,6 +18,7 @@ import json
 from pathlib import Path
 import runpy
 from statistics import mean, median
+import struct
 import subprocess
 
 root, recorded, exe = Path("runs/e2-wait"), Path("runs/e2-search"), "_build/default/bin/e2.exe"
@@ -48,6 +48,7 @@ def record(n, seed, arm, sha, md5):
     command[4] = str(end)
     command += ([] if arm == "waiting" else [f"test={arm}"]) + ["follow=512"]
     need(own["command"] == command, f"command of {n}-{seed} {arm}")
+    need(own["inputs"] == digest([own["program"], command, sha]), f"inputs of {n}-{seed} {arm}")
     need(own["checksum"] == digest({k: v for k, v in own["result"].items() if k not in volatile[2:]}), f"checksum of {n}-{seed} {arm}")
     r = own["result"]
     need((own["sha256"], r["stream_digest"], r["head_updates"], r["failed"]) == (sha, md5, end, None), f"stream or end of {n}-{seed} {arm}")
@@ -59,20 +60,22 @@ def record(n, seed, arm, sha, md5):
 def one(key):
     n, seed = key
     whole = 65536*n*(4 if n == 256 else 1)
-    kept = json.loads((root / f"{n}-{seed}" / "stream.json").read_text())["result"]
+    receipt = json.loads((root / f"{n}-{seed}" / "stream.json").read_text())
+    kept = receipt["result"]
     make = [exe, "--generate", str(n), "4", str(seed), str(whole)]
     data = subprocess.check_output(make)
-    need(kept["command"] == make and kept["sha256"] == hashlib.sha256(data).hexdigest(), f"stream of {key}")
+    sha = hashlib.sha256(data).hexdigest()
+    need(receipt["command"] == kept["command"] == make and receipt["sha256"] == kept["sha256"] == sha, f"stream of {key}")
+    need(receipt["checksum"] == digest(kept) and receipt["inputs"] == digest([receipt["program"], make, sha]), f"receipt of {key}")
     width = 2 if n == 256 else 1
     cut = {k: data[:width*(k + 1)] for k in {pulls(n, arm) for arm in arms}}
     need(kept["parts"] == {str(k): hashlib.sha256(v).hexdigest() for k, v in cut.items()}, f"parts of {key}")
     del data
-    pairs = array("H" if n == 256 else "B")
-    pairs.frombytes(cut[max(cut)])
+    pairs = struct.unpack(f"<{max(cut) + 1}{'H' if n == 256 else 'B'}", cut[max(cut)])
     steps = defaultdict(list)
     for at in range(1, len(pairs)):
         steps[pairs[at]//2].append(at)
-    out, programs, follows = [], set(), []
+    out, programs, follows = [], {receipt["program"]}, []
     for arm in arms:
         program, r = record(n, seed, arm, hashlib.sha256(cut[pulls(n, arm)]).hexdigest(), hashlib.md5(cut[pulls(n, arm)]).hexdigest())
         programs.add(program)
@@ -92,13 +95,15 @@ def one(key):
                     if steps[a][k - 1] <= min(pulls(n, arm), (first.get(a//2) or (pulls(n, arm),))[0])}
         need({tuple(v[:3]) for v in r["followed"]} == expected and len(expected) == len(r["followed"]), f"followed handles of {key} {arm}")
         follows += [(arm, v) for v in r["followed"]]
-        middle, last = n//8, n//4 - 1
+        last = n//4 - 1
         pick = lambda own, i: own[i] if len(own) > i else None
+        # The drawers are even in number, so the median lies between the two in the middle.
+        half = lambda own: (own[n//8 - 1] + own[n//8])/2 if len(own) > n//8 else None
         out.append(dict(
             drawers=n, seed=seed, arm=arm, pulls=pulls(n, arm), conventions=sum(c < n//8 for c in first), sticking=len(there),
             sticking_drawers=n//4, coin_items=coins, copies=copies, convention_last=max(v[0] for c, v in first.items() if c < n//8),
-            sticking_first=pick([v[0] for v in there], 0), sticking_median=pick([v[0] for v in there], middle),
-            sticking_last=pick([v[0] for v in there], last), wait_median=pick(waits, middle), wait_last=pick(waits, last),
+            sticking_first=pick([v[0] for v in there], 0), sticking_median=half([v[0] for v in there]),
+            sticking_last=pick([v[0] for v in there], last), wait_median=half(waits), wait_last=pick(waits, last),
             test_initial=2*n*({"waiting": 14*n + 2, "own": 2, "own-constant": 3}.get(arm, 14*n + 3) + 1),
             processor_seconds=r["processor_seconds"]))
         need(r["test_initial"] == out[-1]["test_initial"], f"weights of {key} {arm}")

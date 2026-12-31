@@ -12,10 +12,12 @@ the arms read again, to count labels. Writes these four fixed paths, as study.py
 from bisect import bisect_right
 from concurrent.futures import ProcessPoolExecutor
 import csv
+import hashlib
 import importlib.util
 import json
 from math import inf, prod
 from statistics import mean, median
+import struct
 
 spec = importlib.util.spec_from_file_location("wait", "runs/e2-wait/study.py")
 study = importlib.util.module_from_spec(spec)
@@ -34,8 +36,11 @@ def result(n, seed, arm):
 
 def pulled(n, seed):
     """The steps at which each handle was pulled, the first pull of the stream left out."""
-    data = study.stream(n, seed, max(study.pulls(n, arm) for arm in arms))
-    pairs = memoryview(data).cast("H") if n == study.big else data
+    longest = max(study.pulls(n, arm) for arm in arms)
+    data = study.stream(n, seed, longest)
+    if hashlib.sha256(data).hexdigest() != fresh.load(study.root / f"{n}-{seed}" / "stream.json")["result"]["parts"][str(longest)]:
+        raise ValueError(f"MISMATCH stream of {n}-{seed}")
+    pairs = struct.unpack(f"<{longest + 1}H", data) if n == study.big else data
     out = [[] for _ in range(2*n)]
     for step, pair in enumerate(pairs):
         out[pair >> 1].append(step)
@@ -59,6 +64,12 @@ def firsts(n, events):
     return first, coins, copies
 
 
+def middle(own, drawers):
+    """The median over so many drawers. One without an item is later than any other."""
+    value = median([*own, *[inf]*(drawers - len(own))])
+    return None if value == inf else value
+
+
 def rows(key):
     n, seed = key
     steps, out = pulled(n, seed), []
@@ -71,8 +82,8 @@ def rows(key):
         out.append(dict(
             drawers=n, seed=seed, arm=arm, pulls=study.pulls(n, arm), conventions=len(first["convention"]), sticking=len(items),
             sticking_drawers=n//4, coin_items=coins, copies=copies, convention_last=max(at for at, _ in first["convention"].values()),
-            sticking_first=items[0][0] if items else None, sticking_median=items[n//8][0] if len(items) > n//8 else None,
-            sticking_last=items[-1][0] if whole else None, wait_median=waits[n//8] if len(waits) > n//8 else None,
+            sticking_first=items[0][0] if items else None, sticking_median=middle([at for at, _ in items], n//4),
+            sticking_last=items[-1][0] if whole else None, wait_median=middle(waits, n//4),
             wait_last=waits[-1] if whole else None, test_initial=r["test_initial"], processor_seconds=r["processor_seconds"]))
     return out
 

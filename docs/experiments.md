@@ -3410,14 +3410,14 @@ gives the median over the drawers of a stream, and then the range over the strea
 
 | Drawers | Arm | Sticking drawers with an item | Last of them | Median wait in labels |
 |---|---|---:|---:|---:|
-| 64 | `waiting` | 48 of 48 | 0.39 to 0.58 | 2,138 to 2,321 |
-| 64 | `constant` | 48 of 48 | 0.21 to 0.23 | 1,028 to 1,031 |
-| 64 | `sign` | 48 of 48 | 0.55 to 0.65 | 2,861 to 3,922 |
+| 64 | `waiting` | 48 of 48 | 0.39 to 0.58 | 2,122.5 to 2,268 |
+| 64 | `constant` | 48 of 48 | 0.21 to 0.23 | 1,027.5 to 1,031 |
+| 64 | `sign` | 48 of 48 | 0.55 to 0.65 | 2,842.5 to 3,893 |
 | 64 | `own` | 0 of 48 | | |
-| 64 | `own-constant` | 48 of 48 | 0.23 to 0.28 | 1,028 to 1,038 |
-| 256 | `waiting` | 192 of 192 | 6.52 to 6.88 | 6,165 to 7,054 |
-| 256 | `constant` | 192 of 192 | 0.80 to 1.08 | 1,026 to 1,029 |
-| 256 | `sign` | 179 of 192 | Not within 7.3 | 9,410 to 10,014 |
+| 64 | `own-constant` | 48 of 48 | 0.23 to 0.28 | 1,027.5 to 1,034.5 |
+| 256 | `waiting` | 192 of 192 | 6.52 to 6.88 | 6,161.5 to 7,005.5 |
+| 256 | `constant` | 192 of 192 | 0.80 to 1.08 | 1,026 to 1,028.5 |
+| 256 | `sign` | 179 of 192 | Not within 7.3 | 9,367.5 to 9,870.5 |
 | 256 | `own` | 5 of 192 | Not within 7.3 | |
 | 256 | `own-constant` | 192 of 192 | 0.93 to 1.17 | 1,026 to 1,028 |
 
