@@ -3539,7 +3539,8 @@ goes into the heads, which still have to learn to read the items.
 - **The handed items show it too.** They are there from the start, and at 256 drawers they do no better
   than the learner with a constant. So items that come sooner cannot help much more here.
 
-This fits all the figures, but it is not an experiment. No run here changes the learning rate alone.
+This fits all the figures, but it is not an experiment. No run here changes the learning rate alone. A
+[later study](#how-should-the-heads-keep-learning-when-the-items-come-early) does, and it is the cause.
 
 **The leaner form is later at 16 drawers.** With only the last outcome, the age and the constant, the
 last sticking drawer there gets its item after 55,000 to 65,000 pulls instead of 34,000 to 36,000. So
@@ -3552,14 +3553,129 @@ pulls and an error 1.3 to 1.8 times as large.
 **Which learner a new series should use.** For
 [the series](https://github.com/lukstafi/deep-schema/issues/116) at 16 and 64 drawers we recommend
 `waiting`, without a constant. At those two sizes alone `constant` would pass, and at 64 it arrives as
-soon as handed items do. But one learner is wanted for all sizes, and that one falls behind at 256.
+soon as handed items do. But one learner is wanted for all sizes, and that one falls behind at 256. With
+[another step for its heads](#how-should-the-heads-keep-learning-when-the-items-come-early) it no longer does.
 
 **What this does not say.**
 
-- **That a fast search is useless.** It may pay once the heads keep learning without new items. Then the
-  constant should be tried again.
+- **That a fast search is useless.** It may pay once the heads keep learning without new items. That was
+  [tried next](#how-should-the-heads-keep-learning-when-the-items-come-early), and it does.
 - **Longer runs, a world that changes, or at most 2N items.** None of these ran.
 - **How far three streams reach.** Their seeds were spent on earlier choices.
+
+### How should the heads keep learning when the items come early?
+
+**With a step that shrinks at a pace of its own, whatever the length of the input.** With a constant
+in its creation test the learner has all its items early, and it was still behind at 256 drawers. The step of
+its heads was the reason: it was small before they had learned to read the items. With the new step the
+learner reaches the target after 9.7 million pulls instead of 13.8, and its error after 16.4 million is
+0.56 times as large. At 16 and 64 drawers it ends no worse. This is exploratory, on three development
+streams, and no verdict changes.
+
+**First, the step alone.** Take the learner `own-constant` of the
+[study above](#does-the-learner-end-up-better-with-that-constant) at 256 drawers. Its last item comes after
+0.9 to 1.2 million pulls. In `waiting`, the learner without a constant, items come until 6.5 to 6.9 million,
+and every head starts its step again each time. Now let the heads of `own-constant` start again at those pulls
+too. Nothing else differs, and all its items, their errors and their times are the same to the last digit. This
+is an experiment and not a learner, since it copies the times from another run.
+
+The [rule](../runs/e2-shrink/settings.json) was fixed before the runs. Divide the error after 16,384,000
+pulls by that of `waiting` on the same stream, and take the geometric mean over the streams. At most 1.1
+means that the explanation holds. Up to 1.28 the step would be at least half of the cause, and above that
+a small part or none.
+
+| Learner, 256 drawers | Figure | Arrival, finer grid | Conventions | Sticking | Coins | Overall |
+|---|---:|---:|---:|---:|---:|---:|
+| `waiting` | 1 | 13,777,247 | 0.0015 | 0.0101 | 0.0012 | 0.0036 |
+| `own-constant` | 1.63 | 16,384,000 | 0.0024 | 0.0174 | 0.0011 | 0.0058 |
+| `own-constant`, starts added | **0.49** | 9,741,985 | 0.0016 | 0.0025 | 0.0013 | 0.0017 |
+
+**So the explanation [holds](../runs/e2-shrink/verdict.json).** The added starts are enough to close the gap,
+and they do more. The heads now have early items and a large step for as long as in `waiting`. The sum of their
+[rates](../runs/e2-shrink/curves.csv) since a sticking drawer's item could be read is about 1,310, against 820
+in `waiting` and 430 without the added starts. We had expected a figure between 0.5 and 0.9.
+
+**Then, two rules that a learner can follow.** They copy nothing and do not read the layout. n is the number of
+labels that a head has had since its last start, and S the squared length of its
+[centred input](#why-do-accurate-items-miss-at-256-drawers).
+
+| Rule | The step |
+|---|---|
+| Today | 0.1/(S(1 + n/1,000)) |
+| `hold` | The full 0.1/S for the first 50 labels for each item there is, and from there as today |
+| `length` | 0.1/(S + n/250) |
+
+A step that simply shrinks more slowly for every head could not pass. At 16 drawers most of the final error
+is noise, and that follows the size of the step at the end. So a rule has to add its learning early, or only
+where the input is long. `hold` does the first. It lasts 300 labels with 6 items and 4,800 with 96. `length`
+does the second. Its step halves after 250 × S labels, so it shrinks more slowly than today where S is above 4
+and faster where it is below. In the long run it is 25/n at every size.
+
+**The numbers 50 and 250** come from a [trial](../runs/e2-shrink/trial.csv) with handed items whose heads
+start again when an item has looked. It also ran 100 and 350. How to choose was fixed before. With 100 the
+median arrival at 16 drawers was one check later than without a rule. With 350 the error over the second half
+at 64 was 1.104 times as large, where 1.1 was allowed. So both rules have some room at 256 drawers and little at
+the smaller sizes.
+
+**Protocol.** Both rules ran with the learner `constant` at all three sizes, for the usual 65,536 pulls per
+drawer. They had to pass the rule of the study above against `waiting`, and the
+[numbers and the predictions](../runs/e2-shrink/rules.json) were written down first. All 18 runs have the same
+items at the same times as without a rule.
+
+**Result.** Arrival is the [median](../runs/e2-shrink/seeds.csv) in pulls on the finer grid. The errors are
+ratios to `waiting`, as geometric means. At 256 drawers the final error is the one after 16,384,000 pulls.
+
+| Drawers | Learner | Arrival | Final error | Second half | [Verdict](../runs/e2-shrink/verdict.json) |
+|---|---|---:|---:|---:|---|
+| 16 | `waiting` | 76,109 | | | |
+| 16 | `constant` | 76,109 | 1.03 | 1.01 | |
+| 16 | `constant`, `hold` | 76,109 | 1.04 | 1.01 | Passes |
+| 16 | `constant`, `length` | 76,109 | 0.86 | 0.85 | Passes |
+| 64 | `waiting` | 861,078 | | | |
+| 64 | `constant` | 724,077 | 1.04 | 0.96 | |
+| 64 | `constant`, `hold` | 724,077 | 1.05 | 0.98 | Passes |
+| 64 | `constant`, `length` | 724,077 | 1.04 | 0.96 | Passes |
+| 256 | `waiting` | 13,777,247 | | | |
+| 256 | `constant` | 16,384,000 | 1.67 | | Failed before |
+| 256 | `constant`, `hold` | 11,585,238 | 0.93 | | Passes |
+| 256 | `constant`, `length` | 9,741,985 | 0.56 | | **Passes, and wins** |
+
+Both rules pass. The errors count as geometric means, and on a single stream the ratio for `hold` is up to 1.104.
+For each rule and size all three streams arrive at the same check. No run makes a copy, leaves out a cause or
+gives a coin an item. The rule said beforehand that the sooner arrival at 256 drawers decides between them, and
+that is `length`.
+
+| Learner, 256 drawers | 4.1 | 8.2 | 11.6 | 16.4 | Conventions, 16.4 | Sticking, 16.4 | Coins, 16.4 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `waiting` | 0.0343 | 0.0164 | 0.0073 | 0.0036 | 0.0015 | 0.0101 | 0.0012 |
+| `constant` | 0.0309 | 0.0154 | 0.0095 | 0.0060 | 0.0025 | 0.0180 | 0.0011 |
+| `constant`, `hold` | 0.0300 | 0.0105 | 0.0058 | 0.0034 | 0.0020 | 0.0084 | 0.0011 |
+| `constant`, `length` | 0.0295 | 0.0088 | 0.0039 | 0.0020 | 0.0016 | 0.0033 | 0.0015 |
+
+These are mean errors after so many million pulls. The gain is on the sticking drawers. Coins pay a little for
+`length`, because its step is larger at the end.
+
+**Was it foreseen?** Yes, for the two rules: `length` at 9,741,985 pulls with an error of 0.5 to 0.7, and `hold`
+close to the limit at 256. The trial had shown it. For the step alone the figure came out just below the range.
+
+**What this means next.**
+
+- **The early items now pay.** One learner is wanted for all sizes, and on these streams `constant` with `length`
+  is the best of them at 256 drawers and no worse at 16 and 64.
+- **For [the series](https://github.com/lukstafi/deep-schema/issues/116) at 16 and 64 drawers.** We recommended
+  `waiting` before. This learner is now a candidate too. Which one it takes is not decided here.
+- **For handed items.** They gain as well. In the trial at 256 drawers they arrive at 9,741,985 pulls with
+  `length`, and without it on two of three streams at 16,384,000. If a series takes the new step, both
+  sides of the comparison with handed items have to have it.
+- **For a world that changes.** Nothing ran there. `length` lets the step shrink more slowly where the input is long,
+  and nothing here says how that works after a change.
+
+**What this does not say.**
+
+- **That the actual steps are known.** No record has the length of the input. The first part changes the schedule
+  of the step and not the input, since the items are the same.
+- **That 250 is the best number.** Four settings were tried, all on the streams that then judged the rules.
+- **Fresh streams, longer runs or the trained cells.** None of these ran.
 
 ### Q3 · A change of structure
 

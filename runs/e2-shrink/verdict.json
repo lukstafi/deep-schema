@@ -1,0 +1,150 @@
+{
+  "cause": {
+    "figure": 0.48517730673221876,
+    "says": "holds",
+    "ratios": [0.4444890515925978,0.5191111826802767,0.4949712629353537]
+  },
+  "numbers": {
+    "hold": {
+      "number": 50,
+      "arms": {
+        "50": {
+          "fails": [],
+          "error": 0.5999691817964812
+        },
+        "100": {
+          "fails": ["16 fine"],
+          "error": 0.306837186683021
+        }
+      }
+    },
+    "length": {
+      "number": 250,
+      "arms": {
+        "250": {
+          "fails": [],
+          "error": 0.33405198589190105
+        },
+        "350": {
+          "fails": ["64 second_half"],
+          "error": 0.3273141154356687
+        }
+      }
+    }
+  },
+  "forms": {
+    "hold": {
+      "yes": true,
+      "16": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [128000,128000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [76109,76109]
+        },
+        "D": 1.0350101733681636,
+        "second_half": 1.0105384081960795
+      },
+      "64": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [1024000,1024000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [724077,861078]
+        },
+        "D": 1.046480403853487,
+        "second_half": 0.9790876740473595
+      },
+      "256": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [16384000,16384000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [11585238,13777247]
+        },
+        "check_D": 0.9343018633044776
+      }
+    },
+    "length": {
+      "yes": true,
+      "16": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [128000,128000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [76109,76109]
+        },
+        "D": 0.8634273962775415,
+        "second_half": 0.8516841102792795
+      },
+      "64": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [1024000,1024000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [724077,861078]
+        },
+        "D": 1.0367770094188857,
+        "second_half": 0.9602687361424882
+      },
+      "256": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [16384000,16384000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [9741985,13777247]
+        },
+        "check_D": 0.5624550389271433
+      }
+    }
+  },
+  "choice": "length"
+}

@@ -1,0 +1,49 @@
+{
+  "seeds": [20031, 20032, 20033],
+  "pulls": {"16": 1048576, "64": 4194304, "256": 16777216},
+  "phases": {
+    "cause": "The step alone, at 256 drawers. own-constant of runs/e2-constant, whose heads also start their step again at every pull at which first-half-waiting of runs/e2-search admitted items on the same stream.",
+    "trial": "Only if the explanation holds. Handed items at every size, to choose the number of each rule for a learner.",
+    "rules": "Only if the explanation holds. constant of runs/e2-constant at every size with each of the two rules, whose numbers stand in rules.json."
+  },
+  "cause": {
+    "written": "Before any run in which the step of the heads differs. The coordinator of the wave fixed it on the issue.",
+    "is": "An experiment and not a learner, since it copies the times of another run. The items must be those of the recorded own-constant to the last digit.",
+    "figure": "The error at the check after 16,384,000 pulls divided by that of the recorded first-half-waiting on the same stream, as the geometric mean over the three streams. It is 1.6316 for the recorded own-constant.",
+    "check": 16384000,
+    "holds": 1.1,
+    "half": 1.28,
+    "says": "At most 1.1: the explanation holds, and the study goes on. Above 1.1 and at most 1.28, the square root of 1.63: the step is at least half of the cause but not all, and the study ends. Above 1.28: the explanation is wrong or a small part, and the study ends. The figure decides alone.",
+    "prediction": "Between 0.5 and 0.9, so the explanation holds. The items come early and the rates stay large for as long as in the recorded learner. From the time an item of a sticking drawer can be read they add up to 1,270 to 1,350, against 800 to 870 in first-half-waiting and 410 to 450 in own-constant. Sticking drawers gain most. The error on coins is larger than in own-constant until the last start and about the same at the end."
+  },
+  "trial": {
+    "arms": {
+      "none": [],
+      "hold-50": ["shrink=hold:50"],
+      "hold-100": ["shrink=hold:100"],
+      "length-250": ["shrink=length:250"],
+      "length-350": ["shrink=length:350"]
+    },
+    "is": "Handed items whose heads start their step again when an item has looked. All items can then be read after about 1,024 labels, near the time at which they come with a constant.",
+    "why": "A slower shrink for all heads alike cannot pass. At 16 drawers the final error is mostly noise, and that follows the rate at the end of the run. So a rule must add its learning early, or only where the input is long. hold gives a head its full step for so many labels for each item there is. length lets the step shrink with the labels beside the squared length of the input and not in proportion to it, so it shrinks more slowly where the input is long and faster where it is short. Both read only what a head has.",
+    "error": 1.1,
+    "otherwise": {"hold": 64, "length": 250},
+    "choice": "For each rule the number with the smaller error after 16,384,000 pulls at 256 drawers, among those that at 16 and 64 arrive on as many streams and no later than none on both grids, and have a final error and one over the second half at most 1.1 times as large, as geometric means. If neither number does, the one under otherwise. The trial decides nothing else."
+  },
+  "learner": {
+    "written": "Before any run in which the step of the heads differs. It is the rule of runs/e2-constant, for each of the two rules for the step.",
+    "against": "first-half-waiting of runs/e2-search on the same seeds. At 256 it is cut at the usual length.",
+    "none": ["not_ready", "coin_items", "wrongly_removed"],
+    "none_is": "No cause without an item that has looked, no item for a coin and no item removed wrongly, on any stream.",
+    "copies": "No more copies made than recorded, summed over the streams.",
+    "arrival": "On either grid as many streams arrive, and the median arrival is no later. A miss is later than any time.",
+    "sooner": {"256": "fine"},
+    "sooner_is": "At 256 the median arrival on the finer grid is sooner than recorded.",
+    "error": 1.1,
+    "figures": {"16": ["D", "second_half"], "64": ["D", "second_half"], "256": ["check_D"]},
+    "error_is": "The geometric means over the seeds of the ratios of these errors are at most this. D is the error over the last 10,000 pulls, second_half that over the second half of the stream, and check_D that after 16,384,000 pulls.",
+    "passes": "A rule passes if all of this holds at all three sizes.",
+    "choice": "If both pass, the one with the sooner median arrival on the finer grid at 256 wins, then the one with the smaller error there, then hold. If none passes, no third rule is tried."
+  },
+  "decides": "Whether the shrinking step holds the learner with early items back, and whether one of two rules cures it. These are development seeds, spent on earlier choices, so it changes no verdict."
+}

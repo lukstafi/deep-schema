@@ -663,6 +663,14 @@ class Recheck(unittest.TestCase):
         self.write("bin/e2.ml", moved("*wrong=3@9:5,4@15000:6"))
         self.says(1, ", 1 differ, .*\n(.*\n)*DIFFERS 64 4 .*wrong\n", "builds", self.first)
 
+    def test_restarts(self):
+        """Every list of restarts is of one kind. On the short stream it rises from one, without a step twice."""
+        for name, entry in (("one", "9,10,2097152,2097153"), ("two", "4000000")):
+            self.record(name, [*supplied[:-1], f"restarts={entry}"])
+        self.commit()
+        self.write("bin/e2.ml", moved("*restarts=1,7500"))
+        self.says(1, ", 1 differ, .*\n(.*\n)*DIFFERS 64 4 .*restarts\n", "builds", self.first)
+
     def test_no_answer(self):
         self.write("bin/e2.ml", learner + "# new\n")
         self.record("found", [*found, "never"])

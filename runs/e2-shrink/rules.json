@@ -1,0 +1,20 @@
+{
+  "written": "After the step alone and the trial, before any run of a rule with the learner's own items.",
+  "forms": {
+    "hold": {
+      "words": ["shrink=hold:50"],
+      "is": "constant of runs/e2-constant. After a start a head keeps its full rate for 50 of its labels for each item there is, and then shrinks as before.",
+      "number": "The trial left 50 alone. With 100 the median arrival at 16 drawers was a check later than without a rule."
+    },
+    "length": {
+      "words": ["shrink=length:250"],
+      "is": "The same learner. After n labels the step of a head is 0.1/(S + n/250), where S is the squared length of its centred input. It was 0.1/(S(1 + n/1000)).",
+      "number": "The trial left 250 alone. With 350 the error over the second half at 64 drawers was 1.104 times that without a rule."
+    }
+  },
+  "predictions": {
+    "length": "Passes at all three sizes. At 256 it arrives at 9,741,985 pulls on the finer grid, and its error after 16,384,000 pulls is 0.5 to 0.7 times that of the recorded learner. At 16 its errors are about a tenth smaller. At 64 they hardly change.",
+    "hold": "Passes at 16 and 64. At 256 it is close: arrival at 11,585,238 or 13,777,247 pulls, which would be no sooner, and an error of 0.9 to 1.1 times that of the recorded learner.",
+    "why": "The learner with a constant and handed items ended close to each other without a rule, so they should do so with one. The learner's own items come a little later than the handed ones can be read."
+  }
+}

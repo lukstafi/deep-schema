@@ -430,8 +430,18 @@ streams.
 drawers, after 16.4 million pulls instead of 13.8. Its error is then [1.6 to 1.7 times](runs/e2-constant/verdict.json)
 as large. At 16 and 64 drawers its errors hardly change. The heads that read the items now take the time. Their learning rate
 shrinks with time and starts again only when a new item arrives. When all items come early, it is
-small before the heads have learned to read them. That fits the figures, but no run has changed the rate alone.
-So the learner stays without the constant. The next question for a larger world is how its heads learn.
+small before the heads have learned to read them.
+
+**That shrinking step is the cause, and another one cures it.** In an experiment the heads of the learner with
+early items also started their step again whenever the slower learner got an item. The items stayed the same,
+and the error fell [from 1.63 to 0.49 times](runs/e2-shrink/verdict.json) that of the slower learner. A learner
+cannot copy such times. But it can change
+[how its step shrinks](docs/experiments.md#how-should-the-heads-keep-learning-when-the-items-come-early).
+The step used to shrink by the same factor after so many labels in every world. Now it shrinks more slowly for
+a head that reads many items, and faster for one that reads few. The learner with the constant then reaches the target at 256 drawers after 9.7 million pulls instead of 13.8, and ends no worse
+at 16 and 64. So a faster search does pay once the heads can follow. This rests on three development streams,
+which also served to choose the one number of the new step. No verdict changes. The learners of the recorded
+series, and the handed items they are compared with, still have the old step.
 
 It also settles only half of what the decision to drop item construction waits for. A learner can
 find its items in time in the largest world here, so the search is no reason to drop them.

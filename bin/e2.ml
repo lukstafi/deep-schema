@@ -19,10 +19,20 @@
      step=centred              every head learns on its inputs less their means, which
                                shortens its input. For any source, with one step for
                                each head. It adds no record per item
+     restarts=STEP,...         every head's step also starts again at these steps, which
+                               rise. For experiments. Needs heads=restart. It adds no block
+                               to those of after=. Not with change= or shrink=
+     shrink=hold:C             a head keeps its full step for C labels for each item there
+                               is, from the last start on, then shrinks as always. Like
+                               the next one it needs step=centred and the visits clock,
+                               not change=
+     shrink=length:C           after n labels the step is 0.1 / (S + n/C), where S is the
+                               squared length of the centred input. Without this key, or
+                               with no room for items, it is 0.1 / (S (1 + n/1000))
      fits=restart              the creation test's fits start their step again when
                                items arrive, for the residual sources alone
      fits=window               they do so after every 512 labels since then too. Needs
-                               watch=waiting
+                               watch=waiting or watch=again
      evidence=chosen           an admission leaves the evidence of the waiting handles
                                alone. An item empties that of the handles it chose, as
                                soon as it has looked. For the residual sources with
@@ -249,7 +259,9 @@ type settings = {
   update : R.update;
   schedule : (int * int) list;
   heads_rule : heads_rule;
+  restarts : int list;
   centred : bool;
+  shrink : shrink;
   fits : R.fits;
   copies : R.copies;
   weed : bool;
@@ -290,7 +302,9 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
                "look";
                "schedule";
                "heads";
+               "restarts";
                "step";
+               "shrink";
                "fits";
                "evidence";
                "watch";
@@ -365,6 +379,27 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   in
   if centred && heads_rule = At_look Weights then
     invalid_arg "setting: centred heads have one step each";
+  let fixed_world = find "change" = None in
+  let shrink =
+    match Option.map (String.split_on_char ':') (find "shrink") with
+    | None -> Plain
+    | Some [ "hold"; c ] -> Hold (number c)
+    | Some [ "length"; c ] -> Length (number c)
+    | Some _ -> invalid_arg "setting: shrink"
+  in
+  if shrink <> Plain && not fixed_world then invalid_arg "setting: shrink with change";
+  let restarts =
+    match find "restarts" with
+    | None -> []
+    | Some text -> List.map number (String.split_on_char ',' text)
+  in
+  let rec rise last = function
+    | [] -> true
+    | at :: rest -> at > last && at <= steps && rise at rest
+  in
+  if not (rise 0 restarts) then invalid_arg "setting: restarts order or range";
+  if restarts <> [] && (heads_rule <> At_admission || shrink <> Plain || not fixed_world)
+  then invalid_arg "setting: restarts need heads=restart alone and a fixed world";
   let fits =
     match find "fits" with
     | None -> R.Continue
@@ -491,7 +526,9 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
     update;
     schedule;
     heads_rule;
+    restarts;
     centred;
+    shrink;
     fits;
     copies;
     weed;
@@ -586,7 +623,9 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       update;
       schedule;
       heads_rule;
+      restarts;
       centred;
+      shrink;
       fits;
       copies;
       weed;
@@ -689,7 +728,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       | _ -> schedule)
   in
   let each = heads_rule = At_look Weights in
-  let heads = create ~each ~centred actions source.dim head_clock in
+  let heads = create ~each ~centred ~shrink actions source.dim head_clock in
   let x = Array.make (source.dim + 1) 0. in
   x.(0) <- 1.;
   let pair i = packed (skipped + i) in
@@ -849,6 +888,14 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   let completed = ref 0 in
   (* The step at which the steps of the heads and of a cell last started. *)
   let started_at = ref 0 in
+  let restarts = ref restarts in
+  let added_restart time =
+    match !restarts with
+    | at :: rest when at = time ->
+        restarts := rest;
+        true
+    | _ -> false
+  in
   let before = ref None in
   let cross (c : Workshop_change.t) at how report =
     before := Some (report ());
@@ -882,7 +929,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           R.observe t ~time ~last ~pair:p ~x;
           Option.iter (fun every -> note_wait every t time action) follow)
         growth;
-      learn heads ~time ~action ~obs ~x ~prune:(name = "prune");
+      let used = match growth with Some t -> Array.length t.rows | None -> source.dim in
+      learn heads ~used ~time ~action ~obs ~x ~prune:(name = "prune");
       source.advance (time - !started_at) p dh;
       consume time;
       Option.iter
@@ -899,7 +947,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           | _ ->
               if time mod Discovery.cadence = 0 then R.decide t heads time (R.proposals t));
           let changed = ref (t.events != before) in
-          if !changed && heads_rule = At_admission then restart heads;
+          let added = added_restart time in
+          if (!changed && heads_rule = At_admission) || added then restart heads;
           if !changed && chosen && weed then Array.iter (note_choice time) t.rows;
           if looks then
             Array.iteri
