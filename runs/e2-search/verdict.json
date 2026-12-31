@@ -252,6 +252,45 @@
     }
   },
   "large": {
-
+    "first-half": {
+      "waiting": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,32],
+        "ready": 0.27962436422013043,
+        "T": {
+          "arrive": [3,3],
+          "median": [16384000,32768000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [13777247,27554494]
+        },
+        "check_D": 0.5259864983100655,
+        "open": []
+      },
+      "window": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,32],
+        "ready": 0.26904472060265355,
+        "T": {
+          "arrive": [3,3],
+          "median": [16384000,32768000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [13777247,27554494]
+        },
+        "check_D": 0.5426232343746008,
+        "open": []
+      }
+    }
   }
 }
