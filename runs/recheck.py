@@ -459,8 +459,9 @@ def conclusions(study, folders, commit):
         wrong, unknown = rebuild("with the replay")
         if left:
             unknown.append(f"{left} arms of {study} have no result there, so the recorded ones stood in")
-        elif not unknown and not any("choice" in line for line in wrong):
-            print("  EVERY CHOICE AND VERDICT STANDS", flush=True)
+        elif not unknown and not any("choices or verdicts" in line for line in wrong):
+            judged = [name for name in before if name.endswith(".json")]
+            print(f"  EVERY CHOICE AND VERDICT STANDS in {' '.join(judged)}" if judged else f"  {study} saved no choice or verdict, so only its tables were compared", flush=True)
     return wrong, unknown
 
 

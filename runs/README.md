@@ -88,6 +88,9 @@ checksum. It decides nothing.
   of the replay stand in the records. A number that moves by at most 1e-8 of its size is a
   last digit, as in a replay, and gives 0. Any other difference gives 1, and the output
   tells a flipped choice or verdict from other numbers in them and from entries of tables.
+  If nothing flips, it says that every choice and verdict stands, and names their files. A
+  verdict that stands only in this README is not read: look for its figures in the tables.
+  `e2-reach` and the confirmation of `e2` saved no choice or verdict, only tables.
   A last digit can break a tie, and then a count in a table changes though each verdict
   stands. Times and memory stay as recorded. A replay in pieces needs one folder for each,
   all of them after `--from`, and the same programs for all. If an arm has no result there,

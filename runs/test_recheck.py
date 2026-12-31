@@ -63,8 +63,9 @@ def sha256(data):
 
 class Conclusions(unittest.TestCase):
     def test_studies(self):
-        """Plants in the recorded results of two real studies. A last digit, a rule that loses the
-        choice, and an arrival that moves the figures of a choice but not the choice."""
+        """Plants in the recorded results of three real studies. A last digit, a rule that loses the
+        choice, an arrival that moves the figures of a choice but not
+        the choice, and a study that has none."""
         sys.path.insert(0, str(here))
         import recheck
         commit = recheck.head()
@@ -80,12 +81,13 @@ class Conclusions(unittest.TestCase):
             for name, study, stem, plant, change, stands, flips in (
                     ("digit", "e2-heads", "found-restart", error, 1 + 2**-50, True, False),
                     ("flip", "e2-heads", "found-restart", error, 3, False, True),
-                    ("figure", "e2-copies", "first-half", arrival, .5, False, False)):
+                    ("figure", "e2-copies", "first-half", arrival, .5, True, False),
+                    ("tables", "e2-reach", "q2-residual-age-parallel-visits-pair-0.1", error, 1 + 2**-50, False, False)):
                 own, planted = Path(folder) / name, 0
                 for path, data in recheck.contents(recheck.committed(study, commit)):
                     if path.name != "stream.json":
                         record = json.loads(data)
-                        if path.parts[2] in ("choose", "trial") and path.stem == stem:
+                        if path.parts[2] in ("choose", "trial", "20031") and path.stem == stem:
                             plant(record["result"], change)
                             planted += 1
                         there = own / path.relative_to("runs")
@@ -100,6 +102,7 @@ class Conclusions(unittest.TestCase):
                     self.assertGreater(planted, 0, "MISMATCH nothing planted")
                     self.assertEqual("EVERY CHOICE AND VERDICT STANDS" in said, stands, f"MISMATCH {name} in {study}\n{said}")
                     self.assertEqual(any("choices" in line for line in wrong), flips, f"MISMATCH {name} in {study}\n{said}")
+                    self.assertEqual("saved no choice or verdict, so only its tables" in said, name == "tables", f"MISMATCH {name} in {study}\n{said}")
                     if name == "figure":
                         self.assertEqual((any("beside" in line for line in wrong), unknown), (True, []), f"MISMATCH {name} in {study}\n{said}")
 
@@ -380,13 +383,13 @@ class Recheck(unittest.TestCase):
         """Last digits, a figure, an arrival, a choice that flips, and what leaves no answer."""
         self.pick()
         self.says(0, "not compared: count.csv, .*\n(.*\n)*SAME: every choice, table and verdict stands as committed\n", "conclusions", "e2-pick")
-        stands, digit = "\n  EVERY CHOICE AND VERDICT STANDS\n", .25*(1 + 2**-50)
+        stands, digit = "\n  EVERY CHOICE AND VERDICT STANDS in choice.json\n", .25*(1 + 2**-50)
         for name, changes, status, lines, whole in (
                 ("same", {}, 0, "2 of 2 arms replaced, 0 of them by another result\n(.*\n)* .* of their size: 0\n", True),
                 ("digit", dict(a=dict(D=digit)), 0, "2 of 2 arms replaced, 1 of them by another result\n(.*\n)* .* of their size: 3, the largest by 8.9e-16\n", True),
                 ("figure", dict(b=dict(D=.51)), 1, "entries of tables that changed: 2\n    table.csv lines\\[3\\].D 0.5 -> 0.51\n    table.csv lines\\[3\\].pair\\[1\\] 0.5 -> 0.51\n", True),
                 ("arrival", dict(b=dict(at=2000)), 1, "entries of tables that changed: 1\n    table.csv lines\\[3\\].at 1000 -> 2000\n", True),
-                ("number", dict(a=dict(D=.26)), 1, "other numbers beside a choice or verdict that changed: 1\n    choice.json best 0.25 -> 0.26\n", False),
+                ("number", dict(a=dict(D=.26)), 1, "other numbers beside a choice or verdict that changed: 1\n    choice.json best 0.25 -> 0.26\n", True),
                 ("flip", dict(b=dict(D=.125)), 1, "choices or verdicts that changed: 1\n    choice.json winner a -> b\n", False),
                 ("step", dict(a=dict(step=.3)), 1, "choices or verdicts that changed: 1\n    choice.json step 0.1 -> 0.3\n", False),
                 ("more", dict(b=dict(at=7)), 1, "NO ANSWER e2-pick wrote more.csv, which is not in the commit\n", False),
