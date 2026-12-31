@@ -51,8 +51,8 @@ class Rule(unittest.TestCase):
             rule.judge(setting, 16, rows()[:2], rows())
 
 
-class Steps(unittest.TestCase):
-    """How far a head could learn, by hand. At 16 drawers it has 1,000 labels after 32,000 pulls."""
+class Rates(unittest.TestCase):
+    """The learning rates added up, by hand. At 16 drawers it has 1,000 labels after 32,000 pulls."""
     def test_sum(self):
         owner = study.fresh.found.owners(16)
         a, b, convention = (next(h for h in range(32) if owner[h] == cause) for cause in (2, 3, 0))
@@ -71,22 +71,32 @@ class Steps(unittest.TestCase):
                 ([(convention, 0), (a, None)], [(0, convention)], (None, None))):
             r = run(looks, starts)
             for at, own in zip((32000, 96000), sums):
-                for value in (tables.steps(16, r, at), check.curve(16, r)[at]["steps"]):
+                for value in (tables.rates(16, r, at), check.curve(16, r)[at]["rates"]):
                     if own is None:
-                        self.assertIsNone(value, f"MISMATCH steps before an item {looks}")
+                        self.assertIsNone(value, f"MISMATCH rates before an item {looks}")
                     else:
-                        self.assertAlmostEqual(value, own, 9, f"MISMATCH steps {looks} {starts} {at}")
+                        self.assertAlmostEqual(value, own, 9, f"MISMATCH rates {looks} {starts} {at}")
 
 
 class Records(unittest.TestCase):
     """What the tables and the check refuse. Needs the records."""
     def test_partial(self):
-        saved = study.saved
-        with patch.object(study, "saved", lambda *job: None if job == (64, 20032, "constant") else saved(*job)), patch.object(tables, "write") as write:
-            with self.assertRaises(Exception) as refused:
-                tables.main()
-        self.assertIn("MISMATCH no whole record", str(refused.exception), "MISMATCH a partial study")
-        write.assert_not_called()
+        """A run, a replay or a recorded run that is not there stops the tables before any is written."""
+        saved, handed = study.saved, study.centre.saved
+
+        def without(own, gone):
+            return lambda *key: None if key == gone else own(*key)
+        for module, own, gone in ((study, saved, (64, 20032, "constant")), (study, saved, (64, 20033, None)),
+                                  (study.centre, handed, (256, 20033, "supplied", "centred"))):
+            with (self.subTest(gone=gone), patch.object(module, "saved", without(own, gone)), patch.object(tables, "write") as write,
+                  patch.object(study.fresh, "save") as save):
+                try:
+                    tables.main()
+                    said = "nothing"
+                except Exception as error:
+                    said = str(error)
+                self.assertIn("MISMATCH no whole record", said, f"MISMATCH a partial study without {gone}")
+                self.assertFalse(write.called or save.called, f"MISMATCH a file written without {gone}")
 
     def test_digests(self):
         """A record with another program, or from a commit with other settings, is refused."""

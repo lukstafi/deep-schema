@@ -3508,33 +3508,38 @@ leaves out a cause or gives a coin an item.
 **Where the time goes.** These are [mean errors](../runs/e2-constant/curves.csv) at 256 drawers after so
 many million pulls, over all handles and then over one kind.
 
-| Learner | 4.1 | 8.2 | 11.6 | 16.4 | Conventions, 16.4 | Sticking, 16.4 | Steps, 16.4 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Handed items | 0.0337 | 0.0153 | 0.0098 | 0.0063 | 0.0021 | 0.0203 | 279 |
-| `constant` | 0.0309 | 0.0154 | 0.0095 | 0.0060 | 0.0025 | 0.0180 | 405 |
-| `own-constant` | 0.0306 | 0.0151 | 0.0094 | 0.0059 | 0.0024 | 0.0175 | 432 |
-| `waiting` | 0.0343 | 0.0164 | 0.0073 | 0.0036 | 0.0016 | 0.0101 | 822 |
+| Learner | 2.4 | 4.1 | 8.2 | 11.6 | 16.4 | Conventions, 16.4 | Sticking, 16.4 | Rates, 16.4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Handed items | 0.0804 | 0.0337 | 0.0153 | 0.0098 | 0.0063 | 0.0020 | 0.0203 | 279 |
+| `constant` | 0.0727 | 0.0309 | 0.0154 | 0.0095 | 0.0060 | 0.0025 | 0.0180 | 405 |
+| `own-constant` | 0.0706 | 0.0306 | 0.0151 | 0.0094 | 0.0058 | 0.0024 | 0.0174 | 432 |
+| `waiting` | 0.0569 | 0.0343 | 0.0164 | 0.0073 | 0.0036 | 0.0015 | 0.0101 | 822 |
 
-With a constant the learner is ahead until about 8 million pulls. Then `waiting` overtakes it, soon
-after its own last item. So the time does not go into the search any more. It goes into the heads,
-which still have to learn to read the items.
+The lead changes twice. With a constant the learner is first behind, although it already has all its
+items. At 2.4 million pulls its error on conventions is 0.094 to 0.099, against 0.061 in `waiting`. It is
+ahead on the checks from 3.4 to 8.2 million, while `waiting` still lacks items for sticking drawers or has just
+got them. From 9.7 million on it is behind for good. So the time does not go into the search any more. It
+goes into the heads, which still have to learn to read the items.
 
-- **Early items leave the heads with small steps.** A head [starts](#how-should-the-heads-learn-when-an-item-comes-late)
-  with a step of 0.1, which has halved after 1,000 labels, about 512,000 pulls at 256 drawers. The step of
-  every head starts again whenever an item arrives. In `waiting` items come until 6.9 million pulls, at
-  85 to 87 different times, so the steps stay large. With a constant the last item comes by 1.2
-  million, and from then on the steps only shrink.
-- **The last column adds these steps up**, from the time a sticking drawer's item can be read. It is worked
-  out from the times of the items and the average number of labels. `waiting` has twice the sum of
-  the learners with a constant, although its items come later. The more a learner has, the smaller its
+- **Early items leave the heads with a small learning rate.** A head's
+  [rate](#how-should-the-heads-learn-when-an-item-comes-late) starts at 0.1 and has halved after 1,000 labels,
+  about 512,000 pulls at 256 drawers. The rate of every head starts again whenever an item arrives. In
+  `waiting` items come until 6.9 million pulls, at 85 to 87 different times, so the rates stay large. With
+  a constant the last item comes by 1.2 million, and from then on they only shrink.
+- **The last column adds these rates up**, from the time a sticking drawer's item can be read. It is an
+  estimate from the times of the items and the average number of labels. `waiting` has about twice the
+  sum of the learners with a constant, although its items come later. The larger the sum, the smaller the
   error on sticking drawers.
+- **That is the schedule, not the step itself.** A head divides its rate by the squared length of its
+  [centred input](#why-do-accurate-items-miss-at-256-drawers), which also changes as items come and learn. No
+  record has that length. So the steps that were taken need not differ twofold.
 - **Conventions show the same, although their items come at the same time.** Each convention gets its
   item at the same pull in all three learners, and in 94 of 96 cases at the same handle. Still their
   error ends 1.6 times as large with a constant.
 - **The handed items show it too.** They are there from the start, and at 256 drawers they do no better
   than the learner with a constant. So items that come sooner cannot help much more here.
 
-This fits all the figures, but it is not an experiment. No run here changes the steps of the heads alone.
+This fits all the figures, but it is not an experiment. No run here changes the learning rate alone.
 
 **The leaner form is later at 16 drawers.** With only the last outcome, the age and the constant, the
 last sticking drawer there gets its item after 55,000 to 65,000 pulls instead of 34,000 to 36,000. So

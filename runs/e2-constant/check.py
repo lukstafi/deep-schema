@@ -103,7 +103,7 @@ def one(job):
 
 
 def curve(n, r):
-    """Errors at the checks, and how much a head can have learned by each since it had an item."""
+    """Errors at the checks, and the learning rates that a head was given by each since it had an item."""
     ready, starts, out = {}, {0} | {e[0] for e in r["growth"]["events"]}, {}
     for v in r["items"]:
         c = cause(n, v["host"])
@@ -122,7 +122,7 @@ def curve(n, r):
                     total += 100*(log(1 + (cut - start)/(2000*n)) - log(1 + (now - start)/(2000*n)))
                     start = now = cut
                 learned.append(total)
-        out[at] = dict(D=b[1], **group(n, b[6]), steps=mean(learned) if learned else None)
+        out[at] = dict(D=b[1], **group(n, b[6]), rates=mean(learned) if learned else None)
     return out
 
 

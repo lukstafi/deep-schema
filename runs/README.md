@@ -1239,8 +1239,8 @@ whole takes 1.2 core-hours. It ran on another machine than the records it is com
 * **Tables.** [seeds.csv](e2-constant/seeds.csv) has the columns of the table in `e2-search` and a row for
   each run and for the recorded one, `waiting`. At 256 drawers that one is cut at the usual length.
   [curves.csv](e2-constant/curves.csv) has the mean errors at every check of the finer grid, with those of
-  the handed items of `e2-centre`. `steps` is the sum of a head's steps since a sticking drawer's item
-  could be read. The head of [tables.py](e2-constant/tables.py) says how it is worked out.
+  the handed items of `e2-centre`. `rates` is the sum of a head's learning rates since a sticking
+  drawer's item could be read, before they are divided by the length of its input. The head of [tables.py](e2-constant/tables.py) says how it is worked out.
 * **Verdict.** [verdict.json](e2-constant/verdict.json) has each figure of the rule, a form's before the
   record's, which conditions fail, and the choice. It is `null` if the learner stays as it is.
 * **Checks.** After a build, `python3 -B runs/e2-constant/check.py` makes every stream again, rebuilds each
