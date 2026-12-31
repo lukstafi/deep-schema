@@ -33,6 +33,7 @@ continuous integration.
 | [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds, and [the two trained cells](../docs/experiments.md#do-the-trained-cells-gain-from-centred-heads-too) with them at [16 and 64](e2-centre/cells.csv) | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
 | [e2-pair](e2-pair/table.csv) | [Centred heads and removal together](../docs/experiments.md#do-centred-heads-and-the-removal-of-stale-items-work-together), in a world that changes and one that does not, at 16 and 64 drawers on three development seeds | `nice -n 15 sh runs/e2-pair/regenerate.sh` |
 | [e2-256](e2-256/table.csv) | [The series at 256 drawers](../docs/experiments.md#does-finding-hold-at-256-drawers), which judges finding on ten fresh seeds with the learners of `e2-centre` | [Commands](#the-series-at-256-drawers) |
+| [e2-lean](e2-lean/table.csv) | [The smallest learner across a change](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) at 64 drawers, 30 fresh seeds with the learners of `e2-pair` and the rule of `e2-change` | [Commands](#the-smallest-learner-across-a-change) |
 | [e2-search](e2-search/table.csv) | [Searching for several items at once](../docs/experiments.md#can-the-learner-search-for-several-items-at-once), three forms of the search at 16 and 64 drawers and two of them at 256, on three development seeds | [Phases](#searching-for-several-items-at-once) of `sh runs/e2-search/regenerate.sh` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
@@ -1136,6 +1137,62 @@ run a part. The whole takes 3.6 core-hours.
   and works out the arrivals, the ratios and the verdict anew. It has no second learner.
   `python3 -B runs/e2-pair/test_study.py` has hand checks and compares commands on a
   short stream.
+
+## The smallest learner across a change
+
+Run these under `opam exec --`, in this order. Commit what each one wrote before the next, since
+the runner refuses a tree with anything uncommitted. The last two also want a pushed commit.
+
+```sh
+nice -n 15 sh runs/e2-lean/regenerate.sh --phase replay --workers 3
+nice -n 15 sh runs/e2-lean/regenerate.sh --phase streams
+nice -n 15 sh runs/e2-lean/regenerate.sh --phase series
+python3 -B runs/e2-lean/tables.py
+python3 -B runs/e2-lean/check.py
+```
+
+The learner that drops stale items recovers on all 30 streams and is faster than its fresh start. The
+one that keeps them recovers on none. Errors are means over the last 10,000 pulls. In brackets is
+what was predicted. [E2](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) has
+the details.
+
+| | Kept | Weeded | Fresh start |
+|---|---:|---:|---:|
+| Arrive before the change | 30 of 30 (30) | 30 of 30 (30) | |
+| Recover | 0 of 30 (0 or 1) | 30 of 30 (30) | 30 of 30 (30) |
+| Median pulls to recover | | 1,722,156 (1,448,155) | 2,048,000 (1,722,156) |
+| Error left overall | 0.05077 (0.055) | 0.00044 (0.0005) | 0.00046 (0.0005) |
+| Error on conventions | 0.10088 (0.11) | 0.00048 | 0.00049 |
+| Error on sticking drawers, stayed | 0.00062 | 0.00051 | 0.00059 |
+| Error on sticking drawers, new | 0.00082 | 0.00060 | 0.00062 |
+| Error on coins, stayed | 0.00043 | 0.00026 | 0.00028 |
+| Error on coins, new | 0.00077 | 0.00025 | 0.00026 |
+
+* **Frozen.** The arms, command, seeds, rule, wording, predictions, tables and check were pushed as
+  commit `07a48df748d83a3f7fcd46d1c393d81e6aa95166` before the first of these streams was made. The
+  streams' records name it. Those of the runs name the next commit, which only adds the streams. The
+  tables and the check refuse records made under other settings, another rule or another runner.
+* **Two programs.** The series ran on the program with SHA-256 `c09a7aad…`, on an Apple machine that
+  repeats the records of `e2-pair` made on another. A wider search came to `bin/e2.ml` later, and with
+  it the program is `8657d1ad…`. `recheck.py builds` finds that both answer alike on each recorded
+  kind of command that both accept, and the later one repeats the three arms on seed 20031 whole.
+* **Cost.** The series took 3.9 core-hours, 62 minutes with four processes.
+* **Settings.** [settings.json](e2-lean/settings.json) holds the arms, the command, the seeds, how
+  the rule gives the two answers, their wording and the predictions. [rule.py](e2-lean/rule.py)
+  turns the verdicts of the rule for Q3 into the answers.
+* **Replay.** The program must first repeat the records of `e2-pair` for the three arms on seed
+  20031. Each leaves a receipt with the digest of all it printed but for the machine's figures.
+  The series refuses a program without them. Another build has another checksum, so to make the
+  series again remove `replay` and `series` first.
+* **Pieces.** `--seeds` runs a part and a run that is there is kept. `--workers-file` names a file
+  with the number of processes, read before each run starts.
+* **Records** and the columns of the tables are those of [e2-change](#a-change-of-structure), with
+  the `means` and `folds` of [e2-pair](#centred-heads-and-removal-together). `verdict.json` has
+  the verdicts of the rule for each arm, then `first` and `second`, the two answers. The tables are
+  [seeds](e2-lean/seeds.csv), [table](e2-lean/table.csv) and [pairs](e2-lean/pairs.csv).
+* **Checks.** `check.py` reads each stream with the check of `e2-change`, then works out the tables
+  and the verdict anew, in about three minutes. Hand checks of the rule, and both scripts on the development streams, are
+  in `python3 -B runs/e2-lean/test_study.py`. It takes under a minute.
 
 ## Drawer decisions
 

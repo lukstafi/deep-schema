@@ -1,0 +1,7 @@
+drawers,grid,arm,against,later,tied,earlier,ratio_of_medians,joint,low,median,high
+64,T,lean-kept,lean-fresh,30,0,0,,0,,,
+64,fine,lean-kept,lean-fresh,30,0,0,,0,,,
+64,T,lean-kept,lean-weeded,30,0,0,,0,,,
+64,fine,lean-kept,lean-weeded,30,0,0,,0,,,
+64,T,lean-weeded,lean-fresh,0,30,0,1.0,30,1.0,1.0,1.0
+64,fine,lean-weeded,lean-fresh,0,3,27,0.840896484375,30,0.840896484375,0.840896484375,0.840896484375
