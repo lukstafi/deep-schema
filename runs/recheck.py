@@ -23,7 +23,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import runpy
 import shutil
 import subprocess
@@ -211,7 +210,7 @@ def shorten(command):
             return "schedule=" + ",".join(f"{host}@{int(at)*own//int(steps)}" for host, at in entries)
         if word.startswith("wrong="):
             # The step stays where it can, since only the recorded one is that of an item.
-            entries = (re.split("[@:]", e) for e in word.removeprefix("wrong=").split(","))
+            entries = (e.replace("@", ":").split(":") for e in word.removeprefix("wrong=").split(","))
             return "wrong=" + ",".join(f"{host}@{min(int(born), own)}:{pull}" for host, born, pull in entries)
         return f"change={own}:{word.split(':')[1]}" if word.startswith("change=") else word
 
