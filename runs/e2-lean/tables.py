@@ -10,6 +10,7 @@ The columns and the rule for Q3 are those of runs/e2-change/tables.py. rule.py g
 """
 from collections import defaultdict
 import csv
+from pathlib import Path
 import subprocess
 import sys
 
@@ -31,7 +32,7 @@ def frozen(commits):
     """Refuse a rule, an arm, a seed or a runner that was not in force when a run was made."""
     for commit in commits:
         for path in decisive:
-            if subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True).stdout != open(path, "rb").read():
+            if subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True).stdout != Path(path).read_bytes():
                 raise ValueError(f"MISMATCH {path} at {commit}")
 
 

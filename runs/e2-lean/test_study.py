@@ -3,11 +3,14 @@ records are in runs/e2-pair. No learner runs and nothing is written but a folder
 again. Three streams are read side by side, in about half a minute."""
 from concurrent.futures import ProcessPoolExecutor
 import copy
+from functools import cache
 import json
 from pathlib import Path
 import random
+import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import check
 import rule
@@ -15,6 +18,7 @@ import study as s
 import tables as t
 
 DEVELOPMENT = (20031, 20032, 20033)
+BEFORE_ANY = "e711b50101df03325b9b9e21926df2941f86b6a4"
 
 
 def saved(seed, arm):
@@ -161,22 +165,38 @@ def developed(folder, seed):
 
 class Development(unittest.TestCase):
     def test_scripts(self):
+        """The runner keeps the streams and runs, with the saved results in place of learners. The
+        tables read what it kept, and the check reads both."""
+        by_command = {json.dumps(s.command(seed, arm)): saved(seed, arm) for seed in DEVELOPMENT for arm in s.arms}
         with tempfile.TemporaryDirectory() as folder:
-            for seed in DEVELOPMENT:
-                own = Path(folder) / "series" / f"64-{seed}"
-                own.mkdir(parents=True)
-                there = Path(f"runs/e2-pair/64-{seed}")
-                data, sha = s.make(seed)
-                halves = [s.hashlib.sha256(part).hexdigest() for part in (data[:s.before+1], data[s.before+1:])]
-                (own / "stream.json").write_text(json.dumps(dict(command=s.change.generator(64, seed), sha256=sha, program="p", result=dict(
-                    sha256=sha, before_sha256=halves[0], after_sha256=halves[1], places=saved(seed, "lean-kept")["places"]))))
-                for arm in s.arms:
-                    (own / f"{arm}.json").write_text((there / f"{arm}-centred.json").read_text())
+            folder = Path(folder).resolve()
+            shutil.copytree(s.root / "replay", folder / "replay")
+            (folder / "series").mkdir()
+            made_by = json.loads((folder / "replay/64-20031/lean-kept.json").read_text())["program"]
+            with mock.patch.multiple(s, root=folder, make=cache(s.make), seeds=lambda phase: [20031] if phase == "replay" else list(DEVELOPMENT)), mock.patch.multiple(
+                    s.fresh, learn=lambda own, data: by_command[json.dumps(own)], program=lambda: made_by, commit="c", compiler="o", create=True):
+                with self.assertRaisesRegex(ValueError, "MISMATCH no record of the stream"):
+                    s.work("series", (20031, "lean-kept"), made_by)
+                with self.assertRaisesRegex(ValueError, "MISMATCH this program has no replay"):
+                    s.replayed("another program")
+                for seed in DEVELOPMENT:
+                    s.stream(seed, made_by)
+                jobs = [(seed, arm) for seed in DEVELOPMENT for arm in s.arms]
+                self.assertTrue(all(s.work("series", job, made_by) for job in jobs), "MISMATCH a new run")
+                self.assertEqual(s.work("series", jobs[0], made_by), 0, "MISMATCH a run that is there")
+                results, commits = t.collect()
+                self.assertEqual((len(results), commits), (9, {"c"}), "MISMATCH runs")
+                built = t.build(results)
+                for name, own in built.items():
+                    t.write(name, own)
+                s.path("series", 20032, "lean-fresh").unlink()
+                with self.assertRaisesRegex(ValueError, "MISMATCH runs of 20032"):
+                    t.collect()
+                s.work("series", (20032, "lean-fresh"), made_by)
+            with mock.patch.object(check.fresh, "root", folder):
+                written = [check.fresh.rows(f"{name}.csv", *keys) for name, keys in check.tables]
             with ProcessPoolExecutor(max_workers=3) as pool:
                 read = list(pool.map(developed, [folder]*3, DEVELOPMENT))
-        built = t.build({(seed, arm): saved(seed, arm) for seed in DEVELOPMENT for arm in s.arms})
-        written = [text(built["seeds"], "drawers", "arm", "seed"), text(built["table"], "drawers", "arm"),
-                   text(built["pairs"], "drawers", "grid", "arm", "against")]
         rows = {arm: [own[0][arm] for own in read] for arm in s.arms}
         check.compare(s.settings, rows, written)
         for table, column in ((0, "coin_new"), (1, "missed_convention"), (2, "earlier")):
@@ -193,6 +213,13 @@ class Development(unittest.TestCase):
             self.assertIsNone(row["fine"])
             two = [row, *(r for r in built["seeds"] if r["arm"] == arm and r["seed"] != 20031)]
             check.fresh.compare(text([t.q3.summarise(two)], "arm")[arm,], check.change.total_row(arm, s.arms[arm], [own, *rows[arm][1:]]), arm)
+
+    def test_frozen(self):
+        """A commit that has none of the files that decide is refused."""
+        for script in (t, check):
+            script.frozen([])
+            with self.assertRaisesRegex(ValueError, "MISMATCH .*settings.json"):
+                script.frozen([BEFORE_ANY])
 
     def test_acceptable(self):
         r = saved(20031, "lean-weeded")

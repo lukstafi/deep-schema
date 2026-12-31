@@ -31,6 +31,7 @@ fresh, root, n, seeds = change.fresh, Path("runs/e2-lean"), 64, range(20271, 203
 starts = {"lean-kept": ("kept", ""), "lean-weeded": ("kept", "stale=remove"), "lean-fresh": ("fresh", "")}
 rivals = {("lean-kept", "lean-fresh"), ("lean-kept", "lean-weeded"), ("lean-weeded", "lean-fresh")}
 decisive = (*(root / name for name in ("settings.json", "rule.py", "study.py")), Path("runs/e2-change/tables.py"))
+tables = (("seeds", ("drawers", "arm", "seed")), ("table", ("drawers", "arm")), ("pairs", ("drawers", "grid", "arm", "against")))
 usual_read, usual_beside = change.read, change.beside_kept
 
 
@@ -116,10 +117,10 @@ def judge(earlier, later):
                 first=first, second=second, exit_test="not met" if {first, second} & {"undecided", "not shown"} else "met")
 
 
-def compare(settings, runs, tables):
+def compare(settings, runs, written):
     """The three tables against the rows worked out here. Runs holds each arm's rows in the order
-    of the seeds, and tables the written ones by their keys."""
-    by_seed, by_arm, pairs = tables
+    of the seeds."""
+    by_seed, by_arm, pairs = written
     order = sorted({int(seed) for *_, seed in by_seed})
     if by_seed.keys() != {(str(n), arm, str(seed)) for arm in starts for seed in order} or by_arm.keys() != {(str(n), arm) for arm in starts}:
         raise ValueError("MISMATCH rows")
@@ -173,8 +174,7 @@ def main():
         raise ValueError("MISMATCH programs")
     replays(*programs)
     frozen(commits)
-    compare(settings, runs, [fresh.rows(f"{name}.csv", *keys) for name, keys in (
-        ("seeds", ("drawers", "arm", "seed")), ("table", ("drawers", "arm")), ("pairs", ("drawers", "grid", "arm", "against")))])
+    compare(settings, runs, [fresh.rows(f"{name}.csv", *keys) for name, keys in tables])
     saved, again = json.loads((root / "verdict.json").read_text()), judge(
         {arm: [r["before_fine"] for r in runs[arm]] for arm in ("lean-kept", "lean-weeded")}, {arm: [r["fine"] for r in runs[arm]] for arm in starts})
     again.update(says=f"{settings['says']['first'][again['first']]} {settings['says']['second'][again['second']]}",
