@@ -40,6 +40,62 @@ continuous integration.
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 | [e3-lag](e3-lag/table.txt) | [Rare right pulls](../docs/experiments.md#which-step-is-slow), four matched logs per seed | `nice -n 15 sh runs/e3-lag/regenerate.sh` |
 
+## Do recorded runs still count?
+
+A run of a workshop study counts for a later commit if three things hold there. The
+program built there is byte for byte the one that made the run. The stream still has the
+recorded digest. The study's script still asks for the same command. Text and other files
+may change. If the program did change through the study's own work, everything it ran is
+repeated. If only a neighbour's merge changed it, the two programs are compared on short
+streams instead. This was decided in
+[#83](https://github.com/lukstafi/deep-schema/issues/83#issuecomment-8177490732),
+[#95](https://github.com/lukstafi/deep-schema/issues/95#issuecomment-8215718364) and
+[#114](https://github.com/lukstafi/deep-schema/issues/114#issuecomment-8241415467).
+
+[recheck.py](recheck.py) reads these facts off, under `opam exec --`. It builds the
+program first, and prints the commit, whether the tree is clean and the program's
+checksum. It decides nothing.
+
+| Question | Command | What it does not replace |
+|---|---|---|
+| What did a replay run? | `python3 -B runs/e2-grouping/check.py --replay e2-heads` prints it first | A clean tree. It says that a tree has uncommitted files and runs all the same |
+| Did every record come from the program built here? | `python3 -B runs/recheck.py records e2-256` | The study's own `check.py`, which holds commands, streams, tables and verdict against the records |
+| Do two builds differ on any recorded kind of command? | `python3 -B runs/recheck.py builds origin/master` compares that commit with this checkout | A whole replay. Two programs can agree on every short stream and part on a long one |
+
+* **Status.** 0 says that nothing differs, 1 that something does, and 2 that there is no
+  answer. A failed build and a command that neither program takes give 2, never 0.
+* **Where records come from.** `records`, `builds` and a replay read the records of the last
+  commit from Git, never from the disk. So nothing on the disk can hide or change one. A
+  record that is not committed is not read. Programs are built from the files on the disk.
+  A commit that lands before the program is built gives 2. Do not edit or commit in a checkout
+  while the tool runs in it, since it does not promise to notice other changes.
+* **A replay starts from the arms.** An arm whose folder has no committed stream gives 2. A
+  `count.json` is not an arm. Without `--replay`, `runs/e2-grouping/check.py` checks those of
+  the reporting streams.
+* **What a record is.** `records` and `builds` read each JSON file in a study's folders. It
+  must be a whole JSON object with a command, at the top or
+  in its `result`. The top one counts if there are both. If it names its `program`, it also
+  has `command`, `inputs`, `sha256`, `checksum` and `result`. If not, it has `checksum`,
+  `inputs` and `result`, but for the old `stream.json` files of `e2` and `e2-reach`. A file
+  that breaks a rule gives 2.
+* **Limits.** A record that was committed in this form with a wrong content is not found by
+  the form. The saved checksums find it where a record has them, and otherwise only a replay
+  does. No tool here knows of an arm that was never committed. The study's own `check.py` does.
+* **Digests of streams.** `recheck.py` does not compare them. `check.py --replay` and the
+  studies' own `check.py` do.
+* **Records without a program.** Studies older than `e2-clock` did not save the checksum
+  of their program. For these `records` has no answer, and only a replay can tell.
+* **Kinds of command.** Two commands are of one kind if they differ only in the seed, the
+  length, the step size and the pulls that a schedule or a change names. Items that are there
+  from the start make a kind of their own. There are 304 kinds, and all of them take about
+  four minutes with `--workers 3`. At 16 drawers items arrive, look and go within a short
+  stream. At 64 and 256 drawers none arrives. The arms of `--supplied` alone run on a stream
+  as long as a recorded one, since they accept only the usual length or 4 or 16 times it. A build is a commit or a program file.
+  `builds` leaves out the times, the memory and the compiler's name, and it
+  covers `bin/e2.exe` only: it counts the records of `e2_recovery.exe` and `e2_grouping.exe`
+  that it did not compare.
+* **Tests.** `python3 -B runs/test_recheck.py` plants a difference for each question.
+
 ## Two predictions on Float-Reset
 
 The [settings](e0-td-net/settings.json) separate three development seeds
@@ -458,10 +514,11 @@ the choice. The checker of later code can still test the records, with
 * **Verdict.** [verdict.json](e2-grouping/verdict.json) applies the
   conditions in [settings.json](e2-grouping/settings.json) to `new` at
   each size. `both` is true only if both sizes pass.
-* **Checks.** After a build, `python3 -B runs/e2-grouping/check.py`
+* **Checks.** Under `opam exec --`, after a build, `python3 -B runs/e2-grouping/check.py`
   rebuilds every reporting selection from the streams, independently of
   the OCaml code. With `--replay` and the name of a study it reruns every
-  recorded arm of that study instead and compares the results. It knows
+  recorded arm of that study instead and compares the results. A replay builds its
+  programs, and first says [what it runs](#do-recorded-runs-still-count). It knows
   `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found`,
   `e2-heads`, `e2-clock`, `e2/confirmation` and `e1-startup`.
 * **The slow cells.** In `e2/confirmation` the trace cell and the GRU at 64
