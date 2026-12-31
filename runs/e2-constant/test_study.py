@@ -1,5 +1,7 @@
 """Exact fixtures only. No learner runs, and only a temporary file is written. Run it with python3 -B from the
-root of the checkout."""
+root of the checkout, after a build."""
+import contextlib
+import io
 import json
 from math import log
 from pathlib import Path
@@ -110,6 +112,25 @@ class Records(unittest.TestCase):
                 check.whole(copy, own["command"])
         with patch.object(check.subprocess, "check_output", lambda *_: b"{}"), self.assertRaisesRegex(ValueError, "MISMATCH settings.json since"):
             check.whole(path, own["command"])
+
+
+class Borrowed(unittest.TestCase):
+    """Both scripts work with functions of runs/e2-search. Each reads one stream and its records here, so
+    a change of those functions shows."""
+    def test_runner(self):
+        by = study.fresh.load(study.path(16, 20031, None))["program"]
+        for refused in ("learn", "save"):
+            patcher = patch.object(study.fresh, refused, side_effect=AssertionError(f"MISMATCH the runner called {refused}"))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        for form in (None, *study.forms):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(study.work((16, 20031, form), by), 0, f"MISMATCH the record of {form}")
+
+    def test_check(self):
+        rows, *_, looks, _ = check.one((16, 20031))
+        self.assertEqual({form for _, form, _ in rows}, {*study.forms, "waiting"}, "MISMATCH rows")
+        self.assertGreater(looks, 0, "MISMATCH no look was worked out")
 
 
 class Commands(unittest.TestCase):

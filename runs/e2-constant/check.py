@@ -66,6 +66,7 @@ def one(job):
     del raw
     sha, md5, data = hashlib.sha256(part).hexdigest(), hashlib.md5(part).hexdigest(), numbers(part, size)
     rows, runs, programs, hosts, looks = {}, {}, {receipt["program"]}, {receipt["result"]["host"]}, 0
+    seen = {}
     names = {"stream.json", *(f"{form}.json" for form in forms)}
     need({p.name for p in folder.iterdir()} == names, f"files of {job}")
     for form, inputs in forms.items():
@@ -76,7 +77,7 @@ def one(job):
             before = json.loads(Path(f"runs/e2-wait/{n}-{seed}/{form}.json").read_text())["result"]
             need(first(r, waited[n]) == first(before, waited[n]), f"the shorter run of {job} {form}")
         for v in r["items"]:
-            known = watched(data, n, v, "waiting")
+            known = watched(data, n, v, "waiting", seen)
             need({k: v.get(k) for k in known} == known, f"look of {v['host']} in {job} {form}")
             looks += 1
         # Two fits for each handle: one on the items, and one on its own inputs and the constant.

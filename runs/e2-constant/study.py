@@ -59,7 +59,7 @@ def jobs(phase):
 
 def work(job, made_by):
     n, seed, form = job
-    own, data = command(*job), search.stream(n, seed, pulls[n])
+    own, data = command(*job), search.first(search.stream(n, seed), n, seed, pulls[n])
     sha, md5 = hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest()
     if form is None:
         there, old = search.path(n, seed, *recorded, pulls[n]), search.saved(n, seed, *recorded, pulls[n])
