@@ -7,6 +7,17 @@ under [Record for every result](../docs/experiments.md#record-for-every-result).
 A run here is an experiment. None of it is part of `dune runtest` or of
 continuous integration.
 
+**Hand checks.** `opam exec -- python3 -B runs/check_all.py` builds and then runs every
+`test_*.py` in this folder and in those of the studies. It names each one and fails if any
+did. This takes two to four minutes. The sections below say what each one checks. A study's
+`check.py` is not among them, since it makes the streams of the study again.
+
+**Start from a clean tree.** Before a batch of learners starts, commit everything or move it
+away: `git status --porcelain` must print nothing. A study's `study.py` looks only at its own
+inputs. It does not see an unfinished script beside them. The record then names a commit that
+does not have all the files that were there, and the batch may have to run again. A batch that
+runs in pieces commits the records of each piece before the next one starts.
+
 | Folder | Experiment | Regenerate |
 |---|---|---|
 | [minimal-float-reset](minimal-float-reset/table-100-seeds.txt) | The [minimal run](../docs/experiments.md#minimal-run-to-schedule-first): tabular one-step heads on float/reset, 100,000 steps a seed | `sh runs/minimal-float-reset/regenerate.sh` |
@@ -884,6 +895,9 @@ verdict.
   `unchanged_removed` counts, over the whole run, those that went by their own
   look though their cause was the same. `last_stale_gone` is when the last
   stale one went, in steps after the change.
+* **New groups.** [groups.csv](e2-change/groups.csv) has, for each arm that finds its items, on
+  how many streams a new group never got one, and when the last new group got its first.
+  `python3 -B runs/e2-change/groups.py` writes it from the records in a few seconds.
 * **Length of a look.** [looks.csv](e2-change/looks.csv) counts, for looks of
   1,024 and 512 labels on the trial's streams, how many lost a pull that matters
   while the cause was the same, and how soon the handles whose cause changed lost
@@ -1195,7 +1209,8 @@ there and the same program, a phase checks them and runs nothing. `--drawers`, `
   [table.csv](e2-search/table.csv) sums each figure up over the three streams.
 * **Verdict.** [verdict.json](e2-search/verdict.json) has each figure of the rule, a form's before the
   record's, and which conditions fail.
-* **Checks.** After a build, `python3 -B runs/e2-search/check.py` makes every stream again,
+* **Checks.** With the same program, `study.py` makes each stream once a phase to check the records.
+  After a build, `python3 -B runs/e2-search/check.py` makes every stream again,
   rebuilds each item's look from it, and works out the tables and the verdict anew. Hand checks
   are in `python3 -B runs/e2-search/test_study.py`, and those of the learner in
   [test_growth.ml](../test/test_growth.ml).

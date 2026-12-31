@@ -13,7 +13,7 @@ import csv
 from pathlib import Path
 from statistics import median
 
-from _check import finish, passage, require, require_tables
+from _check import finish, passage, require, require_tables, table_lines, whole
 
 ROOT = Path(__file__).resolve().parents[1] / "runs/e2-copies"
 NAME, SIZES, SEEDS = "E2 copies", (16, 64), [str(seed) for seed in range(20231, 20241)]
@@ -29,20 +29,8 @@ def read(name):
         return list(csv.DictReader(f))
 
 
-def whole(value):
-    """A number of pulls. A half rounds up."""
-    return f"{int(float(value) + 0.5):,}"
-
-
 def tenths(value):
     return f"{float(value):.1f}".removesuffix(".0")
-
-
-def table(names, texts, rows):
-    """The lines of a table whose first columns, so many of them, are no figures."""
-    rule = f"|{'---|'*texts}{'---:|'*(len(names) - texts)}"
-    names, *rows = (f"| {' | '.join(cells)} |" for cells in (names, *rows))
-    return [names, rule, *rows]
 
 
 means = {(int(r["drawers"]), r["arm"]): r for r in read("table")}
@@ -74,10 +62,10 @@ for n in SIZES:
             late.append([*start, *(whole(median(float(r[k]) for r in own)) for k in ("first_look", "item", "looked", "fine"))])
 
 require_tables(NAME, passage(NAME, "### Can a learner manage with N/2 items?"), [
-    table(["Drawers", "Items", "Limit", "All causes covered", "Arrived", "Median, doubling grid", "Median, finer grid",
+    table_lines(["Drawers", "Items", "Limit", "All causes covered", "Arrived", "Median, doubling grid", "Median, finer grid",
            "Error at the end"], 2, results),
-    table(["Drawers", "Limit", "Items made", "Copies made", "Removed", "Left at the end", "Most at once",
+    table_lines(["Drawers", "Limit", "Items made", "Copies made", "Removed", "Left at the end", "Most at once",
            "Removed, but no copy"], 1, made),
-    table(["Drawers", "Items", "Limit", "First look of any item", "Last cause's item admitted", "Its look",
+    table_lines(["Drawers", "Items", "Limit", "First look of any item", "Last cause's item admitted", "Its look",
            "Arrival, finer grid"], 2, late)])
 finish()

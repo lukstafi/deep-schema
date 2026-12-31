@@ -55,12 +55,23 @@ def saved(n, seed, source, form, steps):
     return record["result"]
 
 
-def stream(n, seed, steps):
-    """The first pulls of the recorded stream, after a look at the whole of it."""
-    data = subprocess.check_output(centre.generator(n, seed))
+def first(data, n, seed, steps):
+    """The first pulls of a stream, which must be the recorded one as a whole."""
     if hashlib.sha256(data).hexdigest() != fresh.load(centre.root / f"{n}-{seed}" / "stream.json")["sha256"]:
         raise ValueError(f"MISMATCH stream of {n}-{seed}")
     return data[:(2 if n == big else 1)*(steps + 1)]
+
+
+def stream(n, seed, steps):
+    return first(subprocess.check_output(centre.generator(n, seed)), n, seed, steps)
+
+
+def digests(key, made_by, receipt):
+    """The SHA-256 and MD5 of the pulls that every run of a phase reads on one stream. They are all
+    that a record needs to be checked, so the stream is made once for them. No more than one waits in
+    memory for each process."""
+    data = first(centre.receipts(root, *key[:2], made_by), *key) if receipt else stream(*key)
+    return hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest()
 
 
 def acceptable(result, md5, steps):
@@ -90,18 +101,16 @@ def jobs(phase, verdict):
     return [(big, seed, source, form, long) for source, own in verdict["large"].items() for form, judged in own.items() for seed in judged["open"]]
 
 
-def work(job, made_by):
-    """One run. The stream is made again for each, so that no more than one waits in memory for
-    each process."""
+def work(job, made_by, sha, md5):
+    """One run, on the stream with these digests. Only a run that is not there makes it again."""
     n, seed, source, form, steps = job
-    data = stream(n, seed, steps)
-    sha, md5, name = hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest(), " ".join(map(str, job))
+    name = " ".join(map(str, job))
     if form is None:
         old, there = centre.saved(n, seed, source, "centred"), centre.path(n, seed, source, "centred")
         own, kept = centre.command(n, seed, source, "centred", steps), root / "replay" / f"{n}-{seed}-{source}.json"
 
         def produce():
-            result = fresh.learn(own, data)
+            result = fresh.learn(own, stream(n, seed, steps))
             acceptable(result, md5, steps)
             if not (centre.begins(result, old, steps) if steps < centre.pulls[n] else fresh.plain(result) == fresh.plain(old)):
                 raise ValueError(f"MISMATCH replay of {there}")
@@ -115,7 +124,7 @@ def work(job, made_by):
         shorter = saved(n, seed, source, form, pulls[n]) if steps == long else None
 
         def produce():
-            return fresh.learn(own, data)
+            return fresh.learn(own, stream(n, seed, steps))
 
         def valid(result):
             acceptable(result, md5, steps)
@@ -146,9 +155,9 @@ def main():
     fresh.compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
     own = [job for job in jobs(args.phase, verdict) if job[0] in args.drawers and job[1] in args.seeds and job[2] in args.sources
            and job[3] in (None, *args.forms)]
-    if args.phase != "replay":
-        fresh.queue(sorted({job[:2] for job in own}), args.workers, lambda key: centre.receipts(root, *key, made_by))
-    spent = fresh.queue(own, args.workers, lambda job: work(job, made_by))
+    keys = sorted({(*job[:2], job[4]) for job in own})
+    known = dict(zip(keys, fresh.queue(keys, args.workers, lambda key: digests(key, made_by, args.phase != "replay"))))
+    spent = fresh.queue(own, args.workers, lambda job: work(job, made_by, *known[(*job[:2], job[4])]))
     print(f"{len(own)} runs whole, {sum(map(bool, spent))} new, {sum(spent)/3600:.2f} core-hours, program {made_by}", flush=True)
 
 

@@ -72,10 +72,9 @@ change.expected, change.read, change.beside_kept = expected, read, beside_kept
 
 
 def one(job):
-    """The work on one stream, with the commit that its own record names beside those of the runs."""
-    n, seed, rows, programs, commits, *more = change.one(job)
-    made = json.loads((change.root / job[0] / f"{n}-{seed}" / "stream.json").read_text())["commit"]
-    return n, seed, rows, programs, commits | {made}, *more
+    """The work on one stream. A process finds this function by importing this file, and so with the
+    three functions above in place."""
+    return change.one(job)
 
 
 def judge(earlier, later):

@@ -3710,8 +3710,8 @@ left. At 16 drawers one new group never got an item of its own on 27 of 30
 streams. At 64 the last new group got its first item after a median of 2.02
 million pulls. That is over all 30 streams, with the 12 on which some group never
 did counted as later than any other. In the fresh and deleted arms that median is
-0.72 and 0.71 million, and no group was left out. These times
-come from the items in the [records](../runs/e2-change/series). At the end the
+0.72 and 0.71 million, and no group was left out. These counts and times are
+[worked out](../runs/e2-change/groups.csv) from the admissions of items in the records. At the end the
 kept items' error is 0.0061 on convention drawers at 16 drawers and 0.0057 at
 64. The fresh start has 0.0003 and 0.0005.
 

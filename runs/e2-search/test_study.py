@@ -1,6 +1,9 @@
 """Exact fixtures only. Learners run on one short stream to compare one command with another and to
 see which commands are refused, never to judge an error. Nothing is written."""
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
+import hashlib
+import io
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -110,6 +113,68 @@ class Parts(unittest.TestCase):
         # Replays may be there before any form has run on their stream, so before its folder.
         some = {key: sha for key, sha in digests.items() if key not in ((256, 20031), (16, 20032))}
         self.assertEqual(check.completed(some), digests, "MISMATCH streams of the replays alone")
+
+
+class Streams(unittest.TestCase):
+    """A stream is made once however many runs read it. Needs a build. The records name the program
+    that made them, so the one built here takes its name and no learner runs."""
+    def phase(self, phase, spoilt=False):
+        real, made = subprocess.check_output, []
+        by = study.fresh.load(study.path(16, 20031, "first-half", "chosen", study.pulls[16]))["program"]
+
+        def output(command, **options):
+            out = real(command, **options)
+            if "--generate" not in command:
+                return out
+            made.append(command)
+            return out[:-1] + bytes([out[-1] ^ 1]) if spoilt else out
+
+        words = ["study.py", "--phase", phase, "--drawers", "16", "--workers", "3"]
+        with patch.object(subprocess, "check_output", output), patch.object(study.fresh, "program", lambda: by), \
+                patch.object(study.fresh, "git", lambda *_: ""), patch.object(study.fresh, "learn", side_effect=AssertionError("MISMATCH a learner ran")), \
+                patch("sys.argv", words), contextlib.redirect_stdout(io.StringIO()) as said:
+            study.main()
+        return len(made), said.getvalue().splitlines()[-1].split(",")[:2]
+
+    def test_once(self):
+        self.assertEqual(self.phase("small"), (3, ["18 runs whole", " 0 new"]), "MISMATCH streams made for the forms")
+        self.assertEqual(self.phase("replay"), (3, ["6 runs whole", " 0 new"]), "MISMATCH streams made for the replays")
+
+    def test_another_stream(self):
+        for phase in ("small", "replay"):
+            with self.assertRaisesRegex(ValueError, "MISMATCH 3 of 3 jobs broke", msg=f"MISMATCH accepted another stream in {phase}"):
+                self.phase(phase, spoilt=True)
+
+    def test_new_run(self):
+        """A run that is not there gets the pulls whose digests the others are held against."""
+        job, given = (16, 20031, "first-half", "chosen", study.pulls[16]), []
+        old = study.saved(*job)
+        sha, md5 = study.digests((*job[:2], job[4]), None, False)
+
+        def keep(phase, path, made_by, command, own, produce, valid):
+            result = produce()
+            valid(result)
+            return result, True
+        with patch.object(study.fresh, "learn", lambda command, data: given.append(data) or old), patch.object(study.fresh, "keep", keep), \
+                contextlib.redirect_stdout(io.StringIO()):
+            study.work(job, "p", sha, md5)
+            with self.assertRaisesRegex(ValueError, "MISMATCH an unfinished run or another stream"):
+                study.work(job, "p", sha, "0")
+        self.assertEqual([hashlib.sha256(data).hexdigest() for data in given], [sha]*2, "MISMATCH the pulls of a new run")
+
+    def test_looks(self):
+        """The check works out a look once for all runs that share it, by handle and first pull."""
+        asked = []
+
+        def rebuild(data, item, *rule):
+            asked.append((item["host"], item["born"]))
+            return dict(looked=5, selected=[item["host"]], watched=7, trained=7)
+        known = {}
+        with patch.dict(check.look, rebuild=rebuild):
+            for form, born in (("waiting", 6), ("window", 8), ("chosen", 6), ("chosen", 8), ("chosen", 6)):
+                own = check.watched(bytes(10), 16, dict(host=3, born=born), form, known)
+                self.assertEqual((own["looked"], own["selected"]), (5 if form == "chosen" else born, [3]), "MISMATCH a look")
+        self.assertEqual(asked, [(3, 0), (3, 6), (3, 8)], "MISMATCH looks that were worked out")
 
 
 class Commands(unittest.TestCase):

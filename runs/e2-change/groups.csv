@@ -1,0 +1,12 @@
+drawers,arm,streams,left_out,last_median
+16,found-kept,30,27,
+16,found-fresh,30,0,27500.0
+16,found-deleted,30,0,34424.0
+16,found-weeded,30,0,52424.0
+16,lean-kept,30,30,
+16,lean-fresh,30,0,27500.0
+16,lean-weeded,30,0,51424.0
+64,found-kept,30,12,2021196.0
+64,found-fresh,30,0,723000.0
+64,found-deleted,30,0,711696.0
+64,found-weeded,30,0,719196.0

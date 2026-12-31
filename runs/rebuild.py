@@ -197,9 +197,15 @@ def tables(study):
     return run
 
 
+def change():
+    """The study of the change has one table more, which its frozen tables.py does not write."""
+    tables("e2-change")()
+    subprocess.run([sys.executable, "-B", "runs/e2-change/groups.py"], check=True)
+
+
 studies = {"e2-recovery": recovery, "e2-climb": climb, "e2-grouping": grouping, "e2-reach": reach, "e2-found": found, "e2-heads": heads,
            "e2-clock": clock, "e2/confirmation": confirmation, "e2-supplied": supplied,
-           **{study: tables(study) for study in ("e2-fresh", "e2-copies", "e2-change")}}
+           "e2-change": change, **{study: tables(study) for study in ("e2-fresh", "e2-copies")}}
 # Tables that read no arm, so that no replay can move them. This one counts pulls of the streams.
 no_arm = {"e2-change": ("looks.csv",)}
 # Studies that no replay with --keep covers, and why. Every other study of the workshop is above.
