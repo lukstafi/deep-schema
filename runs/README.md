@@ -35,6 +35,7 @@ continuous integration.
 | [e2-256](e2-256/table.csv) | [The series at 256 drawers](../docs/experiments.md#does-finding-hold-at-256-drawers), which judges finding on ten fresh seeds with the learners of `e2-centre` | [Commands](#the-series-at-256-drawers) |
 | [e2-lean](e2-lean/table.csv) | [The smallest learner across a change](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) at 64 drawers, 30 fresh seeds with the learners of `e2-pair` and the rule of `e2-change` | [Commands](#the-smallest-learner-across-a-change) |
 | [e2-search](e2-search/table.csv) | [Searching for several items at once](../docs/experiments.md#can-the-learner-search-for-several-items-at-once), three forms of the search at 16 and 64 drawers and two of them at 256, on three development seeds | [Phases](#searching-for-several-items-at-once) of `sh runs/e2-search/regenerate.sh` |
+| [e2-wait](e2-wait/seeds.csv) | [What a waiting handle lacks](../docs/experiments.md#what-does-a-waiting-handle-of-a-sticking-drawer-lack), the creation test with other inputs at 64 and 256 drawers on three development seeds | [Phases](#what-a-waiting-handle-lacks) of `sh runs/e2-wait/regenerate.sh` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e2-wrong](e2-wrong/table.csv) | [Can dropping spare copies lose a cause?](../docs/experiments.md#can-dropping-spare-copies-lose-a-cause) One item chooses one wrong pull, at 16 and 64 drawers, with and without the removal of items by their own look | `nice -n 15 opam exec -- sh runs/e2-wrong/regenerate.sh` |
@@ -100,7 +101,7 @@ checksum. It decides nothing.
   result that the study's own runner refuses stops the study, as any error does. A replay whose programs changed meanwhile is not taken.
   [rebuild.py](rebuild.py) knows how to run the twelve studies that a replay takes. It leaves
   out `e2-256`, `e2-centre` and `e2-search`, whose own replays have no stream beside them,
-  `e2-pair`, which saved no stream, `e2-look`, which has no verdict and learns on streams to
+  `e2-pair`, which saved no stream, `e2-wait`, whose arms read only parts of its streams, `e2-look`, which has no verdict and learns on streams to
   make its tables, and the parts of `e2` other than its confirmation. `e2-change/looks.csv`
   reads no arm and is not compared.
 * **Digests of streams.** `recheck.py` does not compare them. `check.py --replay` and the
@@ -109,7 +110,7 @@ checksum. It decides nothing.
   of their program. For these `records` has no answer, and only a replay can tell.
 * **Kinds of command.** Two commands are of one kind if they differ only in the seed, the
   length, the step size and the pulls that a schedule, a change or a wrong choice names. Items
-  that are there from the start make a kind of their own. There are 312 kinds, and all of them take about
+  that are there from the start make a kind of their own. There are 322 kinds, and all of them take about
   four minutes with `--workers 3`. At 16 drawers items arrive, look and go within a short
   stream. At 64 and 256 drawers none arrives. The arms of `--supplied` alone run on a stream
   as long as a recorded one, since they accept only the usual length or 4 or 16 times it. A build is a commit or a program file.
@@ -1182,6 +1183,29 @@ there and the same program, a phase checks them and runs nothing. `--drawers`, `
   rebuilds each item's look from it, and works out the tables and the verdict anew. Hand checks
   are in `python3 -B runs/e2-search/test_study.py`, and those of the learner in
   [test_growth.ml](../test/test_growth.ml).
+
+## What a waiting handle lacks
+
+Run `nice -n 15 sh runs/e2-wait/regenerate.sh --phase streams`, then the same with `--phase runs`,
+under `opam exec --`. Then run `python3 -B runs/e2-wait/tables.py`. `--drawers`, `--arms` and `--seeds`
+run a part. The runs take 1.2 core-hours.
+
+* **Settings.** [settings.json](e2-wait/settings.json) holds the arms, their lengths, the rule and the
+  predictions, fixed before the first run at these sizes. An arm has the command of
+  `first-half-waiting` in `e2-search`, a shorter length and its own `test=`. The length is past the last
+  recorded sticking item for all but the two arms with a constant, which were expected to be early.
+* **Records.** They follow the rules of `e2-fresh`. `streams` makes each recorded stream whole, compares
+  it with `e2-centre` and keeps the digests of the parts that are read. `waiting` is refused unless
+  it repeats the items and blocks of its record. `followed` in a record has a row for a handle at
+  every 512th label, if its drawer sticks and has no item yet. `test=` and `follow=` are explained
+  at the head of [bin/e2.ml](../bin/e2.ml).
+* **Tables.** [seeds.csv](e2-wait/seeds.csv) has a row for each run. A time is blank if too few drawers
+  got an item. [shares.csv](e2-wait/shares.csv) has the means of `followed` at every 1,024th label.
+  `passing` counts the shares of at least 0.1, `before_mean` and `after_mean` are the squared errors
+  without and with the fit. [limits.csv](e2-wait/limits.csv) is the calculation of the best line.
+  [verdict.json](e2-wait/verdict.json) applies the rule. A ratio is `null` if a drawer got no item.
+* **Checks.** After a build, `python3 -B runs/e2-wait/check.py` makes every stream again, rebuilds
+  which handles waited and works out the tables and the verdict anew.
 
 ## Centred heads and removal together
 

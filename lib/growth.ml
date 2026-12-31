@@ -58,6 +58,13 @@ open Workshop_heads
     outcome in every answer for good. Its handle gets a new creation test in the same way.
     The evidence and the steps of the tests that wait go on.
 
+    [test] is for experiments alone too. It changes what the fits of the waiting
+    candidates read, and nothing else. Those inputs are the last outcome of the handle,
+    its age, the previous action and the averaged history, with no constant among them.
+    [Constant] adds one. [Sign] adds an input of the same size that says on which side the
+    previous pull was. [Own] leaves only the last outcome and the age, and [Own_constant]
+    those and a constant. All handles are treated alike, so no layout enters.
+
     [wrong] is for experiments alone. It makes an item choose one more pull at its first
     look, as chance now and then does. The labels of a look train nothing, so from there
     on the item is one that made the mistake by itself. *)
@@ -66,6 +73,7 @@ type update = Pairs | Lines of { fit : Recovery.fit; rule : Recovery.rule; look 
 type rule = Supplied | Delayed | Residual | Local | Exhausted | Random_hosts | Prune
 type copies = Keep | First | Both
 type fits = Continue | Restart | Window
+type test = Whole | Constant | Sign | Own | Own_constant
 
 type mistake = { host : int; born : int; pull : int; mutable made : int option }
 (** One more pull for the item admitted at [host] at the step [born]. [made] is the step
@@ -257,6 +265,7 @@ type t = {
   wrong : mistake list;
   chosen : bool;
   prospects : prospect array;
+  test : test;
   protocol : Discovery.protocol;
   recent : Recovery.history;
   parallel : bool;
@@ -290,9 +299,23 @@ type t = {
 
 type history = Standard | Long_age | Slow | Both
 
+let reads_pulls = function Whole | Constant | Sign -> true | Own | Own_constant -> false
+
+(* What a test for experiments adds to the inputs of a fit. *)
+let further test ~last =
+  match test with
+  | Whole | Own -> [||]
+  | Constant | Own_constant -> [| 1. |]
+  | Sign -> [| (if last / 2 mod 2 = 0 then 1. else -1.) |]
+
+let new_candidate test ~slow ~protocol ~actions host =
+  let extra = slow + Array.length (further test ~last:0) in
+  let actions = if reads_pulls test then actions else 0 in
+  Discovery.candidate ~extra ~protocol ~actions ~dim:1 [ host ]
+
 let create_with_history ?(update = Pairs) ?(fits = Continue) ?(copies = Keep)
-    ?(weed = false) ?(chosen = false) ?(waiting = false) ?(wrong = []) history ~actions
-    ~cap ~clock ~initial ~rule ~parallel ~seed =
+    ?(weed = false) ?(chosen = false) ?(waiting = false) ?(wrong = []) ?(test = Whole)
+    history ~actions ~cap ~clock ~initial ~rule ~parallel ~seed =
   if rule = Prune && update <> Pairs then invalid_arg "pruning needs the pairs update";
   if (copies <> Keep || weed) && (rule <> Residual || update = Pairs) then
     invalid_arg "removing items needs the residual test and items that look";
@@ -303,6 +326,8 @@ let create_with_history ?(update = Pairs) ?(fits = Continue) ?(copies = Keep)
     invalid_arg "a step for each window needs handles that watch while they wait";
   if wrong <> [] && (update = Pairs || waiting) then
     invalid_arg "an item without a first look of its own chooses no wrong pull";
+  if test <> Whole && (rule <> Residual || history = Slow || history = Both) then
+    invalid_arg "other inputs need the residual test without slow averages";
   let age_limit =
     match history with Long_age | Both -> float (actions / 2) | _ -> 16.
   in
@@ -324,8 +349,7 @@ let create_with_history ?(update = Pairs) ?(fits = Continue) ?(copies = Keep)
   in
   let candidates =
     Array.init actions (fun a ->
-        if rule = Residual then
-          Some (Discovery.candidate ~extra ~protocol ~actions ~dim:1 [ a ])
+        if rule = Residual then Some (new_candidate test ~slow:extra ~protocol ~actions a)
         else None)
   in
   {
@@ -336,6 +360,7 @@ let create_with_history ?(update = Pairs) ?(fits = Continue) ?(copies = Keep)
     wrong;
     chosen;
     prospects;
+    test;
     protocol;
     recent;
     parallel;
@@ -372,6 +397,30 @@ let waiting_counters t =
     (fun n p -> match p with Watches w -> n + counters w | Chose _ -> n)
     0 t.prospects
 
+(** The inputs of a waiting candidate's second fit. *)
+let test_inputs t =
+  2
+  + (if reads_pulls t.test then 7 * t.actions else 0)
+  + Array.length t.slow
+  + Array.length (further t.test ~last:0)
+
+(** The constant that a waiting candidate's second fit has put together. The indicators of
+    the previous action sum to one, and so does each block of averages in the long run. So
+    equal weights in a block act as a constant, and under uniform behaviour a block adds
+    the mean of its weights. Not for slow averages. *)
+let offset t (c : Discovery.candidate) =
+  let mean from n = Array.fold_left ( +. ) 0. (Array.sub c.u from n) /. float n in
+  let a = t.actions in
+  let blocks = [ (2, a); (2 + a, a); (2 + (2 * a), 2 * a); (2 + (4 * a), a) ] in
+  let blocks = (2 + (5 * a), 2 * a) :: blocks in
+  (if reads_pulls t.test then
+     List.fold_left (fun sum (from, n) -> sum +. mean from n) 0. blocks
+   else 0.)
+  +.
+  match t.test with
+  | Constant | Own_constant -> c.u.(Array.length c.u - 1)
+  | Whole | Sign | Own -> 0.
+
 let remember t ~action ~obs =
   Discovery.observe t.history ~action ~obs;
   if Array.length t.slow > 0 then
@@ -407,8 +456,10 @@ let observe t ~time ~last ~pair ~x =
       Option.iter
         (fun c ->
           let x = Array.sub x 0 (1 + Array.length t.rows) in
-          Discovery.update ~age_limit:t.age_limit ~extra:t.slow c ~step:time ~x
-            ~history:t.history ~previous:(last / 2) ~action ~obs;
+          let history = if reads_pulls t.test then t.history else [||] in
+          let extra = match t.test with Whole -> t.slow | test -> further test ~last in
+          Discovery.update ~age_limit:t.age_limit ~extra c ~step:time ~x ~history
+            ~previous:(last / 2) ~action ~obs;
           t.fits <- t.fits + 1)
         t.candidates.(action)
   | Supplied | Delayed -> ()
@@ -532,8 +583,8 @@ let remove t heads at slot by =
   Array.iteri (fun a c -> t.candidates.(a) <- Option.map forget c) t.candidates;
   (* A new candidate starts from the bias alone, so it takes its other inputs by [carry]. *)
   let fresh =
-    Discovery.candidate ~extra:(Array.length t.slow) ~protocol:t.protocol
-      ~actions:t.actions ~dim:1 [ r.host ]
+    new_candidate t.test ~slow:(Array.length t.slow) ~protocol:t.protocol
+      ~actions:t.actions r.host
     |> carry (Array.length t.rows)
   in
   fresh.last <- t.recent.times.(r.host);
