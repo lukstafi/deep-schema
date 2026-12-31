@@ -265,6 +265,19 @@ class Program(unittest.TestCase):
             self.assertTrue(takes(base=base), f"MISMATCH refused a command without {word}")
             self.assertFalse(takes(*instead, base=base), f"MISMATCH accepted {instead} without {word}")
 
+    def test_change(self):
+        """A command in a world that changes, on its own stream, runs until it has one of the new settings."""
+        half = 20000
+        words = ("test=", "after=", "evidence=", "watch=")
+        base = [w if i != 4 else str(half) for i, w in enumerate(self.base) if not w.startswith(words)] + [f"change={half}:kept"]
+        data = subprocess.check_output([check.generator, "--generate-change", "16", "4", "20031", str(half), str(half)])
+
+        def takes(*more):
+            return subprocess.run([*base, *more], input=data, capture_output=True).returncode == 0
+        self.assertTrue(takes(), "MISMATCH refused a world that changes")
+        for word in ("restarts=5", "shrink=hold:50", "shrink=length:250"):
+            self.assertFalse(takes(word), f"MISMATCH accepted {word} in a world that changes")
+
 
 if __name__ == "__main__":
     unittest.main()

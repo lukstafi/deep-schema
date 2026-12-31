@@ -3640,8 +3640,10 @@ ratios to `waiting`, as geometric means. At 256 drawers the final error is the o
 | 256 | `constant`, `hold` | 11,585,238 | 0.93 | | Passes |
 | 256 | `constant`, `length` | 9,741,985 | 0.56 | | **Passes, and wins** |
 
-Both rules pass, on every stream at the same checks. No run makes a copy, leaves out a cause or gives a coin an
-item. The rule said beforehand that the sooner arrival at 256 drawers decides between them, and that is `length`.
+Both rules pass. The errors count as geometric means, and on a single stream the ratio for `hold` is up to 1.104.
+For each rule and size all three streams arrive at the same check. No run makes a copy, leaves out a cause or
+gives a coin an item. The rule said beforehand that the sooner arrival at 256 drawers decides between them, and
+that is `length`.
 
 | Learner, 256 drawers | 4.1 | 8.2 | 11.6 | 16.4 | Conventions, 16.4 | Sticking, 16.4 | Coins, 16.4 |
 |---|---:|---:|---:|---:|---:|---:|---:|

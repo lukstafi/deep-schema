@@ -1472,6 +1472,16 @@ let shrinks () =
   step Plain (0.1 /. 2. /. 1.25);
   step (Hold 500) (0.1 /. 1.5 /. 1.25);
   step (Length 250) (0.1 /. 5.25);
+  (* A head that has no input learns its bias alone. Both rules leave it the plain step. *)
+  let bare shrink =
+    let h = H.create ~centred:true ~shrink 1 0 Visits in
+    h.visits.(0) <- 999;
+    h.rows.(0).theta.(0) <- 0.;
+    H.learn h ~time:1 ~action:0 ~obs:1 ~x:[| 1. |] ~prune:false;
+    h.rows.(0).theta.(0)
+  in
+  require "a head without inputs has the plain step"
+    (List.for_all (fun shrink -> close (bare shrink) 0.05) [ Plain; Hold 50; Length 250 ]);
   require "a start counts from one again" (snd (second (Hold 500)) = 1);
   let refused make =
     match make () with exception Invalid_argument _ -> true | _ -> false

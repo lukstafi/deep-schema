@@ -1282,7 +1282,8 @@ only if the runs of `cause` say that the explanation holds, and `rules` only wit
   [rules.json](e2-shrink/rules.json) has the two numbers and the predictions for them. It was written after
   the trial and before the runs of `rules`. [rule.py](e2-shrink/rule.py) applies the rules and borrows the
   one for a learner from `e2-constant`. `restarts=` and `shrink=` are explained at the head of
-  [bin/e2.ml](../bin/e2.ml).
+  [bin/e2.ml](../bin/e2.ml). `shrink=length` needs room for at least one item. A learner without room has heads
+  without inputs, and they keep the plain step whatever `shrink=` says. No study has such a run.
 * **Records.** They follow the rules of `e2-fresh`. `restarted.json` is the step alone, a name with `trial-` is of
   the trial, and `hold.json` and `length.json` are the rules. A run is refused unless its items are those of
   its record in `e2-constant` to the last digit. All ran on the machine that made those.
