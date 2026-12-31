@@ -2,8 +2,9 @@
 
 Make each stream again and compare its digests. Hold every command, checksum and digest against the
 records. Rebuild from the stream which handles still waited at every 512th label, with their steps
-and labels, and compare that with what the learner followed. Then compute the tables and the
-verdict again. `waiting` must repeat the items of its record in runs/e2-search.
+and labels, and compare that with what the learner followed. If such a handle got its item before
+its next label, the share that was followed must be the score of that admission, which another part
+of the program saved. Then compute the tables and the verdict again. `waiting` must repeat the items of its record in runs/e2-search.
 
 What the learners answered has no second learner here. Hand checks of the inputs are in
 test/test_growth.ml.
@@ -76,6 +77,7 @@ def one(key):
     for at in range(1, len(pairs)):
         steps[pairs[at]//2].append(at)
     out, programs, follows = [], {receipt["program"]}, []
+    held = 0
     for arm in arms:
         program, r = record(n, seed, arm, hashlib.sha256(cut[pulls(n, arm)]).hexdigest(), hashlib.md5(cut[pulls(n, arm)]).hexdigest())
         programs.add(program)
@@ -94,6 +96,13 @@ def one(key):
         expected = {(steps[a][k - 1], a, k) for a in range(n, 3*n//2) for k in range(1024, len(steps[a]) + 1, 512)
                     if steps[a][k - 1] <= min(pulls(n, arm), (first.get(a//2) or (pulls(n, arm),))[0])}
         need({tuple(v[:3]) for v in r["followed"]} == expected and len(expected) == len(r["followed"]), f"followed handles of {key} {arm}")
+        scores = {host: (at, score) for at, host, _, score, _ in r["growth"]["events"]}
+        for at, host, labels, total, left, *_ in r["followed"]:
+            # The next label of the handle, or none in the stream.
+            later = steps[host][labels] if labels < len(steps[host]) else len(pairs)
+            if host in scores and at <= scores[host][0] < later:
+                need(abs(1 - left/total - scores[host][1]) < 1e-12, f"share of {host} at its admission, {key} {arm}")
+                held += 1
         follows += [(arm, v) for v in r["followed"]]
         last = n//4 - 1
         pick = lambda own, i: own[i] if len(own) > i else None
@@ -107,7 +116,7 @@ def one(key):
             test_initial=2*n*({"waiting": 14*n + 2, "own": 2, "own-constant": 3}.get(arm, 14*n + 3) + 1),
             processor_seconds=r["processor_seconds"]))
         need(r["test_initial"] == out[-1]["test_initial"], f"weights of {key} {arm}")
-    return out, programs, follows
+    return out, programs, follows, held
 
 
 def table(name, own):
@@ -177,13 +186,16 @@ def main():
     keys = [(n, seed) for n in sizes for seed in seeds]
     with ProcessPoolExecutor(max_workers=3) as pool:
         parts = list(pool.map(one, keys))
-    rows = [row for own, _, _ in parts for row in own]
-    programs = set().union(*(p for _, p, _ in parts))
+    rows = [row for own, *_ in parts for row in own]
+    programs = set().union(*(p for _, p, *_ in parts))
     need(len(programs) == 1, "one program for all records")
     table("seeds", rows)
-    table("shares", list(shares([(key[0], arm, v) for key, (_, _, own) in zip(keys, parts) for arm, v in own])))
+    table("shares", list(shares([(key[0], arm, v) for key, (_, _, own, _) in zip(keys, parts) for arm, v in own])))
     table("limits", [limits(n) for n in sizes])
+    held = {n: sum(k for (m, _), (*_, k) in zip(keys, parts) if m == n) for n in sizes}
+    need(all(held.values()), "a size where no followed share stands beside a score")
     print(verdict(rows))
+    print("followed shares that are the score of an admission, by drawers:", held)
     print(f"{len(rows)} records, three tables and the verdict agree, program {programs.pop()}")
 
 

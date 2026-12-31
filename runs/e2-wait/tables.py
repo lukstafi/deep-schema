@@ -51,11 +51,12 @@ def pulled(n, seed):
 
 def firsts(n, events):
     """The first item of each cause by kind, and the items for coins and beyond the first."""
+    owner, kinds = fresh.found.owners(n), [kind for kind, _ in fresh.found.layout["layout"](n, 4)]
     first, coins, copies = dict(convention={}, sticking={}), 0, 0
     for at, host, *_ in events:
-        drawer = host//2
-        kind, cause = ("convention", drawer//4) if drawer < n//2 else ("sticking", drawer)
-        if drawer >= 3*n//4:
+        cause = owner[host]
+        kind = kinds[cause]
+        if kind == "coin":
             coins += 1
         elif cause in first[kind]:
             copies += 1
