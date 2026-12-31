@@ -9,7 +9,7 @@ continuous integration.
 
 **Hand checks.** `opam exec -- python3 -B runs/check_all.py` builds and then runs every
 `test_*.py` in this folder and in those of the studies. It names each one and fails if any
-did. This takes two to four minutes. The sections below say what each one checks. A study's
+did. It takes about three minutes. The sections below say what each one checks. A study's
 `check.py` is not among them, since it makes the streams of the study again.
 
 **Start from a clean tree.** Before a batch of learners starts, commit everything or move it
