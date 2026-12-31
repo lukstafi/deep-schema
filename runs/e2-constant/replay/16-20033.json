@@ -1,0 +1,14 @@
+{
+  "commit": "59449c0c62acac716f5e75e254cdb15844c89779",
+  "program": "05f2f2a50ebe5cedbccb5e890091546d71b443a3657a074d9c7d02559fe47312",
+  "command": ["_build/default/bin/e2.exe","16","4","20033","1048576","residual-age","parallel","8","visits","pair","0.1","1965683281/310078105120","update=squares:0:value","group=evidence:0.001:A/8","look=1024","fits=restart","heads=restart","after=10","copies=first","step=centred","evidence=chosen","watch=waiting"],
+  "inputs": "ba674b4c945af5b0ae58cba409d736ee63e287d1acf2d206fde79fd8883eb33c",
+  "sha256": "d3022f796e3be2e2b95d5269bbf3bbdeb00e13c2a70be9720b291d72b0e83364",
+  "checksum": "3dbb7592e7047b6cdb6c5f005aaaf65c6e54aa4506d71f14f73b9911404f7451",
+  "result": {
+    "repeats": "runs/e2-search/16-20033/first-half-waiting.json",
+    "plain": "680962c5b91554c01b8591ea81fff8e790dd271eb06d597b631ddfe4f823352d",
+    "host": "bf684f04776ada5e",
+    "processor_seconds": 3.7763790000000004
+  }
+}
