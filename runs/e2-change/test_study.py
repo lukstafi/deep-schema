@@ -509,7 +509,9 @@ class Tables(unittest.TestCase):
         """The 90 records of runs/e2-lean count only while tables.py and settings.json here stay as they
         were when it ran. Its own check refuses an edit too, but nobody who edits them would run that."""
         lean = runpy.run_path("runs/e2-lean/check.py")
-        lean["frozen"]({json.loads(path.read_text())["commit"] for path in Path("runs/e2-lean/series").glob("*/*.json")})
+        records = [*Path("runs/e2-lean/series").glob("*/*.json")]
+        self.assertGreaterEqual(len(records), 90, "MISMATCH the records of runs/e2-lean")
+        lean["frozen"]({json.loads(path.read_text())["commit"] for path in records})
 
 
 if __name__ == "__main__":
