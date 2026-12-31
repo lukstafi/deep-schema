@@ -104,7 +104,7 @@ class Recheck(unittest.TestCase):
     def test_records(self):
         self.says(0, "3 records\n  3 by .*, the program built here", "records", "e2-some")
         self.says(0, "streams NOT made again", "records", "e2-some")
-        self.says(0, "3 streams made again for 3 records", "records", "e2-some", "--streams")
+        self.says(0, "3 streams made again, of 3 records", "records", "e2-some", "--streams")
         self.record("found", found, program="f"*64)
         self.says(1, "DIFFERS 1 records of e2-some by f{64}\n", "records", "e2-some")
         self.record("found", found, program=None)
@@ -123,6 +123,15 @@ class Recheck(unittest.TestCase):
         for old, new in (("0.5", "0.6"), ("copies=first", "copies=both")):
             path.write_text(whole.replace(old, new))
             self.says(1, "DIFFERS .*found.json was edited\n", "records", "e2-some")
+        for other in ("{}", "null"):
+            path.write_text(other)
+            for words in (("records", "e2-some"), ("builds", self.first)):
+                self.says(2, "NO ANSWER .*found.json is no record\n", *words)
+        # A stream that cannot be made hides nothing that is known already.
+        self.record("found", found, program="f"*64)
+        self.record("later", ["never", *found[1:]])
+        self.says(1, "DIFFERS 1 records of e2-some by f{64}\nNO ANSWER .*--generate never", "records", "e2-some", "--streams")
+        (self.root / "runs/e2-some/16-7/later.json").unlink()
         path.write_text(whole[:-9])
         self.says(2, "NO ANSWER .*found.json was cut short\n", "records", "e2-some")
         path.unlink()

@@ -103,17 +103,18 @@ def inventory(study):
 
 
 def recorded(study):
-    """Every record in the folder of a study: each JSON file with a command or a checksum. The
-    summaries of a study have neither."""
+    """Every record of a study: each JSON file in a folder of its folder, where a record names a
+    command or a checksum. The settings, choices and verdicts lie one level above."""
     inventory(study)
     folder, out = Path("runs", study), {}
-    for path in sorted(folder.glob("**/*.json")):
+    for path in sorted(folder.glob("*/**/*.json")):
         try:
             record = json.loads(path.read_text())
         except json.JSONDecodeError:
             raise NoAnswer(f"{path} was cut short") from None
-        if isinstance(record, dict) and record.keys() & {"command", "checksum"}:
-            out[path] = record
+        if not isinstance(record, dict) or not record.keys() & {"command", "checksum"}:
+            raise NoAnswer(f"{path} is no record")
+        out[path] = record
     if not out:
         raise NoAnswer(f"no record in {folder}")
     return out
@@ -136,23 +137,29 @@ def source(path, every):
 
 def remade(every):
     """Make the stream of every record again. Return what differs and what could not be made."""
-    streams, wrong, unknown = defaultdict(list), [], []
+    streams, without = defaultdict(list), []
     for path in every:
         own = source(path, every)
         if own is None:
-            unknown.append(path)
+            without.append(path)
         else:
             streams[own[0]].append((path, *own[1:]))
 
     def one(job):
         command, saved = job
-        data = call([exe, *command[1:]])
-        return [f"{path} has another stream" for path, kind, own in saved if hashlib.new(kind, data).hexdigest() != own]
+        try:
+            data = call([exe, *command[1:]])
+        except NoAnswer as error:
+            return [], [str(error)]
+        return [f"{path} has another stream" for path, kind, own in saved if hashlib.new(kind, data).hexdigest() != own], []
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        wrong = sum(pool.map(one, streams.items()), [])
-    print(f"  {len(streams)} streams made again for {len(every) - len(unknown)} records", flush=True)
-    return wrong, [f"{len(unknown)} records have no digest of their stream to compare, first {unknown[0]}"] if unknown else []
+        done = list(pool.map(one, streams.items()))
+    wrong, unknown = (sum(part, []) for part in zip(*done)) if done else ([], [])
+    print(f"  {len(streams) - len(unknown)} streams made again, of {len(every) - len(without)} records", flush=True)
+    if without:
+        unknown.append(f"{len(without)} records have no digest of their stream to compare, first {without[0]}")
+    return wrong, unknown
 
 
 def records(study, program, e2, streams):
@@ -226,12 +233,17 @@ def shorten(command):
 def kinds():
     """One short command for each recorded kind, and how many records other programs made."""
     out, others = {}, Counter()
+    every = {}
     for folder in sorted(Path("runs").glob("e2*")):
-        inventory(folder.name)
-    for path in sorted(Path("runs").glob("e2*/**/*.json")):
-        record = json.loads(path.read_text())
-        command = record.get("command") if isinstance(record, dict) else None
-        if not isinstance(command, list):
+        # A new study has a folder before it has a record. One that lost them all is not new.
+        if any(folder.glob("*/**/*.json")):
+            every |= recorded(folder.name)
+        else:
+            inventory(folder.name)
+    for path, record in every.items():
+        # Some studies keep the command of a stream in its result.
+        command = record.get("command") or record["result"].get("command")
+        if command is None:
             continue
         if command[0] != exe:
             others[command[0]] += 1
