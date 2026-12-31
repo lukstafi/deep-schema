@@ -1,0 +1,19 @@
+{
+  "commit": "2d0dc315f743f5eb1c52ae2186484a719d3bc2b7",
+  "program": "c09a7aad47474a9f158ec29f83860c8b6609e0c810a68c9773934b2fd339233f",
+  "command": ["_build/default/bin/e2.exe","64","4","20031","8388608","residual-age","parallel","128","visits","pair","0.1","9198447273073/1435559825648800","update=squares:0:value","group=evidence:0.001:A/8","look=1024","fits=restart","heads=restart","copies=first","step=centred","change=4194304:kept"],
+  "inputs": "0f2ba904e60d4c38a1c806f523c259caaf09c76fe837d0a5c6b9ea6f5944eb7b",
+  "sha256": "f9e6976408d759ff30b1b98518efcee9c2a7d12fde27a2632bc4d109f87c6993",
+  "checksum": "eb52797dccb2718f7b08e231e5406cb076c7bd4bd0f23f650468611b606ee8eb",
+  "result": {
+    "repeats": "runs/e2-pair/64-20031/lean-kept-centred.json",
+    "plain": "3b826cc370ece50b3e7c2924bd1e3d95637fbfc7678d363b10c2c086b19c9bd3",
+    "host": "bf684f04776ada5e",
+    "failed": null,
+    "T": null,
+    "fine": null,
+    "processor_seconds": 173.39162699999997,
+    "steps_per_second": 72569.32308501842,
+    "peak_heap_bytes": 45355968
+  }
+}
