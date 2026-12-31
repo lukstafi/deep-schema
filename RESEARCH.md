@@ -369,10 +369,26 @@ The rule was fixed before the first stream. **Finding holds at both limits.** Th
 all 96 causes and reaches the target on all ten streams. Its
 [median time](runs/e2-256/ratios.csv) is 1.61 times that of supplied items with at most N/2 items
 and 1.92 times with at most 2N. The rule allows 2, and the second figure is only one step of the
-time grid below that. On the coarser grid that decided at the smaller sizes, both
-stand at exactly 2, which also holds. The learner with N/2 slots removes its copies and ends
-with one item for each cause. What takes the time is the search: the last cause gets its item
-after about 23 million pulls with N/2 and 29 million with 2N.
+time grid below that. On two of the ten streams it is 2.18. On the coarser grid that decided at
+the smaller sizes, both medians stand at exactly 2, which also holds.
+
+| | Exact beliefs | Supplied items | Found, at most N/2 | Found, at most 2N |
+|---|---:|---:|---:|---:|
+| Streams that arrive | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 |
+| Median pulls, finer grid | 1,878,024 | 16,384,000 | 26,386,274 | 31,378,744 |
+| Median pulls, doubling grid | 2,048,000 | 16,384,000 | 32,768,000 | 32,768,000 |
+| [Error](runs/e2-256/table.csv) left on conventions | 0.00004 | 0.00061 | 0.00055 | 0.00051 |
+| Error left on sticking drawers | 0.00033 | 0.00382 | 0.00142 | 0.00087 |
+| Error left on coins | 0.00021 | 0.00020 | 0.00032 | 0.00045 |
+| Error left overall | 0.00015 | 0.00131 | 0.00071 | 0.00058 |
+| Median items at the end, copies among them | | 96, 0 | 96, 0 | 142, 46 |
+| Last cause gets its first item, median pulls | | At the start | 22.6 million | 29.4 million |
+
+The learner with N/2 slots removes its copies and ends with one item for each cause. What takes
+the time is the search for the last causes. We had
+[predicted](docs/experiments.md#does-finding-hold-at-256-drawers) that every run arrives and that
+finding holds at both limits, with ratios of about 1.65 and 2.0. The second was called close to a
+coin toss. We had also foreseen the final errors, the copies and the time of the last item.
 
 This is not the third point of a curve. The verdicts at 16 and 64 drawers rest on the older
 heads, and with N/2 slots on a learner that did not remove copies yet.

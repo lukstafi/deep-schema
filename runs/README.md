@@ -952,12 +952,32 @@ python3 -B runs/e2-256/tables.py
 python3 -B runs/e2-256/check.py
 ```
 
+Finding holds at both limits. All 40 runs arrive. Times and items are medians over the ten
+streams, in brackets what was predicted for them. Errors are means.
+[E2](../docs/experiments.md#does-finding-hold-at-256-drawers) has the details.
+
+| | Exact beliefs | Handed items | Found, at most N/2 | Found, at most 2N |
+|---|---:|---:|---:|---:|
+| Arrive | 10 (10) | 10 (10) | 10 (10) | 10 (10) |
+| Million pulls, `finest` | 1.88 (1.9) | 16.38 (15.0 to 17.9) | 26.39 (25 to 29) | 31.38 (31 to 36) |
+| Over handed items, `finest` | | | 1.61 (1.65) | 1.92 (1.85 to 2.2) |
+| Million pulls, `T` | 2.05 | 16.38 (16.38) | 32.77 (32.77) | 32.77 (32.77) |
+| Error, conventions | 0.00004 | 0.00061 | 0.00055 | 0.00051 |
+| Error, sticking drawers | 0.00033 | 0.00382 | 0.00142 | 0.00087 |
+| Error, coins | 0.00021 | 0.00020 | 0.00032 | 0.00045 |
+| Error, overall | 0.00015 | 0.0013 (0.0013) | 0.0007 (0.0008) | 0.0006 (0.0006) |
+| Items at the end | | 96 | 96 (96) | 142 (139 to 153) |
+| Copies among them | | 0 | 0 (0) | 46 (43 to 57) |
+| Copies removed | | 0 | 10.5 (9 to 12) | 0 |
+| Last cause gets its first item, million pulls | | At the start | 22.6 (22 to 24) | 29.4 (29 to 32) |
+
 * **Settings.** [settings.json](e2-256/settings.json) holds the commands, the seeds, the rule and
   the predictions. All of it was fixed before the first stream of the series was made, and
   [rule.py](e2-256/rule.py) applies the rule.
 * **Replay.** The program must first repeat the records of `e2-centre` on the development seeds:
   whole at 16 and 64 drawers and on one seed at 256, and the first 4,194,304 pulls on the other
-  two. Another build has another checksum, so remove `replay` and `series` before it runs them. Each receipt keeps the checks of the finer grid. The series refuses a program without them.
+  two. Another build has another checksum, so remove `replay` and `series` before it runs them.
+  Each receipt keeps the checks of the finer grid. The series refuses a program without them.
 * **Resuming.** A run that is there with the same program is kept. `--sources` and `--seeds` run a
   part. `--workers-file` names a file with the number of processes, read before each run starts.
 * **Records.** They follow the rules of `e2-fresh`. `checks` has a row for each of 16 checks per

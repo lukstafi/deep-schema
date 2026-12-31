@@ -2929,10 +2929,10 @@ heads, or choose the cell's step again.
 ### Does finding hold at 256 drawers?
 
 **Yes, at both limits. On all ten fresh streams the learner finds every item it needs and
-reaches the target within twice the time of a learner that is handed its items.** With at
-most N/2 items it takes 1.61 times as long. With at most 2N it takes 1.92 times, which is
-only one step of the time grid below the limit. No trained cell ran here, so keeping is
-not judged at this size.
+reaches the target, and its median time is within twice that of a learner that is handed its
+items.** With at most N/2 items the ratio of the medians is 1.61. With at most 2N it is 1.92,
+which is only one step of the time grid below the limit, and two of the ten streams take more
+than twice as long. No trained cell ran here, so keeping is not judged at this size.
 
 **Protocol.** Everything here was [fixed](../runs/e2-256/settings.json) and pushed before
 the first of these streams was made. Use seeds **20301 to 20310** with groups of four.
@@ -3015,24 +3015,33 @@ times, with the range in brackets.
 | From when that item can be read to arrival, million pulls | 3.2 (2.4 to 3.7) | 2.4 (0.8 to 3.3) |
 
 No cause is left out, no coin gets an item, and neither limit ever turns one away. At twice the
-handed items' time every cause [has an item](../runs/e2-256/deadline.csv) that has finished
-watching. So found runs wait for the search and not for the heads: most of their time passes
+handed items' median time every cause [has an item](../runs/e2-256/deadline.csv) that has
+finished watching, on every stream. On the two streams at 2N that take 2.18 times as long as
+their own handed items, the last cause gets there only after twice that stream's handed time. So found runs wait for the search and not for the heads: most of their time passes
 before the last cause has its item. Copies probably make this longer. The steps at which items arrive
 are about 237,000 pulls apart, and with copies kept there are a third more of them.
 
 **Was it foreseen?** These [predictions](../runs/e2-256/settings.json) were fixed with the rule.
+Their ranges are for the median of the ten streams, and so are the figures beside them.
 
 | | Predicted | Came out |
 |---|---|---|
 | Arrivals | All 40 | All 40 |
-| Handed items, median in million pulls | 16.4 | 16.4 |
-| At most N/2, median and ratio | 27, about 1.65 | 26.4, 1.61 |
-| At most 2N, median and ratio | 33, about 2.0, between 1.85 and 2.2 | 31.4, 1.92 |
+| Exact beliefs, million pulls | About 1.9 | 1.9 |
+| Handed items, million pulls | 16.4 (15.0 to 17.9) | 16.4 |
+| Handed items, doubling grid | Most at 16,384,000, the rest at 32,768,000 | 8 and 2 of 10 |
+| At most N/2, million pulls | 27 (25 to 29) | 26.4 |
+| At most N/2, ratio | About 1.65 | 1.61 |
+| At most 2N, million pulls | 33 (31 to 36) | 31.4 |
+| At most 2N, ratio | 2.0 (1.85 to 2.2) | 1.92 |
 | Verdict at most N/2 | Holds, with a tie on the doubling grid | The same |
 | Verdict at most 2N | Close to a coin toss, rather holds, with a tie on the doubling grid | Holds, with that tie |
 | Error at the end: handed, N/2, 2N | 0.0013, 0.0008, 0.0006 | 0.0013, 0.0007, 0.0006 |
-| Copies removed at most N/2 | 9 to 12 | 8 to 15 |
-| Copies kept at most 2N | 43 to 57 | 40 to 53 |
+| Where the error is | More on sticking drawers than on conventions, with every source | The same |
+| At most N/2, items at the end and copies among them | 96, none | 96, none |
+| At most N/2, copies removed | 9 to 12 | 10.5 |
+| At most 2N, items at the end | 139 to 153 | 142 |
+| At most 2N, copies among them | 43 to 57 | 46 |
 | Last cause gets its item, N/2 and 2N, million pulls | 22 to 24, 29 to 32 | 22.6, 29.4 |
 
 **What this does not say.**
