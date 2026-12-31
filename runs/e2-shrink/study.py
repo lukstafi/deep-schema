@@ -63,12 +63,12 @@ def path(phase, n, seed, arm):
 
 def saved(phase, n, seed, arm):
     """The result of a run, or None if there is no whole record."""
-    if phase == "rules" and rules is None:
-        return None
     where = path(phase, n, seed, arm)
     record = fresh.load(where)
     if record is None:
         return None
+    if phase == "rules" and rules is None:
+        raise ValueError(f"MISMATCH {where} without rules.json")
     if not fresh.matches(record, record["program"], command(phase, n, seed, arm), record["sha256"]):
         raise ValueError(f"MISMATCH record {where}")
     return record["result"]

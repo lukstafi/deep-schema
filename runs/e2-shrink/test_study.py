@@ -171,6 +171,9 @@ class Records(unittest.TestCase):
         self.assertIn("MISMATCH runs of trial", told(lambda job: False, "small")[0], "MISMATCH a trial after the study had ended")
         said, *wrote = told(lambda job: job[0] != "cause", "small")
         self.assertEqual((wrote, "NOT WHOLE" in said), ([["seeds", "curves", "starts"], True], False), "MISMATCH a study that ends after the step alone")
+        with patch.object(study, "rules", None):
+            said, *wrote = told(lambda job: False)
+        self.assertEqual(("without rules.json" in said, wrote), (True, [[], False]), "MISMATCH runs of a rule without rules.json")
         said, *_ = told(lambda job: job[0] == "rules")
         self.assertTrue("NOT WHOLE" in said and '"choice": null' in said, "MISMATCH a study that is not whole")
 
