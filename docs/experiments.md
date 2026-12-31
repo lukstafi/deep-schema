@@ -3894,8 +3894,10 @@ evidence is always fresher than its choice. No coin got an item in any run.
 the first run. The streams are those of [centred heads and removal
 together](#do-centred-heads-and-the-removal-of-stale-items-work-together), with the change after 65,536 × N pulls. Times are on a grid of 16 checks
 per doubling, 4.4% apart. The faster search recovers *at least as early* at a size if it does so on
-all three streams and is later on none. If neither search were the faster one, that would still
-happen once in eight times. So this shows a large difference and could not show a small one.
+all three streams and is later on none. Suppose that chance alone decided which search is earlier, that
+the streams were independent and that no two times were equal. That would then still happen once in
+eight times. Equal times count for the faster search, so with them it would happen more often. There
+were none. So this shows a large difference and could not show a small one.
 
 **One more change.** A handle's looks end after every 2,048 × N pulls on average. The usual change
 comes after 32 of them, close to the end of a look, which helps handles that look from the first
@@ -3916,8 +3918,10 @@ At the usual step the last cause has its item after a median of 552,696 pulls at
 search takes 1,250,304. At 16 it is 74,424 against 128,883.
 
 **Without a change nothing is lost.** On the usual stream *again* makes the same items at the same
-steps as the recorded search, with no copy and the same errors. It does so on a stream three times as
-long too. There each handle looks 96 times, and no look led to a wrong item.
+steps as the recorded search, with no copy and the same errors. A stream three times as
+long begins with the same pulls, and there *again* has the same errors at every check. After them no
+item came and none went. A handle has pulls for 96 looks there on average. The recorded faster search
+did not run at that length.
 
 **Looking again only where an item went is not enough.** The narrow form misses on all six streams. The
 drawers that began to stick got no item on five of them, and only one of eight on the sixth. As coins

@@ -208,15 +208,23 @@ def items(n, r, places, since, held):
     return out
 
 
+def snapshot(r, since):
+    """What was there at the change is what the whole history says was there."""
+    start, every = r["before"], world_check.lives(r)
+    need(start["head_updates"] == since, "the length of the part before the change")
+    there = [(v["host"], v["born"]) for v in every if v["born"] <= since and not (v["gone"] and v["gone"] <= since)]
+    need([(v["host"], v["born"]) for v in start["items"]] == there, "the items at the change")
+    need(start["growth"]["events"] == [e for e in r["growth"]["events"] if e[0] <= since], "the items made before the change")
+    need(start["removals"] == [e for e in r["removals"] if e[0] <= since], "the items gone before the change")
+    need(start.get("choices", []) == [c for c in r.get("choices", []) if c[0] <= since], "the choices before the change")
+
+
 def lawful(n, r, data, narrow):
     """Every choice and every removal of the faster search, from the stream."""
     pulls = world_check.Pulls(n, data)
     every, chose = world_check.lives(r), {(at, host): own for at, host, own in r["choices"]}
     need(len(chose) == len(every) == len(r["choices"]), "a choice for each item")
-    start = r.get("before")
-    if start:
-        need(start["choices"] == r["choices"][:len(start["choices"])], "the choices before the change")
-    for v in [*(start or {}).get("items", []), *r["items"]]:
+    for v in [*(r.get("before") or {}).get("items", []), *r["items"]]:
         need(v["selected"] == chose[v["born"], v["host"]] and v["looked"] == v["born"], f"the item of {v['host']} keeps its pulls")
     ended = {}
     for v in every:
@@ -302,6 +310,9 @@ def one(job):
         split = at_change[world]*n if world in at_change else None
         seen = data[split+1:] if arm == "again-fresh" else data
         need(("choices" in r) == (arm in searching), f"choices of {where}")
+        need((r.get("before") is not None) == (split is not None and arm != "again-fresh"), f"the part before the change of {where}")
+        if r.get("before"):
+            snapshot(r, split)
         if arm in searching:
             count += lawful(n, r, seen, arm == "narrow")
         elif arm == "slower":
@@ -320,6 +331,10 @@ def one(job):
             last["refused"] -= start["growth"]["refused"]
         rows[n, seed, world, arm, "after"] = dict(last, processor_seconds=r["processor_seconds"])
     if world == "long":
+        # The long stream begins with the usual one, and there the learner is that of the usual length.
+        short, whole = (json.loads((folder / f"{w}-again.json").read_text())["result"] for w in ("usual", "long"))
+        need(hashlib.md5(data[:65536*n + 1]).hexdigest() == short["stream_digest"], "the usual stream in the long one")
+        need(all(whole[k][:len(short[k])] == short[k] for k in ("checks", "blocks")), "errors on the pulls that both streams have")
         r = json.loads(Path(f"runs/e2-pair/{n}-{seed}/lean-weeded-centred-steady.json").read_text())["result"]
         need(r["stream_digest"] == md5, "the steady stream of e2-pair")
         rows[n, seed, world, "slower", "whole"] = dict(figures(n, r, still, 0, set(), None, pin, long, False), processor_seconds=r["processor_seconds"])

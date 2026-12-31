@@ -1153,14 +1153,39 @@ let again () =
   require "which ends on the handle's own count"
     (before = Some 119 && next t 0 = Some 0 && hosts t = [ 0 ]);
   require "and the item learns from every label" (trained () = 80 && r.labels = 80);
-  let visits = Array.copy h.visits and other = Option.get t.candidates.(4) in
+  (* The step clocks of the heads, all of a test that gets no label, and the clocks of one
+     that does. None is at its start, so that a new start shows. *)
+  Array.iteri (fun a _ -> h.visits.(a) <- 10 + a) h.visits;
+  let waits = Option.get t.candidates.(4) in
+  fill t 4;
+  waits.updates <- 300;
+  waits.fits <- 300;
+  waits.matches <- 7;
+  waits.head.(0) <- 0.3;
+  waits.u.(0) <- 0.2;
+  let state () =
+    let c = Option.get t.candidates.(4) in
+    ( (c.updates, c.fits, c.matches, c.filled, c.successes),
+      (Array.copy c.head, Array.copy c.u, Array.copy c.ring) )
+  in
+  let clocks () =
+    let c = Option.get t.candidates.(1) in
+    (c.updates, c.fits)
+  in
+  let visits = Array.copy h.visits and still = state () in
+  let updates, fits = clocks () in
+  let goes_on n =
+    h.visits = visits && state () = still && clocks () = (updates + n, fits + n)
+  in
+  rounds run 120 `One;
+  require "a look with the same choice starts no head and no other test again"
+    (chose t 0 = Some [ 1 ] && next t 0 = Some 0 && fits > 0 && goes_on 120);
   rounds run 120 `Either;
   require "a new pull changes the choice and not the item"
     (hosts t = [ 0 ]
     && chose t 0 = Some [ 1; 2 ]
     && List.filter (R.speaks_for r) [ 0; 1; 2; 3; 4; 5 ] = [ 1 ]);
-  require "no head and no other test starts again"
-    (h.visits = visits && Option.get t.candidates.(4) == other);
+  require "nor does one with another choice" (goes_on 240);
   (* Six watches of 24 counters and two sums. The item has three lines and the extra one of
      the pooled fit. *)
   require "a watch counts once"

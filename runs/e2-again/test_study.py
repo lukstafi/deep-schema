@@ -156,11 +156,32 @@ class Spoilt(unittest.TestCase):
 
         def late(r):
             r["result"]["before"]["items"][0]["looked"] += 1
+
+        def earlier(own):
+            return lambda r: own(r["result"]["before"])
         for change, why in ((coarse, "the checks of the finer grid"), (lambda r: r["result"].pop("checks"), "the checks of a run"),
-                            (lambda r: r["result"].pop("choices"), "choices of"), (grown, "keeps its pulls"), (late, "keeps its pulls")):
+                            (lambda r: r["result"].pop("choices"), "choices of"), (grown, "keeps its pulls"), (late, "keeps its pulls"),
+                            (lambda r: r["result"].update(before=None), "the part before the change of"),
+                            (earlier(lambda b: b.update(choices=[])), "the choices before the change"),
+                            (earlier(lambda b: b["choices"].pop()), "the choices before the change"),
+                            (earlier(lambda b: b["items"].pop(0)), "the items at the change"),
+                            (earlier(lambda b: b["growth"]["events"].pop()), "the items made before"),
+                            (earlier(lambda b: b["removals"].append([1, 1, 1, None])), "the items gone before")):
             back = self.spoil("16-20031/changed-again.json", change)
             with self.assertRaisesRegex(ValueError, why, msg=f"MISMATCH spoilt: {why}"):
                 check.one(job)
+            back()
+
+    def test_convicted(self):
+        """An item of the first group that was there at the change and went after it. Later counts do not need it."""
+        def gone(r):
+            items = r["result"]["before"]["items"]
+            self.assertEqual((items[0]["host"], items[0]["born"]), (1, 31000), "MISMATCH the item of the case")
+            items.pop(0)
+        for change, why in ((lambda r: r["result"]["before"].update(choices=[]), "the choices before the change"), (gone, "the items at the change")):
+            back = self.spoil("16-20031/shifted-again.json", change)
+            with self.assertRaisesRegex(ValueError, why, msg=f"MISMATCH spoilt: {why}"):
+                check.one((16, 20031, "shifted"))
             back()
 
     def test_replays(self):
