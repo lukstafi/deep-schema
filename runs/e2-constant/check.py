@@ -4,7 +4,9 @@ Make each stream again and compare its digests. Hold every command, checksum and
 records. Up to the pull at which the runs of runs/e2-wait stopped, a run must have the items and
 the errors that the same form had there, on another machine. Count items, copies, causes and times from
 the saved events, find the arrivals from the saved errors, and rebuild every item's look from the
-stream. Then compute both tables, and the verdict from the rule's words.
+stream. The first item of each
+convention must come at the same pull with and without a constant. Then compute both tables, and the
+verdict from the rule's words.
 
 What the learners answered has no second learner here. Each receipt of a replay says that the
 recorded learner gave the same result on this machine, and is held against its record.
@@ -76,6 +78,9 @@ def one(job):
     runs["waiting"] = json.loads(recorded(n, seed).read_text())["result"]
     rows[n, "waiting", seed] = figures(n, runs["waiting"], end)
     runs["handed"] = json.loads(Path(f"runs/e2-centre/{n}-{seed}/supplied-centred.json").read_text())["result"]
+    conventions = [{c: at for at, host, *_ in reversed(r["growth"]["events"]) if (c := cause(n, host)) is not None and c < n//8}
+                   for form, r in runs.items() if form != "handed"]
+    need(len(conventions[0]) == n//8 and all(own == conventions[0] for own in conventions), f"times of the conventions of {job}")
     if n < 256:
         kept = whole(root / "replay" / f"{n}-{seed}.json", [generator, str(n), "4", str(seed), str(end), *words(n, "first-half", "waiting")])
         need(kept["sha256"] == sha, f"stream of the replay of {job}")
