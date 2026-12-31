@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 here = Path(__file__).resolve().parent
 exe = "_build/default/bin/e2.exe"
@@ -410,7 +411,9 @@ class Recheck(unittest.TestCase):
         makes, changes, wide, places = ([exe, *words.split()] for words in (
             "--generate 16 4 7 8", "--generate-change 16 4 7 3 4", "--generate 256 4 7 1", "--places 16 4 7"))
         order = json.dumps([1, 0, *range(2, 16)]).encode()
-        for command, printed in ((arm, said()), (arm, said(failed=7, blocks=[])), (arm, said(failed=7)), ([exe, "--supplied", "16", "7", "8", "plain", "0.1"], said()),
+        units = [exe, "--supplied", "16", "7", "8", "plain", "0.1"]
+        for command, printed in ((arm, said()), (arm, said(failed=7, blocks=[])), (arm, said(failed=7)), (arm, said(blocks=[[0, .5], [8, .25]])),
+                                 (units, said(blocks=[dict(steps=4), dict(steps=8)])),
                                  (makes, data), (makes, bytes([63]*9)), (changes, data), (wide, b"\xff\3\0\0"), (places, order)):
             recheck.read(command, printed, data)
         for command, printed, says in (
@@ -419,6 +422,9 @@ class Recheck(unittest.TestCase):
                 (arm, said(stream_digest=hashlib.md5(b"").hexdigest()), "does not name the stream"),
                 (arm, less("failed"), "whether the learner failed"), (arm, said(failed=False), "whether the learner failed"),
                 (arm, less("blocks"), "no blocks"), (arm, said(blocks=[]), "no blocks"), (arm, said(failed=7, blocks={}), "no blocks"),
+                (arm, said(failed=-1), "whether the learner failed"), (arm, said(failed=9), "whether the learner failed"),
+                *((own, said(blocks=blocks), "without a step of its own") for own in (arm, units) for blocks in (
+                    [None], [[]], [{}], [[.5]], [[True]], [[-1]], [[9]], [[4], [4]], [[4], [2]], [dict(steps=9)], [dict(steps=None)])),
                 (arm, said(D=float("nan")), "the number NaN"), (arm, said(D=float("-inf")), "the number -Infinity"), (arm, said().replace(b"0.5", b"1e999"), "the number 1e999"),
                 (arm, said()[:-1] + b', "D": 0.5}', "a repeated name"), (arm, said(before={}).replace(b"{}", b'{"D": 1, "D": 2}'), "a repeated name"),
                 (makes, b"", "no stream"), (makes, data[:-1], "no stream"), (makes, data + b"\0", "no stream"), (makes, bytes([64]*9), "no stream"),
@@ -427,6 +433,9 @@ class Recheck(unittest.TestCase):
                 (places, order.replace(b"15", b"16"), "each drawer once"), (places, b"{}", "each drawer once"), (places, b"pairs", "Expecting value")):
             with self.assertRaisesRegex(ValueError, says, msg=f"MISMATCH accepted {printed[:200]} of {command[1:]}"):
                 recheck.read(command, printed, data)
+        # How deep the parser goes depends on the machine.
+        with mock.patch.object(recheck.json, "loads", side_effect=RecursionError), self.assertRaisesRegex(ValueError, "nested too deep", msg="MISMATCH a deep output"):
+            recheck.read(arm, said(), data)
 
     def test_broken(self):
         """Two programs that print the same, which is no result. Every other kind still has its answer."""

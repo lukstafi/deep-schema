@@ -129,8 +129,9 @@ class Check(unittest.TestCase):
         command = ["count", "16", "7", "32,64", *rules]
         counted = {str(wait): {rule: check.rebuild(pairs[:65536*16//wait + 1], 16, rule) for rule in rules} for wait in (64, 32)}
         good = dict(command=command, result=dict(prefix_digest=hashlib.md5(data).hexdigest(), waits=counted))
+        made = {("count", "--pairs", "16", "7", "32"): data}
         with (tempfile.TemporaryDirectory() as folder, mock.patch.object(check, "root", Path(folder)),
-              mock.patch.object(check.subprocess, "check_output", lambda own: {("count", "--pairs", "16", "7", "32"): data}[tuple(own)])):
+              mock.patch.object(check.subprocess, "check_output", lambda own: made[tuple(own)])):
             path = Path(folder) / "choose/16-7/count.json"
             path.parent.mkdir(parents=True)
 
@@ -145,6 +146,10 @@ class Check(unittest.TestCase):
                                  ("command", lambda r: r["waits"].pop("64"))):
                 with self.assertRaisesRegex(ValueError, f"MISMATCH .*{says}$", msg=f"MISMATCH accepted another {says}"):
                     recount(change)
+            # A program that stops early, and counted no more than that itself.
+            made.update({key: data[:-2] for key in made})
+            with self.assertRaisesRegex(ValueError, "MISMATCH .*stream$", msg="MISMATCH accepted a short stream"):
+                recount(lambda r: r.update(prefix_digest=hashlib.md5(data[:-2]).hexdigest()))
 
     def test_compare(self):
         found = dict(sticking=part(8, [(0, 1)]))

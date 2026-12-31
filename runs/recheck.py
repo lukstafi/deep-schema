@@ -24,8 +24,9 @@ the forms that count. Anything else gives no answer, also if both programs print
               64 drawers and in two above, low byte first
   --places    one JSON list with each drawer once
   a learner   one JSON object without a repeated name or a number that is not finite. Its
-              stream_digest is that of the stream it was given. Its blocks are a list, which may be
-              empty only if failed holds a step
+              stream_digest is that of the stream it was given. Its blocks are a list, each with a
+              later step than the one before, first in a list or under steps. There may be none only
+              if failed holds a step. All these steps lie within the stream
 The figures in a result are not judged. Two programs that print the same wrong one count as equal.
 
 Run it from the root of the checkout under opam exec. It builds the program under _build, and a
@@ -302,6 +303,11 @@ def finite(word):
     return float(word)
 
 
+def steps(blocks):
+    """The step of each block, or None where there is none."""
+    return [b[0] if isinstance(b, list) and b else b.get("steps") if isinstance(b, dict) else None for b in blocks]
+
+
 def read(command, printed, data):
     """What a program printed for a command, after reading data, in one of the forms at the head of
     this file. What has none of them is a ValueError, which says why."""
@@ -309,7 +315,10 @@ def read(command, printed, data):
         if pulls(command, printed) is None:
             raise ValueError("it is no stream of this size and length")
         return printed
-    out = json.loads(printed, object_pairs_hook=whole, parse_float=finite, parse_constant=finite)
+    try:
+        out = json.loads(printed, object_pairs_hook=whole, parse_float=finite, parse_constant=finite)
+    except RecursionError:
+        raise ValueError("it is nested too deep") from None
     if command[1] == "--places":
         if not isinstance(out, list) or any(type(d) is not int for d in out) or sorted(out) != list(range(int(command[2]))):
             raise ValueError("it does not place each drawer once")
@@ -318,11 +327,16 @@ def read(command, printed, data):
         raise ValueError("it is no object")
     if out.get("stream_digest") != hashlib.md5(data).hexdigest():
         raise ValueError("it does not name the stream that it was given")
+    _, n, *_ = generator(command)[1:]
+    within = range(len(data)//(2 if int(n) > 64 else 1))
     failed = out.get("failed", "")
-    if failed is not None and type(failed) is not int:
+    if failed is not None and (type(failed) is not int or failed not in within):
         raise ValueError("it does not say whether the learner failed")
     if not isinstance(out.get("blocks"), list) or failed is None and not out["blocks"]:
         raise ValueError("it has no blocks")
+    at = steps(out["blocks"])
+    if any(type(step) is not int or step not in within for step in at) or sorted(set(at)) != at:
+        raise ValueError("a block without a step of its own")
     return out
 
 

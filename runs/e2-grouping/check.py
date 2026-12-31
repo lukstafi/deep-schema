@@ -149,8 +149,9 @@ def recount(job):
     if record["command"] != command or counted.keys() != set(waits) or any(list(own) != rules for own in counted.values()):
         raise ValueError(f"MISMATCH {folder} command")
     # A wait is a share of the budget, so the least one watches longest. The digest covers all of that.
-    data = subprocess.check_output([exe, "--pairs", n, seed, min(waits, key=int)])
-    if hashlib.md5(data).hexdigest() != record["result"]["prefix_digest"]:
+    longest = min(waits, key=int)
+    data = subprocess.check_output([exe, "--pairs", n, seed, longest])
+    if len(data) != 2*(65536*int(n)//int(longest) + 1) or hashlib.md5(data).hexdigest() != record["result"]["prefix_digest"]:
         raise ValueError(f"MISMATCH {folder} stream")
     pairs = [pair for pair, in struct.iter_unpack("<H", data)]
     for wait in waits:

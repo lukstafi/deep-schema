@@ -120,8 +120,8 @@ checksum. It decides nothing.
   that it did not compare.
 * **What an output is.** `builds` reads what a program prints before it compares it. A stream
   must have the length and the pairs that its command asks for. A learner must print one whole
-  JSON object that has its blocks, or the step at which it failed, and the digest of the stream
-  it was given. The head of `recheck.py` has the exact forms. Anything else gives no answer,
+  JSON object that has its blocks in order, or the step at which it failed, and the digest of
+  the stream it was given. The head of `recheck.py` has the exact forms. Anything else gives no answer,
   even if both programs print it. Two programs that print the same wrong figure still count
   as equal.
 * **Files that another study froze.** Do not edit `runs/e2-change/tables.py` or
