@@ -239,6 +239,13 @@ class Development(unittest.TestCase):
             script.frozen([])
             with self.assertRaisesRegex(ValueError, "MISMATCH .*settings.json"):
                 script.frozen([BEFORE_ANY])
+        # That commit has the two files of e2-change as they are, so an edit there is planted.
+        for path in ("runs/e2-change/tables.py", "runs/e2-change/settings.json"):
+            with mock.patch.object(check, "decisive", [Path(path)]):
+                check.frozen([BEFORE_ANY])
+                with mock.patch.object(Path, "read_bytes", lambda own: b"edited"), self.assertRaisesRegex(
+                        ValueError, f"MISMATCH {path} at .*The records of runs/e2-lean are frozen", msg=f"MISMATCH an edit of {path}"):
+                    check.frozen([BEFORE_ANY])
 
     def test_acceptable(self):
         r = saved(20031, "lean-weeded")

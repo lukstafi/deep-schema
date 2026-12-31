@@ -202,10 +202,12 @@ studies = {"e2-recovery": recovery, "e2-climb": climb, "e2-grouping": grouping, 
            **{study: tables(study) for study in ("e2-fresh", "e2-copies", "e2-change")}}
 # Tables that read no arm, so that no replay can move them. This one counts pulls of the streams.
 no_arm = {"e2-change": ("looks.csv",)}
-# Studies that no replay with --keep covers, and why.
-left_out = {"e2-256, e2-centre, e2-search": "their own replays have no stream beside them", "e2-pair, e2-again": "they saved no stream",
+# Studies that no replay with --keep covers, and why. Every other study of the workshop is above.
+left_out = {**dict.fromkeys(("e2-256", "e2-centre", "e2-search", "e2-lean"), "its own replay has no stream beside it"),
+            **dict.fromkeys(("e2-pair", "e2-again"), "it saved no stream.json"), "e2-wait": "its arms read only parts of its streams",
             "e2-look": "its tables make streams and learn on them, and it has no verdict",
-            "the other parts of e2": "check.py --replay takes its confirmation alone"}
+            "e2-wrong": "its tables also count the wrong pulls of seven other studies, and it has no verdict",
+            "e2": "check.py --replay takes only its confirmation, whose name is e2/confirmation"}
 
 
 if __name__ == "__main__":

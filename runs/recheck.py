@@ -14,9 +14,20 @@ rule itself is in runs/README.md. The records are those of the last commit, what
                       4 or 16 times it, so they alone run on a stream as long as a recorded one
 
 Exit status 0 says that nothing differs, 1 that something does and 2 that there is no answer: a
-record that is cut short, lacks a field or names no program, a study without a record, a build that failed, a commit that lands before the program is built, a command that neither program takes, a replay without all arms of its study. If something differs
+record that is cut short, lacks a field or names no program, a study without a record, a build that failed, a commit that lands before the program is built, a command that neither program takes, an output that is not what its command asks for, a replay without all arms of its study. If something differs
 and something else has no answer, the status is 1 and both are printed. A study with a file that
 cannot be read as a record gets no other answer.
+
+An output of a build is first read as what its command asks for, and only then compared. These are
+the forms that count. Anything else gives no answer, also if both programs print the same.
+  a stream    as many pulls as the command says, each a pair that the size has, in one byte up to
+              64 drawers and in two above, low byte first
+  --places    one JSON list with each drawer once
+  a learner   one JSON object without a repeated name or a number that is not finite. Its
+              stream_digest is that of the stream it was given. Its blocks are a list, each with a
+              later step than the one before, first in a list or under steps. There may be none only
+              if failed holds a step. All these steps lie within the stream
+The figures in a result are not judged. Two programs that print the same wrong one count as equal.
 
 Run it from the root of the checkout under opam exec. It builds the program under _build, and a
 commit in a temporary directory. It writes nothing else.
@@ -28,12 +39,14 @@ import csv
 import hashlib
 import io
 import json
+from math import isfinite
 import os
 from pathlib import Path
 import platform
 import re
 import runpy
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -265,28 +278,98 @@ def settled(result):
     return {k: settled(v) if isinstance(v, dict) else v for k, v in result.items() if k not in machine}
 
 
+def pulls(command, data):
+    """The pairs of a stream, or None if these bytes are not what its command asks for."""
+    _, n, _, _, *lengths = command[1:]
+    # Each part of a stream starts with a pull that no step counts.
+    count, wide = sum(int(steps) + 1 for steps in lengths), int(n) > 64
+    if len(data) != count*(1 + wide):
+        return None
+    pairs = struct.unpack(f"<{count}H", data) if wide else data
+    return pairs if max(pairs) < 4*int(n) else None
+
+
+def whole(pairs):
+    """A JSON object whose names all differ."""
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError("a repeated name")
+    return dict(pairs)
+
+
+def finite(word):
+    """A number with a point or an exponent, or one of the words that Python reads as a number."""
+    if not isfinite(float(word)):
+        raise ValueError(f"the number {word}")
+    return float(word)
+
+
+def steps(blocks):
+    """The step of each block, or None where there is none."""
+    return [b[0] if isinstance(b, list) and b else b.get("steps") if isinstance(b, dict) else None for b in blocks]
+
+
+def read(command, printed, data):
+    """What a program printed for a command, after reading data, in one of the forms at the head of
+    this file. What has none of them is a ValueError, which says why."""
+    if command[1] in ("--generate", "--generate-change"):
+        if pulls(command, printed) is None:
+            raise ValueError("it is no stream of this size and length")
+        return printed
+    out = json.loads(printed, object_pairs_hook=whole, parse_float=finite, parse_constant=finite)
+    if command[1] == "--places":
+        if not isinstance(out, list) or any(type(d) is not int for d in out) or sorted(out) != list(range(int(command[2]))):
+            raise ValueError("it does not place each drawer once")
+        return out
+    if not isinstance(out, dict):
+        raise ValueError("it is no object")
+    if out.get("stream_digest") != hashlib.md5(data).hexdigest():
+        raise ValueError("it does not name the stream that it was given")
+    _, n, *_ = generator(command)[1:]
+    within = range(len(data)//(2 if int(n) > 64 else 1))
+    failed = out.get("failed", "")
+    if failed is not None and (type(failed) is not int or failed not in within):
+        raise ValueError("it does not say whether the learner failed")
+    if not isinstance(out.get("blocks"), list) or failed is None and not out["blocks"]:
+        raise ValueError("it has no blocks")
+    at = steps(out["blocks"])
+    if any(type(step) is not int or step not in within for step in at) or sorted(set(at)) != at:
+        raise ValueError("a block without a step of its own")
+    return out
+
+
 def compare(old, new, command, explain):
     """How two programs differ on a command: a list of lines, empty if they do not. One file on
     both sides runs once, which still says whether it takes the command."""
     makes = command[1].startswith("--") and command[1] != "--supplied"
-    data = b"" if makes else next((made for p in (old, new) if (made := said(p, generator(command)))), None)
+    source = generator(command)
+    # A program that makes no stream is told by the kind of its generator.
+    data = b"" if makes else next((made for p in (old, new) if (made := said(p, source)) is not None and pulls(source, made)), None)
     if data is None:
         raise NoAnswer("neither program makes its stream")
     one = said(old, command, data)
     two = one if new == old else said(new, command, data)
     if one is None and two is None:
         raise NoAnswer("neither program takes it")
-    if one is None or two is None:
-        return [f"only the {'new' if one is None else 'old'} program takes it"]
+    results = {}
+    for side, printed in (("old", one), ("new", two)):
+        try:
+            if printed is not None:
+                results[side] = read(command, printed, data)
+        except ValueError as error:
+            raise NoAnswer(f"the {side} program printed no result: {error}") from None
+    if len(results) == 1:
+        return [f"only the {next(iter(results))} program takes it"]
+    one, two = results.values()
+    if makes:
+        return [] if one == two else ["another stream"]
+    one, two = settled(one), settled(two)
     if one == two:
         return []
-    if makes:
-        return ["another stream"]
     try:
-        one, two = (settled(json.loads(v)) for v in (one, two))
-    except ValueError:
-        raise NoAnswer("a program printed no record") from None
-    return [] if one == two else list(explain(one, two))
+        return list(explain(one, two))
+    except Exception as error:
+        # A number too large to divide, say. That the results differ is known all the same.
+        return [f"the results differ, but not how far: {error!r}"]
 
 
 def builds(old, new, commit, workers):
@@ -303,6 +386,9 @@ def builds(old, new, commit, workers):
             return name, compare(old, new, command, explain), None
         except NoAnswer as error:
             return name, [], str(error)
+        # Whatever this script cannot do with one command, the others keep their answers.
+        except Exception as error:
+            return name, [], repr(error)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for name, lines, why in pool.map(one, every.items()):
@@ -440,7 +526,9 @@ def conclusions(study, folders, commit):
         call(["git", "checkout", "-q", "--detach", commit], cwd=clone)
         known = runpy.run_path(str(clone / "runs/rebuild.py"))
         if study not in known["studies"]:
-            raise NoAnswer(f"conclusions covers {' '.join(known['studies'])}. Left out: " + ". ".join(f"{k}, since {v}" for k, v in known["left_out"].items()))
+            why = known["left_out"].get(study)
+            raise NoAnswer(f"conclusions leaves out {study}, since {why}" if why else
+                           f"runs/rebuild.py does not name {study}. conclusions covers {' '.join(known['studies'])}, and leaves out {' '.join(known['left_out'])}")
         # Two studies make their streams again.
         if Path(exe).exists():
             (clone / exe).parent.mkdir(parents=True)
