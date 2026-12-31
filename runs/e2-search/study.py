@@ -62,16 +62,20 @@ def first(data, n, seed, steps):
     return data[:(2 if n == big else 1)*(steps + 1)]
 
 
-def stream(n, seed, steps):
-    return first(subprocess.check_output(centre.generator(n, seed)), n, seed, steps)
+def stream(n, seed):
+    """The whole of a stream."""
+    return subprocess.check_output(centre.generator(n, seed))
 
 
 def digests(key, made_by, receipt):
     """The SHA-256 and MD5 of the pulls that every run of a phase reads on one stream. They are all
     that a record needs to be checked, so the stream is made once for them. No more than one waits in
     memory for each process."""
-    data = first(centre.receipts(root, *key[:2], made_by), *key) if receipt else stream(*key)
-    return hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest()
+    data = stream(*key[:2])
+    part = first(data, *key)
+    if receipt:
+        centre.receipts(root, *key[:2], made_by, data)
+    return hashlib.sha256(part).hexdigest(), hashlib.md5(part).hexdigest()
 
 
 def acceptable(result, md5, steps):
@@ -110,7 +114,7 @@ def work(job, made_by, sha, md5):
         own, kept = centre.command(n, seed, source, "centred", steps), root / "replay" / f"{n}-{seed}-{source}.json"
 
         def produce():
-            result = fresh.learn(own, stream(n, seed, steps))
+            result = fresh.learn(own, first(stream(n, seed), n, seed, steps))
             acceptable(result, md5, steps)
             if not (centre.begins(result, old, steps) if steps < centre.pulls[n] else fresh.plain(result) == fresh.plain(old)):
                 raise ValueError(f"MISMATCH replay of {there}")
@@ -124,7 +128,7 @@ def work(job, made_by, sha, md5):
         shorter = saved(n, seed, source, form, pulls[n]) if steps == long else None
 
         def produce():
-            return fresh.learn(own, stream(n, seed, steps))
+            return fresh.learn(own, first(stream(n, seed), n, seed, steps))
 
         def valid(result):
             acceptable(result, md5, steps)

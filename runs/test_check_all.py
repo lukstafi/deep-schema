@@ -14,7 +14,8 @@ good, bad = "print('fine')\n", "import sys\nprint('the reason', file=sys.stderr)
 
 class Parts(unittest.TestCase):
     def says(self, files, status=0, build=0):
-        """The output of check_all.py on these files, after holding its status."""
+        """The output of check_all.py on these files, after holding its status. The programs of a build
+        that goes elsewhere are not those that the checks run, so the script must not pass that on."""
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             for name, text in files.items():
@@ -24,10 +25,10 @@ class Parts(unittest.TestCase):
             shutil.copy(here / "check_all.py", root / "runs")
             dune = root / "bin/dune"
             dune.parent.mkdir()
-            dune.write_text(f"#!/bin/sh\nexit {build}\n")
+            dune.write_text(f'#!/bin/sh\n[ -z "$DUNE_BUILD_DIR" ] || exit 9\nexit {build}\n')
             dune.chmod(0o755)
             done = subprocess.run([sys.executable, "-B", str(root / "runs/check_all.py")], capture_output=True, text=True,
-                                  env=dict(os.environ, PATH=f"{dune.parent}{os.pathsep}{os.environ['PATH']}"))
+                                  env=dict(os.environ, DUNE_BUILD_DIR="elsewhere", PATH=f"{dune.parent}{os.pathsep}{os.environ['PATH']}"))
         self.assertEqual(done.returncode, status, f"MISMATCH status\n{done.stdout}{done.stderr}")
         return done.stdout + done.stderr
 

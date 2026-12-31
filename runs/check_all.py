@@ -14,17 +14,20 @@ and reference/check_all.py, which continuous integration runs.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import os
 from pathlib import Path
 import subprocess
 import sys
 import time
 
 here = Path(__file__).resolve().parent
+# The checks run the programs under _build, so build them there.
+environment = {k: v for k, v in os.environ.items() if k != "DUNE_BUILD_DIR"}
 
 
 def run(name):
     start = time.monotonic()
-    done = subprocess.run([sys.executable, "-B", name], cwd=here.parent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    done = subprocess.run([sys.executable, "-B", name], cwd=here.parent, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, errors="replace")
     return done.returncode, done.stdout, time.monotonic() - start
 
@@ -34,7 +37,7 @@ def main():
     parser.add_argument("--workers", type=int, choices=range(1, 5), default=3)
     workers = parser.parse_args().workers
     # A check on the program of an older checkout would say nothing about this one.
-    if subprocess.run(["dune", "build"], cwd=here.parent).returncode != 0:
+    if subprocess.run(["dune", "build"], cwd=here.parent, env=environment).returncode != 0:
         sys.exit("FAILED: dune build, so no hand check ran")
     tests = [str(p.relative_to(here.parent)) for p in sorted([*here.glob("test_*.py"), *here.glob("*/test_*.py")])]
     if not tests:

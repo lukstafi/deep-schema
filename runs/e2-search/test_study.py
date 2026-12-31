@@ -117,7 +117,8 @@ class Parts(unittest.TestCase):
 
 class Streams(unittest.TestCase):
     """A stream is made once however many runs read it. Needs a build. The records name the program
-    that made them, so the one built here takes its name and no learner runs."""
+    that made them, so the one built here takes its name. No learner runs, and a record that is not whole is an
+    error here and is not written again."""
     def phase(self, phase, spoilt=False):
         real, made = subprocess.check_output, []
         by = study.fresh.load(study.path(16, 20031, "first-half", "chosen", study.pulls[16]))["program"]
@@ -132,6 +133,7 @@ class Streams(unittest.TestCase):
         words = ["study.py", "--phase", phase, "--drawers", "16", "--workers", "3"]
         with patch.object(subprocess, "check_output", output), patch.object(study.fresh, "program", lambda: by), \
                 patch.object(study.fresh, "git", lambda *_: ""), patch.object(study.fresh, "learn", side_effect=AssertionError("MISMATCH a learner ran")), \
+                patch.object(study.fresh, "save", side_effect=AssertionError("MISMATCH a record was written")), \
                 patch("sys.argv", words), contextlib.redirect_stdout(io.StringIO()) as said:
             study.main()
         return len(made), said.getvalue().splitlines()[-1].split(",")[:2]
@@ -139,6 +141,13 @@ class Streams(unittest.TestCase):
     def test_once(self):
         self.assertEqual(self.phase("small"), (3, ["18 runs whole", " 0 new"]), "MISMATCH streams made for the forms")
         self.assertEqual(self.phase("replay"), (3, ["6 runs whole", " 0 new"]), "MISMATCH streams made for the replays")
+
+    def test_lost_receipt(self):
+        """The receipt of a stream is missing. The phase breaks and writes none in this checkout."""
+        load = study.fresh.load
+        with patch.object(study.fresh, "load", lambda path: None if path == study.root / "16-20032/stream.json" else load(path)):
+            with self.assertRaisesRegex(ValueError, "MISMATCH 1 of 3 jobs broke"):
+                self.phase("small")
 
     def test_another_stream(self):
         for phase in ("small", "replay"):

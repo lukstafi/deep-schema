@@ -267,15 +267,15 @@ def work(phase, job, made_by):
     return result["processor_seconds"] if new else 0
 
 
-def receipts(where, n, seed, made_by):
-    """The generator, digest and machine of a stream, once for a study. Return the stream."""
-    data = subprocess.check_output(generator(n, seed))
+def receipts(where, n, seed, made_by, data=None):
+    """The generator, digest and machine of a stream, once for a study. The stream is made unless given."""
+    if data is None:
+        data = subprocess.check_output(generator(n, seed))
     sha = hashlib.sha256(data).hexdigest()
     folder = fresh.directory(where / f"{n}-{seed}")
     fresh.keep("series", folder / "stream.json", made_by, generator(n, seed), sha,
                lambda: dict(command=generator(n, seed), sha256=sha, host=fresh.e2["host_id"], system=platform.system(),
                             machine=platform.machine(), ocaml=fresh.compiler, precision="float64"))
-    return data
 
 
 def main():
