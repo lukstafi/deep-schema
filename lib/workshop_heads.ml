@@ -32,11 +32,11 @@ type heads = {
     steps leaves the means alone.
 
     [shrink] says how the step of a centred head goes down with its visits n. The squared
-    length S of its input divides the step, and S grows with the items. So with many items
-    a [Plain] step, 0.1 / (S (1 + n / 1000)), is small before the head has learned to read
-    them. [Hold c] counts n only from the visit after the first c for each input in use,
-    and keeps the full 0.1 / S until then. [Length c] takes 0.1 / (S + n / c), which goes
-    down more slowly the longer the input is. *)
+    length S of its input divides the step and grows with the items. So with many items a
+    [Plain] step, 0.1 / (S (1 + n / 1000)), is small before the head learns to read them.
+    [Hold c] keeps the full 0.1 / S for the first c visits per input in use, then counts n
+    from then on. [Length c] takes 0.1 / (S + n / c), which shrinks more slowly for a long
+    input. Without inputs a head is [Plain]. *)
 
 let create ?(each = false) ?(centred = false) ?(shrink = Plain) actions dim clock =
   if each && clock <> Visits then invalid_arg "a clock for each weight counts visits";

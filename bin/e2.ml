@@ -22,13 +22,13 @@
      restarts=STEP,...         every head's step also starts again at these steps, which
                                rise. For experiments. Needs heads=restart. It adds no block
                                to those of after=. Not with change= or shrink=
-     shrink=hold:C             a head keeps its full step for C of its labels for each item
-                               there is, counted from the last start, and then shrinks as
-                               always. Needs step=centred and the visits clock, like the
-                               next one. Neither goes with change=
+     shrink=hold:C             a head keeps its full step for C labels for each item there
+                               is, from the last start on, then shrinks as always. Like
+                               the next one it needs step=centred and the visits clock,
+                               not change=
      shrink=length:C           after n labels the step is 0.1 / (S + n/C), where S is the
-                               squared length of the centred input. Without this key it is
-                               0.1 / (S (1 + n/1000))
+                               squared length of the centred input. Without this key, or
+                               with no room for items, it is 0.1 / (S (1 + n/1000))
      fits=restart              the creation test's fits start their step again when
                                items arrive, for the residual sources alone
      fits=window               they do so after every 512 labels since then too. Needs
