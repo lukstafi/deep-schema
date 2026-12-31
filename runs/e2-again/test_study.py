@@ -1,9 +1,13 @@
 """Exact fixtures only. Learners run on one short stream to compare one command with another, never
-to judge an error. Nothing is written. Three learners run side by side at most."""
+to judge an error. Spoilt copies of records go to a temporary folder. Three learners run side by side at most."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 import unittest
+from unittest import mock
 
 import check
 import rule
@@ -116,6 +120,72 @@ class Program(unittest.TestCase):
         self.assertNotEqual(fine["growth"], narrow["growth"], "MISMATCH looking again changes nothing")
         for (words, why), said in zip(own.items(), refused):
             self.assertIn(why, said if isinstance(said, str) else "", f"MISMATCH {words} is not refused for this reason")
+
+
+class Spoilt(unittest.TestCase):
+    """check.py refuses records, replays and tables that lack what it is there to read."""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        for name in ("16-20031", "replay"):
+            shutil.copytree(check.root / name, self.root / name)
+        patch = mock.patch.object(check, "root", self.root)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def spoil(self, name, change):
+        path = self.root / name
+        whole = path.read_text()
+        record = json.loads(whole)
+        change(record)
+        path.write_text(json.dumps(record))
+        self.addCleanup(path.write_text, whole)
+        return lambda: path.write_text(whole)
+
+    def test_records(self):
+        job = 16, 20031, "changed"
+        self.assertEqual(len(check.one(job)[0]), 7, "MISMATCH the whole records")
+
+        def coarse(r):
+            usual = {b[0] for b in r["result"]["blocks"]}
+            r["result"].update(checks=[c for c in r["result"]["checks"] if c[0] in usual], finest=r["result"]["fine"])
+
+        def grown(r):
+            r["result"]["items"][-1]["selected"].append(31)
+
+        def late(r):
+            r["result"]["before"]["items"][0]["looked"] += 1
+        for change, why in ((coarse, "the checks of the finer grid"), (lambda r: r["result"].pop("checks"), "the checks of a run"),
+                            (lambda r: r["result"].pop("choices"), "choices of"), (grown, "keeps its pulls"), (late, "keeps its pulls")):
+            back = self.spoil("16-20031/changed-again.json", change)
+            with self.assertRaisesRegex(ValueError, why, msg=f"MISMATCH spoilt: {why}"):
+                check.one(job)
+            back()
+
+    def test_replays(self):
+        name = "replay/16-20031/usual-waiting.json"
+        program = json.loads((self.root / name).read_text())["program"]
+        self.assertEqual(len(check.replays(program)), 1, "MISMATCH the whole replays")
+        for change, why in ((lambda r: r["command"].append("grid=16"), "replay 16"), (lambda r: r.update(sha256=""), "replay 16"),
+                            (lambda r: r["result"].update(same=False), "repeats"), (lambda r: r.update(commit="0"*40), "since its replay")):
+            back = self.spoil(name, change)
+            with self.assertRaisesRegex(ValueError, why, msg=f"MISMATCH spoilt: {why}"):
+                check.replays(program)
+            back()
+        (self.root / name).unlink()
+        with self.assertRaisesRegex(ValueError, "MISMATCH replays"):
+            check.replays(program)
+
+    def test_tables(self):
+        expected = {(16, 1): dict(made=2), (16, 2): dict(made=2)}
+        for seeds, good in (((1, 2), True), ((2, 1), True), ((1, 1), False), ((1,), False), ((1, 2, 2), False)):
+            (self.root / "own.csv").write_text("drawers,seed,made\n" + "".join(f"16,{seed},2\n" for seed in seeds))
+            if good:
+                check.filled("own.csv", expected, ("drawers", "seed"))
+            else:
+                with self.assertRaisesRegex(ValueError, "rows of own.csv", msg=f"MISMATCH rows {seeds}"):
+                    check.filled("own.csv", expected, ("drawers", "seed"))
 
 
 if __name__ == "__main__":

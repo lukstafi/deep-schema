@@ -5,12 +5,13 @@ the stream alone what each handle saw: the looks of 1,024 of its own labels, the
 each item came, and the step at which an item had lost a pull. With watch=again the looks go on from
 the first pull, or from the change for a new learner. With watch=waiting there is one from there, and
 then those of an item from its admission. The record must have the same choices and the same
-removals, and no item for a handle that another item spoke for or with an empty choice. The items of the
+removals, an item must keep the pulls it came with, and there must be no item for a handle that another item spoke for or with an empty choice. The items of the
 recorded search are held to the rules of runs/e2-change/check.py.
 
-Then find the arrivals from the saved errors, count the items, and compute every column of both
+Then find the arrivals from the saved errors, with every check of both grids in its place, count the items, and compute every column of both
 tables and the verdict. settings.json must have been the same at every record's commit as it is now,
-and one program must have made them all. The arms that ran before are held against their records.
+and one program must have made them all. The arms that ran before are held against their records, and the four replays must name records that
+have not changed since.
 
 Boundary: nothing here learns. A learner's errors and when it asked are what the run printed. Reads
 fixed records and writes nothing. Runs only the generator built in this checkout, for up to three
@@ -46,6 +47,7 @@ faster = "step=centred stale=remove evidence=chosen watch=again"
 runs = {("usual", "waiting"), ("usual", "again"), ("changed", "slower"), ("changed", "again"), ("changed", "again-fresh"), ("changed", "narrow"),
         ("shifted", "slower"), ("shifted", "again"), ("long", "again")}
 at_change = {"changed": 65536, "shifted": 66560}
+searching, block = {"again", "again-fresh", "narrow"}, 10000
 
 
 def arrival(blocks, pin):
@@ -54,6 +56,14 @@ def arrival(blocks, pin):
     for at, error, *_ in blocks:
         first = None if not error < pin else at if first is None else first
     return first
+
+
+def starts(per, steps):
+    """The checks of a grid: whole numbers nearest 1000 x 2^(j/per) that leave room for a block."""
+    out = []
+    while (at := round(1000*2**(len(out)/per))) + block <= steps:
+        out.append(at)
+    return out
 
 
 def before(a, b):
@@ -203,6 +213,11 @@ def lawful(n, r, data, narrow):
     pulls = world_check.Pulls(n, data)
     every, chose = world_check.lives(r), {(at, host): own for at, host, own in r["choices"]}
     need(len(chose) == len(every) == len(r["choices"]), "a choice for each item")
+    start = r.get("before")
+    if start:
+        need(start["choices"] == r["choices"][:len(start["choices"])], "the choices before the change")
+    for v in [*(start or {}).get("items", []), *r["items"]]:
+        need(v["selected"] == chose[v["born"], v["host"]] and v["looked"] == v["born"], f"the item of {v['host']} keeps its pulls")
     ended = {}
     for v in every:
         host, born = v["host"], v["born"]
@@ -245,11 +260,13 @@ def strip(r):
     return {k: strip(v) if isinstance(v, dict) else v for k, v in r.items() if k not in machine and k not in ("finest", "checks")}
 
 
-def figures(n, r, places, since, held, start, pin):
-    blocks, doubled = r["blocks"], {1000*2**k for k in range(20)}
+def figures(n, r, places, since, held, start, pin, steps, finely=True):
+    blocks, doubled = r["blocks"], set(starts(1, steps))
+    need([b[0] for b in blocks] == starts(4, steps) and ("checks" in r) == finely, "the checks of a run")
     own = dict(fine=arrival(blocks, pin), T=arrival([b for b in blocks if b[0] in doubled], pin))
     if "checks" in r:
         own["finest"] = arrival(r["checks"], pin)
+        need([c[0] for c in r["checks"]] == starts(16, steps), "the checks of the finer grid")
         need([c[:2] for c in r["checks"] if c[0] in {b[0] for b in blocks}] == [b[:2] for b in blocks], "the usual grid in the finer one")
     need(all(own[k] == r[k] for k in own), "arrivals")
     names = pair.classes(n, places, r["final"][6])
@@ -284,27 +301,28 @@ def one(job):
             pair.same(strip(r), strip(json.loads(Path(old).read_text())["result"]), f"the record {old}")
         split = at_change[world]*n if world in at_change else None
         seen = data[split+1:] if arm == "again-fresh" else data
-        if "choices" in r:
+        need(("choices" in r) == (arm in searching), f"choices of {where}")
+        if arm in searching:
             count += lawful(n, r, seen, arm == "narrow")
         elif arm == "slower":
             count += world_check.lawful(r, world_check.Pulls(n, seen), True, True)
         if split is None:
-            rows[n, seed, world, arm, "whole"] = dict(figures(n, r, still, 0, set(), None, pin), processor_seconds=r["processor_seconds"])
+            rows[n, seed, world, arm, "whole"] = dict(figures(n, r, still, 0, set(), None, pin, length), processor_seconds=r["processor_seconds"])
             continue
         start, since, held = r["before"], 0, set()
         places = r["places"]
         world_check.layout(n, places)
         if start is not None:
-            rows[n, seed, world, arm, "before"] = figures(n, start, still, 0, set(), None, pin)
+            rows[n, seed, world, arm, "before"] = figures(n, start, still, 0, set(), None, pin, split)
             since, held = split, {(v["host"], v["born"]) for v in start["items"]}
-        last = figures(n, r, places, since, held, start, pin)
+        last = figures(n, r, places, since, held, start, pin, length)
         if start is not None:
             last["refused"] -= start["growth"]["refused"]
         rows[n, seed, world, arm, "after"] = dict(last, processor_seconds=r["processor_seconds"])
     if world == "long":
         r = json.loads(Path(f"runs/e2-pair/{n}-{seed}/lean-weeded-centred-steady.json").read_text())["result"]
         need(r["stream_digest"] == md5, "the steady stream of e2-pair")
-        rows[n, seed, world, "slower", "whole"] = dict(figures(n, r, still, 0, set(), None, pin), processor_seconds=r["processor_seconds"])
+        rows[n, seed, world, "slower", "whole"] = dict(figures(n, r, still, 0, set(), None, pin, long, False), processor_seconds=r["processor_seconds"])
     return rows, made, commits, count
 
 
@@ -323,17 +341,40 @@ def table_row(own):
     return out
 
 
+def replays(program):
+    """The commits of the four replays. Each has the command and stream of the older record that it
+    repeats, and that record is still what it was then."""
+    older = {f"{n}-{seeds[0]}/{name}.json": f"runs/{study}/{n}-{seeds[0]}/{old}.json" for n in sizes for name, study, old in (
+        ("usual-waiting", "e2-search", "first-half-waiting"), ("changed-slower", "e2-pair", "lean-weeded-centred"))}
+    need({str(p.relative_to(root / "replay")) for p in root.glob("replay/*/*")} == set(older), "replays")
+    commits = set()
+    for name, path in older.items():
+        receipt, old = json.loads((root / "replay" / name).read_text()), json.loads(Path(path).read_text())
+        need((receipt["program"], receipt["command"], receipt["sha256"]) == (program, old["command"], old["sha256"]), f"replay {name}")
+        need((receipt["result"]["repeats"], receipt["result"]["same"]) == (path, True), f"what {name} repeats")
+        then = subprocess.run(["git", "show", f"{receipt['commit']}:{path}"], capture_output=True).stdout
+        need(then == Path(path).read_bytes(), f"{path} since its replay")
+        commits.add(receipt["commit"])
+    return commits
+
+
+def filled(name, expected, by):
+    """A table has each row once and nothing else."""
+    with (root / name).open() as f:
+        table = list(csv.DictReader(f))
+    keys = [tuple(int(row.pop(k)) if k in ("drawers", "seed") else row.pop(k) for k in by) for row in table]
+    need(len(keys) == len(set(keys)) and set(keys) == set(expected), f"rows of {name}")
+    for key, row in zip(keys, table):
+        pair.hold(row, expected[key], f"{key} in {name}")
+
+
 def main():
     keys = [(n, seed, world) for n in sizes for seed in seeds for world in settings["worlds"]]
     with ProcessPoolExecutor(3) as pool:
         parts = list(pool.map(one, keys[::-1]))
     rows = dict(item for own, *_ in parts for item in own.items())
     need(len(set().union(*(p[1] for p in parts))) == 1, "programs")
-    commits = set().union(*(p[2] for p in parts))
-    for path in root.glob("replay/*/*.json"):
-        receipt = json.loads(path.read_text())
-        need({receipt["program"]} == parts[0][1], f"program of {path}")
-        commits.add(receipt["commit"])
+    commits = set().union(replays(*parts[0][1]), *(p[2] for p in parts))
     for commit in commits:
         then = subprocess.run(["git", "show", f"{commit}:{root / 'settings.json'}"], capture_output=True).stdout
         need(then == (root / "settings.json").read_bytes(), f"settings at {commit}")
@@ -344,12 +385,7 @@ def main():
         groups[n, *more].append(dict(own, seed=seed))
     for name, expected, by in (("seeds.csv", rows, ("drawers", "seed", "world", "arm", "part")),
                                ("table.csv", {k: table_row([{a: b for a, b in r.items() if a != "seed"} for r in own]) for k, own in groups.items()}, ("drawers", "world", "arm", "part"))):
-        with (root / name).open() as f:
-            table = list(csv.DictReader(f))
-        need(len(table) == len(expected), f"rows of {name}")
-        for row in table:
-            key = tuple(int(row.pop(k)) if k in ("drawers", "seed") else row.pop(k) for k in by)
-            pair.hold(row, expected[key], f"{key} in {name}")
+        filled(name, expected, by)
     ratio, most, out = settings["rule"]["ratio"], settings["rule"]["fresh_ratio"], {}
     for n in sizes:
         after = lambda world, arm, part="after": groups[n, world, arm, part]

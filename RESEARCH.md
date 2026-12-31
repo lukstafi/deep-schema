@@ -477,8 +477,8 @@ its newest choice, the two fit together. On three development streams a size the
 [98,701 pulls instead of 152,219](runs/e2-again/table.csv) at 16 drawers and 899,201 instead of 1,386,758
 at 64. Without a change it finds its items exactly as fast as before. It is a little later than a new
 learner with the same search, since it has to notice first which items are stale. With so fast a search, old items
-save less time than they cost. To look again only where an item went is not enough: a coin that
-begins to stick then never gets an item. No learner has met a change at 256 drawers. It should have
+save less time than they cost. To look again only where an item went is not enough: of 30 coins that
+began to stick, 29 then never got an item. No learner has met a change at 256 drawers. It should have
 this search when it does.
 
 ## The learner
