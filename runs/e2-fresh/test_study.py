@@ -192,6 +192,18 @@ def invented(command, data):
     return dict(stream_digest=hashlib.md5(data).hexdigest(), processor_seconds=1, failed=None, seen=seen)
 
 
+class Plain(unittest.TestCase):
+    def test_two_levels(self):
+        """A replay takes other times, on another machine, before a change and after it."""
+        def run(seconds, host, at_change=.5, before=True):
+            own = dict(processor_seconds=seconds, steps_per_second=1/seconds, peak_heap_bytes=8, ocaml="5", host_id=host)
+            return dict(own, T=2000, before=dict(own, T=1000, D=at_change, before=None) if before else None)
+        self.assertEqual(s.plain(run(1, "a")), s.plain(run(2, "b")), "MISMATCH a replay across a change")
+        self.assertEqual(s.plain(run(1, "a", before=False)), s.plain(run(2, "b", before=False)), "MISMATCH a replay of a new learner")
+        self.assertNotEqual(s.plain(run(1, "a")), s.plain(run(1, "a", .6)), "MISMATCH another learner before the change")
+        self.assertNotEqual(s.plain(run(1, "a")), s.plain(run(1, "a", before=False)), "MISMATCH a learner that began at the change")
+
+
 class Runner(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

@@ -91,19 +91,20 @@ def compare(pairs, record):
 
 
 def commands(phase, seed):
-    """The learner commands behind one recorded seed, by file name."""
+    """The commands behind the runs of one recorded seed, by file name. Those of bin/e2.ml repeat
+    the growth study's learner."""
     choice = json.loads((root / "selection.json").read_text())
     if phase == "report":
         jobs = study["comparisons"](seed, choice)
     else:
-        jobs = dict(plain=model())
+        jobs = dict(plain=model(), pair=study["old"](seed, "pair", 0.1))
         jobs.update({f"fit-{c}-{int(p)}": model("squares", c, p)
                      for c in settings["c"] for p in settings["project"]})
         jobs.update({f"constant-{a}": model("constant", a) for a in settings["constant"]})
         jobs.update({f"group-{d}-{t}": model("squares", *choice["fit"]["parameters"],
                                              delay=d, threshold=t)
                      for d in settings["prefix_denominator"] for t in settings["threshold"]})
-    return {k: v for k, v in jobs.items() if v[0] == study["exe"]}
+    return jobs
 
 
 def load(path, command):

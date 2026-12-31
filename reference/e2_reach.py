@@ -15,17 +15,16 @@ among them those that repeat counts or D.
 import csv
 import json
 from pathlib import Path
-import re
 from statistics import mean
 import sys
 
-from _check import finish, require
+from _check import finish, passage, require, require_tables
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "runs/e2"))
 import tables
 
-HEADING = "\n#### Does the creation test look back far enough?\n"
+HEADING = "#### Does the creation test look back far enough?"
 N, GROUP, STEPS = 64, 4, 64 * 65536
 SEEDS = 20031, 20032, 20033
 FROZEN, BOTH, AGE, SLOW = "residual", "residual-long", "residual-age", "residual-slow"
@@ -95,11 +94,7 @@ statements = [
     f"On seed {SEEDS[0]} the last convention handle entered at step {last_convention[0]:,} "
     f"frozen and {last_convention[1]:,} with age alone.",
 ]
-document = (ROOT / "docs/experiments.md").read_text(encoding="utf-8")
-sections = document.split(HEADING)
-if len(sections) != 2:
-    raise SystemExit("E2 reach: expected one subsection heading   MISMATCH")
-section = sections[1].split("\n#", 1)[0]
+section = passage("E2 reach", HEADING)
 prose = " ".join(section.split())
 for statement in statements:
     require(f"E2 reach text: {statement}", statement in prose)
@@ -119,9 +114,5 @@ for name, arm in ARMS.items():
     errors = [mean(float(r["D_kind"]) for r in kinds[kind]) for kind in KINDS]
     errors.append(mean(float(r["D"]) for r in rows if r["arm"] == arm))
     expected.append(f"| {name} | {found}/{total} | {extra} | " + " | ".join(f"{d:.5f}" for d in errors) + " |")
-for line in expected:
-    require(f"E2 reach table: {line}", line in section.splitlines())
-# A blank line ends a table, and one that is indented or lacks its first | still adds a row.
-tables_there = [p.strip("\n") for p in re.split(r"\n[ \t]*(?=\n)", section) if "|" in p]
-require("E2 reach table: one table, whole and with no other line", tables_there == ["\n".join(expected)])
+require_tables("E2 reach", section, [expected])
 finish()

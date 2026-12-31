@@ -51,7 +51,7 @@ def grown(n, r, end):
 
 def shown(n, seed, source, step, r, end):
     blocks = [b for b in r["blocks"] if b[0] + study.block <= end]
-    coarse = study.doubling(dict(blocks=blocks))
+    coarse = study.doubling(blocks)
     last = coarse[-1]
     return dict(drawers=n, seed=seed, source=source, step=step, pulls=end, T=study.arrives(coarse, study.pin(n)),
                 fine=study.arrives(blocks, study.pin(n)), check=last[0], D=last[1], below=int(last[1] < study.pin(n)), **by_kind(n, last),
@@ -128,12 +128,12 @@ def predicted(runs):
             own = [runs[n, seed, source, step] for seed in study.seeds if (n, seed, source, step) in runs]
             if not own:
                 continue
-            checks = [b[0] for b in study.doubling(own[0])][-5:]
+            checks = [b[0] for b in study.doubling(own[0]["blocks"])][-5:]
             for wait in waits:
                 for kind in kinds[:2]:
                     for i, (at, error) in enumerate(zip(checks, alone(n, kind, step, [at//(2*n) for at in checks], wait//(2*n)), strict=True)):
                         yield dict(source=source, step=step, kind=kind, check=at, wait=wait, step_alone=error,
-                                   measured=mean(by_kind(n, study.doubling(r)[-5:][i])[kind] for r in own))
+                                   measured=mean(by_kind(n, study.doubling(r["blocks"])[-5:][i])[kind] for r in own))
 
 
 def window():
@@ -181,7 +181,7 @@ def trained():
     write("cells", [dict(seed_row(*key, r), over_target=r["final"][1]/float(study.pin(key[0])), sticking_learned=learned(key[0], r))
                     for key, r in runs.items()])
     write("cells-climb", [dict(zip(("drawers", "seed", "source", "step"), key), check=b[0], D=b[1], **by_kind(key[0], b))
-                          for key, r in runs.items() for b in study.doubling(r)])
+                          for key, r in runs.items() for b in study.doubling(r["blocks"])])
     verdict = study.trained_cells()
     fresh.save(study.root / "cells.json", verdict)
     print(verdict, flush=True)

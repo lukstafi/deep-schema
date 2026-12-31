@@ -31,7 +31,8 @@ root = fresh.directory(Path("runs/e2-centre"))
 settings = json.loads((root / "settings.json").read_text())
 look = json.loads(Path("runs/e2-look/settings.json").read_text())
 copies = json.loads(Path("runs/e2-copies/settings.json").read_text())["added"]["first"]
-arrives = fresh.found.runpy.run_path("runs/e2-heads/check.py")["arrives"]
+heads = fresh.found.runpy.run_path("runs/e2-heads/check.py")
+arrives, doubling = heads["arrives"], heads["doubling"]
 small, big, sources, cells = (16, 64), 256, tuple(settings["sources"]), tuple(settings["cells"])
 rules, seeds, block = settings["rules"], settings["seeds"], 10000
 pulls = {int(n): steps for n, steps in settings["pulls"].items()}
@@ -44,8 +45,7 @@ if (seeds, pulls) != ([20031, 20032, 20033], {16: 65536*16, 64: 65536*64, big: 4
 
 
 def pin(n):
-    lines = (line.split("#")[0].partition("=") for line in Path("reference/expected.txt").read_text().splitlines())
-    return next(fresh.found.climb.Fraction(v.strip()) for k, _, v in lines if k.strip() == f"workshop.threshold.{n}.pinned")
+    return heads["pins"](Path("reference/expected.txt").read_text())[n]
 
 
 def command(n, seed, source, step, steps=None):
@@ -100,10 +100,6 @@ def all_saved(n, source, step):
     return out
 
 
-def doubling(r):
-    return [b for b in r["blocks"] if b[0] % 1000 == 0 and (b[0]//1000).bit_count() == 1]
-
-
 def made_by_this(source, made_by):
     """Refuse to go on from centred records of another program."""
     for seed in seeds:
@@ -115,7 +111,7 @@ def made_by_this(source, made_by):
 def exact_beliefs():
     """The first rule of settings.json."""
     rule, today, new = rules["exact"], *(all_saved(big, "oracle", step) for step in ("today", "centred"))
-    below = [all(b[1] < pin(big) for b in doubling(r) if b[0] >= rule["from"]) for r in new]
+    below = [all(b[1] < pin(big) for b in doubling(r["blocks"]) if b[0] >= rule["from"]) for r in new]
     ratio = mean(r["final"][1] for r in new)/mean(r["final"][1] for r in today)
     return dict(yes=all(below) and ratio <= rule["final_ratio"], no=ratio > rule["final_ratio"], below=below, final_ratio=ratio)
 

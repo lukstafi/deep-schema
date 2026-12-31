@@ -22,6 +22,13 @@ second = Path("_build/default/test/clocks/clocks.exe")
 MACHINE = ("processor_seconds", "steps_per_second", "peak_heap_bytes")
 
 
+def built(*programs):
+    """Refuse to start a class of tests without the programs that it runs."""
+    missing = [str(p) for p in programs if not Path(p).is_file()]
+    if missing:
+        raise FileNotFoundError(f"MISMATCH build first: dune build {' '.join(p.removeprefix('_build/default/') for p in missing)}")
+
+
 def refuses(test, says, f, *args):
     with test.assertRaisesRegex(ValueError, "MISMATCH " + says, msg=f"MISMATCH accepted {says}"):
         f(*args)
@@ -121,6 +128,10 @@ class Rule(unittest.TestCase):
 
 
 class World(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        built(s.exe)
+
     def places(self, n, seed):
         return json.loads(subprocess.check_output([str(s.exe), "--places", str(n), "4", str(seed)]))
 
@@ -165,6 +176,10 @@ def learn(words, data):
 
 
 class Looks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        built(s.exe, looks.counter)
+
     def test_count(self):
         """The counter of looks.py and the evidence of check.py agree, also about the change."""
         n, seed = 16, 20031
@@ -205,6 +220,7 @@ class Learners(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        built(s.exe, second)
         cls.n, cls.seed = 16, 20031
         cls.data = subprocess.check_output([str(s.exe), "--generate-change", "16", "4", str(cls.seed), str(BEFORE), str(AFTER)])
         cls.places = json.loads(subprocess.check_output([str(s.exe), "--places", "16", "4", str(cls.seed)]))
@@ -490,6 +506,4 @@ class Tables(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    if not (Path("_build/default/bin/e2.exe").is_file() and second.is_file()):
-        raise SystemExit("build first")
     unittest.main()
