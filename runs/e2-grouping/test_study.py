@@ -7,7 +7,9 @@ import json
 from math import log
 import os
 from pathlib import Path
+import random
 import re
+import struct
 import tempfile
 import unittest
 from unittest import mock
@@ -110,11 +112,44 @@ class Check(unittest.TestCase):
 
     def test_inventory(self):
         jobs = check.inventory()
-        self.assertEqual((len(jobs), jobs["256-20131"][1:4]), (25, ["256", "20131", "32"]), "MISMATCH inventory")
-        self.assertEqual(jobs["16-20091"][4:], ["change:0.2:16", "change:0.2:A/8", "evidence:0.001:16",
+        counts = {str(path.parent.relative_to(check.root)) for path in check.root.glob("**/count.json")}
+        self.assertEqual((len(counts), set(jobs)), (31, counts), "MISMATCH a count that nothing checks")
+        self.assertEqual(jobs["report/256-20131"][1:4], ["256", "20131", "32"], "MISMATCH inventory")
+        self.assertEqual(jobs["choose/64-20031"][1:], ["64", "20031", "32,64,128", *s.grid], "MISMATCH inventory of the choice")
+        self.assertEqual(jobs["report/16-20091"][4:], ["change:0.2:16", "change:0.2:A/8", "evidence:0.001:16",
                                                 "evidence:0.001:A/8"], "MISMATCH rules")
         with self.assertRaisesRegex(ValueError, "MISMATCH .* command", msg="MISMATCH missing rule"):
-            check.recount(("16-20091", jobs["16-20091"][:-1]))
+            check.recount(("report/16-20091", jobs["report/16-20091"][:-1]))
+
+    def test_recount(self):
+        """A count of the choice at two waits on a made-up stream. Its digest covers the longer one."""
+        rules, stream = ["change:0.2:16", "evidence:0.1:A/4"], random.Random(1)
+        pairs = [stream.randrange(64) for _ in range(65536*16//32 + 1)]
+        data = struct.pack(f"<{len(pairs)}H", *pairs)
+        command = ["count", "16", "7", "32,64", *rules]
+        counted = {str(wait): {rule: check.rebuild(pairs[:65536*16//wait + 1], 16, rule) for rule in rules} for wait in (64, 32)}
+        good = dict(command=command, result=dict(prefix_digest=hashlib.md5(data).hexdigest(), waits=counted))
+        made = {("count", "--pairs", "16", "7", "32"): data}
+        with (tempfile.TemporaryDirectory() as folder, mock.patch.object(check, "root", Path(folder)),
+              mock.patch.object(check.subprocess, "check_output", lambda own: made[tuple(own)])):
+            path = Path(folder) / "choose/16-7/count.json"
+            path.parent.mkdir(parents=True)
+
+            def recount(change=lambda r: None):
+                record = copy.deepcopy(good)
+                change(record["result"])
+                path.write_text(json.dumps(record))
+                return check.recount(("choose/16-7", command))
+            self.assertEqual(recount(), "choose/16-7", "MISMATCH a count that agrees")
+            for says, change in (("stream", lambda r: r.update(prefix_digest=hashlib.md5(data[:65536*16//64*2 + 2]).hexdigest())),
+                                 ("change:0.2:16 sticking true", lambda r: r["waits"]["64"][rules[0]]["sticking"].update(true=7)),
+                                 ("command", lambda r: r["waits"].pop("64"))):
+                with self.assertRaisesRegex(ValueError, f"MISMATCH .*{says}$", msg=f"MISMATCH accepted another {says}"):
+                    recount(change)
+            # A program that stops early, and counted no more than that itself.
+            made.update({key: data[:-2] for key in made})
+            with self.assertRaisesRegex(ValueError, "MISMATCH .*stream$", msg="MISMATCH accepted a short stream"):
+                recount(lambda r: r.update(prefix_digest=hashlib.md5(data[:-2]).hexdigest()))
 
     def test_compare(self):
         found = dict(sticking=part(8, [(0, 1)]))

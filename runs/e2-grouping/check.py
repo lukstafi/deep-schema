@@ -1,6 +1,7 @@
 """Check the grouping counts against their streams, or the older studies against this
-code. By default no learner runs: rebuild every reporting stream's selections straight
-from the definitions in docs/experiments.md and compare them with count.json. With
+code. By default no learner runs: make the stream behind every count.json again, of the seeds
+that made the choice and of those that report, compare its digest, rebuild the selections straight
+from the definitions in docs/experiments.md and compare them too. With
 --replay and the name of one study, rerun each of its recorded arms and compare the
 results without times, heap or host. With --quick or --seeds only a piece of the study
 runs, and the closing count says how many arms it skipped. The trained cells at 64 drawers
@@ -25,7 +26,7 @@ told from an arm that differs.
 """
 import argparse
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import hashlib
 from itertools import takewhile
 import json
@@ -127,27 +128,35 @@ def compare(rule, found, recorded):
 
 
 def inventory():
-    """The command behind each reporting count, by folder name."""
+    """The command behind each count, by its folder. The choice weighed every rule at three waits,
+    and the reports count those of the arms at the one that the learner uses."""
     study = runpy.run_path(str(root / "study.py"))
     winner = json.loads((root / "selection.json").read_text())["winner"]
     rules = dict.fromkeys(study["arms"](winner).values())
-    return {f"{n}-{seed}": [study["exe"], str(n), str(seed), "32", *rules]
-            for n, seeds in (study["report"] | study["count"]).items() for seed in seeds}
+    out = {f"choose/{n}-{seed}": [study["exe"], str(n), str(seed), "32,64,128", *study["grid"]]
+           for n in study["report"] for seed in study["settings"]["choose"]}
+    return out | {f"report/{n}-{seed}": [study["exe"], str(n), str(seed), "32", *rules]
+                  for n, seeds in (study["report"] | study["count"]).items() for seed in seeds}
 
 
 def recount(job):
     name, command = job
-    folder = root / "report" / name
+    folder = root / name
     record = json.loads((folder / "count.json").read_text())
-    exe, n, seed, wait, *rules = command
-    if record["command"] != command or list(record["result"]["waits"][wait]) != rules:
+    exe, n, seed, shares, *rules = command
+    waits = shares.split(",")
+    counted = record["result"]["waits"]
+    if record["command"] != command or counted.keys() != set(waits) or any(list(own) != rules for own in counted.values()):
         raise ValueError(f"MISMATCH {folder} command")
-    data = subprocess.check_output([exe, "--pairs", n, seed, wait])
-    if hashlib.md5(data).hexdigest() != record["result"]["prefix_digest"]:
+    # A wait is a share of the budget, so the least one watches longest. The digest covers all of that.
+    longest = min(waits, key=int)
+    data = subprocess.check_output([exe, "--pairs", n, seed, longest])
+    if len(data) != 2*(65536*int(n)//int(longest) + 1) or hashlib.md5(data).hexdigest() != record["result"]["prefix_digest"]:
         raise ValueError(f"MISMATCH {folder} stream")
     pairs = [pair for pair, in struct.iter_unpack("<H", data)]
-    for rule in rules:
-        compare(rule, rebuild(pairs, int(n), rule), record["result"]["waits"][wait][rule])
+    for wait in waits:
+        for rule in rules:
+            compare(rule, rebuild(pairs[:65536*int(n)//int(wait) + 1], int(n), rule), counted[wait][rule])
     return name
 
 
@@ -429,9 +438,9 @@ def main(words=None):
             parser.exit(2, f"NO ANSWER {error}\n")
     else:
         jobs = inventory()
-        if set(jobs) != {p.name for p in (root / "report").iterdir()}:
-            raise ValueError("MISMATCH reporting streams")
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        if set(jobs) != {str(p.relative_to(root)) for phase in ("choose", "report") for p in (root / phase).iterdir()}:
+            raise ValueError("MISMATCH streams")
+        with ProcessPoolExecutor(max_workers=4) as pool:
             for name in pool.map(recount, jobs.items()):
                 print(name, "agrees", flush=True)
 
