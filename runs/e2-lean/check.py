@@ -55,7 +55,7 @@ def uncentred(r):
         raise ValueError("MISMATCH means")
     if [f[:2] for f in r.get("folds", [])] != [[at, host] for at, host, _, by in r["removals"] if by is None]:
         raise ValueError("MISMATCH folds")
-    return dict({k: v for k, v in r.items() if k not in ("means", "folds")}, head_auxiliary=r["head_auxiliary"] - 2*len(r["means"]))
+    return dict({k: v for k, v in r.items() if k not in ("means", "folds")}, head_auxiliary=r["head_auxiliary"] - 2*len(r["items"]))
 
 
 def read(n, own, r, *more):
