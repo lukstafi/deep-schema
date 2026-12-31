@@ -1,0 +1,40 @@
+{
+  "seeds": [20031, 20032, 20033],
+  "pulls": {"16": 1048576, "64": 4194304, "256": 16777216},
+  "forms": {
+    "constant": {
+      "words": ["test=constant"],
+      "is": "The learner first-half-waiting of runs/e2-search. The fits of its creation test also read a constant."
+    },
+    "own-constant": {
+      "words": ["test=own-constant"],
+      "is": "The same learner. Those fits read only the last outcome, the age and a constant."
+    }
+  },
+  "phases": {
+    "replay": "first-half-waiting again at 16 and 64 drawers. Each run must repeat its record in runs/e2-search.",
+    "runs": "Both forms at every size."
+  },
+  "rule": {
+    "written": "Before any run of these forms to the usual length. Known by then: runs/e2-wait, where both forms ran for a quarter of that length at 64 and at 256, and the recorded learner and the handed items at all sizes.",
+    "against": "first-half-waiting of runs/e2-search on the same seeds. At 256 it is cut at the usual length.",
+    "none": ["not_ready", "coin_items", "wrongly_removed"],
+    "none_is": "No cause without an item that has looked, no item for a coin and no item removed wrongly, on any stream.",
+    "copies": "No more copies made than recorded, summed over the streams.",
+    "arrival": "On either grid as many streams arrive, and the median arrival is no later. A miss is later than any time.",
+    "sooner": {"256": "fine"},
+    "sooner_is": "At 256 the median arrival on the finer grid is sooner than recorded, so by a check at least.",
+    "error": 1.1,
+    "figures": {"16": ["D", "second_half"], "64": ["D", "second_half"], "256": ["check_D"]},
+    "error_is": "The geometric means over the seeds of the ratios of these errors are at most this. D is the error over the last 10,000 pulls, second_half that over the second half of the stream, and check_D that at the last check of the doubling grid, after 16,384,000 pulls at 256.",
+    "passes": "A form passes if all of this holds at all three sizes.",
+    "choice": "If one form passes, the learner takes it. If both pass, it takes own-constant, which is far smaller, unless own-constant has a later median arrival on the finer grid at 256 than constant or one of the errors above is more than 1.1 times as large. If none passes, the learner stays without a constant, also if a form passes at 16 and 64 alone: one learner is wanted for all sizes."
+  },
+  "predictions": {
+    "both forms, 16 and 64": "They pass. No copies. At 64 all streams arrive at 724,077 pulls on the finer grid, as they did in runs/e2-wait, where 861,078 was recorded. At 16 they arrive at 76,109 as recorded. All errors within a tenth of the recorded ones.",
+    "both forms, 256": "They fail, though all items are there after about 1 million pulls. Median arrival on the finer grid at 16,384,000 pulls, where 13,777,247 was recorded. The error after 16,384,000 pulls is about 0.0055, 1.3 to 1.8 times the recorded 0.0036.",
+    "why": "The step of every head starts again whenever items arrive, and shrinks from then on. Items that come late keep it large for longer. The handed items are there from the start, and at 256 they arrive later than the recorded learner and with a larger error. After 4.1 million pulls the forms were only about a tenth better than the handed items, and the recorded learner overtook those later. By 16,384,000 pulls the steps that a sticking drawer's head took with its item add up to 822 in the recorded learner and to 279 with handed items. For the forms the times of their items in runs/e2-wait give 392 to 448.",
+    "own-constant beside constant": "Within a tenth of each other in every error, with the same arrivals."
+  },
+  "decides": "Which learner E2 recommends. These are development seeds, spent on earlier choices, so it changes no verdict."
+}
