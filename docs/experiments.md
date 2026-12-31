@@ -3515,8 +3515,8 @@ many million pulls, over all handles and then over one kind.
 | `own-constant` | 0.0706 | 0.0306 | 0.0151 | 0.0094 | 0.0058 | 0.0024 | 0.0174 | 432 |
 | `waiting` | 0.0569 | 0.0343 | 0.0164 | 0.0073 | 0.0036 | 0.0015 | 0.0101 | 822 |
 
-The lead changes twice. With a constant the learner is first behind, although it already has all its
-items. At 2.4 million pulls its error on conventions is 0.094 to 0.099, against 0.061 in `waiting`. It is
+From 2.4 million pulls onward the lead changes twice. With a constant the learner is first behind,
+although it already has all its items. At 2.4 million pulls its error on conventions is 0.094 to 0.099, against 0.061 in `waiting`. It is
 ahead on the checks from 3.4 to 8.2 million, while `waiting` still lacks items for sticking drawers or has just
 got them. From 9.7 million on it is behind for good. So the time does not go into the search any more. It
 goes into the heads, which still have to learn to read the items.
