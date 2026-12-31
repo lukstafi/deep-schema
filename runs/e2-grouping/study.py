@@ -163,7 +163,7 @@ def tables(rule, resume):
     save(root / "verdict.json", verdicts(summary))
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--phase", choices=["choose", "report"], required=True)
     parser.add_argument("--resume", action="store_true")
@@ -181,9 +181,10 @@ if __name__ == "__main__":
     climb.compiler = subprocess.check_output(["ocamlc", "-version"], text=True).strip()
     climb.code = digest([git("ls-tree", "-r", "HEAD", "--", *inputs), climb.compiler])
     if args.phase == "report":
-        choice = json.loads(selection.read_text())
-        clean = not git("status", "--porcelain", "--", str(selection))
-        climb.recovery["committed"](choice, climb.code, clean)
-        tables(choice["winner"], args.resume)
+        tables(climb.recovery["saved"](selection, inputs, climb.compiler)["winner"], args.resume)
     else:
         choose(args.resume)
+
+
+if __name__ == "__main__":
+    main()
