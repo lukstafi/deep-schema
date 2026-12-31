@@ -387,10 +387,13 @@ then run `--phase report`, all under `opam exec --`. The rules above
 for a clean checkout, resuming and unedited records hold here too.
 Run hand checks with `python3 -B runs/e2-climb/test_study.py`.
 
-The saved choice belongs to the code at commit `1e4c495`. Regenerate the
-report from a checkout of that commit. On later code the runner refuses
-the choice. Test the records there with
-`python3 -B runs/e2-grouping/check.py --replay e2-climb`.
+The saved choice belongs to the code at commit `1e4c495`. The runner
+refuses it by the rule of [the recovery study](#learning-recovery), and
+today's code is refused. Regenerate the report from a checkout of that
+commit. Test the records on later code with
+`python3 -B runs/e2-grouping/check.py --replay e2-climb`. Hand checks of
+the refusal, here and in [the grouping study](#which-pulls-matter), are
+in `opam exec -- python3 -B runs/test_saved.py`.
 
 * **Choosing files** are named `fit-c-limit`. The first part is the
   forgetting setting `c` of the section above. The second is how the
@@ -488,9 +491,11 @@ then run `--phase report`, all under `opam exec --`. The rules of the two
 sections above for a clean checkout, resuming and unedited records hold
 here too. Run hand checks with `python3 -B runs/e2-grouping/test_study.py`.
 
-The saved choice belongs to the code at commit `e35c57e`. Regenerate the
-report from a checkout of that commit. On later code the runner refuses
-the choice. The checker of later code can still test the records, with
+The saved choice belongs to the code at commit `e35c57e`. The runner
+refuses it by the rule of [the recovery study](#learning-recovery), and
+today's code is refused. The climb study's code, settings and choice count
+too. Regenerate the report from a checkout of that commit. The checker of
+later code can still test the records, with
 `python3 -B runs/e2-grouping/check.py --replay e2-grouping`.
 
 * **A rule's name** is its test, level and window. `change:0.2:16` is the
