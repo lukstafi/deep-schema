@@ -1,0 +1,257 @@
+{
+  "small": {
+    "first-half": {
+      "chosen": {
+        "yes": false,
+        "16": {
+          "yes": false,
+          "fails": ["copies_made"],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [28,27],
+          "ready": 0.8451671450163807,
+          "T": {
+            "arrive": [3,3],
+            "median": [128000,128000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [128000,128000]
+          },
+          "D": 0.9488513200755607,
+          "second_half": 1.00234625358002
+        },
+        "64": {
+          "yes": false,
+          "fails": ["copies_made"],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [147,22],
+          "ready": 0.4215749962066721,
+          "T": {
+            "arrive": [3,3],
+            "median": [1024000,2048000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [1024000,1722156]
+          },
+          "D": 0.8943479483972911,
+          "second_half": 0.7453781688552347
+        }
+      },
+      "waiting": {
+        "yes": true,
+        "16": {
+          "yes": true,
+          "fails": [],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [0,27],
+          "ready": 0.34550170398229424,
+          "T": {
+            "arrive": [3,3],
+            "median": [128000,128000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [76109,128000]
+          },
+          "D": 0.7554587605952773,
+          "second_half": 0.9171291879839979
+        },
+        "64": {
+          "yes": true,
+          "fails": [],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [0,22],
+          "ready": 0.32941523001154166,
+          "T": {
+            "arrive": [3,3],
+            "median": [1024000,2048000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [861078,1722156]
+          },
+          "D": 0.954299936991146,
+          "second_half": 0.7325368954000716
+        }
+      },
+      "window": {
+        "yes": true,
+        "16": {
+          "yes": true,
+          "fails": [],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [0,27],
+          "ready": 0.3422725271695712,
+          "T": {
+            "arrive": [3,3],
+            "median": [128000,128000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [76109,128000]
+          },
+          "D": 0.7555122457722263,
+          "second_half": 0.9171122858768292
+        },
+        "64": {
+          "yes": true,
+          "fails": [],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [0,22],
+          "ready": 0.3291799333386148,
+          "T": {
+            "arrive": [3,3],
+            "median": [1024000,2048000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [861078,1722156]
+          },
+          "D": 0.9620275652904856,
+          "second_half": 0.729420115380727
+        }
+      }
+    },
+    "found-wide": {
+      "chosen": {
+        "yes": false,
+        "16": {
+          "yes": false,
+          "fails": ["copies_made"],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [54,44],
+          "ready": 0.6429623467329589,
+          "T": {
+            "arrive": [3,3],
+            "median": [128000,256000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [107635,152219]
+          },
+          "D": 0.7424332141456649,
+          "second_half": 0.7838404672101024
+        },
+        "64": {
+          "yes": false,
+          "fails": ["copies_made"],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [216,55],
+          "ready": 0.34054166773946604,
+          "T": {
+            "arrive": [3,3],
+            "median": [2048000,4096000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [1217748,2435496]
+          },
+          "D": 0.7794904967606154,
+          "second_half": 0.5194871870104548
+        }
+      },
+      "waiting": {
+        "yes": false,
+        "16": {
+          "yes": true,
+          "fails": [],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [15,44],
+          "ready": 0.33556551181216954,
+          "T": {
+            "arrive": [3,3],
+            "median": [128000,256000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [76109,152219]
+          },
+          "D": 1.0223850305045497,
+          "second_half": 1.0952458421125946
+        },
+        "64": {
+          "yes": false,
+          "fails": ["copies_made"],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [113,55],
+          "ready": 0.271038126098946,
+          "T": {
+            "arrive": [3,3],
+            "median": [1024000,4096000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [1024000,2435496]
+          },
+          "D": 0.9037204365345116,
+          "second_half": 0.5183615232353068
+        }
+      },
+      "window": {
+        "yes": false,
+        "16": {
+          "yes": true,
+          "fails": [],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [15,44],
+          "ready": 0.3324292020417583,
+          "T": {
+            "arrive": [3,3],
+            "median": [128000,256000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [76109,152219]
+          },
+          "D": 1.0227120109573942,
+          "second_half": 1.096091115759413
+        },
+        "64": {
+          "yes": false,
+          "fails": ["copies_made"],
+          "not_ready": 0,
+          "coin_items": 0,
+          "wrongly_removed": 0,
+          "copies_made": [111,55],
+          "ready": 0.2437240907279493,
+          "T": {
+            "arrive": [3,3],
+            "median": [1024000,4096000]
+          },
+          "fine": {
+            "arrive": [3,3],
+            "median": [861078,2435496]
+          },
+          "D": 0.871027610408078,
+          "second_half": 0.46149326623382636
+        }
+      }
+    }
+  },
+  "large": {
+
+  }
+}
