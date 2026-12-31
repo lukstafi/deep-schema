@@ -1,0 +1,117 @@
+{
+  "forms": {
+    "constant": {
+      "yes": false,
+      "16": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [128000,128000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [76109,76109]
+        },
+        "D": 1.0319415072282005,
+        "second_half": 1.0064412407305976
+      },
+      "64": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [1024000,1024000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [724077,861078]
+        },
+        "D": 1.037600180186283,
+        "second_half": 0.9618681458293598
+      },
+      "256": {
+        "yes": false,
+        "fails": ["fine","sooner","check_D"],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [16384000,16384000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [16384000,13777247]
+        },
+        "check_D": 1.669461294477551
+      }
+    },
+    "own-constant": {
+      "yes": false,
+      "16": {
+        "yes": false,
+        "fails": ["fine"],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [128000,128000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [90510,76109]
+        },
+        "D": 1.0053571813765125,
+        "second_half": 1.0118419741841163
+      },
+      "64": {
+        "yes": true,
+        "fails": [],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [1024000,1024000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [724077,861078]
+        },
+        "D": 1.0113177741285428,
+        "second_half": 0.9633470546373766
+      },
+      "256": {
+        "yes": false,
+        "fails": ["fine","sooner","check_D"],
+        "not_ready": 0,
+        "coin_items": 0,
+        "wrongly_removed": 0,
+        "copies_made": [0,0],
+        "T": {
+          "arrive": [3,3],
+          "median": [16384000,16384000]
+        },
+        "fine": {
+          "arrive": [3,3],
+          "median": [16384000,13777247]
+        },
+        "check_D": 1.631611328227763
+      }
+    }
+  },
+  "choice": null
+}

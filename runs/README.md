@@ -47,6 +47,7 @@ runs in pieces commits the records of each piece before the next one starts.
 | [e2-lean](e2-lean/table.csv) | [The smallest learner across a change](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) at 64 drawers, 30 fresh seeds with the learners of `e2-pair` and the rule of `e2-change` | [Commands](#the-smallest-learner-across-a-change) |
 | [e2-search](e2-search/table.csv) | [Searching for several items at once](../docs/experiments.md#can-the-learner-search-for-several-items-at-once), three forms of the search at 16 and 64 drawers and two of them at 256, on three development seeds | [Phases](#searching-for-several-items-at-once) of `sh runs/e2-search/regenerate.sh` |
 | [e2-wait](e2-wait/seeds.csv) | [What a waiting handle lacks](../docs/experiments.md#what-does-a-waiting-handle-of-a-sticking-drawer-lack), the creation test with other inputs at 64 and 256 drawers on three development seeds | [Phases](#what-a-waiting-handle-lacks) of `sh runs/e2-wait/regenerate.sh` |
+| [e2-constant](e2-constant/seeds.csv) | [The learner with a constant](../docs/experiments.md#does-the-learner-end-up-better-with-that-constant) in its creation test, two forms at 16, 64 and 256 drawers on three development seeds | [Phases](#the-learner-with-a-constant) of `sh runs/e2-constant/regenerate.sh` |
 | [e2-again](e2-again/table.csv) | [The faster search in a world that changes](../docs/experiments.md#does-the-faster-search-work-in-a-world-that-changes), handles that look again and again beside the search of `e2-pair`, at 16 and 64 drawers on three development seeds | [Commands](#the-faster-search-across-a-change) |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
@@ -122,7 +123,7 @@ checksum. It decides nothing.
   of their program. For these `records` has no answer, and only a replay can tell.
 * **Kinds of command.** Two commands are of one kind if they differ only in the seed, the
   length, the step size and the pulls that a schedule, a change or a wrong choice names. Items
-  that are there from the start make a kind of their own. There are 336 kinds, and all of them take about
+  that are there from the start make a kind of their own. There are 342 kinds, and all of them take about
   four minutes with `--workers 3`. At 16 drawers items arrive, look and go within a short
   stream. At 64 and 256 drawers none arrives. The arms of `--supplied` alone run on a stream
   as long as a recorded one, since they accept only the usual length or 4 or 16 times it. A build is a commit or a program file.
@@ -1237,6 +1238,30 @@ run a part. The runs take 1.2 core-hours.
   [verdict.json](e2-wait/verdict.json) applies the rule. A ratio is `null` if a drawer got no item.
 * **Checks.** After a build, `python3 -B runs/e2-wait/check.py` makes every stream again, rebuilds
   which handles waited and works out the tables and the verdict anew.
+
+## The learner with a constant
+
+Run `nice -n 15 sh runs/e2-constant/regenerate.sh --phase replay` and then `--phase runs`, under
+`opam exec --`. Then run `python3 -B runs/e2-constant/tables.py`. `--drawers`, `--forms` and `--seeds` run
+a part. Each piece starts only in a clean checkout, so commit the records of the last one first. The
+whole takes 1.2 core-hours. It ran on another machine than the records it is compared with.
+
+* **Settings.** [settings.json](e2-constant/settings.json) holds the forms, the rule and the predictions,
+  fixed before the first run. [rule.py](e2-constant/rule.py) applies the rule. A form has the command
+  of `first-half-waiting` in `e2-search` at the usual length and its own `test=`.
+* **Records.** They follow the rules of `e2-fresh`. `replay` repeats the learner without a constant at 16
+  and 64 drawers and keeps a receipt for each run. All six repeat their records.
+* **Tables.** [seeds.csv](e2-constant/seeds.csv) has the columns of the table in `e2-search` and a row for
+  each run and for the recorded one, `waiting`. At 256 drawers that one is cut at the usual length.
+  [curves.csv](e2-constant/curves.csv) has the mean errors at every check of the finer grid, with those of
+  the handed items of `e2-centre`. `rates` estimates the learning rate scheduled for a head,
+  summed since a sticking drawer's item could be read. It is not the step taken: the head of
+  [tables.py](e2-constant/tables.py) defines it.
+* **Verdict.** [verdict.json](e2-constant/verdict.json) has each figure of the rule, a form's before the
+  record's, which conditions fail, and the choice. It is `null` if the learner stays as it is.
+* **Checks.** After a build, `python3 -B runs/e2-constant/check.py` makes every stream again, rebuilds each
+  item's look, and works out the tables and the verdict anew. It also holds the runs against the
+  shorter ones in `e2-wait`. Hand checks are in `python3 -B runs/e2-constant/test_study.py`.
 
 ## Centred heads and removal together
 

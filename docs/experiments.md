@@ -3349,7 +3349,8 @@ which search it takes. These are the ratios of the medians here, on the finer gr
   a limit of 2N would give the same runs.
 - **Keeping** compares handed items with the trained cells, so the search does not touch it.
 
-Which learner a series should take is not decided here. The [recorded verdicts](#does-finding-hold-at-256-drawers)
+Which learner a series should take is not decided here. A [later study](#does-the-learner-end-up-better-with-that-constant)
+compares `waiting` with one more form and recommends `waiting`. The [recorded verdicts](#does-finding-hold-at-256-drawers)
 belong to the older search and stand.
 
 **What this does not say.**
@@ -3460,10 +3461,105 @@ more, but the test sees that only for some ten pulls. No arm here tests how much
 
 **What this does not say.**
 
-- **That a learner should have the constant.** It is an experiment on spent seeds. No run goes on to
-  the usual length at 256, so its final error there is not known.
+- **That a learner should have the constant.** No run here goes on to the usual length at 256. A
+  [later study](#does-the-learner-end-up-better-with-that-constant) did, and there the learner is no better.
 - **Other worlds or limits.** Copies were removed and the world did not change. With at most 2N items
   and copies kept, a quicker test may make more copies.
+
+### Does the learner end up better with that constant?
+
+**No. At 256 drawers it then has all its items after 0.80 to 1.17 million pulls, where it took 6.5 to
+6.9 million, but it reaches the target later.** It arrives after 16.4 million pulls instead of 13.8,
+and its error at that point is 1.6 to 1.7 times as large. So the learner stays without a constant.
+This is exploratory, on three development streams, and no verdict changes.
+
+**Protocol.** The learner is `waiting` of the
+[search study](#can-the-learner-search-for-several-items-at-once), with at most N/2 items and copies
+removed. It ran with the inputs `constant` and with `own-constant` of the
+[study above](#what-does-a-waiting-handle-of-a-sticking-drawer-lack), on seeds 20031 to 20033 at 16,
+64 and 256 drawers, for the usual 65,536 pulls per drawer. The
+[rule and the predictions](../runs/e2-constant/settings.json) were written down before these runs. A
+form passes if at all three sizes it
+
+- leaves out no cause, gives no coin an item, removes no item wrongly and makes no more copies,
+- arrives on as many streams and no later, and at 256 drawers sooner,
+- has errors at most 1.1 times as large.
+
+**Result.** Times are [medians](../runs/e2-constant/seeds.csv) in pulls, with arrival on the finer grid.
+Both errors are ratios to `waiting` on the same streams, as geometric means. At 256 drawers the final
+error is the one after 16,384,000 pulls, the last check that fits. The recorded run there was twice as
+long, so it has no second half to compare.
+
+| Drawers | Learner | Last cause ready | Arrival | Final error | Second half | [Verdict](../runs/e2-constant/verdict.json) |
+|---|---|---:|---:|---:|---:|---|
+| 16 | `waiting` | 36,000 | 76,109 | | | |
+| 16 | `constant` | 34,000 | 76,109 | 1.03 | 1.01 | Passes |
+| 16 | `own-constant` | 62,000 | 90,510 | 1.01 | 1.01 | Later |
+| 64 | `waiting` | 467,000 | 861,078 | | | |
+| 64 | `constant` | 228,000 | 724,077 | 1.04 | 0.96 | Passes |
+| 64 | `own-constant` | 234,000 | 724,077 | 1.01 | 0.96 | Passes |
+| 256 | `waiting` | 6,583,000 | 13,777,247 | | | |
+| 256 | `constant` | 840,000 | 16,384,000 | 1.67 | | Later, larger error |
+| 256 | `own-constant` | 1,141,000 | 16,384,000 | 1.63 | | Later, larger error |
+
+All 18 runs arrive, and the three streams of an arm all arrive at the same check. No run makes a copy,
+leaves out a cause or gives a coin an item.
+
+**Where the time goes.** These are [mean errors](../runs/e2-constant/curves.csv) at 256 drawers after so
+many million pulls, over all handles and then over one kind.
+
+| Learner | 2.4 | 4.1 | 8.2 | 11.6 | 16.4 | Conventions, 16.4 | Sticking, 16.4 | Rates, 16.4 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Handed items | 0.0804 | 0.0337 | 0.0153 | 0.0098 | 0.0063 | 0.0020 | 0.0203 | 279 |
+| `constant` | 0.0727 | 0.0309 | 0.0154 | 0.0095 | 0.0060 | 0.0025 | 0.0180 | 405 |
+| `own-constant` | 0.0706 | 0.0306 | 0.0151 | 0.0094 | 0.0058 | 0.0024 | 0.0174 | 432 |
+| `waiting` | 0.0569 | 0.0343 | 0.0164 | 0.0073 | 0.0036 | 0.0015 | 0.0101 | 822 |
+
+From 2.4 million pulls onward the lead changes twice. With a constant the learner is first behind,
+although it already has all its items. At 2.4 million pulls its error on conventions is 0.094 to 0.099, against 0.061 in `waiting`. It is
+ahead on the checks from 3.4 to 8.2 million, while `waiting` still lacks items for sticking drawers or has just
+got them. From 9.7 million on it is behind for good. So the time does not go into the search any more. It
+goes into the heads, which still have to learn to read the items.
+
+- **Early items leave the heads with a small learning rate.** A head's
+  [rate](#how-should-the-heads-learn-when-an-item-comes-late) starts at 0.1 and has halved after 1,000 labels,
+  about 512,000 pulls at 256 drawers. The rate of every head starts again whenever an item arrives. In
+  `waiting` items come until 6.9 million pulls, at 85 to 87 different times, so the rates stay large. With
+  a constant the last item comes by 1.2 million, and from then on they only shrink.
+- **The last column adds these rates up**, from the time a sticking drawer's item can be read. It is an
+  estimate from the times of the items and the average number of labels. `waiting` has about twice the
+  sum of the learners with a constant, although its items come later. The larger the sum, the smaller the
+  error on sticking drawers.
+- **That is the schedule, not the step itself.** A head divides its rate by the squared length of its
+  [centred input](#why-do-accurate-items-miss-at-256-drawers), which also changes as items come and learn. No
+  record has that length. So the steps that were taken need not differ twofold.
+- **Conventions show the same, although their items come at the same time.** Each convention gets its
+  item at the same pull in all three learners, and in 94 of 96 cases at the same handle. Still their
+  error ends 1.6 times as large with a constant.
+- **The handed items show it too.** They are there from the start, and at 256 drawers they do no better
+  than the learner with a constant. So items that come sooner cannot help much more here.
+
+This fits all the figures, but it is not an experiment. No run here changes the learning rate alone.
+
+**The leaner form is later at 16 drawers.** With only the last outcome, the age and the constant, the
+last sticking drawer there gets its item after 55,000 to 65,000 pulls instead of 34,000 to 36,000. So
+the many other inputs do help in the smallest world. We had not expected that.
+
+**Was it foreseen?** The rest was. The handed items had already come in later than `waiting` at 256
+drawers. So we expected the forms to pass at 16 and 64 and to fail at 256, with arrival at 16,384,000
+pulls and an error 1.3 to 1.8 times as large.
+
+**Which learner a new series should use.** For
+[the series](https://github.com/lukstafi/deep-schema/issues/116) at 16 and 64 drawers we recommend
+`waiting`, without a constant. At those two sizes alone `constant` would pass, and at 64 it arrives as
+soon as handed items do. But one learner is wanted for all sizes, and that one falls behind at 256.
+
+**What this does not say.**
+
+- **That a fast search is useless.** It may pay once the heads keep learning without new items. Then the
+  constant should be tried again.
+- **Longer runs, a world that changes, or at most 2N items.** None of these ran.
+- **How far three streams reach.** Their seeds were spent on earlier choices.
 
 ### Q3 · A change of structure
 

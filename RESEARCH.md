@@ -423,7 +423,15 @@ from inputs whose number grows with the drawers. In an experiment that adds a co
 sticking item at 256 drawers comes [after 0.80 to 1.08 million pulls](runs/e2-wait/seeds.csv) instead
 of 6.5 to 6.9 million. From 64 to 256 drawers the time then grows 3.7 times and not 14 times. So the search need
 not stand in the way of a larger world. This is one step between two sizes on three development
-streams, and no learner has been chosen from it.
+streams.
+
+**But finding the items sooner does not make the learner better.** With the constant it
+[reaches the target later](docs/experiments.md#does-the-learner-end-up-better-with-that-constant) at 256
+drawers, after 16.4 million pulls instead of 13.8. Its error is then [1.6 to 1.7 times](runs/e2-constant/verdict.json)
+as large. At 16 and 64 drawers its errors hardly change. The heads that read the items now take the time. Their learning rate
+shrinks with time and starts again only when a new item arrives. When all items come early, it is
+small before the heads have learned to read them. That fits the figures, but no run has changed the rate alone.
+So the learner stays without the constant. The next question for a larger world is how its heads learn.
 
 It also settles only half of what the decision to drop item construction waits for. A learner can
 find its items in time in the largest world here, so the search is no reason to drop them.
