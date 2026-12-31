@@ -332,12 +332,16 @@ and the verdicts above stand.
 
 An item can also choose a wrong pull by chance, and then speak for a cause it does
 not follow. [Planting such mistakes](docs/experiments.md#can-dropping-spare-copies-lose-a-cause)
-lost no cause in [297 trials](runs/e2-wrong/table.csv) at 16 and 64 drawers, because another
-handle of the cause got the item. A cause is lost only when all its handles are
-spoken for. For a sticking drawer that takes two mistakes. In a world
-where causes share pulls it needs no mistake at all. A shared pull rightly
-matters to both causes, and whichever item comes first silences it for the
-other. So before this rule goes to such a world, it needs a way to tell a
+lost no cause in [297 trials](runs/e2-wrong/table.csv) at 16 and 64 drawers, within
+streams of 65,536 pulls per drawer. When the handle that would have served was silenced, another
+handle of the cause got the item. That is no guarantee. The other handle still has to
+pass its test, get a place and collect its labels, and at 64 drawers one cause waited
+for a million pulls. One sure way to lose a cause is to silence all its handles. For a
+sticking drawer two mistakes do that, and without the removal of stale items it
+stayed lost in all six trials. In a world where causes share pulls it may need no
+mistake at all. A shared pull rightly matters to both causes. If the item of one cause
+chooses it, it is silenced for the other for as long as that item keeps it. No run
+tests this yet. So before this rule goes to such a world, it needs a way to tell a
 pull that is shared from one that belongs to a single cause.
 
 For 256 drawers this left two questions open. The room that N/2 slots leave
