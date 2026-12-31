@@ -33,6 +33,7 @@ continuous integration.
 | [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds, and [the two trained cells](../docs/experiments.md#do-the-trained-cells-gain-from-centred-heads-too) with them at [16 and 64](e2-centre/cells.csv) | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
 | [e2-pair](e2-pair/table.csv) | [Centred heads and removal together](../docs/experiments.md#do-centred-heads-and-the-removal-of-stale-items-work-together), in a world that changes and one that does not, at 16 and 64 drawers on three development seeds | `nice -n 15 sh runs/e2-pair/regenerate.sh` |
 | [e2-256](e2-256/table.csv) | [The series at 256 drawers](../docs/experiments.md#does-finding-hold-at-256-drawers), which judges finding on ten fresh seeds with the learners of `e2-centre` | [Commands](#the-series-at-256-drawers) |
+| [e2-search](e2-search/table.csv) | [Searching for several items at once](../docs/experiments.md#can-the-learner-search-for-several-items-at-once), three forms of the search at 16 and 64 drawers and two of them at 256, on three development seeds | [Phases](#searching-for-several-items-at-once) of `sh runs/e2-search/regenerate.sh` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -1057,6 +1058,43 @@ streams, in brackets what was predicted for them. Errors are means.
 * **Checks.** `check.py` makes every stream again, finds every arrival from the saved errors,
   rebuilds each item's look, and works out the tables and the verdict anew. It takes about
   seven minutes. Hand checks are in `python3 -B runs/e2-256/test_study.py`.
+
+## Searching for several items at once
+
+Run the phases below under `opam exec --`, each with `nice -n 15 sh
+runs/e2-search/regenerate.sh --phase`, then `python3 -B runs/e2-search/tables.py`. The tables
+write the verdict that `large` reads, so make and commit them after `small`. With the records
+there and the same program, a phase checks them and runs nothing. `--drawers`, `--sources`,
+`--forms` and `--seeds` run a part.
+
+| Phase | What runs | Core-hours |
+|---|---|---:|
+| `small` | Three forms of the search with both sources, at 16 and 64 drawers | 0.3 |
+| `replay` | The recorded arms again, which must repeat their records | 0.2 |
+| `large` | At 256, twice the usual length, a form with a source that passed at 16 and 64 | 3.0 |
+| `diagnosis` | At 256, one run, only if nothing passed. It was not needed | |
+| `long` | At 256, four times the usual length, for what is still open. Nothing was, so it was not needed | |
+
+* **Settings.** [settings.json](e2-search/settings.json) holds the forms, the lengths, the rule and
+  the predictions, all fixed before the first run. [rule.py](e2-search/rule.py) applies the rule.
+  A form has the recorded command and its own words. `chosen` keeps the evidence of a waiting
+  handle until an item that chose it has looked. With `waiting` a handle also watches before it
+  asks. With `window` the step of its fits also starts again after every 512 labels.
+* **Records.** They follow the rules of `e2-fresh`. The recorded arms stay in `e2-centre`. A run at
+  256 drawers reads the first half of the recorded stream.
+* **Tables.** [seeds.csv](e2-search/seeds.csv) has a row for each run and for the recorded run beside
+  it. At 256 the recorded run is cut at the same pull, so the figures of its end are blank.
+  `copies_before_look` came before an item of the same cause had looked and `copies_after_look`
+  after it. `most_items` is the most there were at once. `convention_last` is the step at which
+  the last convention got its first item. `waiting_counters` are the counters that all handles
+  start with when they watch, beside the `test_initial` weights of their fits.
+  [table.csv](e2-search/table.csv) sums each figure up over the three streams.
+* **Verdict.** [verdict.json](e2-search/verdict.json) has each figure of the rule, a form's before the
+  record's, and which conditions fail.
+* **Checks.** After a build, `python3 -B runs/e2-search/check.py` makes every stream again,
+  rebuilds each item's look from it, and works out the tables and the verdict anew. Hand checks
+  are in `python3 -B runs/e2-search/test_study.py`, and those of the learner in
+  [test_growth.ml](../test/test_growth.ml).
 
 ## Centred heads and removal together
 
