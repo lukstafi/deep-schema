@@ -128,14 +128,14 @@ def summary(own, possible):
 
 def natural():
     """Each first look by today's rule at an unchanged workshop in the records, once, whatever arm
-    made it, and the pulls it took for its own by mistake."""
+    made it, and the pulls it took for its own by mistake. A receipt names a record and has no items."""
     looks = {}
     for name in settings["rates"]:
         for path in sorted(Path("runs", name).rglob("*.json")):
             record = json.loads(path.read_text())
             words, r = record.get("command") or [], record.get("result") if isinstance(record, dict) else None
             if not isinstance(r, dict) or not {"group=evidence:0.001:A/8", "look=1024"} <= set(words) or words[2] != "4" or any(
-                    w.startswith("change=") for w in words):
+                    w.startswith("change=") for w in words) or "repeats" in r:
                 continue
             for v in r["items"]:
                 if v["looked"] is not None and v["true"]:

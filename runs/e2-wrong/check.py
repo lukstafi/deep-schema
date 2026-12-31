@@ -236,7 +236,7 @@ def chance(rows, can):
                 continue
             record = json.loads(text)
             own = record["command"]
-            if own[2] == "4":
+            if own[2] == "4" and "items" in record["result"]:
                 seen |= {(int(own[1]), int(own[3]), v["host"], v["looked"], *(p for p in v["selected"] if cause(int(own[1]), p) != cause(int(own[1]), v["host"])))
                          for v in record["result"]["items"] if v["looked"] is not None and cause(int(own[1]), v["host"])}
     kind = lambda n, a: (cause(n, a) or ("coin",))[0]
