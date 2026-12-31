@@ -61,7 +61,8 @@ for n in SIZES:
         r, start = means[n, arm], [str(n), name, str(int(limit*n))]
         # The arm that the section is about stands out.
         title = f"**{name}**" if arm == "first-half" else name
-        results.append([str(n), title, start[2], r["seeds_all_covered"], r["T_arrivals"], whole(r["T_median"]),
+        # The text calls a cause covered once an item of it has looked, not when it is admitted.
+        results.append([str(n), title, start[2], r["seeds_all_looked"], r["T_arrivals"], whole(r["T_median"]),
                         whole(r["fine_median"]), f"{float(r['D']):.5f}"])
         if arm in REMOVING:
             gone = [v for v in removals if (v["drawers"], v["arm"]) == (str(n), arm)]
