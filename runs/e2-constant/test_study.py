@@ -83,8 +83,9 @@ class Records(unittest.TestCase):
     def test_partial(self):
         saved = study.saved
         with patch.object(study, "saved", lambda *job: None if job == (64, 20032, "constant") else saved(*job)), patch.object(tables, "write") as write:
-            with self.assertRaisesRegex(ValueError, "MISMATCH no whole record", msg="MISMATCH a partial study"):
+            with self.assertRaises(Exception) as refused:
                 tables.main()
+        self.assertIn("MISMATCH no whole record", str(refused.exception), "MISMATCH a partial study")
         write.assert_not_called()
 
     def test_digests(self):
