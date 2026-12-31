@@ -3473,6 +3473,41 @@ drawers the pair is safe but gains little. At 256 drawers the pair has not run. 
 stale item goes, it is the learner with centred heads that
 [arrived there](#why-do-accurate-items-miss-at-256-drawers).
 
+#### Does the smallest learner recover at 64 drawers?
+
+The smallest learner that finds its own items removes both the
+[copies](#can-a-learner-manage-with-n2-items) and the
+[stale items](#removing-items-in-a-world-that-changes). It ends with one item for each cause. At 16
+drawers it recovered on all 30 fresh streams. At 64 it had run on three development streams only.
+This series asks whether it recovers there as well as its own fresh start, and whether it does so
+only when stale items go.
+
+**Protocol.** The changed world, its lengths and [the rule for Q3](#the-rule-for-q3) stay as they
+are. The [arms, commands, rule, answers and predictions](../runs/e2-lean/settings.json) were fixed
+and pushed before the first of these streams was made. Use seeds **20271 to 20300**. All three
+arms remove copies and have centred heads, which the study above chose.
+
+- **Kept.** The learner goes on with all its items.
+- **Weeded.** The same learner also drops an item when a pull it relies on stops working.
+- **Fresh start.** A new learner starts at the change.
+
+**What answers the two questions.** An arm that goes on recovers *as well as* its fresh start if it
+recovers on more than 15 streams and is faster than the fresh start or shows no clear difference. It
+does not if it misses on more than 15 or is slower. Anything else is no verdict. The arms are judged
+only if the kept one had arrived before the change on more than 15 streams.
+
+| Weeded, as well as the fresh start? | Kept, as well as the fresh start? | What follows |
+|---|---|---|
+| Yes | No, and slower than the weeded arm | It recovers, and **only when stale items go** |
+| Yes | No, but not clearly slower than the weeded arm | It recovers. Stale items are not shown to be the reason for the other's delay |
+| No | No, or no verdict | It does not recover as well, so the second question does not arise |
+| Any answer | Yes | Stale items need not go |
+| Otherwise | | The 30 streams leave the question open, and no stream is added |
+
+Slower means here what it means in the rule, a lead of at least 12 streams. The second condition in
+the first row is the one that the rule for Q3 has for the arm that deletes its items. That arm does
+not run here, so this series says nothing on garbage collection for the learner with 2N items.
+
 ### A decision readout
 
 Give each drawer a value and reward the agent that value when a pull

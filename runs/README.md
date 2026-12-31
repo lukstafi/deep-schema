@@ -33,6 +33,7 @@ continuous integration.
 | [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds, and [the two trained cells](../docs/experiments.md#do-the-trained-cells-gain-from-centred-heads-too) with them at [16 and 64](e2-centre/cells.csv) | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
 | [e2-pair](e2-pair/table.csv) | [Centred heads and removal together](../docs/experiments.md#do-centred-heads-and-the-removal-of-stale-items-work-together), in a world that changes and one that does not, at 16 and 64 drawers on three development seeds | `nice -n 15 sh runs/e2-pair/regenerate.sh` |
 | [e2-256](e2-256/table.csv) | [The series at 256 drawers](../docs/experiments.md#does-finding-hold-at-256-drawers), which judges finding on ten fresh seeds with the learners of `e2-centre` | [Commands](#the-series-at-256-drawers) |
+| [e2-lean](e2-lean/settings.json) | [The smallest learner across a change](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) at 64 drawers, 30 fresh seeds with the learners of `e2-pair` and the rule of `e2-change` | [Commands](#the-smallest-learner-across-a-change) |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -1036,6 +1037,35 @@ run a part. The whole takes 3.6 core-hours.
   and works out the arrivals, the ratios and the verdict anew. It has no second learner.
   `python3 -B runs/e2-pair/test_study.py` has hand checks and compares commands on a
   short stream.
+
+## The smallest learner across a change
+
+Run these under `opam exec --`, in this order. Commit what each one wrote before the next, since
+the runner refuses a tree with anything uncommitted. The last two also want a pushed commit.
+
+```sh
+nice -n 15 sh runs/e2-lean/regenerate.sh --phase replay --workers 3
+nice -n 15 sh runs/e2-lean/regenerate.sh --phase streams
+nice -n 15 sh runs/e2-lean/regenerate.sh --phase series
+python3 -B runs/e2-lean/tables.py
+python3 -B runs/e2-lean/check.py
+```
+
+* **Settings.** [settings.json](e2-lean/settings.json) holds the arms, the command, the seeds, how
+  the rule gives the two answers, their wording and the predictions. [rule.py](e2-lean/rule.py)
+  turns the verdicts of the rule for Q3 into the answers.
+* **Replay.** The program must first repeat the records of `e2-pair` for the three arms on seed
+  20031. Each leaves a receipt with the digest of all it printed but for the machine's figures.
+  The series refuses a program without them. Another build has another checksum, so to make the
+  series again remove `replay` and `series` first.
+* **Pieces.** `--seeds` runs a part and a run that is there is kept. `--workers-file` names a file
+  with the number of processes, read before each run starts.
+* **Records** and the columns of the tables are those of [e2-change](#a-change-of-structure), with
+  the `means` and `folds` of [e2-pair](#centred-heads-and-removal-together). `verdict.json` has
+  the verdicts of the rule for each arm, then `first` and `second`, the two answers.
+* **Checks.** `check.py` reads each stream with the check of `e2-change`, then works out the tables
+  and the verdict anew. Hand checks of the rule, and both scripts on the development streams, are
+  in `python3 -B runs/e2-lean/test_study.py`. It takes under a minute.
 
 ## Drawer decisions
 
