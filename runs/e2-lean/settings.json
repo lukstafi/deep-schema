@@ -1,0 +1,48 @@
+{
+  "drawers": 64,
+  "series": [20271, 20300],
+  "development": 20031,
+  "arms": {
+    "lean-kept": {"source": "lean", "start": "kept", "what": "The learner goes on with all its items."},
+    "lean-weeded": {"source": "lean", "start": "kept", "words": "stale=remove", "what": "The same learner, but from the start of the stream an item that has looked looks again, and goes when a pull it chose no longer passes. This is the smallest learner that finds its own items."},
+    "lean-fresh": {"source": "lean", "start": "fresh", "what": "A new learner starts at the change."}
+  },
+  "command": "residual-age parallel 128 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart copies=first step=centred",
+  "same": "The world, the lengths and the source lean are those of runs/e2-change at 64 drawers, and the arms are those of runs/e2-pair with centred heads. After the drawers, the group of four, the seed and the pulls after the change, each command goes on as written here, then with the words of the arm if it has any, then with change=.",
+  "rule": {
+    "is": "The rule of runs/e2-change/settings.json, unchanged: 30 seeds, most is more than 15, a lead of 12, checks at 1000 times 2 to the power j/4 pulls after the change. Its arms that delete every item do not run here, so nothing is said about garbage collection as such.",
+    "judged": "Both arms that go on are judged only if the kept arm had reached the threshold before the change on more than 15 of the 30 streams.",
+    "as_well": "An arm that goes on recovers as well as its fresh start if it recovers on more than 15 streams and is faster than the fresh start or shows no clear difference. It does not if it misses on more than 15 or is slower. Otherwise there is no verdict. This is the word enough of runs/e2-change, asked of both arms.",
+    "first": "The first answer is that of the weeded arm.",
+    "second": "No if the kept arm recovers as well as the fresh start too. If the weeded arm does not, the question does not arise. If either has no verdict, neither has this. Otherwise the kept arm does not recover as well and the weeded one does. Then the answer is yes if the kept arm is also slower than the weeded one, by the same lead of 12, and not shown if it is not.",
+    "why_slower": "The rule for Q3 asks the same of the items it blames: the kept arm has to be slower than the fresh start and slower than the arm without them.",
+    "exit_test": "Met if the first answer is yes or no and the second is yes, no or does not arise. If not, the 30 streams leave the question open. No stream is added.",
+    "failed": "A learner whose numbers stop being finite is a miss. A process that ends without a result is no outcome. It leaves no record and runs again. The tables need all ninety records.",
+    "decides_nothing": "The doubling grid, medians, errors and counts of items."
+  },
+  "says": {
+    "first": {
+      "yes": "The smallest learner that finds its own items recovers from the change as well as its own fresh start.",
+      "no": "The smallest learner that finds its own items does not recover from the change as well as its own fresh start.",
+      "undecided": "These streams do not say whether the smallest learner that finds its own items recovers as well as its own fresh start."
+    },
+    "second": {
+      "yes": "It does so only when stale items go.",
+      "no": "Stale items need not go: the learner that keeps them recovers as well as the fresh start.",
+      "does not arise": "So the question whether stale items have to go does not arise.",
+      "not shown": "The learner that keeps its stale items does not recover as well, but it is not clearly slower than the one that drops them. So stale items are not shown to be the reason.",
+      "undecided": "These streams do not say whether stale items have to go."
+    }
+  },
+  "predictions": {
+    "from": "The three development streams of runs/e2-pair with centred heads, and the 30 streams of runs/e2-change at 64 drawers for the learner with 2N items.",
+    "answers": "Yes, and only when stale items go.",
+    "before": "The learners that go on arrive before the change on all 30 streams.",
+    "fresh": "Recovers on 30 of 30, at a median of 1,722,156 pulls.",
+    "weeded": "Recovers on 30 of 30, at a median of 1,448,155 pulls. It is later than its fresh start on 0 to 3 streams, tied on 6 to 13 and earlier on 16 to 23, so faster by the rule. The lead is the least certain of these figures.",
+    "kept": "Recovers on 0 or 1 of 30. Later than the fresh start and than the weeded arm on at least 29.",
+    "doubling": "On the doubling grid the fresh start and the weeded arm have the same median, 2,048,000.",
+    "error": "At the end about 0.0005 for the fresh start and the weeded arm. For the kept arm 0.055, from 0.045 to 0.065, nearly all of it on conventions, at about 0.11.",
+    "items": "The fresh start and the weeded arm end with 24 items, one for each cause, and the kept arm with 32. On each stream 16 stale items go. Over all streams at most five items go though their cause is the same."
+  }
+}
