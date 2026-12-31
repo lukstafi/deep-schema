@@ -19,6 +19,7 @@ import csv
 import importlib.util
 import json
 from math import log
+from pathlib import Path
 from statistics import mean
 import subprocess
 import sys
@@ -43,7 +44,7 @@ def frozen(phase, jobs):
     paths = decisive if phase != "rules" else (*decisive, "runs/e2-shrink/rules.json")
     for commit in {fresh.load(study.path(*job))["commit"] for job in jobs}:
         for path in paths:
-            if subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True).stdout != open(path, "rb").read():
+            if subprocess.run(["git", "show", f"{commit}:{path}"], capture_output=True).stdout != Path(path).read_bytes():
                 raise ValueError(f"MISMATCH {path} at {commit}")
 
 

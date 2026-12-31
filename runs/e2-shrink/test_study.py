@@ -1,7 +1,12 @@
 """Exact fixtures, and one short stream for the settings of the program. Nothing is written but in memory.
 Run it with python3 -B from the root of the checkout, after a build."""
+import contextlib
+import io
+import json
 from math import inf, log, nextafter
+from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -138,6 +143,76 @@ class Items(unittest.TestCase):
                           ("early error", dict(blocks=[[first[0], first[1] + 1e-9, *first[2:]], *rest])), ("counters", dict(waiting_counters=0))):
             with self.assertRaisesRegex(ValueError, "MISMATCH the", msg=f"MISMATCH accepted another {name}"):
                 study.same_items("cause", 20031, 256, dict(old, **own))
+
+
+class Records(unittest.TestCase):
+    """What the tables and the check refuse. Needs the records."""
+    def test_partial(self):
+        """A run that is not there stops the tables before any is written, but a study may end after the step alone."""
+        saved = study.saved
+
+        def told(gone, says="holds"):
+            with (patch.object(study, "saved", lambda *job: None if gone(job) else saved(*job)), patch.object(tables, "write") as write,
+                  patch.object(study.fresh, "save") as save, contextlib.redirect_stdout(io.StringIO()) as text):
+                if says != "holds":
+                    study.settings["cause"].update(holds=0, half=0)
+                try:
+                    tables.main()
+                    said = text.getvalue()
+                except ValueError as error:
+                    said = str(error)
+                finally:
+                    study.settings["cause"].update(holds=1.1, half=1.28)
+                return said, [call.args[0] for call in write.call_args_list], save.called
+        for gone in (("cause", 256, 20032, "restarted"), ("trial", 16, 20033, "none"), ("rules", 64, 20031, "hold")):
+            said, *wrote = told(lambda job: job == gone)
+            self.assertRegex(said, "MISMATCH .* runs of", f"MISMATCH a study without {gone}")
+            self.assertEqual(wrote, [[], False], f"MISMATCH a file written without {gone}")
+        self.assertIn("MISMATCH runs of trial", told(lambda job: False, "small")[0], "MISMATCH a trial after the study had ended")
+        said, *wrote = told(lambda job: job[0] != "cause", "small")
+        self.assertEqual((wrote, "NOT WHOLE" in said), ([["seeds", "curves", "starts"], True], False), "MISMATCH a study that ends after the step alone")
+        said, *_ = told(lambda job: job[0] == "rules")
+        self.assertTrue("NOT WHOLE" in said and '"choice": null' in said, "MISMATCH a study that is not whole")
+
+    def test_digests(self):
+        """A record of another program, or from a commit with other rules, is refused."""
+        path = study.path("rules", 16, 20031, "hold")
+        own = json.loads(path.read_text())
+        self.assertEqual(check.whole(path, own["command"], True), own)
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder)/"copy.json"
+            copy.write_text(json.dumps(dict(own, program="0")))
+            with self.assertRaisesRegex(ValueError, "MISMATCH inputs"):
+                check.whole(copy, own["command"])
+        real = check.then
+        with patch.object(check, "then", lambda commit, name: b"" if name.endswith("rules.json") else real(commit, name)), self.assertRaisesRegex(ValueError, "MISMATCH .*rules.json since"):
+            check.whole(path, own["command"], True)
+        job = "trial", 16, 20031, "none"
+        with patch.object(tables.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"")), self.assertRaisesRegex(ValueError, "MISMATCH runs/e2-shrink/settings.json at"):
+            tables.frozen("trial", [job])
+
+    def test_kept(self):
+        """The runner keeps whole records of its program and learns nothing again."""
+        by = study.fresh.load(study.path("rules", 16, 20031, "hold"))["program"]
+        with patch.object(study.fresh, "learn", side_effect=AssertionError("MISMATCH learned again")), patch.object(study.fresh, "save", side_effect=AssertionError("MISMATCH saved again")):
+            for job in (("rules", 16, 20031, "hold"), ("trial", 16, 20031, "length-350")):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(study.work(job, by), 0, f"MISMATCH the record of {job}")
+
+    def test_check(self):
+        """A recorded stream through the functions that check.py borrows, and one with an item that was changed."""
+        job = 16, 20031, dict(hold=50, length=250)
+        rows, _, tried, *_, looks = check.one(job)
+        self.assertEqual(({arm for _, arm, _ in rows}, len(tried)), ({"waiting", "constant", "hold", "length"}, 5), "MISMATCH rows")
+        self.assertGreater(looks, 0, "MISMATCH no look was worked out")
+        real = check.recorded
+
+        def moved(*key):
+            r = real(*key)
+            r["growth"]["events"][0][0] += 1000
+            return r
+        with patch.object(check, "recorded", moved), self.assertRaisesRegex(ValueError, "MISMATCH items of hold"):
+            check.one(job)
 
 
 class Program(unittest.TestCase):

@@ -48,6 +48,7 @@ runs in pieces commits the records of each piece before the next one starts.
 | [e2-search](e2-search/table.csv) | [Searching for several items at once](../docs/experiments.md#can-the-learner-search-for-several-items-at-once), three forms of the search at 16 and 64 drawers and two of them at 256, on three development seeds | [Phases](#searching-for-several-items-at-once) of `sh runs/e2-search/regenerate.sh` |
 | [e2-wait](e2-wait/seeds.csv) | [What a waiting handle lacks](../docs/experiments.md#what-does-a-waiting-handle-of-a-sticking-drawer-lack), the creation test with other inputs at 64 and 256 drawers on three development seeds | [Phases](#what-a-waiting-handle-lacks) of `sh runs/e2-wait/regenerate.sh` |
 | [e2-constant](e2-constant/seeds.csv) | [The learner with a constant](../docs/experiments.md#does-the-learner-end-up-better-with-that-constant) in its creation test, two forms at 16, 64 and 256 drawers on three development seeds | [Phases](#the-learner-with-a-constant) of `sh runs/e2-constant/regenerate.sh` |
+| [e2-shrink](e2-shrink/seeds.csv) | [The step of the heads when items come early](../docs/experiments.md#how-should-the-heads-keep-learning-when-the-items-come-early), changed alone at 256 drawers and then by two rules at 16, 64 and 256, on three development seeds | [Phases](#the-step-of-the-heads-when-items-come-early) of `sh runs/e2-shrink/regenerate.sh` |
 | [e2-again](e2-again/table.csv) | [The faster search in a world that changes](../docs/experiments.md#does-the-faster-search-work-in-a-world-that-changes), handles that look again and again beside the search of `e2-pair`, at 16 and 64 drawers on three development seeds | [Commands](#the-faster-search-across-a-change) |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
@@ -122,8 +123,8 @@ checksum. It decides nothing.
 * **Records without a program.** Studies older than `e2-clock` did not save the checksum
   of their program. For these `records` has no answer, and only a replay can tell.
 * **Kinds of command.** Two commands are of one kind if they differ only in the seed, the
-  length, the step size and the pulls that a schedule, a change or a wrong choice names. Items
-  that are there from the start make a kind of their own. There are 342 kinds, and all of them take about
+  length, the step size and the pulls that a schedule, a change, a wrong choice or a list of restarts names. Items
+  that are there from the start make a kind of their own. There are 364 kinds, and all of them take about
   four minutes with `--workers 3`. At 16 drawers items arrive, look and go within a short
   stream. At 64 and 256 drawers none arrives. The arms of `--supplied` alone run on a stream
   as long as a recorded one, since they accept only the usual length or 4 or 16 times it. A build is a commit or a program file.
@@ -1262,6 +1263,40 @@ whole takes 1.2 core-hours. It ran on another machine than the records it is com
 * **Checks.** After a build, `python3 -B runs/e2-constant/check.py` makes every stream again, rebuilds each
   item's look, and works out the tables and the verdict anew. It also holds the runs against the
   shorter ones in `e2-wait`. Hand checks are in `python3 -B runs/e2-constant/test_study.py`.
+
+## The step of the heads when items come early
+
+Run the phases below under `opam exec --`, each with `nice -n 15 sh runs/e2-shrink/regenerate.sh --phase`.
+Then run `python3 -B runs/e2-shrink/tables.py`. `--drawers`, `--arms` and `--seeds` run a part. Each piece
+starts only in a clean checkout, so commit the records of the last one first. A phase after the first runs
+only if the runs of `cause` say that the explanation holds, and `rules` only with the numbers that the trial chose.
+
+| Phase | What runs | Core-hours |
+|---|---|---:|
+| `cause` | `own-constant` of `e2-constant` at 256, whose heads also start again when `waiting` got items | 0.3 |
+| `trial` | Handed items at all sizes, with two numbers for each rule and without one | 0.6 |
+| `rules` | `constant` of `e2-constant` at all sizes with each rule | 1.6 |
+
+* **Settings.** [settings.json](e2-shrink/settings.json) holds the rule for the step alone, the trial, the
+  rule for a learner and the first predictions, fixed before the first run.
+  [rules.json](e2-shrink/rules.json) has the two numbers and the predictions for them. It was written after
+  the trial and before the runs of `rules`. [rule.py](e2-shrink/rule.py) applies the rules and borrows the
+  one for a learner from `e2-constant`. `restarts=` and `shrink=` are explained at the head of
+  [bin/e2.ml](../bin/e2.ml).
+* **Records.** They follow the rules of `e2-fresh`. `restarted.json` is the step alone, a name with `trial-` is of
+  the trial, and `hold.json` and `length.json` are the rules. A run is refused unless its items are those of
+  its record in `e2-constant` to the last digit. All ran on the machine that made those.
+* **Tables.** [seeds.csv](e2-shrink/seeds.csv) has the columns of the table in `e2-search` and a row for each run
+  and the recorded ones beside it. [trial.csv](e2-shrink/trial.csv) has a row for each run of the trial.
+  [curves.csv](e2-shrink/curves.csv) is like the one in `e2-constant`. Its `rates` are blank for `length`,
+  whose step depends on the length of the input. [starts.csv](e2-shrink/starts.csv) counts the starts in the
+  runs of the step alone.
+* **Verdict.** [verdict.json](e2-shrink/verdict.json) has the figure of the step alone, the choice of the numbers,
+  each figure of the rule for a learner and the winner.
+* **Checks.** After a build, `python3 -B runs/e2-shrink/check.py` makes every stream again, rebuilds each item's
+  look, and works out the tables and the verdict anew. Hand checks are in
+  `python3 -B runs/e2-shrink/test_study.py`, and those of the two rules in
+  [test_growth.ml](../test/test_growth.ml).
 
 ## Centred heads and removal together
 
