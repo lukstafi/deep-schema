@@ -203,7 +203,7 @@ studies = {"e2-recovery": recovery, "e2-climb": climb, "e2-grouping": grouping, 
 # Tables that read no arm, so that no replay can move them. This one counts pulls of the streams.
 no_arm = {"e2-change": ("looks.csv",)}
 # Studies that no replay with --keep covers, and why.
-left_out = {"e2-256, e2-centre, e2-search": "their own replays have no stream beside them", "e2-pair": "it saved no stream",
+left_out = {"e2-256, e2-centre, e2-search": "their own replays have no stream beside them", "e2-pair, e2-again": "they saved no stream",
             "e2-look": "its tables make streams and learn on them, and it has no verdict",
             "the other parts of e2": "check.py --replay takes its confirmation alone"}
 

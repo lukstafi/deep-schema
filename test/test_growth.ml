@@ -1168,12 +1168,12 @@ let again () =
   rounds run 119 `Two;
   let there = hosts t in
   rounds run 1 `Two;
-  let c = Option.get t.candidates.(0) in
   require "a lost pull takes the item at the end of the look"
     (there = [ 0 ]
     && hosts t = []
     && List.map (fun (r : R.removal) -> (r.at, r.host, r.by)) t.removals
        = [ (!time, 0, None) ]);
+  let c = Option.get t.candidates.(0) in
   require "its handle has the choice of that look and a new test"
     (chose t 0 = Some [ 2 ] && next t 0 = Some 0 && c.filled = 0 && c.updates = 0);
 
