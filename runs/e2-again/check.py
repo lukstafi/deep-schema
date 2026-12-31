@@ -134,7 +134,7 @@ def items(n, r, places, since, held):
     walk = [(at, 0, "gone", (host, born), by) for at, host, born, by in r["removals"]] if "removals" in r else []
     walk += [(at, 1, "came", (host, at), None) for at, host, *_ in r["growth"]["events"]]
     walk += [(at, 2, "looked", k, None) for k, at in looked.items()]
-    alive, seen, spell, covered, crowd = set(), set(), {}, {}, 0
+    alive, seen, spell, covered, crowd = set(), set(), {}, {}, len(held)
     out = dict.fromkeys(("made", "copies_made", "coin_items", "wrongly_removed", "stale_removed", "corrected", "removed_unread", "copies_removed"), 0)
     firsts, lasts, wrong, short, last_stale = [], [], 0, 0, None
 
@@ -180,7 +180,7 @@ def items(n, r, places, since, held):
                 gap = covered.get(c)
                 spell[c] = gap[1] if gap and gap[0] == at else at
         if late:
-            crowd = max(crowd, len(alive) if what != "gone" else 0)
+            crowd = max(crowd, len(alive))
     for c in truth:
         if any(stands(k) and part[k[0]] == c for k in held):
             seen.add(c)
@@ -252,9 +252,10 @@ def figures(n, r, places, since, held, start, pin):
         own["finest"] = arrival(r["checks"], pin)
         need([c[:2] for c in r["checks"] if c[0] in {b[0] for b in blocks}] == [b[:2] for b in blocks], "the usual grid in the finer one")
     need(all(own[k] == r[k] for k in own), "arrivals")
-    names = pair.classes(n, places, r["final"][6]) if places != list(range(n)) else {
-        "convention": sum(r["final"][6][:n//8])/(n//8), "sticking": sum(r["final"][6][n//8:n//8 + n//4])/(n//4), "coin": sum(r["final"][6][-n//4:])/(n//4)}
-    return dict(own, before_finest=start, D=r["final"][1], second_half=r["selection"], waiting_counters=r.get("waiting_counters"), **names, **items(n, r, places, since, held))
+    names = pair.classes(n, places, r["final"][6])
+    if start is not None:
+        own["before_finest"] = start["finest"]
+    return dict(own, D=r["final"][1], second_half=r["selection"], waiting_counters=r.get("waiting_counters"), **names, **items(n, r, places, since, held))
 
 
 def one(job):
@@ -290,13 +291,13 @@ def one(job):
         if split is None:
             rows[n, seed, world, arm, "whole"] = dict(figures(n, r, still, 0, set(), None, pin), processor_seconds=r["processor_seconds"])
             continue
-        start, since, held, first = r["before"], 0, set(), None
+        start, since, held = r["before"], 0, set()
         places = r["places"]
         world_check.layout(n, places)
         if start is not None:
             rows[n, seed, world, arm, "before"] = figures(n, start, still, 0, set(), None, pin)
-            since, held, first = split, {(v["host"], v["born"]) for v in start["items"]}, start["finest"]
-        last = figures(n, r, places, since, held, first, pin)
+            since, held = split, {(v["host"], v["born"]) for v in start["items"]}
+        last = figures(n, r, places, since, held, start, pin)
         if start is not None:
             last["refused"] -= start["growth"]["refused"]
         rows[n, seed, world, arm, "after"] = dict(last, processor_seconds=r["processor_seconds"])

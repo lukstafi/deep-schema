@@ -135,7 +135,7 @@ def items(n, r, places, since, held):
     left = [v for v in every if v["gone"] is None and v["chose"] is not None]
     out.update(items=len(r["items"]), wrong_left=sum(not v["chose"] <= truly(v) for v in left), short_left=sum(not truly(v) <= v["chose"] for v in left))
     moves = sorted([(v["born"], 1) for v in every] + [(v["gone"], -1) for v in gone] + [(v["gone"], -1) for v in every if v["gone"] is not None and v["gone"] <= since])
-    there = most = 0
+    there, most = 0, len(held)
     for at, move in moves:
         there += move
         most = max(most, there if at > since else 0)
@@ -145,7 +145,9 @@ def items(n, r, places, since, held):
 def figures(n, r, places, since, held, before):
     names = structure(n, places)[0]
     kinds = {k: mean(d for d, name in zip(r["final"][6], names, strict=True) if name == k) for k in classes if k in names}
-    return dict(finest=r.get("finest"), fine=r["fine"], T=r["T"], before_finest=before, D=r["final"][1], second_half=r["selection"],
+    # A run without the finer grid, or without a time before the change, has no such figure. That is no miss.
+    finely = {k: x["finest"] for k, x in (("finest", r), ("before_finest", before)) if x and "finest" in x}
+    return dict(finely, fine=r["fine"], T=r["T"], D=r["final"][1], second_half=r["selection"],
                 **kinds, **items(n, r, places, since, held), waiting_counters=r.get("waiting_counters"))
 
 
@@ -158,7 +160,7 @@ def seed_rows(job, r):
     if before is not None:
         out.append(dict(own, part="before", **figures(n, before, same, 0, set(), None), processor_seconds=None))
         since, held = study.split(n, world), {(v["host"], v["born"]) for v in before["items"]}
-    last = figures(n, r, r["places"], since, held, before and before["finest"])
+    last = figures(n, r, r["places"], since, held, before)
     if before is not None:
         last["refused"] -= before["growth"]["refused"]
     return [*out, dict(own, part="after", **last, processor_seconds=r["processor_seconds"])]
@@ -166,8 +168,8 @@ def seed_rows(job, r):
 
 def summarise(own):
     out = {k: own[0][k] for k in keys if k != "seed"}
-    for k in own[0]:
-        there = [r[k] for r in own if r[k] is not None]
+    for k in dict.fromkeys(k for r in own for k in r):
+        there = [r[k] for r in own if r.get(k) is not None]
         if k in keys:
             continue
         if k in times:
