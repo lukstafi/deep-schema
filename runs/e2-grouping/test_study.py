@@ -150,6 +150,8 @@ class Explain(unittest.TestCase):
         for old, new, size, where in (
                 (dict(grid=[[2000, 2200202486057581], [4000, .5]]), dict(grid=[[2000, 2200202486057919], [4000, .5*(1 + 2**-40)]]),
                  "2, at most by 9.1e-13", "grid[1][1] 0.5 -> 0.5000000000004547"),
+                (dict(before=dict(blocks=[[1000, 2200202486057581]])), dict(before=dict(blocks=[[1000, 2200202486057919]])),
+                 "1, at most by 1.5e-13", "before.blocks[0][1] 2200202486057581 -> 2200202486057919"),
                 (dict(blocks=[dict(sticking=dict(idle=dict(variance=4800735825679556)))]),
                  dict(blocks=[dict(sticking=dict(idle=dict(variance=4800735825679557)))]),
                  "1, at most by 2.1e-16", "blocks[0].sticking.idle.variance 4800735825679556 -> 4800735825679557")):
@@ -197,7 +199,7 @@ class Explain(unittest.TestCase):
                 for arm in set(path.parent.glob("*.json")) - {path, path.parent / "count.json"}:
                     found.update(points(json.loads(arm.read_text())["result"], ()))
             self.assertTrue(found, f"MISMATCH no records of {study}")
-            self.assertEqual({p for p in found if not check.fractions.fullmatch(p.removeprefix("before."))}, timed | {f"before.{p}" for p in timed if f"before.{p}" in found},
+            self.assertEqual({p for p in found if not check.fractions.fullmatch(p)}, timed | {f"before.{p}" for p in timed if f"before.{p}" in found},
                              f"MISMATCH places of {study}")
 
     def test_chains(self):

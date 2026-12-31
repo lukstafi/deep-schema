@@ -120,6 +120,35 @@ class Conclusions(unittest.TestCase):
                 done = subprocess.run([sys.executable, "-B", "runs/rebuild.py", study], cwd=root, capture_output=True, text=True)
                 self.assertIn("MISMATCH the program makes another stream", done.stderr, f"MISMATCH the streams of {study}")
 
+    def test_refused(self):
+        """A result that a study's own runner refuses stops the rebuild too."""
+        def failed(result):
+            result.update(failed=1, blocks=[])
+
+        def samples(result):
+            result["blocks"][0]["samples"] += 1
+
+        def window(result):
+            result["selection_samples"] += 1
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "clone"
+            subprocess.run(["git", "clone", "-q", "--shared", str(here.parent), str(root)], check=True)
+            shutil.copy(here / "rebuild.py", root / "runs")
+            for study, arm, plant, message in (
+                    ("e2-recovery", "choose/20031/plain.json", failed, "incomplete comparison"), ("e2-recovery", "choose/20031/pair.json", failed, "incomplete comparison"),
+                    ("e2-recovery", "report/*/key.json", samples, "scoring"), ("e2-climb", "choose/64-20031/fit-0-true.json", samples, "scoring"),
+                    ("e2-supplied", "choose/16-20031/*.json", samples, "scoring"), ("e2-reach", "20031/q2-residual-age-*.json", window, "selection window"),
+                    ("e2/confirmation", "16-4-*/q1-supplied-*.json", window, "selection window")):
+                path = next(p for p in sorted((root / "runs" / study).glob(arm)) if p.name != "stream.json")
+                old = path.read_text()
+                record = json.loads(old)
+                plant(record["result"])
+                path.write_text(json.dumps(record))
+                done = subprocess.run([sys.executable, "-B", "runs/rebuild.py", study], cwd=root, capture_output=True, text=True)
+                self.assertIn(f"ValueError: MISMATCH {message}\n", done.stderr, f"MISMATCH accepted {path.relative_to(root)}")
+                path.write_text(old)
+
     def test_series(self):
         """The series of e2-copies reads the committed choice, and the trial's own one is left to compare."""
         with tempfile.TemporaryDirectory() as folder:
@@ -408,6 +437,9 @@ class Recheck(unittest.TestCase):
                 ("step", dict(a=dict(step=.3)), 1, "choices or verdicts that changed: 1\n    choice.json step 0.1 -> 0.3\n", False),
                 ("more", dict(b=dict(at=7)), 1, "NO ANSWER e2-pick wrote more.csv, which is not in the commit\n", False),
                 ("piece", dict(b=None), 2, "1 of 2 arms replaced, .*\n(.*\n)*NO ANSWER 1 arms of e2-pick have no result there", False),
+                # A difference that was found wins over an answer that is missing.
+                ("mixed piece", dict(a=dict(D=.26), b=None), 1, "best 0.25 -> 0.26\n(.*\n)*DIFFERS (.*\n)*NO ANSWER 1 arms of e2-pick have no result there", False),
+                ("mixed stop", dict(a=dict(at=-1), b=dict(D=.125)), 1, "winner a -> b\n(.*\n)*DIFFERS (.*\n)*NO ANSWER e2-pick stopped", False),
                 ("command", dict(b=dict(command=[exe, "c"])), 2, "NO ANSWER .*b.json had another command or stream", False),
                 ("stream", dict(b=dict(stream_digest="e")), 2, "NO ANSWER .*b.json had another command or stream", False),
                 ("stopped", dict(a=dict(at=-1)), 2, "NO ANSWER e2-pick stopped: ValueError: MISMATCH a run that has no arrival\nNO ANSWER e2-pick did not write table.csv\n", False)):

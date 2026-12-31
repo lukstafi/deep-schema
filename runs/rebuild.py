@@ -3,7 +3,7 @@ folder, with the study's own functions. No learner runs. recheck.py calls this i
 the results of a replay stand in the records. Do not run it in a checkout that you work in.
 
 Each study reads its own records here and refuses one whose command is not the one that it asks for
-now. Left out are the checks that hold one study against the records of another, digit for digit:
+now. The readers below also refuse a result that the study's own runner refuses. Left out are the checks that hold one study against the records of another, digit for digit:
 they say whether a program repeats, which a replay says itself.
 
     python3 -B runs/rebuild.py STUDY
@@ -52,8 +52,21 @@ def main_of(study, *words):
 def climbing(climb):
     """Let every study that uses the late climb's runner read its records instead."""
     climb.commit = climb.code = climb.compiler = None
-    climb.batch = lambda phase, n, seed, jobs, resume: {name: saved(climb.root / phase / f"{n}-{seed}" / f"{name}.json", command)
-                                                       for name, command in jobs.items()}
+
+    def batch(phase, n, seed, jobs, resume):
+        out = {name: saved(climb.root / phase / f"{n}-{seed}" / f"{name}.json", command) for name, command in jobs.items()}
+        for name, r in out.items():
+            if r["failed"] is None:
+                climb.supplied["validate"](n, name, r["blocks"][0])
+        return out
+    climb.batch = batch
+
+
+def window(result, steps):
+    """The check of a result in the runner of e2."""
+    if result["failed"] is None and result["selection_samples"] != (steps - steps//2 + 99)//100:
+        raise ValueError("MISMATCH selection window")
+    return result
 
 
 def recovery():
@@ -62,7 +75,14 @@ def recovery():
 
     def batch(phase, seed, jobs, resume):
         out = {name: saved(s.root / phase / str(seed) / f"{name}.json", command) for name, command in jobs.items()}
-        return {name: r if phase == "report" or r["failed"] is None else None for name, r in out.items()}
+        for name, r in out.items():
+            if r["failed"] is None:
+                s.supplied["validate"](64, name, r["blocks"][0])
+            elif phase != "report":
+                if name in ("plain", "pair"):
+                    raise ValueError("MISMATCH incomplete comparison")
+                out[name] = None
+        return out
     s.batch = batch
     s.choose(False, True)
     choice = json.loads(s.selection.read_text())
@@ -124,7 +144,7 @@ def reach():
         n, group, seed, steps, _, folder = stream
         q, source, mode, cap, head, item, step = spec
         command = map(str, [exe, n, group, seed, steps, source, mode, cap, head, item, step, s.study.thresholds[n]])
-        return None, saved(folder / f"{q}-{source}-{mode}-{head}-{item}-{step}.json", command)
+        return None, window(saved(folder / f"{q}-{source}-{mode}-{head}-{item}-{step}.json", command), steps)
     s.study.job = job
     s.generate = lambda seed: (s.n, s.group, seed, s.steps, None, s.root / str(seed))
     main_of(s)
@@ -140,7 +160,7 @@ def confirmation():
             q, source, mode, cap, head, item, step = spec
             command = map(str, [s.exe, n, group, seed, steps, source, mode, cap, head, item, step, s.thresholds[n]])
             result = saved(s.root / phase / f"{n}-{group}-{seed}" / f"{q}-{source}-{mode}-{head}-{item}-{step}.json", command)
-            result.pop("blocks")
+            window(result, steps).pop("blocks")
             out.append(((n, group, seed, *spec), result))
         return out
     s.batch = batch
@@ -152,8 +172,12 @@ def supplied():
 
     def batch(n, seed, jobs, phase, resume, pool):
         folder, unit = s.root / phase / f"{n}-{seed}", 65536*n
-        return {(arm, step): saved(folder / f"{arm}-{step}.json", map(str, [exe, "--supplied", n, seed, unit*length, arm, step]))
-                for (arm, step), length in jobs.items()}
+        out = {(arm, step): saved(folder / f"{arm}-{step}.json", map(str, [exe, "--supplied", n, seed, unit*length, arm, step]))
+               for (arm, step), length in jobs.items()}
+        for (arm, _), r in out.items():
+            for block in r["blocks"]:
+                s.validate(n, arm, block)
+        return out
     s.batch = batch
     s.study(argparse.Namespace(phase="all", resume=True), None)
 

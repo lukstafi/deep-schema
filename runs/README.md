@@ -94,7 +94,8 @@ checksum. It decides nothing.
   A last digit can break a tie, and then a count in a table changes though each verdict
   stands. Times and memory stay as recorded. A replay in pieces needs one folder for each,
   all of them after `--from`, and the same programs for all. If an arm has no result there,
-  the status is never 0. A replay whose programs changed meanwhile is not taken.
+  the status is never 0: it is 1 if something differs all the same, and otherwise 2. A
+  result that the study's own runner refuses stops the study, as any error does. A replay whose programs changed meanwhile is not taken.
   [rebuild.py](rebuild.py) knows how to run the twelve studies that a replay takes. It leaves
   out `e2-256`, `e2-centre` and `e2-search`, whose own replays have no stream beside them,
   `e2-pair`, which saved no stream, `e2-look`, which has no verdict and learns on streams to
@@ -544,10 +545,11 @@ later code can still test the records, with
   recorded arm of that study instead and compares the results. A replay builds its
   programs, and first says [what it runs](#do-recorded-runs-still-count). It knows
   `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found`,
-  `e2-heads`, `e2-clock`, `e2/confirmation` and `e1-startup`.
-* **The slow cells.** In `e2/confirmation` the trace cell and the GRU at 64
-  drawers take up to 52 minutes a seed. A replay leaves them out and says how
-  many, unless `--cells` asks for them. The other arms take about 38
+  `e2-heads`, `e2-clock`, `e2/confirmation`, `e2-supplied`, `e2-fresh`,
+  `e2-copies`, `e2-change` and `e1-startup`.
+* **The slow cells.** In `e2/confirmation` and `e2-fresh` the trace cell and
+  the GRU at 64 drawers take up to 52 minutes a seed. A replay leaves them out and says how
+  many, unless `--cells` asks for them. The other arms of `e2/confirmation` take about 38
   core-minutes a seed, and 19 core-hours for all 30 seeds.
 * **Replays in pieces.** `--quick` reruns only the first seed of each phase
   and size, or of each phase and world in `e1-startup`. `--seeds 20031 20081`
