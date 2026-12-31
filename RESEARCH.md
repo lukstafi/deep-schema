@@ -393,6 +393,16 @@ coin toss. The final errors, the copies and the time of the last item also came 
 This is not the third point of a curve. The verdicts at 16 and 64 drawers rest on the older
 heads, and with N/2 slots on a learner that did not remove copies yet.
 
+The search itself [can be much shorter](docs/experiments.md#can-the-learner-search-for-several-items-at-once).
+A new item used to empty the evidence of every handle that still waited for one. Now each handle also
+watches its history while it waits, so a new item can be read at once and empties only the handles it
+is about. On three development streams at 256 drawers the last cause then has its item
+[after 5.8 to 6.9 million pulls](runs/e2-search/seeds.csv) instead of 22.8 to 24.4 million. The learner
+reaches the target after 13.8 million instead of 27.6 and makes no copies. This is for N/2 slots with
+copies removed. With 2N slots and copies kept, more copies come. The time to find all items still
+grows almost with the square of the number of drawers. Which search a new series at 16 and 64
+drawers should use is open, and no verdict changes.
+
 It also settles only half of what the decision to drop item construction waits for. A learner can
 find its items in time in the largest world here, so the search is no reason to drop them.
 Keeping was judged at 16 and 64 drawers only. There it fails once, on a tie, and holds once. No

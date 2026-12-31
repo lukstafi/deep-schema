@@ -2835,6 +2835,8 @@ that length has no room at this limit. No length is chosen here. The
   the medians are 32,768,000 and 16,384,000 pulls at both limits, which is exactly
   two. Heads that learn faster help the handed items most, so the search for items
   counts for more in this ratio. The [series](#does-finding-hold-at-256-drawers) judges it.
+- **Whether the search can be faster.** [It can](#can-the-learner-search-for-several-items-at-once), if
+  a handle watches while it waits.
 - **How far centring goes.** The centred length still grows with N. It pushes the
   problem to larger worlds and does not remove it.
 - **A world that changes.** The means do not start again at a change. In the workshop
@@ -3064,6 +3066,148 @@ Their ranges are for the median of the ten streams, and so are the figures besid
   their limit.
 - **Larger worlds.** The number of causes and the time to find each both grow with N. Nothing
   here says that found items stay within twice beyond 256.
+- **How a faster search would do.** A [later study](#can-the-learner-search-for-several-items-at-once)
+  has one that needs about half the pulls at this size, on three development streams.
+
+### Can the learner search for several items at once?
+
+**Yes, if a handle also watches while it waits. At 256 drawers the last cause then has its item
+after 5.8 to 6.9 million pulls, where it took 22.8 to 24.4 million before.** The learner makes no
+copies, misses no cause and gives no coin an item. It reaches the target in half the pulls. This
+holds for the learner that removes copies, with at most N/2 items. With at most 2N items and
+copies kept, the search is as fast but makes more copies at 64 drawers. This is exploratory, on
+three development streams, and no verdict changes.
+
+**Why the search is slow.** A handle without an item waits for one. It collects evidence over 512
+of its own labels, and a test then asks whether its history tells more than the items there are.
+A new item could explain what the handle just saw, so every new item empties the evidence of
+[all waiting handles](#why-do-accurate-items-miss-at-256-drawers). But an item reads only the few
+handles that it chose. What the others saw has nothing to do with it, so they could keep it.
+
+There is a catch. A new item answers one half until it has watched 1,024 pulls of its handle and
+picked the pulls that matter. We call that its look. Before its look nobody can read it, and nobody
+knows which handles it will choose.
+
+**Three forms**, each with one more change than the one before.
+
+| Form | What it does |
+|---|---|
+| `chosen` | A new item empties nobody's evidence. After its look it empties that of the handles it chose |
+| `waiting` | A handle also watches while it waits, and asks for an item only after its own look. So an item can be read as soon as it is made, and it empties the handles it chose at once |
+| `window` | The step of a waiting handle's fits also starts again after every 512 labels |
+
+**Protocol.** All three ran with centred heads on seeds 20031 to 20033, at both limits, at 16 and
+64 drawers. The [rule](../runs/e2-search/settings.json) and the predictions were written down
+before the runs. A form passes at a limit if at both sizes it
+
+- leaves out no cause, gives no coin an item and removes no item wrongly,
+- makes no more copies than the recorded learner on the same streams,
+- has the last cause's item ready no later at 16 drawers, and in at most 0.9 times the pulls at 64,
+- arrives on as many streams and no later, with errors at most 1.1 times as large.
+
+Only what passed ran at 256 drawers, at twice the usual length. There it is compared with the first
+half of the recorded runs.
+
+**Result at 16 and 64 drawers.** Copies are [sums](../runs/e2-search/table.csv) over three streams.
+Times are medians in pulls. Arrival is on the finer grid, where handed items arrive at 76,109 pulls
+with 16 drawers and at 724,077 with 64.
+
+| Drawers | At most | Learner | Copies made | Last cause ready | Arrival | [Verdict](../runs/e2-search/verdict.json) |
+|---|---|---|---:|---:|---:|---|
+| 16 | N/2, copies removed | Recorded | 27 | 103,694 | 128,000 | |
+| 16 | N/2, copies removed | `chosen` | 28 | 85,946 | 128,000 | Too many copies |
+| 16 | N/2, copies removed | `waiting` | 0 | 36,000 | 76,109 | Passes |
+| 16 | N/2, copies removed | `window` | 0 | 35,000 | 76,109 | Passes |
+| 16 | 2N, copies kept | Recorded | 44 | 102,349 | 152,219 | |
+| 16 | 2N, copies kept | `chosen` | 54 | 67,188 | 107,635 | Too many copies |
+| 16 | 2N, copies kept | `waiting` | 15 | 36,000 | 76,109 | Passes here |
+| 16 | 2N, copies kept | `window` | 15 | 35,000 | 76,109 | Passes here |
+| 64 | N/2, copies removed | Recorded | 22 | 1,373,007 | 1,722,156 | |
+| 64 | N/2, copies removed | `chosen` | 147 | 593,317 | 1,024,000 | Too many copies |
+| 64 | N/2, copies removed | `waiting` | 0 | 467,000 | 861,078 | Passes |
+| 64 | N/2, copies removed | `window` | 0 | 466,000 | 861,078 | Passes |
+| 64 | 2N, copies kept | Recorded | 55 | 1,912,648 | 2,435,496 | |
+| 64 | 2N, copies kept | `chosen` | 216 | 703,647 | 1,217,748 | Too many copies |
+| 64 | 2N, copies kept | `waiting` | 113 | 576,000 | 1,024,000 | Too many copies |
+| 64 | 2N, copies kept | `window` | 111 | 466,000 | 861,078 | Too many copies |
+
+No run leaves out a cause, gives a coin an item or removes an item wrongly.
+
+- **Keeping evidence alone makes copies.** While a new item watches, the other handles of its cause
+  go on and ask for items of their own. At 64 drawers the copies fill all 32 places. So here the wait
+  after every new item was not wasted. It kept most copies away.
+- **Watching while waiting ends that.** Such an item can be read from its first pull, so no copy
+  comes before it. All copies that `waiting` and `window` make come later, once an
+  item for the cause can already be read. With copies removed there are none.
+- **With copies kept, late copies come.** A handle whose cause has an item may still find that its
+  history tells a little more. It has more chances now that its evidence stays. If copies are
+  removed, such a handle is not allowed to ask.
+
+**Result at 256 drawers**, with at most N/2 items and copies removed. The first two rows come from
+the [recorded runs](#why-do-accurate-items-miss-at-256-drawers). Ranges are over the
+[three streams](../runs/e2-search/seeds.csv), in million pulls. Both errors are means, at 65,536
+and 131,072 pulls per drawer.
+
+| Learner | Copies made | All conventions have an item | Last cause ready | Arrival, finer grid | Error, usual length | Error, twice that |
+|---|---:|---:|---:|---:|---:|---:|
+| Handed items | | | | 16.4 to 19.5 | 0.00627 | 0.00282 |
+| Recorded | 32 | 8.0 to 16.1 | 22.8 to 24.4 | 27.6 | 0.02510 | 0.00258 |
+| `waiting` | 0 | 0.52 to 0.53 | 6.5 to 6.9 | 13.8 | 0.00359 | 0.00136 |
+| `window` | 0 | 0.52 to 0.53 | 5.8 to 6.9 | 13.8 | 0.00370 | 0.00141 |
+
+- **It saves 16 to 19 million pulls of search and half the time to arrive.** The learner now arrives within
+  the usual length, on all three streams.
+- **It arrives before the handed items do.** Their heads learn from the first pull, while those items
+  still answer one half. The learner's own heads start their step again with each new item, which may
+  be why they are quicker in the end. We did not test that.
+- **Restarting the step adds little.** `window` is ahead of `waiting` by 0.7 million pulls on one
+  stream and by nothing on the other two. The small step of the waiting fits was
+  [suspected](#why-do-accurate-items-miss-at-256-drawers) of holding the test back. It is not what
+  holds it back here.
+
+**The search still grows faster than the world.** With `waiting` the last cause is ready after
+36,000, 467,000 and 6,583,000 pulls at 16, 64 and 256 drawers. That is 13 and 14 times as long
+for four times the drawers. Before, it was 13 and 18 times. Conventions are no longer the problem.
+At 256 drawers they all get their items as soon as the handles have looked. The items for sticking
+drawers still come over 5 to 6 million pulls. We did not look for the reason.
+
+**What it costs.** Every handle now holds the counters of a watch from the start: 1,049,600 at 256
+drawers, beside the 1,836,544 weights of the test. A pull took about as long as before.
+
+**Was it foreseen?** [Mostly](../runs/e2-search/settings.json). `chosen` was expected to fail for
+its copies, and the other two to pass at N/2 and fail at 2N with 64 drawers. At 256 the search came out faster
+than predicted, 5.8 to 6.9 million pulls for `window` against 8 to 14. We expected `waiting` to be
+later there or to miss some causes. It misses none and is hardly later.
+
+**What this means for a new series at 16 and 64 drawers.**
+[Such a series](https://github.com/lukstafi/deep-schema/issues/116) would ask again whether finding
+and keeping hold there. Whether found items arrive within twice the handed items' time depends on
+which search it takes. These are the ratios of the medians here, on the finer grid.
+
+| Drawers | At most | Recorded | `waiting` | `window` |
+|---|---|---:|---:|---:|
+| 16 | N/2, copies removed | 1.68 | 1.00 | 1.00 |
+| 64 | N/2, copies removed | 2.38 | 1.19 | 1.19 |
+| 16 | 2N, copies kept | 2.00 | 1.00 | 1.00 |
+| 64 | 2N, copies kept | 3.36 | 1.41 | 1.19 |
+
+- **At most N/2.** `waiting` is the simpler of the two that pass, and `window` gains little on it. A
+  series with the recorded search would mostly measure the wait for the last item.
+- **At most 2N.** With copies kept no form passes, though all arrive sooner. With copies removed there
+  is nothing left to try. The limit of N/2 never turned an item away in `waiting` or `window`, so
+  a limit of 2N would give the same runs.
+- **Keeping** compares handed items with the trained cells, so the search does not touch it.
+
+Which learner a series should take is not decided here. The [recorded verdicts](#does-finding-hold-at-256-drawers)
+belong to the older search and stand.
+
+**What this does not say.**
+
+- **A world that changes.** A handle looks once and picks its pulls for good. After a change those can
+  be the wrong ones, and evidence that stays is then old. The program refuses the new forms there.
+- **Causes that share pulls.** Here each handle belongs to one cause. Where causes overlap, an item
+  can matter to handles that it did not choose.
+- **How far three streams reach.** Their seeds were spent on earlier choices.
 
 ### Q3 · A change of structure
 
