@@ -741,7 +741,7 @@ let kept () =
   let fit = Recovery.(Squares (0., limit "value")) in
   let rule = Recovery.rule "evidence:3:A/2" in
   let update = R.Lines { fit; rule; look = 60 } in
-  let make ?(actions = 6) ?(fits = R.Restart) ?(waiting = false) copies =
+  let make ?(actions = 6) ?(fits = R.Restart) ?(waiting = R.Blind) copies =
     ( R.create_with_history ~update ~fits ~copies ~chosen:true ~waiting Standard ~actions
         ~cap:4 ~clock:Pair ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0,
       H.create actions 4 Visits )
@@ -840,7 +840,7 @@ let kept () =
   let chose (t : R.t) a chosen = t.prospects.(a) <- Chose (mask chosen) in
   List.iter
     (fun (name, copies, silenced) ->
-      let t, h = make ~waiting:true copies in
+      let t, h = make ~waiting:Once copies in
       fill_all t;
       chose t 0 [ 0; 3; 5 ];
       chose t 1 [ 1 ];
@@ -861,7 +861,7 @@ let kept () =
         (hosts t = if copies = Keep then [ 0; 1; 3 ] else [ 0; 1 ]))
     [ ("copies kept", R.Keep, 0); ("copies removed", First, 1) ];
   (* The clock of a step for each window, at the labels on both sides of its end. *)
-  let t, h = make ~waiting:true ~fits:Window Keep in
+  let t, h = make ~waiting:Once ~fits:Window Keep in
   let c = candidate t 2 in
   c.updates <- 3000;
   c.fits <- 3000;
@@ -878,7 +878,7 @@ let kept () =
   let actions = 32 and host = 3 in
   let stream = S.generate (Workshop.make ~drawers:16 ()) 7 6001 in
   let pair i = Char.code stream.[i] in
-  let t, h = make ~actions ~waiting:true First in
+  let t, h = make ~actions ~waiting:Once First in
   let watcher =
     R.create_with_history ~update Standard ~actions ~cap:4 ~clock:Pair ~initial:0.1
       ~rule:Delayed ~parallel:true ~seed:0
@@ -914,7 +914,7 @@ let kept () =
     if !admitted = None && time > 3000 && pair (time + 1) / 2 = host then (
       R.decide t h time [ (host, 0.5) ];
       admitted := Some time;
-      let own = match t.prospects.(host) with Chose m -> m | Watches _ -> [||] in
+      let own = match t.prospects.(host) with Chose m -> m | _ -> [||] in
       let m = Recovery.create fit host own in
       m.previous <- 0.5;
       hand := Some m)
@@ -942,8 +942,11 @@ let kept () =
        ("kept evidence without a look", fun () -> make ~update:Pairs ());
        ("kept evidence with looks on both sides", fun () -> make ~copies:Both ());
        ("kept evidence with later looks", fun () -> make ~weed:true ());
-       ("watching while waiting without it", fun () -> make ~chosen:false ~waiting:true ());
+       ("watching while waiting without it", fun () -> make ~chosen:false ~waiting:Once ());
        ("a step for each window without a watch", fun () -> make ~fits:Window ());
+       ("looks again that no item goes by", fun () -> make ~waiting:Again ());
+       ( "looks again without kept evidence",
+         fun () -> make ~chosen:false ~weed:true ~waiting:Again () );
      ])
 
 (* Items that have learned go: one that a later look shows to be stale, or all of them. *)
@@ -1128,20 +1131,225 @@ let weeds () =
       ("no look to repeat", Residual, Pairs);
     ]
 
+(* A handle goes on looking when stale items go. In each round pulls 2 and 1 have outcomes by
+   chance and pull 0 repeats one of them, or their maximum, or neither. So handles 1 and 2
+   are coins, and handles 3 to 5 are never pulled. A look has 120 labels, one a round. *)
+let again () =
+  let fit = Recovery.(Squares (0., limit "value")) in
+  let rule = Recovery.rule "evidence:0.001:A/2" in
+  let learner ?(fits = R.Restart) waiting =
+    R.create_with_history
+      ~update:(Lines { fit; rule; look = 120 })
+      ~fits ~copies:First ~weed:true ~chosen:true ~waiting Standard ~actions:6 ~cap:4
+      ~clock:Pair ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
+  in
+  let start ?fits waiting =
+    (learner ?fits waiting, H.create 6 4 Visits, Random.State.make [| 5 |], ref 0, ref 0)
+  in
+  (* The learner acts after each pull as the driver has it act. *)
+  let rounds (t, h, rng, time, last) n world =
+    let pull a obs =
+      incr time;
+      let pair = (2 * a) + obs in
+      let x = Array.make 5 0. in
+      x.(0) <- 1.;
+      Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.R.rows;
+      R.observe t ~time:!time ~last:!last ~pair ~x;
+      R.yield t h !time;
+      R.discard t h !time;
+      last := pair
+    in
+    for _ = 1 to n do
+      let coin () = Random.State.int rng 2 in
+      let b = coin () and c = coin () in
+      let other = coin () in
+      pull 2 c;
+      pull 1 b;
+      pull 0
+        (match world with `One -> b | `Two -> c | `Either -> max b c | `None -> other)
+    done
+  in
+  let pulls mask =
+    List.filter (fun a -> mask.(a)) (List.init (Array.length mask) Fun.id)
+  in
+  let chose (t : R.t) a =
+    match t.prospects.(a) with
+    | Watches _ -> None
+    | Chose m | Rechecks { chose = m; _ } -> Some (pulls m)
+  in
+  let next (t : R.t) a =
+    match t.prospects.(a) with
+    | Watches w | Rechecks { next = w; _ } -> Some w.evidence.labels
+    | Chose _ -> None
+  in
+  let plant (t : R.t) a chosen =
+    match t.prospects.(a) with
+    | Watches w | Rechecks { next = w; _ } ->
+        t.prospects.(a) <-
+          Rechecks { chose = Array.init 6 (fun a -> List.mem a chosen); next = w }
+    | Chose _ -> t.prospects.(a) <- Chose (Array.init 6 (fun a -> List.mem a chosen))
+  in
+  let hosts (t : R.t) = Array.to_list (Array.map (fun (r : R.item) -> r.host) t.rows) in
+  let ask (t, h, _, time, _) a = R.decide t h !time [ (a, 0.5) ] in
+  let refused f = match f () with exception Invalid_argument _ -> true | _ -> false in
+  (* Evidence that lets a handle ask: an error that the second fit explains whole. *)
+  let fill (t : R.t) a =
+    let c = Option.get t.candidates.(a) in
+    Array.iteri (fun i _ -> c.ring.(i) <- (i mod 2, 1., 0.)) c.ring;
+    c.filled <- 600;
+    c.successes <- 256
+  in
+  let asks (t : R.t) a = List.mem_assoc a (R.proposals t) in
+
+  let ((t, _, _, _, _) as run) = start Again in
+  rounds run 119 `One;
+  let early = chose t 0 in
+  rounds run 1 `One;
+  let first = chose t 0 in
+  rounds run 119 `Two;
+  let between = chose t 0 in
+  rounds run 1 `Two;
+  require "a choice changes at the last label of a look"
+    ((early, first, between, chose t 0) = (None, Some [ 1 ], Some [ 1 ], Some [ 2 ]));
+  require "from the labels of that look alone" (next t 0 = Some 0);
+  let c = Option.get t.candidates.(0) in
+  require "and no evidence goes with it" (c.updates = 240 && c.filled = 240 - 128);
+  rounds run 120 `None;
+  fill t 0;
+  let empty = chose t 0 = Some [] && not (asks t 0) in
+  require "a handle that chose nothing does not ask"
+    (empty && refused (fun () -> ask run 0) && hosts t = []);
+  rounds run 120 `One;
+  fill t 0;
+  require "until it chooses again" (chose t 0 = Some [ 1 ] && asks t 0);
+
+  let ((t, _, _, _, _) as run) = start Again in
+  plant t 4 [ 0; 4 ];
+  ask run 4;
+  rounds run 120 `One;
+  let first = chose t 0 in
+  rounds run 120 `Two;
+  require "a handle that is spoken for goes on looking"
+    (hosts t = [ 4 ] && (first, chose t 0) = (Some [ 1 ], Some [ 2 ]));
+
+  let ((t, h, _, time, _) as run) = start Again in
+  let counters = R.waiting_counters t in
+  rounds run 160 `One;
+  ask run 0;
+  let r = t.rows.(0) in
+  let trained () =
+    match r.stage with
+    | Learning m -> List.fold_left (fun n (c : Supplied.cell) -> n + c.used) 0 m.cells
+    | _ -> -1
+  in
+  require "an item can come partway through a look"
+    (r.value = 0.5 && trained () = 0 && next t 0 = Some 40);
+  rounds run 79 `One;
+  let before = next t 0 in
+  rounds run 1 `One;
+  require "which ends on the handle's own count"
+    (before = Some 119 && next t 0 = Some 0 && hosts t = [ 0 ]);
+  require "and the item learns from every label" (trained () = 80 && r.labels = 80);
+  (* The step clocks of the heads, all of a test that gets no label, and the clocks of one
+     that does. None is at its start, so that a new start shows. *)
+  Array.iteri (fun a _ -> h.visits.(a) <- 10 + a) h.visits;
+  let waits = Option.get t.candidates.(4) in
+  fill t 4;
+  waits.updates <- 300;
+  waits.fits <- 300;
+  waits.matches <- 7;
+  waits.head.(0) <- 0.3;
+  waits.u.(0) <- 0.2;
+  let state () =
+    let c = Option.get t.candidates.(4) in
+    ( (c.updates, c.fits, c.matches, c.filled, c.successes),
+      (Array.copy c.head, Array.copy c.u, Array.copy c.ring) )
+  in
+  let clocks () =
+    let c = Option.get t.candidates.(1) in
+    (c.updates, c.fits)
+  in
+  let visits = Array.copy h.visits and still = state () in
+  let updates, fits = clocks () in
+  let goes_on n =
+    h.visits = visits && state () = still && clocks () = (updates + n, fits + n)
+  in
+  rounds run 120 `One;
+  require "a look with the same choice starts no head and no other test again"
+    (chose t 0 = Some [ 1 ] && next t 0 = Some 0 && fits > 0 && goes_on 120);
+  rounds run 120 `Either;
+  require "a new pull changes the choice and not the item"
+    (hosts t = [ 0 ]
+    && chose t 0 = Some [ 1; 2 ]
+    && List.filter (R.speaks_for r) [ 0; 1; 2; 3; 4; 5 ] = [ 1 ]);
+  require "nor does one with another choice" (goes_on 240);
+  (* Six watches of 24 counters and two sums. The item has three lines and the extra one of
+     the pooled fit. *)
+  require "a watch counts once"
+    (counters = 6 * 26 && R.waiting_counters t = counters && R.weights r = (6, 7));
+  rounds run 119 `Two;
+  let there = hosts t in
+  rounds run 1 `Two;
+  require "a lost pull takes the item at the end of the look"
+    (there = [ 0 ]
+    && hosts t = []
+    && List.map (fun (r : R.removal) -> (r.at, r.host, r.by)) t.removals
+       = [ (!time, 0, None) ]);
+  let c = Option.get t.candidates.(0) in
+  require "its handle has the choice of that look and a new test"
+    (chose t 0 = Some [ 2 ] && next t 0 = Some 0 && c.filled = 0 && c.updates = 0);
+
+  let ((t, h, _, time, _) as run) = start Again in
+  rounds run 60 `One;
+  plant t 0 [ 1; 5 ];
+  plant t 5 [ 5 ];
+  ask run 0;
+  fill t 5;
+  let decide () = R.decide t h !time (R.proposals t) in
+  decide ();
+  let held = (hosts t, t.silenced.(5)) in
+  rounds run 60 `One;
+  decide ();
+  require "a handle may ask at the step that ends the item which held it back"
+    (held = ([ 0 ], 1) && hosts t = [ 5 ]);
+
+  let ((t, _, _, _, _) as run) = start Once in
+  let all = R.waiting_counters t in
+  rounds run 120 `One;
+  let first = chose t 0 and waits = R.waiting_counters t in
+  rounds run 150 `Two;
+  require "with one look a handle that waits keeps its choice"
+    ((first, chose t 0, next t 0) = (Some [ 1 ], Some [ 1 ], None));
+  ask run 0;
+  let holds = R.waiting_counters t in
+  require "its item looks from its admission on" (next t 0 = Some 0);
+  rounds run 119 `Two;
+  let there = hosts t in
+  rounds run 1 `Two;
+  require "and goes when a pull is lost"
+    (there = [ 0 ] && hosts t = [] && chose t 0 = Some [ 2 ]);
+  require "only the handle of an item counts again"
+    ((all, waits, holds, R.waiting_counters t) = (6 * 26, 3 * 26, 4 * 26, 3 * 26));
+  rounds run 240 `One;
+  require "then the handle keeps that choice"
+    (chose t 0 = Some [ 2 ] && chose t 1 = Some [] && next t 0 = None);
+  require "a step for each window goes with looks again"
+    (not (refused (fun () -> learner ~fits:Window Again)))
+
 (* Handle 0 repeats the last outcome of pull 1, and pull 4 is a coin. The planted item takes
    4 for a pull of its own, with an item that watches there. *)
 let mistakes () =
   let fit = Recovery.(Squares (0., limit "value")) in
   let rule = Recovery.rule "evidence:0.001:A/2" in
   let learner ?(update = R.Lines { fit; rule; look = 60 }) ?(weed = false)
-      ?(waiting = false) wrong =
+      ?(waiting = R.Blind) wrong =
     let wrong =
       List.map (fun (host, born, pull) -> { R.host; born; pull; made = None }) wrong
     in
     R.create_with_history ~update
       ~copies:(if update = Pairs then Keep else First)
-      ~weed ~chosen:waiting ~waiting ~wrong Standard ~actions:6 ~cap:4 ~clock:Pair
-      ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
+      ~weed ~chosen:(waiting <> Blind) ~waiting ~wrong Standard ~actions:6 ~cap:4
+      ~clock:Pair ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
   in
   let ask t h at hosts = R.decide t h at (List.map (fun a -> (a, 0.5)) hosts) in
   let grown ?weed wrong =
@@ -1210,7 +1418,9 @@ let mistakes () =
   require "an item that never looks makes no mistake"
     (refused (fun () -> learner ~update:Pairs [ (0, 1000, 4) ]));
   require "nor one that looked before it was made"
-    (refused (fun () -> learner ~waiting:true [ (0, 1000, 4) ]))
+    (refused (fun () -> learner ~waiting:Once [ (0, 1000, 4) ]));
+  require "nor one whose handle looks again and again"
+    (refused (fun () -> learner ~weed:true ~waiting:Again [ (0, 1000, 4) ]))
 
 let () =
   List.iter (filter 64) [ 2; 4; 8; 16 ];
@@ -1228,6 +1438,7 @@ let () =
   copies ();
   kept ();
   weeds ();
+  again ();
   mistakes ();
   first_pull ();
   prune ();

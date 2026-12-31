@@ -3354,8 +3354,9 @@ belong to the older search and stand.
 
 **What this does not say.**
 
-- **A world that changes.** A handle looks once and picks its pulls for good. After a change those can
-  be the wrong ones, and evidence that stays is then old. The program refuses the new forms there.
+- **A world that changes.** In these forms a handle looks once and picks its pulls for good. After a
+  change those can be the wrong ones. The program refuses them there unless stale items go. A handle
+  that [looks again and again](#does-the-faster-search-work-in-a-world-that-changes) mends this.
 - **Causes that share pulls.** Here each handle belongs to one cause. Where causes overlap, an item
   can matter to handles that it did not choose.
 - **How far three streams reach.** Their seeds were spent on earlier choices.
@@ -3963,6 +3964,116 @@ than starting again.
 **What this does not show.** There was one change, at one moment, and no old group stayed whole. The
 kept arm had twice the usual stream to recover, and no longer. At 256 drawers no learner has met a
 change.
+
+#### Does the faster search work in a world that changes?
+
+**Yes, if every handle goes on looking. The learner then recovers in 0.55 to 0.84 times the pulls
+that the slower search needs, on all three streams at 16 and at 64 drawers.** Where the world does
+not change, it is the faster search as before, figure by figure. But it no longer beats a new learner.
+This is exploratory, on seeds 20031 to 20033, and no verdict changes.
+
+**The question.** With [the faster search](#can-the-learner-search-for-several-items-at-once) a
+handle watches 1,024 of its own pulls, its *look*. It then picks the pulls that matter to it, and an
+item starts with that choice. The handle never looks again. After a change the choice can be wrong
+in three places: at a handle whose stale item went, at a handle that another item had spoken for,
+and at a coin that begins to stick. The learner that
+[recovers at 64 drawers](#does-the-smallest-learner-recover-at-64-drawers) drops stale items and has
+the slower search. Can it have the faster one?
+
+**Two forms.** Both drop copies and stale items and have centred heads. Nobody tells them of the
+change.
+
+- **Again.** Every handle looks again over each next 1,024 of its pulls. The newest choice replaces
+  the old one. If the handle has an item, the look also says whether that item is stale, and the
+  handle goes on with the choice of the same look.
+- **Narrow.** A control. A handle looks again only while it has an item. So only a handle whose item
+  went gets a new choice.
+
+A handle whose last look found nothing does not ask for an item. An item without a pull of its own
+could never turn stale, and would keep its handle for good.
+
+**Old evidence needs no rule of its own.** A handle asks on its last 512 pulls. That is half a look, so its
+evidence is always fresher than its choice. No coin got an item in any run.
+
+**Protocol.** The [rule and the predictions](../runs/e2-again/settings.json) were written down before
+the first run. The streams are those of [centred heads and removal
+together](#do-centred-heads-and-the-removal-of-stale-items-work-together), with the change after 65,536 × N pulls. Times are on a grid of 16 checks
+per doubling, 4.4% apart. The faster search recovers *at least as early* at a size if it does so on
+all three streams and is later on none. Suppose that chance alone decided which search is earlier, that
+the streams were independent and that no two times were equal. That would then still happen once in
+eight times. Equal times count for the faster search, so with them it would happen more often. There
+were none. So this shows a large difference and could not show a small one.
+
+**One more change.** A handle's looks end after every 2,048 × N pulls on average. The usual change
+comes after 32 of them, close to the end of a look, which helps handles that look from the first
+pull. So in a second world the change comes half a look later.
+
+**Result.** [Times](../runs/e2-again/table.csv) are medians in pulls after the change.
+[Each stream](../runs/e2-again/seeds.csv) agrees with its median: the faster search is earlier on all
+twelve pairs. The [verdict](../runs/e2-again/verdict.json) is yes at both sizes, for both changes.
+
+| Drawers | The change comes | Slower search | Again | Again, new at the change | Narrow |
+|---|---|---:|---:|---:|---:|
+| 16 | At the usual step | 152,219 | 98,701 | 72,882 | 0 of 3 |
+| 16 | Half a look later | 133,667 | 103,071 | | |
+| 64 | At the usual step | 1,386,758 | 899,201 | 824,571 | 0 of 3 |
+| 64 | Half a look later | 1,512,270 | 899,201 | | |
+
+At the usual step the last cause has its item after a median of 552,696 pulls at 64 drawers, where the slower
+search takes 1,250,304. At 16 it is 74,424 against 128,883.
+
+**Without a change nothing is lost.** On the usual stream *again* makes the same items at the same
+steps as the recorded search, with no copy and the same errors. A stream three times as
+long begins with the same pulls, and there *again* has the same errors at every check. After them no
+item came and none went. A handle has pulls for 96 looks there on average. The recorded faster search
+did not run at that length.
+
+**Looking again only where an item went is not enough.** The narrow form misses on all six streams. The
+drawers that began to stick got no item on five of them, and only one of eight on the sixth. As coins
+their handles had chosen nothing, and they never look again. Handles that others had spoken for ask with their old
+choices. At 64 drawers 122 of its 147 new items came with a wrong pull.
+
+**A look that lies across the change can mislead.** Such a look sees both worlds.
+
+| | Items made after the change | Came with a wrong pull | Copies made |
+|---|---:|---:|---:|
+| 16 drawers, usual step | 13 | 1 | 0 |
+| 16 drawers, half a look later | 21 | 8 | 5 |
+| 64 drawers, usual step | 53 | 5 | 3 |
+| 64 drawers, half a look later | 73 | 24 | 12 |
+
+These are sums over three streams. Every item with a wrong pull went by its own look. That took at most a
+look or two, and recovery was hardly later. But an item can also miss a pull. It then stays
+incomplete, since a pull that begins to pass changes nothing. This happened twice in the second
+world, once at each size. At 64 drawers that stream ends with an error of 0.00072 where the slower search has 0.00047.
+The target is 0.0064. The geometric mean over the three streams puts the final error there at 1.17
+times that of the slower search. At the usual step it is 0.91 times. The rule sets no limit on this
+after a change.
+
+**It is later than a new learner,** on all six streams. The median is 1.09 times as long at 64
+drawers, which our rule still calls not late, and 1.35 times at 16, which it calls late. The slower
+search was [earlier than its own fresh start](#does-the-smallest-learner-recover-at-64-drawers) at
+64. That is because its fresh start is slow. Both searches wait about one look until the stale items have gone, and
+the old items that still hold save a fast search much less. Another cost may be the small step of
+the waiting tests. It starts again only when an item comes, and the first one came 37,000 to
+38,000 pulls after the change at 16 drawers and about 130,000 at 64. We did not test that.
+
+**What it costs.** Every handle keeps the counters of its watch for good: 4,160 at 16 drawers and
+65,792 at 64. The recorded search needs them only until the first look.
+
+**Was it foreseen?** Yes, but for one thing. The times of *again* and of its fresh start, the misses of the
+narrow form and the unchanged search all came out as predicted. We had expected a change half a look
+later to cost up to a look more. It cost at most a few thousand pulls in the median.
+
+**What this means at 256 drawers.** A study of
+[recovery there](https://github.com/lukstafi/deep-schema/issues/129) should take *again*. The slower
+search needs 22.8 to 24.4 million pulls there for its last item, and the faster one 5.8 to 6.9. A look is
+524,288 pulls at that size, which is short beside either. Expect it to recover sooner than with the slower
+search, and not sooner than a new learner. No learner has met a change at 256 drawers yet.
+
+**What this does not show.** There was one change on each stream, and no old group stayed whole. A cause that only
+gains pulls goes unnoticed. The learner that keeps its copies did not run. Three spent seeds do
+not say how often a look across the change leaves an item incomplete.
 
 ### A decision readout
 

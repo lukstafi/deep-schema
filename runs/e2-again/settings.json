@@ -1,0 +1,50 @@
+{
+  "written": "Before any of these forms ran on a workshop stream, and before the replays.",
+  "seeds": [20031, 20032, 20033],
+  "drawers": [16, 64],
+  "worlds": {
+    "usual": "65,536 pulls per drawer without a change, the usual stream. At most N/2 items, as in runs/e2-search.",
+    "changed": "The stream of runs/e2-pair: 65,536 pulls per drawer, the change, then 131,072 more. At most 2N items, as there.",
+    "shifted": "The same, but the change comes 1,024 pulls per drawer later. That is half a look of a handle.",
+    "long": "196,608 pulls per drawer without a change, the steady stream of runs/e2-pair. At most 2N items, as there."
+  },
+  "before": 65536,
+  "after": 131072,
+  "shift": 1024,
+  "grid": "grid=16",
+  "arms": {
+    "waiting": {"words": "", "worlds": ["usual"], "what": "The search of runs/e2-search, with its own command. It must repeat its record there."},
+    "slower": {"words": "step=centred stale=remove", "worlds": ["changed", "shifted"], "what": "The learner of runs/e2-pair that drops copies and stale items. In the changed world it must repeat its record there."},
+    "again": {"words": "step=centred stale=remove evidence=chosen watch=again", "worlds": ["usual", "changed", "shifted", "long"], "what": "The faster search. Every handle looks again over each next 1,024 labels of its own."},
+    "again-fresh": {"words": "step=centred stale=remove evidence=chosen watch=again", "start": "fresh", "worlds": ["changed"], "what": "The same learner, new at the change."},
+    "narrow": {"words": "step=centred stale=remove evidence=chosen watch=waiting", "worlds": ["changed"], "what": "A control. A handle looks again only while it has an item."}
+  },
+  "third": {
+    "when": "Only if again is not a yes at both sizes in both changed worlds. One of these, by what the records show.",
+    "wrong pulls": "Items come with wrong pulls from looks that lie across the change. Then a handle whose look chose otherwise than the one before waits until a further look agrees.",
+    "late requests": "The choices are right and the handles ask late. Then fits=window in the place of fits=restart.",
+    "old evidence": "Handles ask on evidence from before the change, seen as items for new coins. Then a handle's evidence is emptied when its choice changes, but not at its first look."
+  },
+  "rule": {
+    "time": "The arrival on the grid of 16 checks per doubling, with the clock started at the change. A miss is later than any time.",
+    "early": "again beside slower, at each size and in each of the two changed worlds. Yes if again had arrived before the change on all three streams, recovers on all three and is no later than slower on each. No if it is later on at least two. Otherwise three streams cannot tell. The same check is no later.",
+    "keeps": "again beside waiting on the usual stream, at each size. No cause left out or without a ready item, no item for a coin, none wrongly removed, no more copies made, the last cause ready no later on each stream, as many arrivals and a median no later on each of the three grids, and errors at most ratio times as large.",
+    "ratio": 1.1,
+    "ratio_is": "The geometric mean over the streams of the ratios of the final and of the second-half error. In a changed world it is reported and decides nothing.",
+    "fresh": "again beside again-fresh. Not late if its median time is at most fresh_ratio times that of the fresh start.",
+    "fresh_ratio": 1.189207115002721,
+    "works": "again says yes in the changed world and keeps the gain, at both sizes.",
+    "wrongly_removed": "An item that went by its own look though it had chosen no pull outside its cause, or that went for an item of another cause.",
+    "corrected": "An item that came after the change, or in a world without one, and went by its own look with a pull outside its cause. It is counted apart.",
+    "copy": "An item admitted for a cause that has a living item at that moment. A replacement is no copy.",
+    "ready": "The step from which every cause has an item that has looked, without a gap until the end."
+  },
+  "expected": {
+    "16": {"again": [85000, 128000], "again-fresh": 76109, "slower": 152219},
+    "64": {"again": [860000, 1200000], "again-fresh": 861078, "slower": 1448155},
+    "narrow": "Misses on every stream. A coin that begins to stick chose nothing before the change and never asks.",
+    "usual": "again makes the items of waiting, at the same steps.",
+    "shifted": "again takes up to one look longer, 32,768 pulls at 16 drawers and 131,072 at 64."
+  },
+  "decides": "No verdict of E2. The seeds were spent on earlier choices and there are three of them."
+}

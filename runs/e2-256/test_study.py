@@ -396,7 +396,7 @@ class Learners(unittest.TestCase):
 
     def test_refused(self):
         own = study.command(16, 20031, "oracle", 20000)
-        for words in ([*own[:-1], "grid=8"], [*own, "grid=16"], [*own, "change=5000:kept"]):
+        for words in ([*own[:-1], "grid=8"], [*own, "grid=16"]):
             done = subprocess.run(words, input=b"", capture_output=True)
             self.assertIn(b"setting", done.stderr, f"MISMATCH accepted {words[-1]}")
 

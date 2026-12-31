@@ -479,6 +479,17 @@ Both times came one check of the grid later than predicted. The verdict did not 
 So what a learner built is worth keeping in a changing world, provided that it
 goes on checking each piece.
 
+That learner still had the slow search for its items. The fast one picks the pulls of each handle
+once and for good, which cannot last through a change. If every handle
+[goes on looking](docs/experiments.md#does-the-faster-search-work-in-a-world-that-changes) and uses
+its newest choice, the two fit together. On three development streams a size the learner recovers after a median of
+[98,701 pulls instead of 152,219](runs/e2-again/table.csv) at 16 drawers and 899,201 instead of 1,386,758
+at 64. Without a change it finds its items exactly as fast as before. It is a little later than a new
+learner with the same search, since it has to notice first which items are stale. With so fast a search, old items
+save less time than they cost. To look again only where an item went is not enough: of 30 coins that
+began to stick, 29 then never got an item. No learner has met a change at 256 drawers. It should have
+this search when it does.
+
 ## The learner
 
 ### A schema is a question
