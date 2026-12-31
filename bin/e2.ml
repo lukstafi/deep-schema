@@ -55,6 +55,20 @@
                                that look, not with change=. "wrong" repeats each entry
                                with the step of that look, or null if there was none. A
                                pull that the item chose anyway is refused
+     test=constant             the creation test's fits get a constant input. For
+                               experiments, like the next three. For the residual sources
+                               without slow averages, not with change=
+     test=sign                 they get one more input instead, 1 or -1 by the side of the
+                               previous pull
+     test=own                  they read only the last outcome and the age of the handle
+     test=own-constant         they read those and a constant
+     follow=LABELS             "followed" has a row for a handle at every so many of its
+                               labels, if its drawer sticks and has no item yet and its
+                               window is full: the step, the handle, its labels, the sums
+                               over the window of the squared errors before and after the
+                               second fit, that fit's weight of the age, and the constant
+                               it has put together. It reads the layout and changes nothing
+                               else. For the same sources as test=
      after=EVERY               also score a block after each admission and each look,
                                reading the heads at one pull in EVERY
      grid=16                   also score 16 checks per doubling where the output has 4, for
@@ -242,6 +256,8 @@ type settings = {
   wrong : R.mistake list;
   chosen : bool;
   waiting : R.waiting;
+  test : R.test;
+  follow : int option;
   after : int option;
   dense : bool;
   detailed : bool;
@@ -281,6 +297,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
                "copies";
                "stale";
                "wrong";
+               "test";
+               "follow";
                "after";
                "grid";
                "change";
@@ -388,6 +406,21 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   in
   if waiting <> Blind && not (List.mem heads_rule [ Keep; At_admission ]) then
     invalid_arg "setting: no look comes after an admission to start the heads again";
+  let test =
+    match find "test" with
+    | None -> R.Whole
+    | Some "constant" -> Constant
+    | Some "sign" -> Sign
+    | Some "own" -> Own
+    | Some "own-constant" -> Own_constant
+    | Some _ -> invalid_arg "setting: test"
+  in
+  let follow = Option.map number (find "follow") in
+  if follow = Some 0 then invalid_arg "setting: follow";
+  if
+    (test <> Whole || follow <> None)
+    && (find "change" <> None || not (List.mem name [ "residual"; "residual-age" ]))
+  then invalid_arg "setting: test and follow need the residual test and a fixed world";
   let mistake text =
     match String.split_on_char ':' text with
     | [ item; pull ] ->
@@ -465,6 +498,8 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
     wrong;
     chosen;
     waiting;
+    test;
+    follow;
     after;
     dense;
     detailed;
@@ -558,6 +593,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       wrong;
       chosen;
       waiting;
+      test;
+      follow;
       after;
       dense;
       detailed;
@@ -621,7 +658,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           | _ -> invalid_arg "source"
         in
         let t =
-          R.create_with_history ~update ~fits ~copies ~weed ~chosen ~waiting ~wrong
+          R.create_with_history ~update ~fits ~copies ~weed ~chosen ~waiting ~wrong ~test
             history ~rule ~parallel ~cap ~clock:item_clock ~initial ~actions ~seed
         in
         ( passive cap (fun x ->
@@ -679,6 +716,25 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
   in
   let deletes = match change with Some (_, Deleted, _) -> true | _ -> false in
   let extra = ref [] and failed = ref None in
+  let followed = ref [] in
+  let note_wait every (t : R.t) time action =
+    let part a = fst w.Workshop.routes.(a) in
+    let has_item = Array.exists (fun (r : R.item) -> part r.host = part action) t.rows in
+    match t.candidates.(action) with
+    | Some c
+      when w.parts.(part action).kind = Sticking
+           && (not has_item)
+           && c.updates mod every = 0
+           && c.filled >= Discovery.window ->
+        let total, left = Discovery.errors c in
+        let figures = [ total; left; c.u.(1); R.offset t c ] in
+        followed :=
+          List
+            (Int time :: Int action :: Int c.updates
+            :: List.map (fun v -> Float v) figures)
+          :: !followed
+    | _ -> ()
+  in
   let folds = ref [] in
   let choices = ref [] in
   (* An item that goes takes its choice with it, so note it when the item comes. *)
@@ -823,7 +879,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
         (fun (t : R.t) ->
           if t.rule = Prune then
             Array.iteri (fun i r -> R.contribute r heads.magnitude.(i)) t.rows;
-          R.observe t ~time ~last ~pair:p ~x)
+          R.observe t ~time ~last ~pair:p ~x;
+          Option.iter (fun every -> note_wait every t time action) follow)
         growth;
       learn heads ~time ~action ~obs ~x ~prune:(name = "prune");
       source.advance (time - !started_at) p dh;
@@ -875,8 +932,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     in
     let test_weights n =
       match growth with
-      | Some t when t.rule = Residual ->
-          (actions - n) * ((7 * actions) + Array.length t.slow + 3 + n)
+      | Some t when t.rule = Residual -> (actions - n) * (R.test_inputs t + 1 + n)
       | _ -> 0
     in
     let dim, items, auxiliary, updates, fits, test, reserved =
@@ -951,6 +1007,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     | Some t when detailed ->
         ("items", List (Array.to_list (Array.map (item_record w) t.rows)))
         :: (if copies <> Keep || weed || deletes then removal_record t else [])
+        @ (if follow <> None then [ ("followed", List (List.rev !followed)) ] else [])
         @ (if wrong <> [] then [ ("wrong", list mistake_record wrong) ] else [])
         @
         if after <> None then

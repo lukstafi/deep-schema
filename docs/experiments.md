@@ -3319,7 +3319,8 @@ doubling grid, the last that fits the usual length and the last that fits twice 
 36,000, 467,000 and 6,583,000 pulls at 16, 64 and 256 drawers. That is 13 and 14 times as long
 for four times the drawers. Before, it was 13 and 18 times. Conventions are no longer the problem.
 At 256 drawers they all get their items as soon as the handles have looked. The items for sticking
-drawers still come over 5 to 6 million pulls. We did not look for the reason.
+drawers still come over 5 to 6 million pulls. A [later study](#what-does-a-waiting-handle-of-a-sticking-drawer-lack)
+names the reason.
 
 **What it costs.** Every handle now holds the counters of a watch from the start: 1,049,600 at 256
 drawers, beside the 1,836,544 weights of the test. A pull took about as long as before.
@@ -3359,6 +3360,110 @@ belong to the older search and stand.
 - **Causes that share pulls.** Here each handle belongs to one cause. Where causes overlap, an item
   can matter to handles that it did not choose.
 - **How far three streams reach.** Their seeds were spent on earlier choices.
+
+### What does a waiting handle of a sticking drawer lack?
+
+**A constant input to its creation test. With one, the last sticking drawer at 256 has its item
+after 0.80 to 1.08 million pulls, where it took 6.5 to 6.9 million.** The median handle then passes
+as soon as it may ask, at 64 and at 256 drawers. This is an experiment about the cause, on three
+development streams. It chooses no new learner, and no verdict changes.
+
+**The suspect.** Before a handle gets an item, a small linear fit tries to explain what the handle's
+head still misses. It reads the handle's last outcome and its *age*, the time since its own last
+pull divided by N and at most 1. It also reads which handle was pulled just before, and averages of
+the recent pulls and outcomes. These last two groups are 14 inputs for each drawer. The handle asks
+for an item once the fit explains a tenth of the error. We call that part its *share*.
+
+For a sticking drawer the age is what counts, since the drawer needs time to refill. But the head
+has already learned the mean outcome. So a young handle needs a negative answer and an old one a
+positive answer, and a weight on the age alone gives only one sign. The line needs an offset, and no
+input of the fit is constant.
+
+| Drawers | Best slope | Best offset | Best share with an offset | Without |
+|---|---:|---:|---:|---:|
+| 64 | 0.577 | -0.455 | 0.134 | 0.033 |
+| 256 | 0.577 | -0.455 | 0.136 | 0.034 |
+
+This is a [calculation](../runs/e2-wait/limits.csv) for a fit on the last outcome and the age. The
+test wants 0.1. The fit can still put an offset together, because exactly one handle was pulled just
+before. If all 2N weights of that group are equal, they act as a constant, and the averages work in
+the same way. But each label touches only a few of these weights. So with more drawers it should take
+more labels.
+
+**Protocol.** Take the learner `waiting` of the
+[study above](#can-the-learner-search-for-several-items-at-once) with at most N/2 items, on seeds
+20031 to 20033 at 64 and 256 drawers. Change only what the fit reads, for all handles alike.
+
+| Arm | The fit reads | It asks |
+|---|---|---|
+| `waiting` | What it always read | How does the share grow? |
+| `constant` | The same and a constant | Is the constant what is missing? |
+| `sign` | The same and an input that is 1 or -1, by the side of the pull just before | Would any one more input do? |
+| `own` | The last outcome and the age only | Do the other inputs only get in the way? |
+| `own-constant` | The last outcome, the age and a constant | Are the others needed for more than the offset? |
+
+The [rule and the predictions](../runs/e2-wait/settings.json) were written down before the runs.
+`waiting` repeats its record item by item.
+
+**Result.** Times are ranges over the three [streams](../runs/e2-wait/seeds.csv), in million pulls. A
+*wait* is the number of labels that a handle had when it got the first item of its drawer. The table
+gives the median over the drawers of a stream, and then the range over the streams.
+
+| Drawers | Arm | Sticking drawers with an item | Last of them | Median wait in labels |
+|---|---|---:|---:|---:|
+| 64 | `waiting` | 48 of 48 | 0.39 to 0.58 | 2,122.5 to 2,268 |
+| 64 | `constant` | 48 of 48 | 0.21 to 0.23 | 1,027.5 to 1,031 |
+| 64 | `sign` | 48 of 48 | 0.55 to 0.65 | 2,842.5 to 3,893 |
+| 64 | `own` | 0 of 48 | | |
+| 64 | `own-constant` | 48 of 48 | 0.23 to 0.28 | 1,027.5 to 1,034.5 |
+| 256 | `waiting` | 192 of 192 | 6.52 to 6.88 | 6,161.5 to 7,005.5 |
+| 256 | `constant` | 192 of 192 | 0.80 to 1.08 | 1,026 to 1,028.5 |
+| 256 | `sign` | 179 of 192 | Not within 7.3 | 9,367.5 to 9,870.5 |
+| 256 | `own` | 5 of 192 | Not within 7.3 | |
+| 256 | `own-constant` | 192 of 192 | 0.93 to 1.17 | 1,026 to 1,028 |
+
+All [four conditions](../runs/e2-wait/verdict.json) of the rule hold. No arm makes a copy, gives a
+coin an item or misses a convention.
+
+- **The constant shortens the search 2.1 times at 64 drawers and 7.4 times at 256.** So it removes
+  most of what grew with the number of drawers. From 64 to 256 drawers the median last item now
+  takes 3.7 times as long, for four times the drawers. Before, it was 14 times.
+- **One more input is not enough.** `sign` lengthens the input as much as the constant does, and it is
+  later on two of three streams at 64 and on all three at 256. It cannot serve as an offset.
+- **The many inputs are not a burden to be rid of.** We had suspected them, because their number
+  grows with N and they say almost nothing about the drawer. Without them and without a constant,
+  the test finds next to no sticking drawer. They were the only way to an offset.
+- **With a constant they are hardly needed here.** `own-constant` has three weights for each handle
+  and comes close to `constant`, which has 3,587 at 256 drawers.
+
+**The offset over time.** These are [means](../runs/e2-wait/shares.csv) over the handles that still wait
+at that label. Those that got an item are gone, so later rows are about the slow ones.
+
+| Drawers | Arm | Labels | Handles waiting | Share | Weight of the age | Offset |
+|---|---|---:|---:|---:|---:|---:|
+| 64 | `waiting` | 1,024 | 96 of 96 | 0.045 | 0.198 | -0.043 |
+| 64 | `waiting` | 2,048 | 54 of 96 | 0.059 | 0.260 | -0.092 |
+| 64 | `constant` | 1,024 | 75 of 96 | 0.095 | 0.429 | -0.282 |
+| 256 | `waiting` | 1,024 | 384 of 384 | 0.034 | 0.176 | -0.012 |
+| 256 | `waiting` | 4,096 | 309 of 384 | 0.043 | 0.229 | -0.053 |
+| 256 | `waiting` | 8,192 | 113 of 384 | 0.054 | 0.275 | -0.103 |
+| 256 | `constant` | 1,024 | 292 of 384 | 0.093 | 0.436 | -0.284 |
+
+After 1,024 labels the offset at 256 drawers is less than a third of that at 64. It reaches
+-0.04 there after three times as many labels. With a constant it is the same at both sizes.
+
+**The margin stays thin.** Even with a constant the mean share at 1,024 labels is just below 0.1, and
+the best line reaches only 0.13 to 0.14. A share is measured over 512 labels, so it goes up and down by
+chance, and a handle gets its item when it happens to be above 0.1. That is why some handles still
+wait for up to 2,103 labels at 256 drawers. The time of the last pull of the *other* handle would tell
+more, but the test sees that only for some ten pulls. No arm here tests how much it would help.
+
+**What this does not say.**
+
+- **That a learner should have the constant.** It is an experiment on spent seeds. No run goes on to
+  the usual length at 256, so its final error there is not known.
+- **Other worlds or limits.** Copies were removed and the world did not change. With at most 2N items
+  and copies kept, a quicker test may make more copies.
 
 ### Q3 · A change of structure
 

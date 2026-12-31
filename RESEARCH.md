@@ -416,6 +416,15 @@ copies removed. With 2N slots and copies kept, more copies come. The time to fin
 grows almost with the square of the number of drawers. Which search a new series at 16 and 64
 drawers should use is open, and no verdict changes.
 
+**That growth comes from the creation test and not from the world.** The test
+[has no constant input](docs/experiments.md#what-does-a-waiting-handle-of-a-sticking-drawer-lack).
+A sticking drawer's handle needs one to make use of the time since its last pull. It had to build it
+from inputs whose number grows with the drawers. In an experiment that adds a constant, the last
+sticking item at 256 drawers comes [after 0.80 to 1.08 million pulls](runs/e2-wait/seeds.csv) instead
+of 6.5 to 6.9 million. From 64 to 256 drawers the time then grows 3.7 times and not 14 times. So the search need
+not stand in the way of a larger world. This is one step between two sizes on three development
+streams, and no learner has been chosen from it.
+
 It also settles only half of what the decision to drop item construction waits for. A learner can
 find its items in time in the largest world here, so the search is no reason to drop them.
 Keeping was judged at 16 and 64 drawers only. There it fails once, on a tie, and holds once. No
