@@ -3937,8 +3937,9 @@ These are sums over three streams. Every item with a wrong pull went by its own 
 look or two, and recovery was hardly later. But an item can also miss a pull. It then stays
 incomplete, since a pull that begins to pass changes nothing. This happened twice in the second
 world, once at each size. At 64 drawers that stream ends with an error of 0.00072 where the slower search has 0.00047.
-The target is 0.0064. Over the three streams the final error is there 1.17 times that of the slower
-search. At the usual step it is 0.91 times.
+The target is 0.0064. The geometric mean over the three streams puts the final error there at 1.17
+times that of the slower search. At the usual step it is 0.91 times. The rule sets no limit on this
+after a change.
 
 **It is later than a new learner,** on all six streams. The median is 1.09 times as long at 64
 drawers, which our rule still calls not late, and 1.35 times at 16, which it calls late. The slower
