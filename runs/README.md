@@ -111,7 +111,7 @@ checksum. It decides nothing.
   of their program. For these `records` has no answer, and only a replay can tell.
 * **Kinds of command.** Two commands are of one kind if they differ only in the seed, the
   length, the step size and the pulls that a schedule, a change or a wrong choice names. Items
-  that are there from the start make a kind of their own. There are KINDS kinds, and all of them take about
+  that are there from the start make a kind of their own. There are 336 kinds, and all of them take about
   four minutes with `--workers 3`. At 16 drawers items arrive, look and go within a short
   stream. At 64 and 256 drawers none arrives. The arms of `--supplied` alone run on a stream
   as long as a recorded one, since they accept only the usual length or 4 or 16 times it. A build is a commit or a program file.
