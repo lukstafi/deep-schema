@@ -102,6 +102,18 @@ def passage(name, heading):
     return re.split(rf"\n#{{1,{level}}} ", parts[1], maxsplit=1)[0]
 
 
+def whole(value):
+    """A number of pulls as the text prints it. A half rounds up."""
+    return f"{int(float(value) + 0.5):,}"
+
+
+def table_lines(names, texts, rows):
+    """The lines of a table whose first columns, so many of them, are no figures. A cell may be blank."""
+    rule = f"|{'---|'*texts}{'---:|'*(len(names) - texts)}"
+    names, *rows = ("|" + "".join(f" {cell} |" if cell else " |" for cell in cells) for cells in (names, *rows))
+    return [names, rule, *rows]
+
+
 def require_tables(name, text, tables):
     """Require a text to hold these tables, line for line and in this order, and no other."""
     for line in (line for table in tables for line in table):

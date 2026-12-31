@@ -3,6 +3,7 @@ never to judge an error. Every file goes to a folder that is removed again. Four
 side by side at most."""
 from concurrent.futures import ThreadPoolExecutor
 import copy
+import csv
 import itertools
 import json
 from pathlib import Path
@@ -13,6 +14,7 @@ import unittest
 from unittest import mock
 
 import check
+import groups
 import looks
 import study as s
 import tables as t
@@ -479,6 +481,31 @@ class Tables(unittest.TestCase):
         self.assertEqual(t.others("gru-fresh"), [], "MISMATCH arms beside")
         check.compare({k: str(v) for k, v in found[0].items()}, check.pair(a, b), "pairs")
         refuses(self, "streams of two arms", t.beside, {1: 1}, {2: 1})
+
+    def test_groups(self):
+        """At 16 drawers there are two new groups. Drawers 2 and 6 change places here, so drawer 6 is
+        in the first new group and drawer 2 in the second."""
+        places = [0, 1, 6, 3, 4, 5, 2, *range(7, 16)]
+
+        def run(*since, before=()):
+            events = [[at, host, 0, .2, None] for at, host in before]
+            own = dict(head_updates=1000, growth=dict(events=events))
+            return dict(places=places, before=own, growth=dict(events=[*events, *([1000 + at, host, 0, .2, None] for at, host in since)]))
+        # Handle 12 belongs to drawer 6 and handle 4 to drawer 2. Handle 16 sticks and is no group.
+        self.assertEqual(groups.last(16, run((5, 0), (7, 12), (9, 4), (11, 8), (13, 16))), 9, "MISMATCH the first items of the new groups")
+        self.assertEqual(groups.last(16, run((5, 12), before=[(300, 4), (400, 8)])), float("inf"), "MISMATCH an item from before the change")
+        self.assertEqual(groups.last(16, dict(run((5, 0), (9, 4)), before=None)), 1009, "MISMATCH a new learner's steps")
+        never = float("inf")
+        self.assertEqual(groups.summarise([4, never, 2, 9]), dict(streams=4, left_out=1, last_median=6.5), "MISMATCH a group that was left out")
+        self.assertEqual(groups.summarise([4, never, never, 9])["last_median"], None, "MISMATCH a median that no stream has")
+
+    def test_groups_file(self):
+        """groups.csv is what its script makes of the records, and nothing else is written."""
+        written = {}
+        with mock.patch.object(t, "write", lambda name, rows: written.update({name: [{k: "" if v is None else str(v) for k, v in r.items()} for r in rows]})):
+            groups.main()
+        with open(s.root / "groups.csv", newline="") as f:
+            self.assertEqual(written, {"groups.csv": list(csv.DictReader(f))}, "MISMATCH groups.csv")
 
     def test_altered_records(self):
         """A record that says something else is refused before it reaches a table."""

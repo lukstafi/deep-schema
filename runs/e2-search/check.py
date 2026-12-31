@@ -85,13 +85,16 @@ def figures(n, r, end):
     return out | dict(test_initial=2*n*(7*2*n + 3), waiting_counters=r.get("waiting_counters", 0))
 
 
-def watched(data, n, item, form):
+def watched(data, n, item, form, known):
     """The look of an item, again from the stream. A handle that watches while it waits starts at the
-    first pull that anyone learns from, and its item learns from every label after its admission."""
-    rule = "evidence:0.001:A/8", 1024
+    first pull that anyone learns from, and its item learns from every label after its admission.
+    What a handle sees from a pull on is the same in every run on the stream, so it is kept in known."""
+    start = item["host"], item["born"] if form in ("recorded", "chosen") else 0
+    if start not in known:
+        known[start] = look["rebuild"](data, dict(drawers=n, host=start[0], born=start[1]), "evidence:0.001:A/8", 1024)
+    own = known[start]
     if form in ("recorded", "chosen"):
-        return look["rebuild"](data, dict(item, drawers=n), *rule)
-    own = look["rebuild"](data, dict(item, drawers=n, born=0), *rule)
+        return own
     if own["looked"] is None or own["looked"] > item["born"]:
         raise ValueError("MISMATCH an item before its handle's look")
     trained = sum(data.count(2*item["host"] + obs, item["born"]+1) for obs in (0, 1))
@@ -129,7 +132,7 @@ def one(job):
                     continue
                 names.add(path.name)
                 if data is None:
-                    data = numbers(raw[:wide*(end + 1)], wide)
+                    data, seen = numbers(raw[:wide*(end + 1)], wide), {}
                 own = whole(path, [generator, str(n), "4", str(seed), str(end), *words(n, source, form)])
                 part, r = raw[:wide*(end + 1)], own["result"]
                 if (own["sha256"], r["stream_digest"], r["head_updates"], r["failed"]) != (hashlib.sha256(part).hexdigest(), hashlib.md5(part).hexdigest(), end, None):
@@ -138,7 +141,7 @@ def one(job):
                 rows[n, seed, source, form, end] = figures(n, r, end)
                 runs[source, form, end] = r
                 for v in r["items"]:
-                    known = watched(data, n, v, form)
+                    known = watched(data, n, v, form, seen)
                     if {k: v.get(k) for k in known} != known:
                         raise ValueError(f"MISMATCH look of {v['host']} in {path}")
                     looks += 1

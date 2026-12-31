@@ -463,7 +463,7 @@ def one(job):
     total = [0.]
     for e in errors:
         total.append(total[-1] + e)
-    rows, programs, commits, items, crossed, runs, lived = {}, {stream["program"]}, set(), {}, 0, {}, 0
+    rows, programs, commits, items, crossed, runs, lived = {}, {stream["program"]}, {stream["commit"]}, {}, 0, {}, 0
     odd = [0, 0]
     stretches = dict(kept=Pulls(n, data), fresh=Pulls(n, data[split:]))
     for arm, words in expected(n, settings, phase).items():

@@ -2,8 +2,9 @@
 
 Continuous integration runs the arithmetic, enumeration, closed forms
 and saved-record comparisons, including E0's tables, E2 item steps,
-the E2 longer-history text and the E2 tables on N/2 items, plus the
-offline E1 table fixtures.
+the E2 longer-history text, the E2 tables on N/2 items and on the
+smallest learner across a change, and what each E2 run record says it
+cost, plus the offline E1 table fixtures.
 `--simulate` also runs the seeded workshop simulation.
 
 Run: python3 reference/check_all.py
@@ -17,7 +18,7 @@ import sys
 SCRIPTS = ["gq_door.py", "flip.py", "float_reset.py", "workshop.py",
            "drawer_game.py", "e4.py", "e0_tables.py",
            "e1_tables.py", "e2_steps.py", "e2_reach.py",
-           "e2_copies.py"]
+           "e2_copies.py", "e2_lean.py", "e2_costs.py"]
 
 here = os.path.dirname(os.path.abspath(__file__))
 failed = []
