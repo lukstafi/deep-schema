@@ -4,7 +4,7 @@ from the definitions in docs/experiments.md and compare them with count.json. Wi
 --replay and the name of one study, rerun each of its recorded arms and compare the
 results without times, heap or host. With --quick or --seeds only a piece of the study
 runs, and the closing count says how many arms it skipped. The trained cells at 64 drawers
-in e2/confirmation run only with --cells, since they take up to 52 minutes a seed. Only the
+in e2/confirmation and e2-fresh run only with --cells, since they take up to 52 minutes a seed. Only the
 whole study is evidence that the records repeat, in one run or in pieces that share no seed
 and skip none. A replay takes the records of the last commit, whatever the disk holds. First it
 builds the programs that it runs, and says at which commit, whether the tree is clean and the
@@ -15,7 +15,8 @@ The files count.json are no arms. The comparison is exact. Under an arm that dif
 its numbers moved and whether anything but a rounded number changed. They do not alter the
 verdict.
 
-Reads fixed records and writes nothing. Takes one of nine folder names and seeds that the
+Reads fixed records and writes nothing but the folder of --keep, which must be new and gets each
+result for runs/recheck.py conclusions. Takes one of thirteen folder names and seeds that the
 study recorded, and refuses any other. A seed brings all its arms, in every phase and at
 every size, or in both worlds of e1-startup. A piece keeps no note of what ran before it.
 Runs only the generators and learners built in this checkout, and refuses a record that
@@ -44,7 +45,7 @@ root = Path("runs/e2-grouping")
 programs = ("_build/default/bin/e2.exe", "_build/default/bin/e2_recovery.exe")
 chains = "_build/default/bin/e1_chain.exe"
 studies = ("e2-recovery", "e2-climb", "e2-grouping", "e2-reach", "e2-found", "e2-heads", "e2-clock",
-           "e2/confirmation", "e1-startup")
+           "e2/confirmation", "e2-supplied", "e2-fresh", "e2-copies", "e2-change", "e1-startup")
 
 
 def causes(n):
@@ -176,7 +177,7 @@ rounding = 1e-8
 # Where bin/e2.ml, bin/e2_recovery.ml and bin/e1_chain.ml write a fraction. A whole fraction prints without a
 # point, so the text alone cannot tell it from a step or a count. A number at any other place
 # is taken for an integer unless it has a point.
-fractions = re.compile(r"""
+fractions = re.compile(r"""(before\.)? (
     (.*\.)? (D|selection|head|item|coin|variance|offset|slope|largest)
     | .*\. (bias|line) \[\d+\]
     | (grid|.*\.gaps) \[\d+\]\[1\]
@@ -184,7 +185,7 @@ fractions = re.compile(r"""
     | after \[\d+\]\[[1-4]\]
     | (blocks\[\d+\]|final) (\[[1-5]\] | \[6\]\[\d+\] | \[7\]\[\d+\]\[3\])
     | (whole|half)\.\w+ | blocks\.\w+\[\d+\] | (events|candidates)\[\d+\]\.(share|head_error)
-""", re.X)
+)""", re.X)
 
 
 def name(place):
@@ -262,13 +263,17 @@ def explain(old, new, arrives=lambda result: None):
 def rerun(whole, label, old, new, arrives=lambda result: None):
     """Whether a rerun repeats its record, after printing so. The function whole gives the
     checksum of a result."""
+    def plain(result):
+        # The growth study's runner adds the host to what the learner printed. A result of a changed
+        # world holds one of the time before it, with times of its own.
+        return {k: recheck.settled(v) if k == "before" else v for k, v in result.items() if k != "host_id"}
+
     def checksum(result):
-        # The growth study's runner adds the host to what the learner printed.
-        return whole({k: v for k, v in result.items() if k != "host_id"})
+        return whole(plain(result))
 
     def compared(result):
         # The fields that the checksum reads.
-        return {k: v for k, v in result.items() if checksum({k: v}) != checksum({})}
+        return {k: v for k, v in plain(result).items() if checksum({k: v}) != checksum({})}
 
     same = checksum(new) == checksum(old)
     why = [] if same else explain(compared(old), compared(new), arrives)
@@ -285,9 +290,9 @@ def close(study, count, wrong, skipped, left, cells=0):
         raise ValueError("MISMATCH replay " + ", ".join(wrong))
 
 
-def begin(own, commit):
+def begin(own, commit, keep=None):
     """Build the programs that a replay runs, print what runs and return their checksums."""
-    return recheck.announce(sorted(own), commit)
+    return recheck.announce(sorted(own), commit, keep)
 
 
 def finish(before):
@@ -329,7 +334,7 @@ def startup(quick=False, seeds=None):
     close(study, sum(len(r["arms"]) for _, r in jobs), wrong, sum(len(r["arms"]) for r in rest), {r["seed"] for r in rest})
 
 
-def replay(study, quick=False, seeds=None, cells=False):
+def replay(study, quick=False, seeds=None, cells=False, keep=None):
     if study == "e1-startup":
         return startup(quick, seeds)
     whole = runpy.run_path("runs/e2/study.py")["checksum"]
@@ -345,6 +350,10 @@ def replay(study, quick=False, seeds=None, cells=False):
         result = json.loads(subprocess.check_output(record["command"], input=pairs))
         if whole(record["result"]) != record["checksum"]:
             raise ValueError(f"MISMATCH {path} edited")
+        if keep:
+            own = keep / path.relative_to("runs")
+            own.parent.mkdir(parents=True, exist_ok=True)
+            own.write_text(json.dumps(dict(command=record["command"], result=result)) + "\n")
         return None if rerun(whole, path, record["result"], result, arrives) else str(path)
 
     commit = recheck.head()
@@ -382,7 +391,7 @@ def replay(study, quick=False, seeds=None, cells=False):
             raise ValueError(f"MISMATCH {path.parent} program")
         # A whole study's results would take most of a gigabyte, so only their paths stay.
         work.append((path, stream, [p for p, _ in jobs], own))
-    before = begin(set().union(*(own for *_, own in work)), commit)
+    before = begin(set().union(*(own for *_, own in work)), commit, keep)
     for path, stream, paths, _ in work:
         jobs = read(paths)
         pairs = subprocess.check_output(stream["command"])
@@ -401,15 +410,18 @@ def main(words=None):
     part = parser.add_mutually_exclusive_group()
     part.add_argument("--quick", action="store_true", help="rerun only the first seed of each phase and size")
     part.add_argument("--seeds", type=int, nargs="+", help="rerun only these seeds")
-    parser.add_argument("--cells", action="store_true", help="also rerun the trained cells at 64 drawers in e2/confirmation")
+    parser.add_argument("--cells", action="store_true", help="also rerun the trained cells at 64 drawers")
+    parser.add_argument("--keep", type=Path, metavar="DIR", help="make this folder and leave each result there, for runs/recheck.py conclusions")
     args = parser.parse_args(words)
     if (args.quick or args.seeds) and not args.replay:
         parser.error("--quick and --seeds choose a piece of a --replay")
-    if args.cells and args.replay != "e2/confirmation":
-        parser.error("--cells belongs to --replay e2/confirmation")
+    if args.cells and args.replay not in ("e2/confirmation", "e2-fresh"):
+        parser.error("--cells belongs to --replay e2/confirmation or e2-fresh")
+    if args.keep and (args.replay in (None, "e1-startup") or args.keep.exists()):
+        parser.error("--keep belongs to the --replay of a workshop study and takes a folder that is not there yet")
     if args.replay:
         try:
-            replay(args.replay, args.quick, args.seeds, args.cells)
+            replay(args.replay, args.quick, args.seeds, args.cells, args.keep)
         except recheck.NoAnswer as error:
             parser.exit(2, f"NO ANSWER {error}\n")
     else:

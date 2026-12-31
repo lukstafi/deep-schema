@@ -60,6 +60,7 @@ checksum. It decides nothing.
 |---|---|---|
 | What did a replay run? | `python3 -B runs/e2-grouping/check.py --replay e2-heads` prints it first | A clean tree. It says that a tree has uncommitted files and runs all the same |
 | Did every record come from the program built here? | `python3 -B runs/recheck.py records e2-256` | The study's own `check.py`, which holds commands, streams, tables and verdict against the records |
+| Do a study's choices, verdicts and tables survive a replay? | `python3 -B runs/e2-grouping/check.py --replay e2-climb --keep DIR`, then `python3 -B runs/recheck.py conclusions e2-climb --from DIR` | The replay's own exact comparison, and a reading of what moved. It says that a figure changed, not whether that matters |
 | Do two builds differ on any recorded kind of command? | `python3 -B runs/recheck.py builds origin/master` compares that commit with this checkout | A whole replay. Two programs can agree on every short stream and part on a long one |
 
 * **Status.** 0 says that nothing differs, 1 that something does, and 2 that there is no
@@ -81,6 +82,19 @@ checksum. It decides nothing.
 * **Limits.** A record that was committed in this form with a wrong content is not found by
   the form. The saved checksums find it where a record has them, and otherwise only a replay
   does. No tool here knows of an arm that was never committed. The study's own `check.py` does.
+* **Conclusions.** `conclusions` lets a study's own functions write its summaries again in a
+  temporary clone, first from its records. They must give the committed ones, and the script
+  must ask for the recorded commands. This alone answers without `--from`. Then the results
+  of the replay stand in the records. A number that moves by at most 1e-8 of its size is a
+  last digit, as in a replay, and gives 0. Any other difference gives 1, and the output
+  tells a flipped choice or verdict from other numbers in them and from entries of tables.
+  Times and memory stay as recorded. A replay in pieces needs one folder for each, and all
+  of them after `--from`. If an arm has no result there, the status is never 0.
+  [rebuild.py](rebuild.py) knows how to run the twelve studies that a replay takes. It leaves
+  out `e2-256`, `e2-centre` and `e2-search`, whose own replays have no stream beside them,
+  `e2-pair`, which saved no stream, `e2-look`, which has no verdict and learns on streams to
+  make its tables, and the parts of `e2` other than its confirmation. `e2-change/looks.csv`
+  reads no arm and is not compared.
 * **Digests of streams.** `recheck.py` does not compare them. `check.py --replay` and the
   studies' own `check.py` do.
 * **Records without a program.** Studies older than `e2-clock` did not save the checksum
