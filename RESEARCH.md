@@ -155,7 +155,7 @@ change.
 
 | Quantity | Comparison | What would change the plan |
 |---|---|---|
-| Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, with the item cap equal to the recurrent width, on the workshop at 16, 64 and 256 drawers | [Judge keeping and finding separately](docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers). The factor of two applies to median arrival times where both sources arrive on most seeds. A decision to drop item construction and keep schemas for auxiliary questions waits for 256 drawers. **There [finding holds](docs/experiments.md#does-finding-hold-at-256-drawers), and keeping has not been judged,** because no trained memory ran at that size |
+| Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, with the item cap equal to the recurrent width, on the workshop at 16, 64 and 256 drawers | [Judge keeping and finding separately](docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers). The factor of two applies to median arrival times where both sources arrive on most seeds. A decision to drop item construction and keep schemas for auxiliary questions waits for 256 drawers. **There [finding holds](docs/experiments.md#does-finding-hold-at-256-drawers), and keeping has not been judged,** because no trained memory ran at that size. So this decision [stays open](#what-the-first-two-workshop-sizes-settle) |
 | Q2. Items made per hidden cause, online | Three creation tests, random hosts, and random hosts with pruning by use, with the number of hosts per cause varied | If the count follows the number of hosts under every test, report the size at which construction stops paying. Holmes and Isbell reached that point on speech |
 | Q3. Recovery when structure changes | Regroup the drawers partway through. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else. [E2 says](docs/experiments.md#the-rule-for-q3) how to tell. **They do cost more, at 16 and at 64 drawers.** A learner that [drops the items that fail their own test](docs/experiments.md#what-came-out-when-the-world-changed) is not slower than a new one. For the smallest learner, dropping them [decides whether it recovers at all](docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) |
 | Q4. One real stream | Speech frames, against a published table learner and a persistence baseline | If items must be switched off here too, the mechanism stays a small-world result. **The rule did not fire.** Creation could stay on, but the [reference test](docs/experiments.md#can-items-stay-switched-on) made no items. A [stress run](runs/e4/manifest.json) kept 100 without a refusal and made 118 more frozen mistakes than the matched heads without items. A benefit from the reference rule on speech remains unproven. |
@@ -421,6 +421,15 @@ find its items in time in the largest world here, so the search is no reason to 
 Keeping was judged at 16 and 64 drawers only. There it fails once, on a tie, and holds once. No
 trained memory has run at 256, so we do not know whether one would reach the target there
 without any items.
+
+**That half stays open, and with it the decision.** Milestone M3
+[closed](https://github.com/lukstafi/deep-schema/issues/20) without it because of its cost. The
+supplied items need 16.4 million pulls, and a memory is too slow only if it needs more than twice
+that. So a stream must be twice as long as the usual 16.8 million pulls to show it. Ten such
+streams take about 290 core-hours for the trace cell and 930 for the GRU, worked out from
+[one timing of each](https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8104107256).
+The trace cell alone would settle it only by arriving in time. Until such a series runs, we
+neither drop the items nor claim that this size needs them.
 
 At the two smaller sizes, items have to be dropped once the world changes. We
 regrouped the drawers partway through 30 [fresh streams](runs/e2-change/table.csv)
