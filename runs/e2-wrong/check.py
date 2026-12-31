@@ -6,6 +6,9 @@ added to one first look only, and whether a later look finds it out comes from t
 with a mistake must have the admissions and removals of the run without it up to the look that
 errs, and the two arms the same ones up to the first item that goes by its own look.
 
+An item that errs and goes must go at the end of its next 1,024 labels, and there the planted pull
+must fail and every other pull that it chose pass. So its own mistake is what it goes by.
+
 Draw the cases again from the runs without a mistake. Work out every column of cases.csv and
 table.csv again, and count the wrong pulls of natural.csv and rates.json again.
 
@@ -66,6 +69,13 @@ class Erring:
                 stale = own[i+labels-1]
                 break
         return at, [*chosen, extra], stale
+
+
+def found_out(pulls, wrong, gone):
+    """Whether an item that erred went at its next look, and by the planted pull alone."""
+    host, born, pull, at = wrong
+    own = pulls.of(host, at)[:labels]
+    return len(own) == labels and own[-1] == gone and [*pulls.passes(own, [pull])] == [False] and all(pulls.passes(own, pulls.looks(host, born)[1]))
 
 
 def steps(r, end):
@@ -170,6 +180,8 @@ def one(key):
         need(record["command"] == asked and record["sha256"] == made["sha256"] and record["program"] == made["program"] and
              r["stream_digest"] == md5 and r["failed"] is None, f"command or stream of {path}")
         need(all(at == pulls.looks(h, b)[0] for h, b, _, at in wrong), f"step of a mistake in {path}")
+        gone = {(h, b): at for at, h, b, by in r["removals"] if by is None}
+        need(all(found_out(pulls, w, gone.get((w[0], w[1]))) for w in wrong if arm == "weeded"), f"an item that goes by its mistake at its next look in {path}")
         change.lawful(r, Erring(pulls, wrong), True, arm == "weeded")
         for v in r["items"]:
             need(v["true"] == [a for a in range(2*n) if cause(n, a) == cause(n, v["host"])], f"layout in {path}")
@@ -267,11 +279,32 @@ def chance(rows, can):
         need(set(own) == set(want) and all(isclose(own[k], want[k], rel_tol=1e-9) for k in want), f"rates at {n}")
 
 
+def costs():
+    """costs.csv from the repeated runs, each of which must be the run of the series."""
+    groups = defaultdict(list)
+    for path in sorted((root / "costs").glob("*/*.json")):
+        record, old = (json.loads(p.read_text()) for p in (path, root / path.parent.name / path.name))
+        r = record["result"]
+        need(record["command"] == old["command"] and record["sha256"] == old["sha256"] and r["whole"] == old["result"]["whole"], f"repeated run {path}")
+        need(isclose(r["steps_per_second"], r["head_updates"]/r["processor_seconds"], rel_tol=1e-9) and r["head_updates"] == int(record["command"][4]), f"throughput of {path}")
+        need(r["head_weights"] == (1 + len(r["items"]))*2*int(record["command"][1]), f"weights of {path}")
+        groups[int(record["command"][1]), path.name.split("-")[0], "wrong" in r].append((path, r))
+    plain = {p for (_, _, wrong), own in groups.items() if not wrong for p, _ in own}
+    need({(p.parent.name, p.name) for p in plain} == {(p.parent.name, p.name) for p in root.glob("[0-9]*/*-plain.json")}, "repeated runs without a mistake")
+    rows = []
+    for (n, arm, wrong), own in groups.items():
+        fields = [k for k, v in own[0][1].items() if isinstance(v, (int, float)) and k not in ("T", "fine", "selection")]
+        row = dict(drawers=n, arm=arm, mistake=wrong, runs=len(own), **{k: sum(r[k] for _, r in own)/len(own) for k in fields})
+        rows.append(dict(row, peak_heap_most=max(r["peak_heap_bytes"] for _, r in own)))
+    compare("costs.csv", rows, ("drawers", "arm", "mistake"))
+    return sum(r["runs"] for r in rows)
+
+
 def main():
     keys = [(n, seed, name) for n in (64, 16) for name in settings["streams"][str(n)] for seed in settings["seeds"][name]]
-    for commit in {json.loads(p.read_text())["commit"] for p in root.glob("*/*.json")}:
+    for commit in {json.loads(p.read_text())["commit"] for p in root.glob("**/[0-9]*/*.json")}:
         need(subprocess.check_output(["git", "show", f"{commit}:{root}/settings.json"]) == (root / "settings.json").read_bytes(), f"settings at {commit}")
-    need({p.name for p in root.iterdir() if p.is_dir() and p.name[0].isdigit()} == {f"{n}-{seed}" for n, seed, _ in keys}, "streams")
+    need({p.name for p in root.iterdir() if p.is_dir() and p.name not in ("costs", "__pycache__")} == {f"{n}-{seed}" for n, seed, _ in keys}, "streams")
     rows, can = [], Counter()
     with ProcessPoolExecutor(4) as pool:
         for own, count in pool.map(one, keys):
@@ -280,7 +313,7 @@ def main():
     compare("cases.csv", rows, ("drawers", "seed", "arm", "erring", "pull"))
     compare("table.csv", totals(rows, can), ("drawers", "set", "arm", "case"))
     chance(rows, can)
-    print(f"{len(rows)} runs with a mistake on {len(keys)} streams, their tables and rates agree")
+    print(f"{len(rows)} runs with a mistake on {len(keys)} streams, their tables and rates agree, and {costs()} repeated runs")
 
 
 if __name__ == "__main__":

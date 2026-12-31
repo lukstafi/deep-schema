@@ -82,6 +82,31 @@ class Row(unittest.TestCase):
         self.assertEqual((row["lost"], row["case"], row["at"]), (True, "two", 52), "MISMATCH a drawer without a handle left")
 
 
+class Pulls:
+    """A handle pulled at every step. Each entry of fails is a pull and the look, from 0, that it does not pass."""
+
+    def __init__(self, *fails):
+        self.fails = fails
+
+    def of(self, host, start, end=t.inf):
+        return list(range(start + 1, 5000))
+
+    def looks(self, host, born):
+        return 1024, [1, 2], None
+
+    def passes(self, at, pulls):
+        return [(p, (at[0] - 1025) // 1024) not in self.fails for p in pulls]
+
+
+class FoundOut(unittest.TestCase):
+    def test_next_look_by_the_planted_pull(self):
+        wrong = [0, 0, 9, 1024]
+        self.assertTrue(check.found_out(Pulls((9, 0)), wrong, 2048), "MISMATCH an item that goes by its mistake at its next look")
+        for what, pulls, gone in (("a later look", Pulls((9, 1)), 3072), ("another pull", Pulls((1, 0)), 2048), ("both pulls", Pulls((9, 0), (1, 0)), 2048),
+                                  ("a removal at another step", Pulls((9, 0)), 3072), ("no removal", Pulls((9, 0)), None)):
+            self.assertFalse(check.found_out(pulls, wrong, gone), f"MISMATCH {what}")
+
+
 class Draw(unittest.TestCase):
     def test_both_scripts(self):
         plain = record(RIGHT)

@@ -6,7 +6,8 @@ of runs/e2-fresh/study.py. Nothing is written unless every run is there, on the 
 seed and from one program, and settings.json was the same at every record's commit as it is now.
 
 cases.csv has a row for each run with a mistake. table.csv has one for each group of them, at each
-size and arm. natural.csv lists the wrong pulls that recorded items chose by themselves, and
+size and arm. costs.csv says what a run takes, by size and arm, with a mistake and without.
+natural.csv lists the wrong pulls that recorded items chose by themselves, and
 rates.json says how often they come and what follows for two mistakes on one sticking drawer.
 """
 from bisect import bisect_right
@@ -17,7 +18,7 @@ import hashlib
 import json
 from math import inf
 from pathlib import Path
-from statistics import geometric_mean, median
+from statistics import geometric_mean, mean, median
 import subprocess
 
 import study
@@ -134,6 +135,24 @@ def case_row(n, seed, arm, case, r, plain, m=None):
     return row
 
 
+def costs():
+    """The mean of each scalar, and the highest peak heap, over the runs that study.py repeats for them."""
+    groups, programs, out = defaultdict(list), set(), []
+    for n, seed, arm, case in study.sample():
+        old = fresh.load(study.path(n, seed, arm, case))
+        record = whole(study.path(n, seed, arm, case, True), study.command(n, seed, arm, case), old["sha256"])
+        if record["result"]["whole"] != old["result"]["whole"]:
+            raise ValueError(f"MISMATCH a repeated run of {n} {seed} {arm}")
+        programs.add(record["program"])
+        groups[n, arm, case is not None].append(record["result"])
+    if len(programs) != 1:
+        raise ValueError("MISMATCH programs of the repeated runs")
+    for (n, arm, wrong), own in sorted(groups.items()):
+        out.append(dict(drawers=n, arm=arm, mistake=wrong, runs=len(own), **{k: mean(r[k] for r in own) for k in study.scalars},
+                        peak_heap_most=max(r["peak_heap_bytes"] for r in own)))
+    return out
+
+
 def spread(name, values):
     own = [inf if v is None else v for v in values]
     return {f"{name}_{k}": None if f(own) == inf else f(own) for k, f in (("least", min), ("median", median), ("most", max))}
@@ -216,6 +235,7 @@ def main():
     write("cases.csv", rows)
     write("table.csv", table)
     write("natural.csv", wrong)
+    write("costs.csv", costs())
     fresh.save(study.root / "rates.json", rates)
     for r in table:
         print(*(f"{k} {v:.4g}" if isinstance(v, float) else f"{k} {v}" for k, v in r.items() if k not in ("others_lost",)))
