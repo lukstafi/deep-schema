@@ -1,0 +1,31 @@
+{
+  "16": {
+    "looks": 1866,
+    "wrong": 7,
+    "most_in_one_look": 1,
+    "rate": 0.0001404945407835581,
+    "two": 1.9738715989982876e-06,
+    "streams": 13,
+    "foreign": 2184,
+    "possible": 474,
+    "serving": 195
+  },
+  "64": {
+    "looks": 5733,
+    "wrong": 18,
+    "most_in_one_look": 1,
+    "rate": 2.5402846812366107e-05,
+    "two": 5.46185835592437e-06,
+    "streams": 3,
+    "foreign": 8928,
+    "possible": 2238,
+    "serving": 828
+  },
+  "256": {
+    "looks": 4169,
+    "wrong": 9,
+    "most_in_one_look": 1,
+    "rate": 4.24858168181522e-06,
+    "two": 1.0425937786955456e-05
+  }
+}
