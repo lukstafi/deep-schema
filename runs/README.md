@@ -67,7 +67,8 @@ checksum. It decides nothing.
 * **Where records come from.** `records`, `builds` and a replay read the records of the last
   commit from Git, never from the disk. So nothing on the disk can hide or change one. A
   record that is not committed is not read. Programs are built from the files on the disk.
-  The commit is looked up once, so one that lands during a run changes nothing.
+  A commit that lands before the program is built gives 2. Do not edit or commit in a checkout
+  while the tool runs in it, since it does not promise to notice other changes.
 * **A replay starts from the arms.** An arm whose folder has no committed stream gives 2. A
   `count.json` is not an arm. Without `--replay`, `runs/e2-grouping/check.py` checks those of
   the reporting streams.
@@ -86,7 +87,7 @@ checksum. It decides nothing.
   of their program. For these `records` has no answer, and only a replay can tell.
 * **Kinds of command.** Two commands are of one kind if they differ only in the seed, the
   length, the step size and the pulls that a schedule or a change names. Items that are there
-  from the start make a kind of their own. There are 290 kinds, and all of them take about
+  from the start make a kind of their own. There are 304 kinds, and all of them take about
   four minutes with `--workers 3`. At 16 drawers items arrive, look and go within a short
   stream. At 64 and 256 drawers none arrives. The arms of `--supplied` alone run on a stream
   as long as a recorded one, since they accept only the usual length or 4 or 16 times it. A build is a commit or a program file.

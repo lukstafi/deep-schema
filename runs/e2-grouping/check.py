@@ -9,7 +9,8 @@ whole study is evidence that the records repeat, in one run or in pieces that sh
 and skip none. A replay takes the records of the last commit, whatever the disk holds. First it
 builds the programs that it runs, and says at which commit, whether the tree is clean and the
 checksum of each. It starts from the arms: without a committed stream beside each, or if git
-cannot read a record, or a program does not build, it gives no answer and leaves with status 2.
+cannot read a record, a program does not build or another
+commit lands meanwhile, it gives no answer and leaves with status 2.
 The files count.json are no arms. The comparison is exact. Under an arm that differs, a few lines say how far
 its numbers moved and whether anything but a rounded number changed. They do not alter the
 verdict.

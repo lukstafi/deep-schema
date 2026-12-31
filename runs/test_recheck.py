@@ -23,7 +23,8 @@ esac
 """
 dune = """#!/bin/sh
 shift 3
-if [ -f .git/land ]; then sh .git/land; fi
+land="$LAND-${PWD##*/}"
+if [ -f "$land" ]; then sh "$land"; fi
 mkdir -p _build/default/bin
 for exe; do
   source="${exe%.exe}.ml"
@@ -52,7 +53,8 @@ class Recheck(unittest.TestCase):
         tools.mkdir()
         (tools / "dune").write_text(dune)
         (tools / "dune").chmod(0o755)
-        self.env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", GIT_CONFIG_GLOBAL="/dev/null", PYTHONDONTWRITEBYTECODE="1")
+        self.env = dict(os.environ, PATH=f"{tools}:{os.environ['PATH']}", GIT_CONFIG_GLOBAL="/dev/null", PYTHONDONTWRITEBYTECODE="1",
+                        LAND=str(self.root / ".git/land"))
         self.write(".gitignore", "_build/\n")
         self.write("bin/e2.ml", learner)
         self.git("init", "-q")
@@ -230,20 +232,33 @@ class Recheck(unittest.TestCase):
             self.says(status, line, "builds", self.first)
             self.says(status, line.replace("only the old", "only the new"), "builds", exe, self.first)
 
-    def land(self, name):
-        """Commit a file while the next program of the checkout builds."""
-        (self.root / ".git/land").write_text(f"rm .git/land\ngit add {name}\ngit -c user.name=t -c user.email=t@t commit -qm landed {name}\n")
+    def land(self, name, build="checkout", commit=True):
+        """Add a file, and commit it or not, when dune next builds in the folder of this name. That is
+        the checkout, or old or new for a build of a commit."""
+        lines = [f'rm "$LAND-{build}"', f"cd '{self.root}'", *([f"git add {name}", "git -c user.name=t -c user.email=t@t commit -qm landed"] if commit else [f"echo >> {name}"])]
+        (self.root / f".git/land-{build}").write_text("\n".join(lines) + "\n")
 
-    def test_one_commit(self):
-        """A commit that lands during a run changes neither the commit that is named nor its records."""
-        for i, (words, now, then) in enumerate(((("records", "e2-some"), "e2-some: 3 records", "e2-some: 4 records"),
-                                                (("builds", self.first), "8 kinds", "9 kinds"))):
+    def test_moved(self):
+        """A commit that lands before the tool speaks leaves no answer. One that lands later changes
+        nothing, since the records are those of the commit that was named."""
+        def landed(name, status, line, *words, **when):
             before = self.git("rev-parse", "HEAD")
-            self.record(f"new{i}", [*found[:-1], ("copies=both", "copies=last")[i]])
-            self.land(f"runs/e2-some/16-7/new{i}.json")
-            self.says(0, f"records of commit {before}, not of the disk\n(.*\n)*{now}", *words)
+            self.land(name, **when)
+            self.says(status, line.format(before), *words)
             self.assertNotEqual(self.git("rev-parse", "HEAD"), before, "MISMATCH nothing landed")
-            self.says(0, then, *words)
+
+        again = "^NO ANSWER another commit landed after {}, so run this again\n$"
+        self.record("both", [*found[:-1], "copies=both"])
+        landed("runs/e2-some/16-7/both.json", 2, again, "records", "e2-some")
+        self.says(0, "tree clean\n(.*\n)*e2-some: 4 records\n", "records", "e2-some")
+        self.write("bin/e2.ml", learner + "# new\n")
+        landed("bin/e2.ml", 2, "\n" + again[1:], "builds", self.first, build="old")
+        self.record("last", [*found[:-1], "copies=last"])
+        landed("runs/e2-some/16-7/last.json", 0, "records of commit {}, not of the disk\n(.*\n)*8 kinds", "builds", self.first, "HEAD", build="new")
+        self.says(0, "\n9 kinds", "builds", self.first)
+        # An edit during the build is seen, since the tree is looked at afterwards.
+        self.land("notes.txt", commit=False)
+        self.says(1, "TREE NOT CLEAN, 1 paths: notes.txt\n", "records", "e2-some")
 
     def replay(self, study, *words):
         done = subprocess.run([sys.executable, "runs/e2-grouping/check.py", "--replay", study, *words], cwd=self.root, env=self.env, capture_output=True, text=True)
@@ -288,11 +303,12 @@ class Recheck(unittest.TestCase):
         self.write("runs/e2-heads/report/64-7/e2.json", (folder / "16-7/e2.json").read_text())
         self.write("runs/e2-heads/report/64-7/stream.json", json.dumps(dict(command=[exe, "--generate", "64", "4", "7", "9"], sha256=sha256(b"pairs --generate 64 4 7 9\n"))))
         self.land("runs/e2-heads/report/64-7")
-        for named, arms in ((before, 1), (None, 2)):
-            code, text, error = self.replay("e2-heads", "--seeds", "7")
-            self.assertEqual(code, 0, f"MISMATCH a replay of {arms} sizes\n{text}{error}")
-            self.assertIn(f"records of commit {named or self.git('rev-parse', 'HEAD')}", text, "MISMATCH the commit of a replay")
-            self.assertIn(f"\n{arms} of {arms} recorded arms", text, "MISMATCH the arms of a commit")
+        code, text, error = self.replay("e2-heads", "--seeds", "7")
+        self.assertEqual((code, text, error), (2, "", f"NO ANSWER another commit landed after {before}, so run this again\n"), "MISMATCH a commit during the build of a replay")
+        code, text, error = self.replay("e2-heads", "--seeds", "7")
+        self.assertEqual(code, 0, f"MISMATCH a replay of two sizes\n{text}{error}")
+        self.assertIn(f"records of commit {self.git('rev-parse', 'HEAD')}", text, "MISMATCH the commit of a replay")
+        self.assertIn("\n2 of 2 recorded arms", text, "MISMATCH the arms of a commit")
         self.git("rm", "-q", "--cached", "runs/e2-heads/report/16-7/stream.json")
         self.git("commit", "-qm", "no stream")
         code, text, error = self.replay("e2-heads", "--seeds", "7")

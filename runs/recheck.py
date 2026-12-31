@@ -9,7 +9,7 @@ rule itself is in runs/README.md. The records are those of the last commit, what
                       4 or 16 times it, so they alone run on a stream as long as a recorded one
 
 Exit status 0 says that nothing differs, 1 that something does and 2 that there is no answer: a
-record that is cut short, lacks a field or names no program, a study without a record, a build that failed, a command that neither program takes. If something differs
+record that is cut short, lacks a field or names no program, a study without a record, a build that failed, a commit that lands before the program is built, a command that neither program takes. If something differs
 and something else has no answer, the status is 1 and both are printed. A study with a file that
 cannot be read as a record gets no other answer.
 
@@ -63,17 +63,20 @@ def built(programs=(exe,), root="."):
 
 
 def head():
-    """The last commit. A run looks it up once, since another may land while a program builds."""
+    """The last commit. A run reads every record from the one that it found first."""
     return call(["git", "rev-parse", "--verify", "HEAD^{commit}"]).decode().strip()
 
 
 def announce(programs, commit):
     """Print the commit, whether the tree is clean, and the checksum of each program after building
-    it. Return the checksums. The records are read from that commit, so say so too."""
+    it. Return the checksums. The records are read from that commit, so say so too. If another has
+    landed since the run began, the program may be of either, so nothing is said."""
+    own = built(programs) if programs else {}
     changed = call(["git", "status", "--porcelain", "--untracked-files=normal"]).decode().splitlines()
+    if head() != commit:
+        raise NoAnswer(f"another commit landed after {commit}, so run this again")
     print("commit", commit)
     print("tree clean" if not changed else f"TREE NOT CLEAN, {len(changed)} paths: " + ", ".join(line[3:] for line in changed[:5]))
-    own = built(programs) if programs else {}
     for path, checksum in own.items():
         print("program", path, checksum, flush=True)
     print(f"records of commit {commit}, not of the disk", flush=True)
