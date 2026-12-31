@@ -157,7 +157,7 @@ change.
 |---|---|---|
 | Q1. Steps to reach the exact filter as the world grows | Constructed items against a recurrent state trained by the same errors, with the item cap equal to the recurrent width, on the workshop at 16, 64 and 256 drawers | [Judge keeping and finding separately](docs/experiments.md#stage-1--frozen-comparison-at-16-and-64-drawers). The factor of two applies to median arrival times where both sources arrive on most seeds. A decision to drop item construction and keep schemas for auxiliary questions waits for 256 drawers. **There [finding holds](docs/experiments.md#does-finding-hold-at-256-drawers), and keeping has not been judged,** because no trained memory ran at that size |
 | Q2. Items made per hidden cause, online | Three creation tests, random hosts, and random hosts with pruning by use, with the number of hosts per cause varied | If the count follows the number of hosts under every test, report the size at which construction stops paying. Holmes and Isbell reached that point on speech |
-| Q3. Recovery when structure changes | Regroup the drawers partway through. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else. [E2 says](docs/experiments.md#the-rule-for-q3) how to tell. **They do cost more, at 16 and at 64 drawers.** A learner that [drops the items that fail their own test](docs/experiments.md#what-came-out-when-the-world-changed) is not slower than a new one. For the smallest learner, which keeps one item for each cause, dropping them [decides whether it recovers at all](docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers). At 64 drawers it recovers on all 30 fresh streams if stale items go and on none if they stay |
+| Q3. Recovery when structure changes | Regroup the drawers partway through. Constructed items kept, constructed items pruned, trained state | If stale items cost more than relearning from nothing, items need garbage collection before anything else. [E2 says](docs/experiments.md#the-rule-for-q3) how to tell. **They do cost more, at 16 and at 64 drawers.** A learner that [drops the items that fail their own test](docs/experiments.md#what-came-out-when-the-world-changed) is not slower than a new one. For the smallest learner, dropping them [decides whether it recovers at all](docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) |
 | Q4. One real stream | Speech frames, against a published table learner and a persistence baseline | If items must be switched off here too, the mechanism stays a small-world result. **The rule did not fire.** Creation could stay on, but the [reference test](docs/experiments.md#can-items-stay-switched-on) made no items. A [stress run](runs/e4/manifest.json) kept 100 without a refusal and made 118 more frozen mistakes than the matched heads without items. A benefit from the reference rule on speech remains unproven. |
 
 Decision quality after a change of goal is a fifth readout. With
@@ -423,6 +423,27 @@ when one fails. Nobody tells the learner of the change. At 16 drawers it then
 shows no clear difference from a new learner. At 64 it is faster, because the
 items that still hold stay. The trace cell and the GRU, trained on at 16 drawers, do not
 recover on any stream. With their steps started again they do on 6 and 12 of 30.
+
+The smallest learner that finds its own items also removes its copies, so it ends with one item for
+each cause. For it the rule decides whether it recovers at all. On
+[30 further streams](docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) at 64 drawers,
+with heads that take out the means, it recovers on every one if stale items go and is faster than a new learner.
+If they stay it recovers on none, because the old items speak for every handle of the new groups. The
+[figures](runs/e2-lean/table.csv) stand beside what was predicted, in brackets.
+
+| | Kept | Weeded | Fresh start |
+|---|---:|---:|---:|
+| Arrive before the change | 30 of 30 (30) | 30 of 30 (30) | |
+| Recover | 0 of 30 (0 or 1) | 30 of 30 (30) | 30 of 30 (30) |
+| Median pulls to recover | | 1,722,156 (1,448,155) | 2,048,000 (1,722,156) |
+| Error left overall | 0.05077 (0.055) | 0.00044 (0.0005) | 0.00046 (0.0005) |
+| Error on conventions | 0.10088 (0.11) | 0.00048 | 0.00049 |
+| Error on sticking drawers, stayed | 0.00062 | 0.00051 | 0.00059 |
+| Error on sticking drawers, new | 0.00082 | 0.00060 | 0.00062 |
+| Error on coins, stayed | 0.00043 | 0.00026 | 0.00028 |
+| Error on coins, new | 0.00077 | 0.00025 | 0.00026 |
+
+Both times came one check of the grid later than predicted. The verdict did not depend on that.
 
 So what a learner built is worth keeping in a changing world, provided that it
 goes on checking each piece.

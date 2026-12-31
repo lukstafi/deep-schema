@@ -3691,11 +3691,13 @@ about 0.0064. All streams of the kept arm miss, so its column is also the error 
   groups ever got an item. The eight drawers that began to stick all got one. The kept arm ends with
   its 24 old items, 16 of them stale, and these eight.
 - **What weeding does.** On each stream all 16 stale items went, the last one after a median of
-  186,000 pulls. Then every new cause got an item. Seven more items went over the 30 streams though
+  186,000 pulls. By the end every new cause had an item. The first of these came before the last stale
+  item had gone, on every stream. Seven more items went over the 30 streams though
   their cause was the same, where at most five were predicted. Each had chosen a wrong pull.
-- **What the past is worth.** The items of the eight sticking drawers that stayed remain. On 27
-  streams the weeded arm recovers one check before its fresh start, which is 16% of the time. The
-  doubling grid does not show this gain.
+- **What the past is worth.** The items of the eight sticking drawers that stayed remain. On
+  22 streams the weeded arm recovers one check before its fresh start, on five two checks before, and
+  on three at the same one. The median time is 16% shorter. The doubling grid does not show this
+  gain.
 - **Where the predictions were wrong.** Both arms that recover took one check longer than the three
   development streams had suggested, and the weeded one led on more streams.
 

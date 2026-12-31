@@ -1151,10 +1151,22 @@ python3 -B runs/e2-lean/tables.py
 python3 -B runs/e2-lean/check.py
 ```
 
-The learner that drops stale items recovers on all 30 streams, at a median of 1,722,156 pulls against
-2,048,000 for its fresh start. The one that keeps them recovers on none.
-[E2](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) has the table, with the
-predictions.
+The learner that drops stale items recovers on all 30 streams and is faster than its fresh start. The
+one that keeps them recovers on none. Errors are means over the last 10,000 pulls. In brackets is
+what was predicted. [E2](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) has
+the details.
+
+| | Kept | Weeded | Fresh start |
+|---|---:|---:|---:|
+| Arrive before the change | 30 of 30 (30) | 30 of 30 (30) | |
+| Recover | 0 of 30 (0 or 1) | 30 of 30 (30) | 30 of 30 (30) |
+| Median pulls to recover | | 1,722,156 (1,448,155) | 2,048,000 (1,722,156) |
+| Error left overall | 0.05077 (0.055) | 0.00044 (0.0005) | 0.00046 (0.0005) |
+| Error on conventions | 0.10088 (0.11) | 0.00048 | 0.00049 |
+| Error on sticking drawers, stayed | 0.00062 | 0.00051 | 0.00059 |
+| Error on sticking drawers, new | 0.00082 | 0.00060 | 0.00062 |
+| Error on coins, stayed | 0.00043 | 0.00026 | 0.00028 |
+| Error on coins, new | 0.00077 | 0.00025 | 0.00026 |
 
 * **Frozen.** The arms, command, seeds, rule, wording, predictions, tables and check were pushed as
   commit `07a48df748d83a3f7fcd46d1c393d81e6aa95166` before the first of these streams was made. The
