@@ -31,6 +31,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import runpy
 import shutil
 import subprocess
@@ -79,7 +80,7 @@ def announce(programs, commit, keep=None):
     """Print the commit, whether the tree is clean, and the checksum of each program after building
     it. Return the checksums. The records are read from that commit, so say so too. If another has
     landed since the run began, the program may be of either, so nothing is said. With a new folder
-    to keep results in, make it and leave the same facts there."""
+    to keep results in, make it and leave the same facts there, as those of an unfinished replay."""
     own = built(programs) if programs else {}
     changed = call(["git", "status", "--porcelain", "--untracked-files=normal"]).decode().splitlines()
     if head() != commit:
@@ -92,7 +93,7 @@ def announce(programs, commit, keep=None):
     if keep:
         Path(keep).mkdir()
         facts = dict(commit=commit, clean=not changed, programs=own, machine=f"{platform.system()} {platform.machine()}")
-        (Path(keep) / "replay.json").write_text(json.dumps(facts) + "\n")
+        (Path(keep) / "unfinished.json").write_text(json.dumps(facts) + "\n")
     return own
 
 
@@ -342,14 +343,15 @@ def rebuilt(clone, study):
 
 
 def cells(text):
-    """A table by line and column, with numbers as numbers."""
+    """A table by line and column, with numbers as numbers, also those within a cell, as in 8=0.25."""
     def value(cell):
         for read in (int, float):
             try:
                 return read(cell)
             except ValueError:
                 pass
-        return cell or None
+        parts = re.split("[ =]", cell)
+        return dict(enumerate(map(value, parts))) if len(parts) > 1 else cell or None
 
     header, *rows = csv.reader(io.StringIO(text))
     return dict(columns=dict(enumerate(header)), lines={i: dict(zip(header, map(value, row))) for i, row in enumerate(rows, 2)})
@@ -365,7 +367,10 @@ def moves(file, old, new, helpers):
         old, new = cells(old), cells(new)
     for place, a, b in helpers["changes"](old, new):
         shown = f"{file} {helpers['name'](place)} {a} -> {b}"
-        if {type(a), type(b)} <= {int, float} and float in (type(a), type(b)):
+        # A choice may be a number of a grid.
+        if judged and {"step", "parameters"} & set(place):
+            yield "flip", 0, shown
+        elif {type(a), type(b)} <= {int, float} and float in (type(a), type(b)):
             size = abs(a - b)/abs(a) if a else float("inf")
             yield "last" if size <= helpers["rounding"] else "number" if judged else "figure", size, shown
         elif judged and not ({type(a), type(b)} <= {int, float, type(None)} and place[-1] != "length"):
@@ -379,7 +384,7 @@ def told(study, committed, new, helpers):
     found = sorted((move for file, text in committed.items() if file in new for move in moves(file, text, new[file], helpers)),
                    key=lambda move: -move[1])
     out = []
-    for kind, what in (("flip", "words or truths of a choice or verdict"), ("number", "other numbers of a choice or verdict"), ("figure", "entries of tables")):
+    for kind, what in (("flip", "choices or verdicts"), ("number", "other numbers beside a choice or verdict"), ("figure", "entries of tables")):
         own = [shown for k, _, shown in found if k == kind]
         print("\n    ".join([f"  {what} that changed: {len(own)}", *own[:5], *(["..."] if len(own) > 5 else [])]), flush=True)
         out += [f"{study}: {len(own)} {what} changed"] if own else []
@@ -391,10 +396,14 @@ def told(study, committed, new, helpers):
 def replace(clone, study, folders, checksum):
     """Put the results of a replay into the records of a clone. Return how many arms have none."""
     arms = {p for p in (clone / "runs" / study).glob("*/**/*.json") if p.name not in ("stream.json", "count.json")}
-    done, differ = set(), 0
+    done, differ, programs = set(), 0, {}
     for folder in map(Path, folders):
         try:
-            print(f"replay {folder}: {(folder / 'replay.json').read_text().strip()}", flush=True)
+            facts = json.loads((folder / "replay.json").read_text())
+            print(f"replay {folder}: {json.dumps(facts)}", flush=True)
+            for name, own in facts["programs"].items():
+                if programs.setdefault(name, own) != own:
+                    raise NoAnswer(f"{folder} ran another {name} than the replay before it")
             for path in sorted((folder / study).glob("*/**/*.json")):
                 there, new = clone / "runs" / path.relative_to(folder), json.loads(path.read_text())
                 if there not in arms or there in done:
@@ -405,7 +414,7 @@ def replace(clone, study, folders, checksum):
                     raise NoAnswer(f"{path} had another command or stream than the record")
                 # A table may show the times of the machine, which are the recorded ones here.
                 result = settled(new["result"]) | {k: v for k, v in old.items() if k in machine}
-                if "before" in old:
+                if isinstance(result.get("before"), dict):
                     result["before"] |= {k: v for k, v in old["before"].items() if k in machine}
                 differ += checksum(result) != record["checksum"]
                 there.write_text(json.dumps(record | dict(checksum=checksum(result), result=result)))
@@ -438,7 +447,8 @@ def conclusions(study, folders, commit):
         def rebuild(what):
             print(f"{study}, {what}", flush=True)
             new, why = rebuilt(clone, study)
-            return told(study, before, new, helpers), why + [f"{study} did not write {name}" for name in before if name not in new]
+            return told(study, before, new, helpers), why + [f"{study} did not write {name}" for name in before if name not in new] + [
+                f"{study} wrote {name}, which is not in the commit" for name in new if name not in before]
 
         wrong, unknown = rebuild("from its records")
         if not folders:

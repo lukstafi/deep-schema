@@ -9,6 +9,7 @@ they say whether a program repeats, which a replay says itself.
     python3 -B runs/rebuild.py STUDY
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -99,7 +100,10 @@ def clock():
 
     def batch(phase, n, seed, resume):
         folder = s.root / phase / f"{n}-{seed}"
-        data = subprocess.check_output([exe, "--generate", str(n), "4", str(seed), str(65536*n)])
+        command = [exe, "--generate", str(n), "4", str(seed), str(65536*n)]
+        data, stream = subprocess.check_output(command), json.loads((folder / "stream.json").read_text())
+        if stream["command"] != command or hashlib.sha256(data).hexdigest() != stream["sha256"]:
+            raise ValueError(f"MISMATCH {folder} has another stream than the program makes")
         return {name: saved(folder / f"{name}.json", command) for name, command in s.arms(n, seed).items()}, data
     s.batch = batch
     for phase in ("choose", "report"):
@@ -148,10 +152,17 @@ def supplied():
 
 
 def tables(study):
-    """Two later studies write their tables from the records already."""
+    """Three later studies write their tables from the records already. The series of e2-copies ran
+    the arms of the committed choice, so its tables read that one, whatever the trial gives now."""
     def run():
-        for phase in ("trial", "series"):
-            subprocess.run([sys.executable, "-B", f"runs/{study}/tables.py", "--phase", phase], check=True)
+        choice = Path("runs", study, "selection.json")
+        subprocess.run([sys.executable, "-B", f"runs/{study}/tables.py", "--phase", "trial"], check=True)
+        own = choice.read_text() if choice.exists() else None
+        if own:
+            choice.write_bytes(subprocess.check_output(["git", "show", f"HEAD:{choice}"]))
+        subprocess.run([sys.executable, "-B", f"runs/{study}/tables.py", "--phase", "series"], check=True)
+        if own:
+            choice.write_text(own)
     return run
 
 

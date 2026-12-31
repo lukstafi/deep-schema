@@ -266,7 +266,7 @@ def rerun(whole, label, old, new, arrives=lambda result: None):
     def plain(result):
         # The growth study's runner adds the host to what the learner printed. A result of a changed
         # world holds one of the time before it, with times of its own.
-        return {k: recheck.settled(v) if k == "before" else v for k, v in result.items() if k != "host_id"}
+        return {k: recheck.settled(v) if isinstance(v, dict) and k == "before" else v for k, v in result.items() if k != "host_id"}
 
     def checksum(result):
         return whole(plain(result))
@@ -295,9 +295,12 @@ def begin(own, commit, keep=None):
     return recheck.announce(sorted(own), commit, keep)
 
 
-def finish(before):
+def finish(before, keep=None):
+    """Refuse a replay whose programs changed meanwhile. Only here do its kept results become whole."""
     if any(hashlib.sha256(Path(p).read_bytes()).hexdigest() != own for p, own in before.items()):
         raise ValueError("MISMATCH a program changed during the replay")
+    if keep:
+        (keep / "unfinished.json").rename(keep / "replay.json")
 
 
 def startup(quick=False, seeds=None):
@@ -400,7 +403,7 @@ def replay(study, quick=False, seeds=None, cells=False, keep=None):
         with ThreadPoolExecutor(max_workers=2) as pool:
             wrong += filter(None, pool.map(run, [(*job, pairs, int(stream["command"][2])) for job in jobs]))
         count += len(jobs)
-    finish(before)
+    finish(before, keep)
     close(study, count, wrong, skipped, left, slow)
 
 

@@ -88,8 +88,10 @@ checksum. It decides nothing.
   of the replay stand in the records. A number that moves by at most 1e-8 of its size is a
   last digit, as in a replay, and gives 0. Any other difference gives 1, and the output
   tells a flipped choice or verdict from other numbers in them and from entries of tables.
-  Times and memory stay as recorded. A replay in pieces needs one folder for each, and all
-  of them after `--from`. If an arm has no result there, the status is never 0.
+  A last digit can break a tie, and then a count in a table changes though each verdict
+  stands. Times and memory stay as recorded. A replay in pieces needs one folder for each,
+  all of them after `--from`, and the same programs for all. If an arm has no result there,
+  the status is never 0. A replay whose programs changed meanwhile is not taken.
   [rebuild.py](rebuild.py) knows how to run the twelve studies that a replay takes. It leaves
   out `e2-256`, `e2-centre` and `e2-search`, whose own replays have no stream beside them,
   `e2-pair`, which saved no stream, `e2-look`, which has no verdict and learns on streams to

@@ -45,9 +45,10 @@ def run():
         if record["command"][-1] != arm: raise ValueError("MISMATCH command")
         runs[arm] = record["result"]
     winner = min(runs, key=lambda arm: runs[arm]["D"])
-    (root / "choice.json").write_text(json.dumps(dict(code=sys.argv[0], winner=winner, best=runs[winner]["D"])))
+    (root / "choice.json").write_text(json.dumps(dict(code=sys.argv[0], winner=winner, step=runs[winner]["step"], best=runs[winner]["D"])))
+    if runs["b"]["at"] == 7: (root / "more.csv").write_text("a\\n")
     if runs["a"]["at"] < 0: raise ValueError("MISMATCH a run that has no arrival")
-    with (root / "table.csv").open("w") as f: csv.writer(f).writerows([("arm", "D", "at", "seconds"), *((a, r["D"], r["at"], r["processor_seconds"]) for a, r in runs.items())])
+    with (root / "table.csv").open("w") as f: csv.writer(f).writerows([("arm", "D", "at", "pair", "seconds"), *((a, r["D"], r["at"], f"8={r['D']}", r["processor_seconds"]) for a, r in runs.items())])
 studies, no_arm, left_out = {"e2-pick": run}, {"e2-pick": ("count.csv",)}, {"e2-some": "it is a stand-in"}
 if __name__ == "__main__": studies[sys.argv[1]]()
 """
@@ -62,31 +63,45 @@ def sha256(data):
 
 class Conclusions(unittest.TestCase):
     def test_studies(self):
-        """A flip and a last digit in a real study, with the results that are recorded here."""
+        """Plants in the recorded results of two real studies. A last digit, a rule that loses the
+        choice, and an arrival that moves the figures of a choice but not the choice."""
         sys.path.insert(0, str(here))
         import recheck
-        study, commit = "e2-heads", recheck.head()
+        commit = recheck.head()
+
+        def error(result, change):
+            result["selection"] *= change
+            result["final"][1] *= change
+
+        def arrival(result, change):
+            result["fine"] = int(change*result["fine"])
+
         with tempfile.TemporaryDirectory() as folder:
-            for name, change in (("digit", 1 + 2**-50), ("flip", 3)):
-                own = Path(folder) / name
+            for name, study, stem, plant, change, stands, flips in (
+                    ("digit", "e2-heads", "found-restart", error, 1 + 2**-50, True, False),
+                    ("flip", "e2-heads", "found-restart", error, 3, False, True),
+                    ("figure", "e2-copies", "first-half", arrival, .5, False, False)):
+                own, planted = Path(folder) / name, 0
                 for path, data in recheck.contents(recheck.committed(study, commit)):
                     if path.name != "stream.json":
                         record = json.loads(data)
-                        # The rule that won gets this much more error in the choice.
-                        if path.parts[2] == "choose" and path.stem == "found-restart":
-                            record["result"]["selection"] *= change
-                            record["result"]["final"][1] *= change
+                        if path.parts[2] in ("choose", "trial") and path.stem == stem:
+                            plant(record["result"], change)
+                            planted += 1
                         there = own / path.relative_to("runs")
                         there.parent.mkdir(parents=True, exist_ok=True)
                         there.write_text(json.dumps(record))
-                (own / "replay.json").write_text("{}")
+                (own / "replay.json").write_text('{"programs": {}}')
                 text = io.StringIO()
-                with contextlib.redirect_stdout(text):
+                with self.subTest(name), contextlib.redirect_stdout(text):
                     wrong, unknown = recheck.conclusions(study, [own], commit)
-                self.assertIn("180 of 180 arms replaced, 6 of them by another result", text.getvalue(), "MISMATCH the planted results")
-                self.assertEqual("EVERY CHOICE AND VERDICT STANDS" in text.getvalue(), name == "digit", f"MISMATCH {name} in {study}\n{text.getvalue()}{unknown}")
-                self.assertEqual(any("truths" in line for line in wrong), name == "flip", f"MISMATCH {name} in {study}")
-
+                    said = f"{text.getvalue()}{unknown}"
+                    self.assertIn(f"arms replaced, {planted} of them by another result", said, "MISMATCH the planted results")
+                    self.assertGreater(planted, 0, "MISMATCH nothing planted")
+                    self.assertEqual("EVERY CHOICE AND VERDICT STANDS" in said, stands, f"MISMATCH {name} in {study}\n{said}")
+                    self.assertEqual(any("choices" in line for line in wrong), flips, f"MISMATCH {name} in {study}\n{said}")
+                    if name == "figure":
+                        self.assertEqual((any("beside" in line for line in wrong), unknown), (True, []), f"MISMATCH {name} in {study}\n{said}")
 
     def test_command(self):
         """A study that asks for another command than the recorded one gets no result."""
@@ -318,7 +333,7 @@ class Recheck(unittest.TestCase):
         self.land("notes.txt", commit=False)
         self.says(1, "TREE NOT CLEAN, 1 paths: notes.txt\n", "records", "e2-some")
 
-    def keep(self, name, study="e2-pick", **changes):
+    def keep(self, name, study="e2-pick", program="p", **changes):
         """What a replay with --keep leaves: the recorded results on another machine, but for changes."""
         folder = self.root.parent / name
         for path in sorted((self.root / "runs" / study).glob("*/*/*.json")):
@@ -329,13 +344,13 @@ class Recheck(unittest.TestCase):
                 there = folder / path.relative_to(self.root / "runs")
                 there.parent.mkdir(parents=True, exist_ok=True)
                 there.write_text(json.dumps(dict(command=own.get("command", record["command"]), result=result)))
-        (folder / "replay.json").write_text("{}")
+        (folder / "replay.json").write_text(json.dumps(dict(programs={exe: program})))
         return str(folder)
 
     def pick(self):
         """Commit a study of two arms and the tables that its records give."""
         for arm, error in (("a", .25), ("b", .5)):
-            result = dict(D=error, at=1000, stream_digest="d", processor_seconds=1)
+            result = dict(D=error, at=1000, step=.1, stream_digest="d", processor_seconds=1)
             own = dict(command=[exe, *found[:-1], arm], inputs="i", checksum=sha256(json.dumps({k: v for k, v in result.items() if k != "processor_seconds"}, sort_keys=True).encode()), result=result)
             self.write(f"runs/e2-pick/trial/16-7/{arm}.json", json.dumps(own))
         subprocess.run([sys.executable, "runs/rebuild.py", "e2-pick"], cwd=self.root, check=True)
@@ -349,11 +364,13 @@ class Recheck(unittest.TestCase):
         stands, digit = "\n  EVERY CHOICE AND VERDICT STANDS\n", .25*(1 + 2**-50)
         for name, changes, status, lines, whole in (
                 ("same", {}, 0, "2 of 2 arms replaced, 0 of them by another result\n(.*\n)* .* of their size: 0\n", True),
-                ("digit", dict(a=dict(D=digit)), 0, "2 of 2 arms replaced, 1 of them by another result\n(.*\n)* .* of their size: 2, the largest by 8.9e-16\n", True),
-                ("figure", dict(b=dict(D=.51)), 1, "entries of tables that changed: 1\n    table.csv lines\\[3\\].D 0.5 -> 0.51\n", True),
+                ("digit", dict(a=dict(D=digit)), 0, "2 of 2 arms replaced, 1 of them by another result\n(.*\n)* .* of their size: 3, the largest by 8.9e-16\n", True),
+                ("figure", dict(b=dict(D=.51)), 1, "entries of tables that changed: 2\n    table.csv lines\\[3\\].D 0.5 -> 0.51\n    table.csv lines\\[3\\].pair\\[1\\] 0.5 -> 0.51\n", True),
                 ("arrival", dict(b=dict(at=2000)), 1, "entries of tables that changed: 1\n    table.csv lines\\[3\\].at 1000 -> 2000\n", True),
-                ("number", dict(a=dict(D=.26)), 1, "other numbers of a choice or verdict that changed: 1\n    choice.json best 0.25 -> 0.26\n", False),
-                ("flip", dict(b=dict(D=.125)), 1, "words or truths of a choice or verdict that changed: 1\n    choice.json winner a -> b\n", False),
+                ("number", dict(a=dict(D=.26)), 1, "other numbers beside a choice or verdict that changed: 1\n    choice.json best 0.25 -> 0.26\n", False),
+                ("flip", dict(b=dict(D=.125)), 1, "choices or verdicts that changed: 1\n    choice.json winner a -> b\n", False),
+                ("step", dict(a=dict(step=.3)), 1, "choices or verdicts that changed: 1\n    choice.json step 0.1 -> 0.3\n", False),
+                ("more", dict(b=dict(at=7)), 1, "NO ANSWER e2-pick wrote more.csv, which is not in the commit\n", False),
                 ("piece", dict(b=None), 2, "1 of 2 arms replaced, .*\n(.*\n)*NO ANSWER 1 arms of e2-pick have no result there", False),
                 ("command", dict(b=dict(command=[exe, "c"])), 2, "NO ANSWER .*b.json had another command or stream", False),
                 ("stream", dict(b=dict(stream_digest="e")), 2, "NO ANSWER .*b.json had another command or stream", False),
@@ -366,11 +383,15 @@ class Recheck(unittest.TestCase):
         one, two = self.keep("one", a=None), self.keep("two", b=None)
         self.says(0, "2 of 2 arms replaced", "conclusions", "e2-pick", "--from", one, two)
         self.says(2, "NO ANSWER .*belongs to no arm, or to one that another replay has too", "conclusions", "e2-pick", "--from", one, self.root.parent / "same")
+        other = self.keep("other", program="q", b=None)
+        self.says(2, "NO ANSWER .*other ran another .*e2.exe than the replay before it", "conclusions", "e2-pick", "--from", one, other)
+        Path(two, "replay.json").rename(Path(two, "unfinished.json"))
+        self.says(2, "NO ANSWER .*two holds no whole replay", "conclusions", "e2-pick", "--from", one, two)
         self.says(2, "NO ANSWER .*nowhere holds no whole replay", "conclusions", "e2-pick", "--from", "nowhere")
         self.says(2, "NO ANSWER conclusions covers e2-pick. Left out: e2-some, since it is a stand-in\n", "conclusions", "e2-some")
         # A study whose own records give other tables cannot be judged by a replay.
         path = self.root / "runs/e2-pick/table.csv"
-        path.write_text(path.read_text().replace("0.5", "0.6"))
+        path.write_text(path.read_text().replace("b,0.5", "b,0.6"))
         self.commit()
         self.says(1, "table.csv lines\\[3\\].D 0.6 -> 0.5\n", "conclusions", "e2-pick")
         self.says(2, "NO ANSWER e2-pick does not give its committed tables from its own records", "conclusions", "e2-pick", "--from", self.root.parent / "same")
@@ -391,11 +412,11 @@ class Recheck(unittest.TestCase):
             folder = f"runs/{study}/report/16-7"
             self.write(f"{folder}/stream.json", json.dumps(dict(command=[exe, "--generate", "16", "4", "7", "9"], sha256=sha256(pairs))))
             for program in programs:
-                result = dict(D=.5, words="arm", failed=None)
+                result = dict(D=.5, words="arm", failed=None, before=None)
                 own = dict(command=[program, "arm"], checksum=sha256(json.dumps(result, sort_keys=True).encode()), result=result)
                 self.write(f"{folder}/{Path(program).stem}.json", json.dumps(own))
         # The stand-in saves its process where a learner has none, and says nothing of a failure.
-        plain = learner.replace(', \\"before\\": {\\"processor_seconds\\": $$}', ', \\"failed\\": null')
+        plain = learner.replace(', \\"before\\": {\\"processor_seconds\\": $$}', ', \\"failed\\": null, \\"before\\": null')
         for name in ("e2", "e2_recovery"):
             self.write(f"bin/{name}.ml", plain)
         self.commit()
@@ -420,6 +441,12 @@ class Recheck(unittest.TestCase):
         self.assertIn("processor_seconds", own["result"], "MISMATCH the record was kept in place of the result")
         facts = json.loads((kept / "replay.json").read_text())
         self.assertEqual((facts["commit"], facts["clean"], list(facts["programs"])), (self.git("rev-parse", "HEAD"), True, [exe]), "MISMATCH what a kept replay ran")
+        # A program that changes while the arms run. The results stay, but not as a whole replay.
+        self.write("bin/e2.ml", plain.replace("case", f"if [ \"$1\" = arm ]; then echo >> '{self.root / exe}'; fi\ncase", 1))
+        torn = self.root.parent / "torn"
+        self.assertIn("MISMATCH a program changed during the replay", self.replay("e2-heads", "--keep", str(torn))[2], "MISMATCH accepted a changed program")
+        self.assertEqual(sorted(p.name for p in torn.iterdir()), ["e2-heads", "unfinished.json"], "MISMATCH results of a replay that was refused")
+        self.write("bin/e2.ml", plain)
         self.assertEqual(self.replay("e2-heads", "--keep", str(kept))[0], 2, "MISMATCH results of two replays in one folder")
         # Another size of the same seed, and then a stream that is on the disk alone.
         folder = self.root / "runs/e2-heads/report"
