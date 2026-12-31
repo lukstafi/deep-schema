@@ -58,19 +58,21 @@ checksum. It decides nothing.
 | Question | Command | What it does not replace |
 |---|---|---|
 | What did a replay run? | `python3 -B runs/e2-grouping/check.py --replay e2-heads` prints it first | A clean tree. It says that a tree has uncommitted files and runs all the same |
-| Did every record come from the program built here? | `python3 -B runs/recheck.py records e2-256`, with `--streams` to make the streams again | The study's own `check.py`, which holds commands, tables and verdict against the records |
+| Did every record come from the program built here? | `python3 -B runs/recheck.py records e2-256`, with `--streams` to make the streams again, whichever program made the records | The study's own `check.py`, which holds commands, tables and verdict against the records |
 | Do two builds differ on any recorded kind of command? | `python3 -B runs/recheck.py builds origin/master` compares that commit with this checkout | A whole replay. Two programs can agree on every short stream and part on a long one |
 
 * **Status.** 0 says that nothing differs, 1 that something does, and 2 that there is no
-  answer. A missing record, a failed build and a command that neither program takes
-  give 2, never 0.
+  answer. A record that was committed and is missing, a failed build and a command that
+  neither program takes give 2, never 0. A replay refuses to start without such a record. A
+  record that was never committed goes unnoticed here, and the study's `check.py` finds it.
 * **Records without a program.** Studies older than `e2-clock` did not save the checksum
   of their program. For these `records` has no answer, and only a replay can tell.
 * **Kinds of command.** Two commands are of one kind if they differ only in the seed, the
   length, the step size and the pulls that a schedule or a change names. Items that are there
   from the start make a kind of their own. There are 290 kinds, and all of them take about
   four minutes with `--workers 3`. At 16 drawers items arrive, look and go within a short
-  stream. At 64 and 256 drawers none arrives. A build is a commit or a program file.
+  stream. At 64 and 256 drawers none arrives. The arms of `--supplied` alone run on a stream
+  as long as a recorded one, since they accept only the usual length or 4 or 16 times it. A build is a commit or a program file.
   `builds` leaves out the times, the memory and the compiler's name, and it
   covers `bin/e2.exe` only: it counts the records of `e2_recovery.exe` and `e2_grouping.exe`
   that it did not compare.

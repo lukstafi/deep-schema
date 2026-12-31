@@ -18,12 +18,17 @@ learner = """#!/bin/sh
 case "$*" in
   *never*) exit 2;;
   --*) echo "pairs $*";;
-  *) echo "{\\"D\\": 0.5, \\"words\\": \\"$*\\", \\"before\\": {\\"processor_seconds\\": $$}, \\"processor_seconds\\": $$}";;
+  *) D=0.5; echo "{\\"D\\": $D, \\"words\\": \\"$*\\", \\"before\\": {\\"processor_seconds\\": $$}, \\"processor_seconds\\": $$}";;
 esac
 """
 dune = """#!/bin/sh
-if grep -q broken bin/e2.ml; then echo "Error: broken" >&2; exit 1; fi
-mkdir -p _build/default/bin && rm -f _build/default/bin/e2.exe && cp bin/e2.ml _build/default/bin/e2.exe && chmod +x _build/default/bin/e2.exe
+shift 3
+mkdir -p _build/default/bin
+for exe; do
+  source="${exe%.exe}.ml"
+  if grep -q broken "$source"; then echo "Error: broken $source" >&2; exit 1; fi
+  rm -f "_build/default/$exe" && cp "$source" "_build/default/$exe" && chmod +x "_build/default/$exe"
+done
 """
 found = ["16", "4", "7", "1048576", "residual-age", "parallel", "32", "visits", "pair", "0.1", "1/2", "copies=first"]
 supplied = ["64", "4", "7", "4194304", "scheduled", "fixed", "32", "visits", "pair", "0.1", "1/2", "schedule=3@0,5@2097152"]
@@ -92,19 +97,26 @@ class Recheck(unittest.TestCase):
         self.write("notes.txt", "")
         self.says(0, "TREE NOT CLEAN, 1 paths: notes.txt\n", "records", "e2-some")
         # A program that is older than its source is built again before anything is said of it.
-        self.write("bin/e2.ml", learner + "# new\n")
-        self.says(1, f"program {exe} {sha256((learner + '# new\n').encode())}\n", "records", "e2-some")
+        new = learner + "# new\n"
+        self.write("bin/e2.ml", new)
+        self.says(1, f"program {exe} {sha256(new.encode())}\n", "records", "e2-some")
 
     def test_records(self):
         self.says(0, "3 records\n  3 by .*, the program built here", "records", "e2-some")
-        self.says(0, "3 streams NOT made again", "records", "e2-some")
-        self.says(0, "3 streams made again", "records", "e2-some", "--streams")
+        self.says(0, "streams NOT made again", "records", "e2-some")
+        self.says(0, "3 streams made again for 3 records", "records", "e2-some", "--streams")
         self.record("found", found, program="f"*64)
         self.says(1, "DIFFERS 1 records of e2-some by f{64}\n", "records", "e2-some")
         self.record("found", found, program=None)
         self.says(2, "NO ANSWER 1 records of e2-some name no program\n", "records", "e2-some")
         self.record("found", found, sha256="0"*64)
         self.says(1, "DIFFERS .*found.json has another stream\n", "records", "e2-some", "--streams")
+        # The stream is a question of its own when another program made the record, or none is named.
+        for program in ("f"*64, None):
+            self.record("found", found, sha256="0"*64, program=program)
+            self.says(1, "DIFFERS .*found.json has another stream\n", "records", "e2-some", "--streams")
+        self.record("found", found, sha256=None)
+        self.says(2, "NO ANSWER 1 records have no digest of their stream to compare, first .*found.json\n", "records", "e2-some", "--streams")
         path = self.root / "runs/e2-some/16-7/found.json"
         self.record("found", found)
         whole = path.read_text()
@@ -120,14 +132,15 @@ class Recheck(unittest.TestCase):
         self.says(2, "NO ANSWER no record in runs/e2-other\n", "records", "e2-other")
 
     def test_builds(self):
-        self.says(0, "same byte for byte", "builds", self.first)
+        self.says(0, "same byte for byte.*\n(.*\n)*7 kinds of command, 0 differ", "builds", self.first)
         # Another file that does the same. The figures of the machine differ on every run.
         self.write("bin/e2.ml", learner + "# new\n")
         self.says(0, "\n7 kinds of command, 0 differ, 0 without an answer\n", "builds", self.first)
         words = "16 4 residual-age parallel 32 visits pair 1/2"
         for old, new, status, line in (
                 # A last digit, on one kind of command alone.
-                ("  --*)", '  *copies=first) echo "{\\"D\\": 0.5000000000000001}";;\n  --*)', 1, f"\nDIFFERS {words} copies=first\n"),
+                ("D=0.5;", 'D=0.5; case "$*" in *copies=first) D=0.5000000000000001;; esac;', 1,
+                 f"\nDIFFERS {words} copies=first\n  rounded numbers that differ: 1, .*at D 0.5.*\n  other changes: 0\n"),
                 ("  --*)", '  *change=150000:kept) echo "{}";;\n  --*)', 1, f"\nDIFFERS {words} change:kept\n"),
                 ("never", "schedule=3@0,5@7500", 1, "DIFFERS 64 4 scheduled .*schedule:both\n  only the old program takes it"),
                 ('"pairs $*"', '"other $*"', 1, "DIFFERS --generate-change 16 4\n  another stream\n")):
@@ -136,12 +149,60 @@ class Recheck(unittest.TestCase):
             self.says(status, line, "builds", self.first)
             self.says(status, line.replace("only the old", "only the new"), "builds", exe, self.first)
 
+    def test_missing(self):
+        """What is left of a study does not pass for all of it."""
+        self.write("bin/e2.ml", learner.replace("  --*)", '  *copies=first) echo "{}";;\n  --*)'))
+        path = self.root / "runs/e2-some/16-7/found.json"
+        path.unlink()
+        self.says(2, "NO ANSWER 1 committed files of e2-some are missing, first .*found.json\n", "builds", self.first)
+
+    def replay(self, study):
+        done = subprocess.run([sys.executable, "runs/e2-grouping/check.py", "--replay", study], cwd=self.root, env=self.env, capture_output=True, text=True)
+        return done.returncode, done.stdout, done.stderr
+
+    def test_replay(self):
+        """A replay builds and names the programs of its own study alone, and first misses a record."""
+        for name in ("recheck.py", "e2/tables.py", "e2-supplied/study.py", "e2-recovery/study.py", "e2-recovery/settings.json", "e2-climb/study.py", "e2-climb/settings.json"):
+            (self.root / "runs" / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(here / name, self.root / "runs" / name)
+        self.write("reference/expected.txt", (here.parent / "reference/expected.txt").read_text())
+        self.write("bin/e2_recovery.ml", learner)
+        other, pairs = "_build/default/bin/e2_recovery.exe", b"pairs --generate 16 4 7 9\n"
+        for study, programs in (("e2-heads", (exe,)), ("e2-climb", (exe, other))):
+            folder = f"runs/{study}/report/16-7"
+            self.write(f"{folder}/stream.json", json.dumps(dict(command=[exe, "--generate", "16", "4", "7", "9"], sha256=sha256(pairs))))
+            for program in programs:
+                result = dict(D=.5, words="arm", failed=None)
+                own = dict(command=[program, "arm"], checksum=sha256(json.dumps(result, sort_keys=True).encode()), result=result)
+                self.write(f"{folder}/{Path(program).stem}.json", json.dumps(own))
+        # The stand-in saves its process where a learner has none, and says nothing of a failure.
+        plain = learner.replace(', \\"before\\": {\\"processor_seconds\\": $$}', ', \\"failed\\": null')
+        for name in ("e2", "e2_recovery"):
+            self.write(f"bin/{name}.ml", plain)
+        self.commit()
+        said = {study: self.replay(study) for study in ("e2-heads", "e2-climb")}
+        for study, programs in (("e2-heads", [exe]), ("e2-climb", [exe, other])):
+            code, text, error = said[study]
+            self.assertEqual(code, 0, f"MISMATCH a replay of {study}\n{text}{error}")
+            self.assertEqual([line.split()[1] for line in text.splitlines() if line.startswith("program ")], programs, f"MISMATCH programs of {study}")
+        self.write("bin/e2_recovery.ml", "# broken\n")
+        self.assertEqual([self.replay(study)[0] for study in ("e2-heads", "e2-climb")], [0, 1], "MISMATCH a build that a study does not need")
+        self.write("bin/e2_recovery.ml", plain)
+        for name in ("e2.json", "stream.json"):
+            path = self.root / "runs/e2-climb/report/16-7" / name
+            text = path.read_text()
+            path.unlink()
+            code, out, error = self.replay("e2-climb")
+            self.assertEqual((code, "recorded arms" in out), (1, False), "MISMATCH a replay without a record")
+            self.assertIn(f"1 committed files of e2-climb are missing, first runs/e2-climb/report/16-7/{name}", error, "MISMATCH the missing record")
+            path.write_text(text)
+
     def test_which_builds(self):
         """A program file is compared as it was when the comparison began, though this checkout then
         builds another in its place. A file named without a folder is not looked up elsewhere."""
         self.says(0, "tree clean", "records", "e2-some")
         shutil.copy(self.root / exe, self.root / "true")
-        self.write("bin/e2.ml", learner.replace("0.5", "0.6"))
+        self.write("bin/e2.ml", learner.replace("D=0.5", "D=0.6"))
         for old in (exe, "true"):
             self.says(1, ", 3 differ, 0 without", "builds", old)
 
@@ -155,7 +216,8 @@ class Recheck(unittest.TestCase):
     def test_no_answer(self):
         self.write("bin/e2.ml", learner + "# new\n")
         self.record("found", [*found, "never"])
-        self.says(2, "NO ANSWER .* never: neither program takes it\n", "builds", self.first)
+        for old in (self.first, exe):
+            self.says(2, "NO ANSWER .* never: neither program takes it\n", "builds", old)
         # A stream that one program cannot make comes from the other, and without one nothing runs.
         self.record("found", found)
         for program, status, line in ((learner, 1, "DIFFERS --generate 16 4\n"), (learner + "# new\n", 1, "DIFFERS --generate 16 4\n")):

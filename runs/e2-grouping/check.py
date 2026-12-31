@@ -6,8 +6,8 @@ results without times, heap or host. With --quick or --seeds only a piece of the
 runs, and the closing count says how many arms it skipped. The trained cells at 64 drawers
 in e2/confirmation run only with --cells, since they take up to 52 minutes a seed. Only the
 whole study is evidence that the records repeat, in one run or in pieces that share no seed
-and skip none. A replay first builds its programs, and says at which commit it runs, whether the
-tree is clean and the checksum of each program. The comparison is exact. Under an arm that differs, a few lines say how far its numbers moved
+and skip none. A replay refuses a study that lacks a committed record. Then it builds the programs
+that it runs, and says at which commit, whether the tree is clean and the checksum of each. The comparison is exact. Under an arm that differs, a few lines say how far its numbers moved
 and whether anything but a rounded number changed. They do not alter the verdict.
 
 Reads fixed records and writes nothing. Takes one of nine folder names and seeds that the
@@ -276,6 +276,19 @@ def close(study, count, wrong, skipped, left, cells=0):
         raise ValueError("MISMATCH replay " + ", ".join(wrong))
 
 
+def begin(study, own):
+    """Refuse a study that lacks a committed record. Build the programs that a replay runs, print
+    what runs and return their checksums."""
+    recheck = runpy.run_path("runs/recheck.py")
+    recheck["inventory"](study)
+    return recheck["announce"](sorted(own))
+
+
+def finish(before):
+    if any(hashlib.sha256(Path(p).read_bytes()).hexdigest() != own for p, own in before.items()):
+        raise ValueError("MISMATCH a program changed during the replay")
+
+
 def startup(quick=False, seeds=None):
     """Rerun runs/e1-startup, where one command makes a stream and runs every arm on it."""
     study = "e1-startup"
@@ -302,8 +315,10 @@ def startup(quick=False, seeds=None):
 
     jobs = [(path, r) for path, r in records.items() if r["seed"] in chosen]
     rest = [r for r in records.values() if r["seed"] not in chosen]
+    before = begin(study, {chains})
     with ThreadPoolExecutor(max_workers=2) as pool:
         wrong = sum(pool.map(run, jobs), [])
+    finish(before)
     close(study, sum(len(r["arms"]) for _, r in jobs), wrong, sum(len(r["arms"]) for r in rest), {r["seed"] for r in rest})
 
 
@@ -332,7 +347,7 @@ def replay(study, quick=False, seeds=None, cells=False):
         streams[path] = stream.get("result", stream)
     chosen = piece([((path.parent.parent, stream["command"][2]), int(stream["command"][4])) for path, stream in streams.items()],
                    quick, seeds)
-    count, skipped, left, slow, wrong = 0, 0, set(), 0, []
+    count, skipped, left, slow, wrong, work = 0, 0, set(), 0, [], []
     for path, stream in streams.items():
         # Without --replay this script checks the counts.
         jobs = [(p, json.loads(p.read_text())) for p in sorted(path.parent.glob("*.json")) if p != path and p.name != "count.json"]
@@ -344,14 +359,19 @@ def replay(study, quick=False, seeds=None, cells=False):
             skipped += len(jobs)
             left.add(seed)
             continue
-        if {stream["command"][0], *(r["command"][0] for _, r in jobs)} - set(programs):
+        own = {stream["command"][0], *(r["command"][0] for _, r in jobs)}
+        if own - set(programs):
             raise ValueError(f"MISMATCH {path.parent} program")
+        work.append((path, stream, jobs, own))
+    before = begin(study, set().union(*(own for *_, own in work)))
+    for path, stream, jobs, _ in work:
         pairs = subprocess.check_output(stream["command"])
         if hashlib.sha256(pairs).hexdigest() != stream["sha256"]:
             raise ValueError(f"MISMATCH {path.parent} stream")
         with ThreadPoolExecutor(max_workers=2) as pool:
             wrong += filter(None, pool.map(run, [(*job, pairs, int(stream["command"][2])) for job in jobs]))
         count += len(jobs)
+    finish(before)
     close(study, count, wrong, skipped, left, slow)
 
 
@@ -368,11 +388,7 @@ def main(words=None):
     if args.cells and args.replay != "e2/confirmation":
         parser.error("--cells belongs to --replay e2/confirmation")
     if args.replay:
-        own = [chains] if args.replay == "e1-startup" else programs
-        before = runpy.run_path("runs/recheck.py")["announce"](own)
         replay(args.replay, args.quick, args.seeds, args.cells)
-        if {p: hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in own} != before:
-            raise ValueError("MISMATCH a program changed during the replay")
     else:
         jobs = inventory()
         if set(jobs) != {p.name for p in (root / "report").iterdir()}:

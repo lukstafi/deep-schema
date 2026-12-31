@@ -1,15 +1,17 @@
 """Read off whether recorded runs of the workshop studies still count for this checkout. The
-rule itself is in runs/README.md. No learner runs on a recorded stream here.
+rule itself is in runs/README.md.
 
   records STUDY...    whether every record of a study came from the bin/e2.exe that this checkout
                       builds. With --streams also whether each stream still has the recorded
-                      digest, which takes about a minute of one processor for each at 256 drawers
+                      digest, whichever program made the record. That takes about a minute of one
+                      processor for each at 256 drawers
   builds OLD [NEW]    whether two builds of bin/e2.exe differ on any recorded kind of command, each
                       on one short stream. A build is a program file or a commit. NEW is this
-                      checkout unless given
+                      checkout unless given. The arms of --supplied accept only the usual length or
+                      4 or 16 times it, so they alone run on a stream as long as a recorded one
 
 Exit status 0 says that nothing differs, 1 that something does and 2 that there is no answer: a
-record that is missing, cut short or names no program, a build that failed, a command that neither
+record that was committed and is missing, is cut short or names no program, a build that failed, a command that neither
 program takes. If something differs and something else has no answer, the status is 1 and both are
 printed.
 
@@ -34,7 +36,6 @@ exe = "_build/default/bin/e2.exe"
 machine = ("processor_seconds", "steps_per_second", "peak_heap_bytes", "ocaml", "host_id")
 # Pulls of a short stream by size, for the trained cells and for all others. At 16 drawers items
 # arrive, look and go within it. At the other sizes none arrives in a time that is worth the wait.
-# The arms of --supplied accept whole lengths only.
 short = {"16": (30000, 150000), "64": (12000, 15000), "256": (None, 12000)}
 
 
@@ -91,15 +92,21 @@ def generator(command):
     return [command[0], "--generate-change" if before else "--generate", first, group, seed, *before, steps]
 
 
-def recorded(study):
-    """Every record in the folder of a study: each JSON file with a command or a checksum. The
-    summaries of a study have neither."""
+def inventory(study):
+    """Refuse a study that lacks a file of its last commit, since what is left would pass for all of
+    it. A record that no commit ever had goes unnoticed."""
     folder = Path("runs", study)
     committed = call(["git", "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", str(folder)]).decode().split("\0")
     gone = [p for p in committed if p and not Path(p).exists()]
     if gone:
         raise NoAnswer(f"{len(gone)} committed files of {study} are missing, first {gone[0]}")
-    out = {}
+
+
+def recorded(study):
+    """Every record in the folder of a study: each JSON file with a command or a checksum. The
+    summaries of a study have neither."""
+    inventory(study)
+    folder, out = Path("runs", study), {}
     for path in sorted(folder.glob("**/*.json")):
         try:
             record = json.loads(path.read_text())
@@ -112,34 +119,64 @@ def recorded(study):
     return out
 
 
-def records(study, program, e2, again):
-    """Print where the records of a study came from, and make their streams again if asked. Return what differs and what stays open."""
-    by, wrong, streams = defaultdict(list), [], defaultdict(list)
+def source(path, every):
+    """The command that makes the stream of a record, and the kind and value of its saved digest.
+    None if the record has no digest of its own stream or no command names that stream."""
+    record = every[path]
+    result = record.get("result", {})
+    command = record.get("command") or result.get("command")
+    digest = next(((kind, r[key]) for kind, r, key in (("sha256", record, "sha256"), ("sha256", result, "sha256"), ("md5", result, "stream_digest"))
+                   if key in r), None)
+    if command and command[0] != exe:
+        # The other programs are not told the seed. The stream's own record beside them has it.
+        beside = every.get(path.parent / "stream.json", {})
+        command = beside.get("command") or beside.get("result", {}).get("command")
+    return (tuple(generator(command)), *digest) if command and digest else None
+
+
+def remade(every):
+    """Make the stream of every record again. Return what differs and what could not be made."""
+    streams, wrong, unknown = defaultdict(list), [], []
+    for path in every:
+        own = source(path, every)
+        if own is None:
+            unknown.append(path)
+        else:
+            streams[own[0]].append((path, *own[1:]))
+
+    def one(job):
+        command, saved = job
+        data = call([exe, *command[1:]])
+        return [f"{path} has another stream" for path, kind, own in saved if hashlib.new(kind, data).hexdigest() != own]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        wrong = sum(pool.map(one, streams.items()), [])
+    print(f"  {len(streams)} streams made again for {len(every) - len(unknown)} records", flush=True)
+    return wrong, [f"{len(unknown)} records have no digest of their stream to compare, first {unknown[0]}"] if unknown else []
+
+
+def records(study, program, e2, streams):
+    """Print where the records of a study came from. Return what differs and what stays open."""
+    by, wrong, unknown = defaultdict(list), [], []
     every = recorded(study)
     for path, r in every.items():
         by[r.get("program")].append(path)
-        if r.get("program") == program:
-            # A record of these studies holds one digest over its program, command and stream.
-            if r["inputs"] != e2["digest"]([program, r["command"], r["sha256"]]) or r["checksum"] != e2["checksum"](r["result"]):
-                wrong.append(f"{path} was edited")
-            streams[tuple(generator(r["command"]))].append(path)
+        # A record that names its program holds one digest over that, its command and its stream.
+        if "checksum" in r and r["checksum"] != e2["checksum"](r["result"]) or (
+                "program" in r and r["inputs"] != e2["digest"]([r["program"], r["command"], r.get("sha256")])):
+            wrong.append(f"{path} was edited")
     print(f"{study}: {len(every)} records", flush=True)
     for own, paths in by.items():
         what = "that name no program" if own is None else f"by {own}, " + ("the program built here" if own == program else "ANOTHER PROGRAM")
         print(f"  {len(paths)} {what}, first {paths[0]}", flush=True)
-
-    def stream(job):
-        command, paths = job
-        own = sha256(call([exe, *command[1:]]))
-        return [f"{p} has another stream" for p in paths if every[p]["sha256"] != own]
-
-    if again:
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            wrong += sum(pool.map(stream, streams.items()), [])
-    if streams:
-        print(f"  {len(streams)} streams " + ("made again" if again else "NOT made again, which --streams does"), flush=True)
+    if None in by:
+        unknown.append(f"{len(by[None])} records of {study} name no program")
     wrong += [f"{len(paths)} records of {study} by {own}" for own, paths in by.items() if own not in (None, program)]
-    return wrong, [f"{len(by[None])} records of {study} name no program"] if None in by else []
+    if streams:
+        moved, open_ = remade(every)
+        return wrong + moved, unknown + open_
+    print("  streams NOT made again, which --streams does", flush=True)
+    return wrong, unknown
 
 
 # Builds.
@@ -189,6 +226,8 @@ def shorten(command):
 def kinds():
     """One short command for each recorded kind, and how many records other programs made."""
     out, others = {}, Counter()
+    for folder in sorted(Path("runs").glob("e2*")):
+        inventory(folder.name)
     for path in sorted(Path("runs").glob("e2*/**/*.json")):
         record = json.loads(path.read_text())
         command = record.get("command") if isinstance(record, dict) else None
@@ -222,12 +261,14 @@ def settled(result):
 
 
 def compare(old, new, command, explain):
-    """How two programs differ on a command: a list of lines, empty if they do not."""
+    """How two programs differ on a command: a list of lines, empty if they do not. One file on
+    both sides runs once, which still says whether it takes the command."""
     makes = command[1].startswith("--") and command[1] != "--supplied"
     data = b"" if makes else next((made for p in (old, new) if (made := said(p, generator(command)))), None)
     if data is None:
         raise NoAnswer("neither program makes its stream")
-    one, two = (said(program, command, data) for program in (old, new))
+    one = said(old, command, data)
+    two = one if new == old else said(new, command, data)
     if one is None and two is None:
         raise NoAnswer("neither program takes it")
     if one is None or two is None:
@@ -245,8 +286,8 @@ def compare(old, new, command, explain):
 
 def builds(old, new, workers):
     if sha256(Path(old).read_bytes()) == sha256(Path(new).read_bytes()):
-        print("the two programs are the same byte for byte, so nothing had to run", flush=True)
-        return [], []
+        print("the two programs are the same byte for byte, so each command runs once", flush=True)
+        new = old
     every, others = kinds()
     explain = runpy.run_path("runs/e2-grouping/check.py")["explain"]
     wrong, unknown = [], []

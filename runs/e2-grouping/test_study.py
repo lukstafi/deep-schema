@@ -261,9 +261,11 @@ class Replay(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MISMATCH no record", msg="MISMATCH accepted an unknown seed"):
                 check.replay(study, False, [min(expected), 1])
 
-    def built(self, changed=None):
-        """Stand in for what builds the programs of a replay and gives their checksums. There are none."""
-        return mock.patch.multiple(check, programs=(), runpy=mock.Mock(run_path=lambda _: dict(announce=lambda _: changed or {})))
+    def setUp(self):
+        # What a replay builds and announces is tested in runs/test_recheck.py.
+        start = mock.patch.object(check, "begin", return_value={})
+        self.begin = start.start()
+        self.addCleanup(start.stop)
 
     def test_arguments(self):
         piece = "choose a piece of a --replay"
@@ -280,16 +282,12 @@ class Replay(unittest.TestCase):
             self.assertEqual(refusal.exception.code, 2, f"MISMATCH status of {words}")
             self.assertIn(reason, text.getvalue(), f"MISMATCH reason for {words}")
         for words, asked in (([], (False, None)), (["--quick"], (True, None)), (["--seeds", "20031", "20161"], (False, [20031, 20161]))):
-            with mock.patch.object(check, "replay") as replay, self.built():
+            with mock.patch.object(check, "replay") as replay:
                 check.main(["--replay", "e2-heads", *words])
             self.assertEqual(replay.call_args_list, [mock.call("e2-heads", *asked, False)], f"MISMATCH meaning of {words}")
-        with mock.patch.object(check, "replay") as replay, self.built():
+        with mock.patch.object(check, "replay") as replay:
             check.main(["--replay", "e2/confirmation", "--quick", "--cells"])
         self.assertEqual(replay.call_args_list, [mock.call("e2/confirmation", True, None, True)], "MISMATCH meaning of --cells")
-
-        with (mock.patch.object(check, "replay"), self.built({"e2.exe": "other"}),
-              self.assertRaisesRegex(ValueError, "MISMATCH a program changed", msg="MISMATCH accepted another program")):
-            check.main(["--replay", "e2-heads"])
 
     def told(self, *args):
         """The lines of a replay and its refusal, if any."""
@@ -429,6 +427,10 @@ class Replay(unittest.TestCase):
             every, last, failed = replay()
             self.assertEqual((len(every), last, failed), (6, "6 of 6 recorded arms of e2-heads repeat, 0 differ, 0 skipped", None),
                              "MISMATCH whole replay")
+            self.assertEqual(self.begin.call_args_list, [mock.call("e2-heads", {exe})], "MISMATCH programs of a replay")
+            self.begin.return_value = {str(path): "other" for path in [next(Path("runs").glob("**/count.json"))]}
+            self.assertIn("MISMATCH a program changed", replay()[2] or "", "MISMATCH accepted another program")
+            self.begin.return_value = {}
             quick, last, failed = replay(True)
             self.assertEqual((last, failed), ("1 of 6 recorded arms of e2-heads repeat, 0 differ, 5 skipped on seeds 2 3", None),
                              "MISMATCH quick replay")
