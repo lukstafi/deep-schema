@@ -9,8 +9,10 @@ cases.csv has a row for each run with a mistake. table.csv has one for each grou
 size and arm. natural.csv lists the wrong pulls that recorded items chose by themselves, and
 rates.json says how often they come and what follows for two mistakes on one sticking drawer.
 """
+from bisect import bisect_right
 from collections import defaultdict
 import csv
+from functools import cache
 import json
 from math import inf
 from pathlib import Path
@@ -49,9 +51,23 @@ def collect():
     return out
 
 
-def looked(n, r, wrong=()):
-    """Every item that looked, by the place of its cause: look, handle, admission and end. An item
-    that went by its own look has no look in the record, so it must be one that erred."""
+@cache
+def pulls(n, seed, host):
+    """The steps at which a handle is pulled."""
+    data = subprocess.check_output(fresh.generator(n, seed))
+    return [at for at, pair in enumerate(data) if pair // 2 == host]
+
+
+def look(n, seed, host, born):
+    """The step of an item's first look, at its 1,024th label."""
+    own = pulls(n, seed, host)
+    return own[bisect_right(own, born) + 1023]
+
+
+def looked(n, seed, r, wrong=()):
+    """Every item that looked, by the place of its cause: look, handle, admission and end. The
+    record has no look of an item that went by a later one. If that item did not err on purpose,
+    its look is counted from the stream."""
     out = defaultdict(list)
     for v in r["items"]:
         if v["looked"] is not None:
@@ -59,8 +75,18 @@ def looked(n, r, wrong=()):
     looks = {(m["host"], m["born"]): m["looked"] for m in wrong}
     for at, host, born, by in r["removals"]:
         if by is None:
-            out[part(n, host)[0]].append((looks[host, born], host, born, at))
+            first = looks[host, born] if (host, born) in looks else look(n, seed, host, born)
+            out[part(n, host)[0]].append((first, host, born, at))
     return {cause: sorted(own) for cause, own in out.items()}
+
+
+def without(own, start, end):
+    """For how many pulls from start to end no item of a cause has looked, or None if none has at the end."""
+    out, at = 0, start
+    for first, _, _, gone in own:
+        out += max(0, first - at)
+        at = max(at, gone)
+    return None if at < end else out
 
 
 def average(blocks, value):
@@ -78,7 +104,7 @@ def case_row(n, seed, arm, case, r, plain, m=None):
     """One run beside the run without its mistakes. The times are those of the cause that the last
     mistake names. m is the case as study.possible has it, for a single mistake."""
     target, kind = part(n, case[-1]["pull"])
-    served, before = looked(n, r, case), looked(n, plain)
+    served, before = looked(n, seed, r, case), looked(n, seed, plain)
     base, first = before[target][0], next(iter(served.get(target, [])), None)
     left = [c for c in before if not any(end == inf for *_, end in served.get(c, []))]
     row = dict(drawers=n, seed=seed, set=study.sets[seed], arm=arm, case=study.group(m) if m else "two", kind=kind,
@@ -91,11 +117,11 @@ def case_row(n, seed, arm, case, r, plain, m=None):
     gone = {(host, born): at for at, host, born, by in r["removals"] if by is None}
     ends = [gone.get((v["host"], v["born"])) for v in case]
     row["went"] = sum(e is not None for e in ends)
+    row["others_went"] = len(gone) - row["went"]
     if not m:
         ends = [None]
     if ends[0] is not None:
-        again = [v for v in served[part(n, case[0]["host"])[0]] if v[2] >= ends[0]]
-        row.update(went_after=ends[0] - case[0]["looked"], gap=again[0][0] - ends[0] if again else None)
+        row.update(went_after=ends[0] - case[0]["looked"], gap=without(served[part(n, case[0]["host"])[0]], ends[0], 65536*n))
     own, old = stretch(r), stretch(plain)
     places = [part(n, v["host"])[0] for v in case] + [target]
     row.update(mean_error=average(own, lambda b: b[1]), mean_ratio=average(own, lambda b: b[1])/average(old, lambda b: b[1]),
@@ -117,7 +143,7 @@ def summary(own, possible):
     out.update(possible=possible, planted=len(own), lost=sum(r["lost"] for r in own), others_lost=sum(r["others_lost"] for r in own),
                **spread("wait", [r["wait"] for r in own]))
     out.update({f"by_{k}": sum(r["by"] == k for r in own) for k in ("named", "same", "another")})
-    out.update(removed_there=sum(r["removed_there"] for r in own), went=sum(r["went"] for r in own))
+    out.update(removed_there=sum(r["removed_there"] for r in own), went=sum(r["went"] for r in own), others_went=sum(r["others_went"] for r in own))
     if any("gap" in r for r in own):
         out.update(spread("gap", [r["gap"] for r in own if "gap" in r]))
     out.update({k: geometric_mean(r[k] for r in own) for k in ("mean_ratio", "end_ratio")}, mean_ratio_most=max(r["mean_ratio"] for r in own))

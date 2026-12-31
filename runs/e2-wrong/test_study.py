@@ -66,6 +66,16 @@ class Row(unittest.TestCase):
         row = self.rows(record(own[:-1], removals=[(82, 1, 20, None)], wrong=[0]), case(1, 20, 50, 20), arm="weeded")
         self.assertEqual((row["gap"], row["others_lost"], row["lost"]), (None, 1, False), "MISMATCH a cause that its item left for good")
 
+    def test_a_second_gap(self):
+        """The cause gets an item that looks at 150 and goes at 182, and then one that looks at 250."""
+        own = [v for v in RIGHT if v[0] != 1] + [(3, 200, 250, range(8))]
+        r = record(own, removals=[(82, 1, 20, None), (182, 4, 120, None)], wrong=[0])
+        both = [t.without([(50, 1, 20, 82), (150, 4, 120, 182), (250, 3, 200, t.inf)], 82, 2**20)]
+        plain = record(RIGHT)
+        r["wrong"] = [[1, 20, 20, 50]]
+        row = check.expected(16, 20031, "development", "weeded", r, plain, {(1, 20): "sticking serving free"}, lambda host, born: 150)
+        self.assertEqual((both + [row["gap"]], row["went"], row["others_went"]), ([136, 136], 1, 1), "MISMATCH the time a cause has no item")
+
     def test_two(self):
         own = [v for v in erring(20) if v[0] != 20]
         row = self.rows(record(own, wrong=[0, 0]), [*case(1, 20, 50, 20), *case(13, 20, 52, 21)])

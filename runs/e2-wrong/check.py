@@ -108,8 +108,8 @@ def drawn(n, seed, name, plain):
     return can, {(k,) for k in ask} | ({min(both)[1]} if name == "development" else set())
 
 
-def expected(n, seed, name, arm, r, plain, can):
-    """A row of cases.csv."""
+def expected(n, seed, name, arm, r, plain, can, look=None):
+    """A row of cases.csv. look tells when an item that is gone first looked."""
     wrong = r["wrong"]
     last = wrong[-1]
     c = cause(n, last[2])
@@ -117,8 +117,8 @@ def expected(n, seed, name, arm, r, plain, can):
     ends = {(host, born): at for at, host, born, by in r["removals"] if by is None}
     seen = [(v["looked"], v["host"], v["born"]) for v in r["items"] if v["looked"] is not None]
     alive = {cause(n, host) for _, host, _ in seen}
-    seen += [(at, host, born) for host, born, _, at in wrong if (host, born) in ends]
-    need({(h, b) for h, b in ends} <= {(h, b) for h, b, *_ in wrong}, "an item that went by its own look and did not err")
+    on_purpose = {(host, born): at for host, born, _, at in wrong}
+    seen += [(on_purpose[k] if k in on_purpose else look(*k), *k) for k in ends]
     own = sorted(v for v in seen if cause(n, v[1]) == c)
     first = own[0] if own else None
     everything = {cause(n, v["host"]) for v in plain["items"]}
@@ -129,11 +129,17 @@ def expected(n, seed, name, arm, r, plain, can):
         out.update(item=first[1], ready=first[0], wait=first[0] - base["looked"],
                    by="named" if first[1] in [w[2] for w in wrong] else "same" if first[1] == base["host"] else "another")
     out.update(removed_there=sum((e[0], e[1]) == (w[3], w[2]) and e[3] is not None for w in wrong for e in r["removals"]),
-               silenced=sum(r["silenced_by_host"][w[2]] for w in wrong), went=len(ends))
-    if len(wrong) == 1 and ends:
+               silenced=sum(r["silenced_by_host"][w[2]] for w in wrong), went=len(ends.keys() & on_purpose), others_went=len(ends.keys() - on_purpose))
+    if len(wrong) == 1 and wrong[0][:2] in [list(k) for k in ends]:
         gone, mine = ends[wrong[0][0], wrong[0][1]], cause(n, wrong[0][0])
-        back = [v[0] for v in seen if cause(n, v[1]) == mine and v[2] >= gone]
-        out.update(went_after=gone - wrong[0][3], gap=min(back) - gone if back else None)
+        # Every look and every end, in order of time, with how many items have looked by then.
+        turns = sorted([(v[0], 1) for v in seen if cause(n, v[1]) == mine] + [(at, -1) for k, at in ends.items() if cause(n, k[0]) == mine])
+        count, idle, last = 0, 0, None
+        for at, more in turns:
+            if count == 0 and last is not None and at > gone:
+                idle += at - max(last, gone)
+            count, last = count + more, at
+        out.update(went_after=gone - wrong[0][3], gap=idle if count else None)
     a, b = line(r), line(plain)
     errs = column(n, cause(n, wrong[0][0]))
     out.update(mean_error=area(a, lambda x: x[1]), mean_ratio=area(a, lambda x: x[1])/area(b, lambda x: x[1]), end_ratio=r["final"][1]/plain["final"][1],
@@ -178,7 +184,7 @@ def one(key):
         need(steps(runs["kept", case], first) == steps(runs["weeded", case], first), f"the two arms before an item goes {n} {seed} {case}")
         if case:
             need(steps(r, r["wrong"][0][3]) == steps(plain[arm], r["wrong"][0][3]), f"a run before its mistake {n} {seed} {case}")
-            rows.append(expected(n, seed, name, arm, r, plain[arm], can))
+            rows.append(expected(n, seed, name, arm, r, plain[arm], can, lambda h, b: pulls.looks(h, b)[0]))
     return rows, Counter((n, name, g) for g in can.values())
 
 
@@ -207,7 +213,7 @@ def totals(rows, can):
         groups[r["drawers"], r["set"], r["arm"], r["case"]].append(r)
     for (n, name, arm, case), own in groups.items():
         t = dict(drawers=n, set=name, arm=arm, case=case, possible=can.get((n, name, case)), planted=len(own))
-        for k in ("lost", "others_lost", "removed_there", "went"):
+        for k in ("lost", "others_lost", "removed_there", "went", "others_went"):
             t[k] = sum(r[k] for r in own)
         for k in ("wait", "gap"):
             values = sorted(inf if r.get(k) is None else r[k] for r in own if k == "wait" or "gap" in r)
