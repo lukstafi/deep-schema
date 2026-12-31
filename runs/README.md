@@ -904,7 +904,7 @@ whose runner this is.
 ## A wrong pull on purpose
 
 [E2](../docs/experiments.md#can-dropping-spare-copies-lose-a-cause) says what came
-out. Run the command in the table above, then `tables.py`. The study takes about 2.2
+out. Run the command in the table above, then `tables.py`. The study takes about 1.8
 core-hours with two processes. `--drawers` and `--seeds` run a piece of it. Programs
 and kept records work as in [the fresh series](#the-fresh-series), whose runner this
 is. All runs are from mac-studio.

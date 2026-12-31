@@ -327,9 +327,18 @@ time at 16 drawers and the same time at 64. It removed 177 items in these runs,
 and each time another item for the same cause stayed.
 
 So in this world N/2 slots are enough to invent the state. The rule relies on
-causes that share no pulls, and no item here chose a wrong pull, so a mistake of
-that kind has not been tested. These ten streams were not a confirmation series,
+causes that share no pulls. These ten streams were not a confirmation series,
 and the verdicts above stand.
+
+An item can also choose a wrong pull by chance, and then speak for a cause it does
+not follow. [Planting such mistakes](docs/experiments.md#can-dropping-spare-copies-lose-a-cause)
+lost no cause in [297 trials](runs/e2-wrong/table.csv) at 16 and 64 drawers, because another
+handle of the cause got the item. A cause is lost only when all its handles are
+spoken for. For a sticking drawer that takes two mistakes. In a world
+where causes share pulls it needs no mistake at all. A shared pull rightly
+matters to both causes, and whichever item comes first silences it for the
+other. So before this rule goes to such a world, it needs a way to tell a
+pull that is shared from one that belongs to a single cause.
 
 For 256 drawers this left two questions open. The room that N/2 slots leave
 for second items grows with the world, and their number grew more slowly from
