@@ -6,7 +6,8 @@ results without times, heap or host. With --quick or --seeds only a piece of the
 runs, and the closing count says how many arms it skipped. The trained cells at 64 drawers
 in e2/confirmation run only with --cells, since they take up to 52 minutes a seed. Only the
 whole study is evidence that the records repeat, in one run or in pieces that share no seed
-and skip none. The comparison is exact. Under an arm that differs, a few lines say how far its numbers moved
+and skip none. A replay first builds its programs, and says at which commit it runs, whether the
+tree is clean and the checksum of each program. The comparison is exact. Under an arm that differs, a few lines say how far its numbers moved
 and whether anything but a rounded number changed. They do not alter the verdict.
 
 Reads fixed records and writes nothing. Takes one of nine folder names and seeds that the
@@ -367,7 +368,11 @@ def main(words=None):
     if args.cells and args.replay != "e2/confirmation":
         parser.error("--cells belongs to --replay e2/confirmation")
     if args.replay:
+        own = [chains] if args.replay == "e1-startup" else programs
+        before = runpy.run_path("runs/recheck.py")["announce"](own)
         replay(args.replay, args.quick, args.seeds, args.cells)
+        if {p: hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in own} != before:
+            raise ValueError("MISMATCH a program changed during the replay")
     else:
         jobs = inventory()
         if set(jobs) != {p.name for p in (root / "report").iterdir()}:

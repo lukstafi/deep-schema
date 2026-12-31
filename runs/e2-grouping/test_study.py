@@ -261,6 +261,10 @@ class Replay(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MISMATCH no record", msg="MISMATCH accepted an unknown seed"):
                 check.replay(study, False, [min(expected), 1])
 
+    def built(self, changed=None):
+        """Stand in for what builds the programs of a replay and gives their checksums. There are none."""
+        return mock.patch.multiple(check, programs=(), runpy=mock.Mock(run_path=lambda _: dict(announce=lambda _: changed or {})))
+
     def test_arguments(self):
         piece = "choose a piece of a --replay"
         for words, reason in ((["--quick"], piece), (["--seeds", "20031"], piece),
@@ -276,12 +280,16 @@ class Replay(unittest.TestCase):
             self.assertEqual(refusal.exception.code, 2, f"MISMATCH status of {words}")
             self.assertIn(reason, text.getvalue(), f"MISMATCH reason for {words}")
         for words, asked in (([], (False, None)), (["--quick"], (True, None)), (["--seeds", "20031", "20161"], (False, [20031, 20161]))):
-            with mock.patch.object(check, "replay") as replay:
+            with mock.patch.object(check, "replay") as replay, self.built():
                 check.main(["--replay", "e2-heads", *words])
             self.assertEqual(replay.call_args_list, [mock.call("e2-heads", *asked, False)], f"MISMATCH meaning of {words}")
-        with mock.patch.object(check, "replay") as replay:
+        with mock.patch.object(check, "replay") as replay, self.built():
             check.main(["--replay", "e2/confirmation", "--quick", "--cells"])
         self.assertEqual(replay.call_args_list, [mock.call("e2/confirmation", True, None, True)], "MISMATCH meaning of --cells")
+
+        with (mock.patch.object(check, "replay"), self.built({"e2.exe": "other"}),
+              self.assertRaisesRegex(ValueError, "MISMATCH a program changed", msg="MISMATCH accepted another program")):
+            check.main(["--replay", "e2-heads"])
 
     def told(self, *args):
         """The lines of a replay and its refusal, if any."""
