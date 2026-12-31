@@ -37,6 +37,7 @@ continuous integration.
 | [e2-search](e2-search/table.csv) | [Searching for several items at once](../docs/experiments.md#can-the-learner-search-for-several-items-at-once), three forms of the search at 16 and 64 drawers and two of them at 256, on three development seeds | [Phases](#searching-for-several-items-at-once) of `sh runs/e2-search/regenerate.sh` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
+| [e2-wrong](e2-wrong/table.csv) | [Can dropping spare copies lose a cause?](../docs/experiments.md#can-dropping-spare-copies-lose-a-cause) One item chooses one wrong pull, at 16 and 64 drawers, with and without the removal of items by their own look | `nice -n 15 opam exec -- sh runs/e2-wrong/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 | [e3-lag](e3-lag/table.txt) | [Rare right pulls](../docs/experiments.md#which-step-is-slow), four matched logs per seed | `nice -n 15 sh runs/e3-lag/regenerate.sh` |
@@ -107,8 +108,8 @@ checksum. It decides nothing.
 * **Records without a program.** Studies older than `e2-clock` did not save the checksum
   of their program. For these `records` has no answer, and only a replay can tell.
 * **Kinds of command.** Two commands are of one kind if they differ only in the seed, the
-  length, the step size and the pulls that a schedule or a change names. Items that are there
-  from the start make a kind of their own. There are 304 kinds, and all of them take about
+  length, the step size and the pulls that a schedule, a change or a wrong choice names. Items
+  that are there from the start make a kind of their own. There are 312 kinds, and all of them take about
   four minutes with `--workers 3`. At 16 drawers items arrive, look and go within a short
   stream. At 64 and 256 drawers none arrives. The arms of `--supplied` alone run on a stream
   as long as a recorded one, since they accept only the usual length or 4 or 16 times it. A build is a commit or a program file.
@@ -926,6 +927,64 @@ whose runner this is.
   removal that the rule does not ask for, one that is missing, and an item for a
   handle that was spoken for. Hand checks are in
   `python3 -B runs/e2-copies/test_study.py`.
+
+## A wrong pull on purpose
+
+[E2](../docs/experiments.md#can-dropping-spare-copies-lose-a-cause) says what came
+out. All runs are from mac-studio.
+
+* **To make the tables again** from the records, run
+  `opam exec -- dune build bin/e2.exe`, then `python3 -B runs/e2-wrong/tables.py`. It
+  runs no learner, but it makes some streams again.
+* **To run the study again**, run the command in the table above, then `tables.py`. It
+  takes about 1.8 core-hours. `--drawers` and `--seeds` run a piece of it, and `--workers`
+  up to four processes. Whole records of the same program are kept. After a change to the
+  program the study refuses them (`MISMATCH`), as in [the fresh series](#the-fresh-series),
+  whose runner this is. Then remove the stream folders (`16-*`, `64-*`) in a separate
+  checkout first.
+
+* **The setting.** `wrong=HOST@BORN:PULL` in `bin/e2.ml` makes the item admitted at
+  the handle HOST at the step BORN choose PULL too at its first look. It is off by
+  default. The output then has `wrong`, with the step of that look.
+* **Arms.** `kept` is `first-half-centred` of `e2-centre`, at most N/2 items with copies
+  removed. `weeded` adds `stale=remove`. Both leave out `after=10`, which adds one
+  field to the output and cannot go with `stale=remove`.
+* **Runs without a mistake.** `kept-plain` and `weeded-plain` come first, because the
+  cases are drawn from them. On the development seeds `kept-plain` must repeat the
+  record in `e2-centre`. All others must have the items of the record in `e2-centre`
+  or `e2-copies`.
+* **Runs with one.** `kept-13x20` is the run in which the item of handle 13 chooses
+  pull 20. Two such pairs in a name are two mistakes. [settings.json](e2-wrong/settings.json)
+  says how the cases are drawn.
+* **What a record keeps.** The items, admissions and removals, and of each scored block
+  the overall error and those of the causes concerned. `whole` is the checksum of the
+  whole output without the machine's times. It also keeps what the run took:
+  updates, weights, test fits, throughput and peak heap. [costs.csv](e2-wrong/costs.csv) has the
+  means by size and arm over all 638 runs, and the highest peak heap.
+* **Cases.** [cases.csv](e2-wrong/cases.csv) has a row for each run with a mistake.
+  `erring` is the handle of the item that errs, `at` its look and `pull` what it names.
+  `lost` says whether the cause named has no item that has looked at the end, and
+  `others_lost` counts other such causes. `wait` is how much later the cause gets its
+  first looked item than without the mistake. `by` says whose item that is: that of the
+  handle `named`, of the `same` handle as without the mistake, or of `another`.
+  `removed_there` is 1 if an item that watched at the handle went at once. `went_after`
+  is how long the item that erred stayed, and `gap` how long its own cause then had no
+  looked item. `mean_ratio` and `end_ratio` compare the overall error with the run
+  without the mistake, as a mean over the stream and over the last 10,000 pulls. The mean
+  over the stream is estimated from the scored blocks.
+  `named_error` and `erring_error` are the differences in the mean error of the two
+  causes.
+* **Groups.** [table.csv](e2-wrong/table.csv) sums them up. `possible` counts the
+  mistakes of a group that can matter on these streams, and `planted` those that ran.
+* **Natural mistakes.** [natural.csv](e2-wrong/natural.csv) lists every wrong pull that
+  an item chose by itself, by today's rule, in seven studies without a change. Runs that
+  share a look count once. [rates.json](e2-wrong/rates.json) has their number for each
+  look and foreign pull, and `two`, the chance that a stream loses both handles of a
+  sticking drawer.
+* **Checks.** After a build, `python3 -B runs/e2-wrong/check.py` makes the streams again,
+  replays each item's life, rebuilds every look from the stream and works out the tables
+  again. In `weeded` the item that errs must go at its next look, by the planted pull
+  alone. Hand checks are in `python3 -B runs/e2-wrong/test_study.py`.
 
 ## A first look at 256 drawers
 

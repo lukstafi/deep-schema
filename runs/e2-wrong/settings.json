@@ -1,0 +1,39 @@
+{
+  "what": "One item chooses one wrong pull at its first look. The pull belongs to a cause that has no item that has looked yet. The run is compared with the same run without the mistake. Exploratory: it chooses nothing and gives no verdict.",
+  "seeds": {
+    "development": [20031, 20032, 20033],
+    "replayed": [20231, 20232, 20233, 20234, 20235, 20236, 20237, 20238, 20239, 20240]
+  },
+  "streams": {"16": ["development", "replayed"], "64": ["development"]},
+  "learner": "Found items, at most N/2, copies removed, centred heads: first-half-centred of runs/e2-centre. That command has after=10 too, which adds one field to the output and cannot go with stale=remove, so both arms leave it out.",
+  "commands": {
+    "16": "residual-age parallel 8 visits pair 0.1 1965683281/310078105120 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart copies=first step=centred",
+    "64": "residual-age parallel 32 visits pair 0.1 9198447273073/1435559825648800 update=squares:0:value group=evidence:0.001:A/8 look=1024 fits=restart heads=restart copies=first step=centred"
+  },
+  "arms": {
+    "kept": {"words": "", "what": "An item that has looked stays."},
+    "weeded": {"words": "stale=remove", "what": "An item tests its pulls again with each 1,024 labels, and goes if one fails."}
+  },
+  "terms": {
+    "serving": "The handle whose item serves the cause in the run without the mistake.",
+    "watched": "An item watches at the named handle at the step of the mistake. The rule removes it at once."
+  },
+  "draw": {
+    "development 16": "Every mistake that can matter: each look, and each handle of each cause that has no looked item then.",
+    "replayed 16": "Every such mistake that names a serving handle.",
+    "development 64": {
+      "sticking serving watched": 2, "sticking serving free": 4, "sticking other": 2,
+      "convention serving watched": 2, "convention serving free": 2, "convention other": 1
+    },
+    "order": "Within a group, by the SHA-256 of 'drawers seed host pull', where host is the handle of the item that errs. So every look and cause has the same chance.",
+    "two": "On each development stream, once: the items of two looks in a row, both admitted before the first of these, each name one handle of the same sticking drawer, whose own item comes later. The first in the same order over all such items, drawers and ways to share the handles, by 'drawers seed host host pull', where pull is the one that the first item names."
+  },
+  "rates": ["e2-256", "e2-centre", "e2-copies", "e2-fresh", "e2-found", "e2-clock", "e2-look"],
+  "expected": {
+    "lost": "No cause is lost to one mistake. Another handle takes over.",
+    "wait": "For a serving sticking handle the median wait is 60,000 to 250,000 pulls at 64 drawers and 10,000 to 40,000 at 16. It is shorter for conventions.",
+    "other": "Naming another handle costs about nothing.",
+    "weeded": "The item goes at its next look every time. That costs more error than the mistake.",
+    "two": "A drawer that loses both handles stays without an item to the end, unless items go by their own look."
+  }
+}

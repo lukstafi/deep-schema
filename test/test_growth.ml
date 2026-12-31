@@ -978,7 +978,9 @@ let weeds () =
   let looks worlds =
     let recent = Recovery.history 6 and rng = Random.State.make [| 5 |] in
     let evidence = Recovery.evidence 6 in
-    let stage = R.Watching { evidence; recent; rule; fit; look = 120; again = true } in
+    let stage =
+      R.Watching { evidence; recent; rule; fit; look = 120; again = true; wrong = [] }
+    in
     let r = R.item ~stage 6 0 and time = ref 0 and last = ref 0 in
     let pull a obs =
       incr time;
@@ -1029,6 +1031,90 @@ let weeds () =
       ("no look to repeat", Residual, Pairs);
     ]
 
+(* Handle 0 repeats the last outcome of pull 1, and pull 4 is a coin. The planted item takes
+   4 for a pull of its own, with an item that watches there. *)
+let mistakes () =
+  let fit = Recovery.(Squares (0., limit "value")) in
+  let rule = Recovery.rule "evidence:0.001:A/2" in
+  let learner ?(update = R.Lines { fit; rule; look = 60 }) ?(weed = false)
+      ?(waiting = false) wrong =
+    let wrong =
+      List.map (fun (host, born, pull) -> { R.host; born; pull; made = None }) wrong
+    in
+    R.create_with_history ~update
+      ~copies:(if update = Pairs then Keep else First)
+      ~weed ~chosen:waiting ~waiting ~wrong Standard ~actions:6 ~cap:4 ~clock:Pair
+      ~initial:0.1 ~rule:Residual ~parallel:true ~seed:0
+  in
+  let ask t h at hosts = R.decide t h at (List.map (fun a -> (a, 0.5)) hosts) in
+  let grown ?weed wrong =
+    let t = learner ?weed wrong and h = H.create 6 4 Visits in
+    ask t h 1000 [ 0; 4 ];
+    (t, h, Random.State.make [| 5 |], ref 1000)
+  in
+  (* One look of handle 0. The learner acts after each pull as the driver has it act. *)
+  let look (t, h, rng, time) =
+    let last = ref 0 in
+    let pull a obs =
+      incr time;
+      let pair = (2 * a) + obs in
+      R.observe t ~time:!time ~last:!last ~pair ~x:[| 1.; 0.; 0.; 0.; 0. |];
+      R.yield t h !time;
+      R.discard t h !time;
+      last := pair
+    in
+    for _ = 1 to 60 do
+      let b = Random.State.int rng 2 in
+      if Random.State.bool rng then pull 4 (Random.State.int rng 2);
+      pull 1 b;
+      pull 0 b
+    done
+  in
+  let hosts (t : R.t) = Array.to_list (Array.map (fun (r : R.item) -> r.host) t.rows) in
+  let gone (t : R.t) =
+    List.rev_map (fun (r : R.removal) -> (r.at, r.host, r.born, r.by)) t.removals
+  in
+  let chosen (t : R.t) =
+    let own (r : R.item) = r.host = 0 in
+    let r = List.find own (Array.to_list t.rows) in
+    List.filter (R.speaks_for r) [ 0; 1; 2; 3; 4; 5 ]
+  in
+  let ((plain, h, _, time) as run) = grown [] in
+  look run;
+  ask plain h !time [ 5 ];
+  require "by itself the item chooses its own pull"
+    (chosen plain = [ 1 ] && hosts plain = [ 0; 4; 5 ] && gone plain = []);
+  let ((t, h, _, time) as run) = grown [ (0, 1000, 4); (0, 999, 5) ] in
+  let made () = List.map (fun (m : R.mistake) -> m.made) t.wrong in
+  require "no mistake before the look" (made () = [ None; None ]);
+  look run;
+  let at = !time in
+  require "one more pull at the first look of that item alone"
+    (chosen t = [ 1; 4 ] && made () = [ Some at; None ]);
+  require "the item that watches there goes" (gone t = [ (at, 4, 1000, Some 0) ]);
+  ask t h at [ 4; 5 ];
+  require "the handle is silent" (hosts t = [ 0; 5 ] && t.silenced.(4) = 1);
+  look run;
+  require "an item that looks once keeps its mistake" (chosen t = [ 1; 4 ]);
+  let ((t, h, _, time) as run) = grown ~weed:true [ (0, 1000, 4) ] in
+  look run;
+  require "the mistake is made with later looks too" (chosen t = [ 1; 4 ]);
+  look run;
+  require "the next look finds it out"
+    (hosts t = [] && List.nth (gone t) 1 = (!time, 0, 1000, None));
+  ask t h !time [ 4; 0 ];
+  require "the handle may ask again" (hosts t = [ 4; 0 ]);
+  look run;
+  look run;
+  require "a later item at the handle makes no mistake" (chosen t = [ 1 ]);
+  let refused f = match f () with exception Invalid_argument _ -> true | _ -> false in
+  require "a pull that was chosen anyway is no mistake"
+    (refused (fun () -> look (grown [ (0, 1000, 1) ])));
+  require "an item that never looks makes no mistake"
+    (refused (fun () -> learner ~update:Pairs [ (0, 1000, 4) ]));
+  require "nor one that looked before it was made"
+    (refused (fun () -> learner ~waiting:true [ (0, 1000, 4) ]))
+
 let () =
   List.iter (filter 64) [ 2; 4; 8; 16 ];
   filter 16 4;
@@ -1044,6 +1130,7 @@ let () =
   copies ();
   kept ();
   weeds ();
+  mistakes ();
   first_pull ();
   prune ();
   require "strict relapse"

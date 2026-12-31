@@ -2463,11 +2463,10 @@ the rest. Copies kept make 18.3 items too many with room to spare, and here
 only 8.1 are made. On average 15 handles a stream passed the creation test
 while an item spoke for them.
 
-**A weak point that these runs did not test.** A pull chosen by mistake would
-silence a handle that needs its own item. No item in the found arms chose a
-wrong pull or missed one. So these runs do not show what the rule does after
-such a mistake. It can happen, since four handed items did choose one pull too
-many. Every cause here has at least two handles, and another could still ask.
+**A weak point that these runs did not test.** A pull chosen by mistake
+silences a handle that needs its own item. No item in the found arms chose a
+wrong pull or missed one, and four handed items chose one pull too many.
+[Planted mistakes](#can-dropping-spare-copies-lose-a-cause) show what then happens.
 
 **Where the time goes.** These are [medians](../runs/e2-copies/times.csv) over
 the ten streams, for the cause whose item looks last.
@@ -2515,6 +2514,156 @@ fewer fresh starts for the heads, which helped before.
 - **For 256 drawers.** The room that N/2 leaves grows with the world, and at 64
   the rule needed at most two places more than there are causes. No run here
   says what happens at 256.
+
+### Can dropping spare copies lose a cause?
+
+**Not by one mistake, in 258 trials at 16 drawers and 39 at 64. Another handle of the
+cause took over each time that the serving one was silenced. Two mistakes on one sticking drawer do
+lose it.** This is
+exploratory. No verdict changes, and nothing was chosen from it.
+
+**The question.** With [copies removed](#can-a-learner-manage-with-n2-items), an item
+speaks for every pull it chose, and a handle that is spoken for gets no item. Say the item
+of a convention also chooses a handle of a sticking drawer by chance. It does not follow
+that drawer, but the handle is now silent. An item that already watches there goes at once.
+
+**It does happen.** The [series at 256 drawers](#does-finding-hold-at-256-drawers) has two
+such items among the 960 with copies removed. In both cases another handle served the cause later.
+
+| Stream | The item of handle | Chose | Which belongs to | At pull | That cause's item | Made at |
+|---|---:|---:|---|---:|---:|---:|
+| 20305 | 107 | 320 | A sticking drawer | 4,487,398 | 321 | 17,882,000 |
+| 20310 | 244 | 92 | A convention | 828,938 | 94 | 8,692,000 |
+
+**Protocol.** We made one item choose one wrong pull at its first look. Then we compared the
+run with the same run without the mistake. Up to that look the two are the same. The
+labels of a look choose pulls and train nothing, so from there on the item is like one that
+made the mistake by itself. The learner has centred heads and at most N/2 items, with
+copies removed.
+
+A mistake can matter only if the cause it names has no item that has looked yet. At 16 drawers
+we planted all 36 such mistakes on each of the seeds 20031 to 20033. On the ten streams of
+`e2-copies` we planted those that name the handle whose item serves the cause in the run without a
+mistake. We call this the *serving* handle. At 64 drawers we drew 13 a stream on seeds 20031 to
+20033, by a [rule fixed before the runs](../runs/e2-wrong/settings.json).
+
+**Without the removal of stale items.** The wait is how much later the cause gets its first
+looked item than without the mistake. The [figures](../runs/e2-wrong/cases.csv) are in pulls.
+
+| Drawers | Cause | Handle named | Planted | Cause lost | Least wait | Median wait | Longest wait |
+|---|---|---|---:|---:|---:|---:|---:|
+| 16 | Sticking | Serving | 181 | 0 | −1,488 | 16,049 | 80,722 |
+| 16 | Convention | Serving | 14 | 0 | 2 | 1,241 | 31,858 |
+| 16 | Sticking | Other | 42 | 0 | 0 | 0 | 0 |
+| 16 | Convention | Other | 21 | 0 | 0 | 0 | 0 |
+| 64 | Sticking | Serving | 18 | 0 | 51,455 | 309,058 | 1,010,642 |
+| 64 | Convention | Serving | 12 | 0 | −6,999 | 72,323 | 653,433 |
+| 64 | Sticking | Other | 6 | 0 | 0 | 0 | 681,207 |
+| 64 | Convention | Other | 3 | 0 | 0 | 0 | 0 |
+
+- **Another handle takes over.** When the serving handle was named, a different handle of the same
+  cause got the item in all 225 runs. The named one stays silent to the end.
+- **There was time to spare.** The last of these causes had its item after 151,850 of 1,048,576
+  pulls at 16 drawers, and after 1,730,347 of 4,194,304 at 64.
+- **The wait at 64 drawers is a matter of luck.** Items arrive there about 60,000 pulls apart, and each
+  arrival empties the evidence of all waiting handles. A handle that just misses one
+  round can miss several more. This also happened once when the named handle was not the serving one.
+  The item that errs answers a little differently, and that was enough for the serving handle to miss
+  its round.
+- **Where an item watched at the serving handle, the wait is longer.** That item goes at once, and
+  the cause starts over. The median is 17,217 pulls against 2,962 at 16 drawers, and 341,951 against
+  183,238 at 64.
+
+**What it costs in error.** We estimate the mean error over the stream from its scored
+blocks. It is 1.05 times as large at 16 drawers and 1.03 times at 64. The error at the end is 1.06 and 1.11 times as large. Much of
+this is not the wait. When another handle than the serving one is named, hardly anyone waits,
+and the mean error is still 1.04 and 1.02 times as large. That comes from the item that erred. It
+keeps an extra line for a pull that tells it nothing. At 16 drawers 97 of 258 runs arrive later, by a factor of at most 1.41 on the
+finer grid. At 64 it is 4 of 39, by one check.
+
+**With the removal of stale items the mistake undoes itself, and that costs more at first.** Here an item tests
+its pulls again every 1,024 labels. All 297 items that erred went at their next look. The wrong
+pull failed there and all their other pulls passed, and the handle could ask again.
+
+| Drawers | Planted | Went | Cause named lost | Cause of the item that erred, without one: least, median, most | Mean error | Error at the end | Arrive later |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 16 | 258 | 258 | 0 | 31,962, 46,155, 95,074 | 1.21 times | 0.99 times | 203 |
+| 64 | 39 | 39 | 0 | 164,631, 279,978, 1,012,606 | 1.08 times | 1.01 times | 11 |
+
+The errors are again against the same run without the mistake. A sound cause loses its item
+and has to be found a second time. In return no trace of the mistake is left at the end.
+In one run an item that we had not touched made a mistake of its own. It went too, and its
+cause was served again.
+
+**Two mistakes on one drawer.** A sticking drawer has two handles. On each of the seeds 20031 to
+20033 we let two items name one each. Without the removal of stale items the drawer had no item at the
+end in any of the six runs. The error at the end was 5.8 to 8.0 times as large at 16 drawers and 2.5 to
+3.0 times at 64. All six still arrive, since one drawer in 16 or 64 is not enough to
+keep the overall error above the target. So look at the causes and not only at the target. With the removal of stale
+items the drawer got its item in all six.
+
+This should be very rare. A rough estimate takes the rates below, treats all mistakes as independent and
+every wrong pull as equally likely. Then about one stream in 510,000 at 16 drawers loses a
+drawer in this way, one in 180,000 at 64 and one in 96,000 at 256. It counts mistakes that come too
+late to matter as well. If some handles are named more often than others, it happens more often.
+To silence a whole convention takes eight mistakes.
+
+**How natural mistakes differ from ours.** We counted the
+[wrong pulls](../runs/e2-wrong/natural.csv) in seven earlier studies of a world that does not change.
+No item chose two. They are [rare](../runs/e2-wrong/rates.json).
+
+| Drawers | First looks | Wrong pulls | Streams with one that can matter | Streams with one that names a serving handle |
+|---|---:|---:|---:|---:|
+| 16 | 1,866 | 7 | 0.5% | 0.2% |
+| 64 | 5,733 | 18 | 1.9% | 0.7% |
+| 256 | 4,169 | 9 | not counted | not counted |
+
+The last two columns are what the rate gives for the learner here.
+
+- **When they come.** Natural ones come at any look. Late ones mostly name causes that have
+  their item already, and then nobody waits. Ours come only while the cause still waits.
+- **Which pulls they name.** Of 34 natural ones 19 name a convention, 13 a sticking drawer and 2 a
+  coin. A quarter of all handles are coins, and we planted none there, since a coin needs no item.
+  More of ours than of theirs name the serving handle, because only there is a wait to be expected.
+
+**What a run takes.** Every record has it. The [means](../runs/e2-wrong/costs.csv) here are over the 32 runs
+without a mistake, on mac-studio in OCaml with float64, one process a run and at most two at once. Over the 606 runs
+with one, at most four at once, no mean in the table differs from these by more than 4%. A single run can differ
+more from the same run without its mistake. It has up to 17% fewer source updates.
+
+| Drawers | Stale items | Readout updates | Source updates | Test fits | Readout weights | Source weights | Test weights | Steps per second | Peak heap |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 16 | Stay | 1,048,576 | 181,242 | 855,633 | 224 | 108 | 6,058 | 293,069 | 4.9 MB |
+| 16 | Go | 1,048,576 | 181,242 | 855,633 | 224 | 108 | 6,058 | 289,266 | 4.9 MB |
+| 64 | Stay | 4,194,304 | 631,361 | 3,536,536 | 3,200 | 432 | 95,992 | 82,418 | 21.6 MB |
+| 64 | Go | 4,194,304 | 631,361 | 3,536,536 | 3,200 | 432 | 95,992 | 81,564 | 21.6 MB |
+
+Without a mistake no item goes by its own look, so the two learners do the same updates. The counts that
+the removal keeps are 780 more numbers at 16 drawers and 12,336 at 64.
+
+**Was it foreseen?** [Mostly](../runs/e2-wrong/settings.json). We expected no loss by one mistake, the
+loss by two, and the higher price of removing items. The wait for a sticking drawer at
+64 drawers is longer than the 60,000 to 250,000 pulls we expected. We also
+expected a mistake that names another handle to cost about nothing. It makes nobody wait as a rule, but the item
+that errs costs the same.
+
+**What this means.**
+
+- **In this world one mistake lost no cause within the usual length.** That is what we saw in 297
+  trials, and no guarantee. A free handle can still get the item, but it has to pass its test, get a
+  place and collect 1,024 labels in time. On stream 20033 at 64 drawers a
+  [mistake](../runs/e2-wrong/64-20033/kept-46x91.json) put the first looked item of a cause off from
+  pull 503,663 to pull 1,514,305. A shorter stream would have ended without it.
+- **Silencing every handle is one sure way to lose a cause.** The six runs with two mistakes show it. They
+  do not show that it is the only way.
+- **Where causes share pulls, this may happen without a mistake.** A shared pull does tell an
+  item about its cause, so we expect it to pass most looks. If an item chooses it and it goes on
+  passing, the removal of stale items does not help, and the other cause cannot use that handle. If all
+  handles of a cause are shared, it can then be left without an item. No run here tests that.
+- **Not covered.** 256 drawers, a world that changes, an item that misses a pull, and the
+  [faster search](#can-the-learner-search-for-several-items-at-once). That search uses the same rule
+  about who may ask, so a free handle can take over there too, but no run shows how soon. The cases on one stream are also not
+  independent, and at 64 drawers there are three streams.
 
 ### Does the learner reach the target at 256 drawers?
 

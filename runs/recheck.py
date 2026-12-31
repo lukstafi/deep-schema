@@ -185,7 +185,7 @@ def records(study, commit, program, e2):
 
 def kind(command):
     """What two commands must share to be of one kind: everything but the seed, the length, the
-    step size and the pulls that a schedule or a change names. A schedule says whether its items are
+    step size and the pulls that a schedule, a change or a wrong choice names. A schedule says whether its items are
     there from the start, since that is another path through the program."""
     first, *rest = command[1:]
     if first.startswith("--generate"):
@@ -199,6 +199,8 @@ def kind(command):
         if word.startswith("schedule="):
             start = {entry.endswith("@0") for entry in word.split(",")}
             return "schedule:" + ("start" if start == {True} else "later" if start == {False} else "both")
+        if word.startswith("wrong="):
+            return "wrong"
         return "change:" + word.split(":")[1] if word.startswith("change=") else word
 
     return first, group, *map(named, words)
@@ -220,6 +222,10 @@ def shorten(command):
         if word.startswith("schedule="):
             entries = (e.split("@") for e in word.removeprefix("schedule=").split(","))
             return "schedule=" + ",".join(f"{host}@{int(at)*own//int(steps)}" for host, at in entries)
+        if word.startswith("wrong="):
+            # The step stays where it can, since only the recorded one is that of an item.
+            entries = (e.replace("@", ":").split(":") for e in word.removeprefix("wrong=").split(","))
+            return "wrong=" + ",".join(f"{host}@{min(int(born), own)}:{pull}" for host, born, pull in entries)
         return f"change={own}:{word.split(':')[1]}" if word.startswith("change=") else word
 
     return [command[0], n, group, "20031", str(own), *map(fit, words)]

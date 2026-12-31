@@ -41,6 +41,11 @@
                                residual sources with squares, not with after=, and of the
                                rules for the heads only with restart. An item that goes
                                restarts nothing
+     wrong=HOST@BORN:PULL,...  the item admitted at the handle HOST at the step BORN chooses
+                               PULL too at its first look, as if by chance. For items
+                               that look, not with change=. "wrong" repeats each entry
+                               with the step of that look, or null if there was none. A
+                               pull that the item chose anyway is refused
      after=EVERY               also score a block after each admission and each look,
                                reading the heads at one pull in EVERY
      grid=16                   also score 16 checks per doubling where the output has 4, for
@@ -225,6 +230,7 @@ type settings = {
   fits : R.fits;
   copies : R.copies;
   weed : bool;
+  wrong : R.mistake list;
   chosen : bool;
   waiting : bool;
   after : int option;
@@ -265,6 +271,7 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
                "watch";
                "copies";
                "stale";
+               "wrong";
                "after";
                "grid";
                "change";
@@ -373,6 +380,20 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
   in
   if waiting && not (List.mem heads_rule [ Keep; At_admission ]) then
     invalid_arg "setting: no look comes after an admission to start the heads again";
+  let mistake text =
+    match String.split_on_char ':' text with
+    | [ item; pull ] ->
+        let host, born = entry item and pull = number pull in
+        if pull >= actions then invalid_arg "wrong range";
+        { R.host; born; pull; made = None }
+    | _ -> invalid_arg "wrong entry"
+  in
+  let wrong =
+    match find "wrong" with
+    | None -> []
+    | Some text -> List.map mistake (String.split_on_char ',' text)
+  in
+  if wrong <> [] && find "change" <> None then invalid_arg "setting: wrong with change";
   let after =
     match Option.map number (find "after") with
     | Some every when every = 0 || block mod every <> 0 ->
@@ -427,6 +448,7 @@ let settings ~name ~clock_of_heads ~clock ~initial ~steps ~actions ~cap words =
     fits;
     copies;
     weed;
+    wrong;
     chosen;
     waiting;
     after;
@@ -506,6 +528,9 @@ let item_record w (r : R.item) =
      ]
     @ learned)
 
+let mistake_record (m : R.mistake) =
+  List [ Int m.host; Int m.born; Int m.pull; option m.made ]
+
 let run w seed steps name parallel cap head_clock item_clock initial threshold
     {
       change;
@@ -516,6 +541,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
       fits;
       copies;
       weed;
+      wrong;
       chosen;
       waiting;
       after;
@@ -581,8 +607,8 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
           | _ -> invalid_arg "source"
         in
         let t =
-          R.create_with_history ~update ~fits ~copies ~weed ~chosen ~waiting history ~rule
-            ~parallel ~cap ~clock:item_clock ~initial ~actions ~seed
+          R.create_with_history ~update ~fits ~copies ~weed ~chosen ~waiting ~wrong
+            history ~rule ~parallel ~cap ~clock:item_clock ~initial ~actions ~seed
         in
         ( passive cap (fun x ->
               Array.iteri (fun i (r : R.item) -> x.(i + 1) <- r.value) t.rows;
@@ -902,6 +928,7 @@ let run w seed steps name parallel cap head_clock item_clock initial threshold
     | Some t when detailed ->
         ("items", List (Array.to_list (Array.map (item_record w) t.rows)))
         :: (if copies <> Keep || weed || deletes then removal_record t else [])
+        @ (if wrong <> [] then [ ("wrong", list mistake_record wrong) ] else [])
         @
         if after <> None then
           [ ("after", list (describe_kinds w) (List.filter complete (List.rev !extra))) ]
