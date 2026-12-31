@@ -103,10 +103,11 @@ def two(n, seed, plain):
     if sets[seed] != "development":
         return None
     items = sorted(plain["items"], key=lambda v: v["looked"])
-    found = [(order(n, seed, a["host"], b["host"], w["true"][0]), [
-                dict(host=v["host"], born=v["born"], looked=v["looked"], pull=pull) for v, pull in zip((a, b), w["true"])])
+    found = [(order(n, seed, a["host"], b["host"], pulls[0]), [
+                dict(host=v["host"], born=v["born"], looked=v["looked"], pull=pull) for v, pull in zip((a, b), pulls)])
              for a, b in zip(items, items[1:]) if b["born"] <= a["looked"]
-             for w in items if w["born"] > b["looked"] and part(n, w["host"])[1] == "sticking"]
+             for w in items if w["born"] > b["looked"] and part(n, w["host"])[1] == "sticking"
+             for pulls in (w["true"], w["true"][::-1])]
     return min(found, key=lambda x: x[0])[1]
 
 

@@ -26,7 +26,7 @@
       "convention serving watched": 2, "convention serving free": 2, "convention other": 1
     },
     "order": "Within a group, by the SHA-256 of 'drawers seed host pull', where host is the handle of the item that errs. So every look and cause has the same chance.",
-    "two": "On each development stream, once: the items of two looks in a row, both admitted before the first of these, each name one handle of the same sticking drawer, whose own item comes later. The first in the same order, by 'drawers seed host host pull'."
+    "two": "On each development stream, once: the items of two looks in a row, both admitted before the first of these, each name one handle of the same sticking drawer, whose own item comes later. The first in the same order over all such items, drawers and ways to share the handles, by 'drawers seed host host pull', where pull is the one that the first item names."
   },
   "rates": ["e2-256", "e2-centre", "e2-copies", "e2-fresh", "e2-found", "e2-clock", "e2-look"],
   "expected": {
