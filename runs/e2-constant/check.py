@@ -2,11 +2,10 @@
 
 Make each stream again and compare its digests. Hold every command, checksum and digest against the
 records. Up to the pull at which the runs of runs/e2-wait stopped, a run must have the items and
-the errors that the same form had there, on another machine. Count items, copies, causes and times from
-the saved events, find the arrivals from the saved errors, and rebuild every item's look from the
-stream. The first item of each
-convention must come at the same pull with and without a constant. Then compute both tables, and the
-verdict from the rule's words.
+the errors that the same form had there, on another machine. The first item of each convention must
+come at the same pull with and without a constant. Count items, copies, causes and times from the
+saved events, find the arrivals from the saved errors, and rebuild every item's look from the
+stream. Then compute both tables, and the verdict from the rule's words.
 
 What the learners answered has no second learner here. Each receipt of a replay says that the
 recorded learner gave the same result on this machine, and is held against its record.

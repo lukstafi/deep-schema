@@ -428,10 +428,10 @@ streams.
 **But finding the items sooner does not make the learner better.** With the constant it
 [reaches the target later](docs/experiments.md#does-the-learner-end-up-better-with-that-constant) at 256
 drawers, after 16.4 million pulls instead of 13.8. Its error is then [1.6 to 1.7 times](runs/e2-constant/verdict.json)
-as large. At 16 and 64 drawers it hardly changes. The heads that read the items now take the time. Their steps shrink
+as large. At 16 and 64 drawers its errors hardly change. The heads that read the items now take the time. Their steps shrink
 with time and start again only when a new item arrives. When all items come early, the steps are
 small before the heads have learned to read them. That fits the figures, but no run has changed the steps alone.
-So the learner stays without the constant, and what holds back a larger world is how the heads learn.
+So the learner stays without the constant. The next question for a larger world is how its heads learn.
 
 It also settles only half of what the decision to drop item construction waits for. A learner can
 find its items in time in the largest world here, so the search is no reason to drop them.
