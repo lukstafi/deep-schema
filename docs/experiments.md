@@ -2822,7 +2822,8 @@ work on the machine. Arrival is what these three streams did.
 
 At twice the usual length the found items arrive at the last check of the doubling
 grid. At most 2N items then stand at 0.0063 on average, with the target at 0.0064. So
-that length has no room at this limit. No length is chosen here.
+that length has no room at this limit. No length is chosen here. The
+[series](#does-finding-hold-at-256-drawers) later took four times the usual one.
 
 **What this leaves open.**
 
@@ -2833,7 +2834,7 @@ that length has no room at this limit. No length is chosen here.
 - **Whether found items keep within twice the handed items' time.** At 256 drawers
   the medians are 32,768,000 and 16,384,000 pulls at both limits, which is exactly
   two. Heads that learn faster help the handed items most, so the search for items
-  counts for more in this ratio.
+  counts for more in this ratio. The [series](#does-finding-hold-at-256-drawers) judges it.
 - **How far centring goes.** The centred length still grows with N. It pushes the
   problem to larger worlds and does not remove it.
 - **A world that changes.** The means do not start again at a change. In the workshop
@@ -2924,6 +2925,136 @@ and 6.2 to 6.3.
 beliefs at 64 drawers, and not the cells. If a series gave them to all sources, the
 trace cell would probably do worse than it can. A fair one would let each cell keep today's
 heads, or choose the cell's step again.
+
+### Does finding hold at 256 drawers?
+
+**Yes, at both limits. On all ten fresh streams the learner finds every item it needs and
+reaches the target within twice the time of a learner that is handed its items.** With at
+most N/2 items it takes 1.61 times as long. With at most 2N it takes 1.92 times, which is
+only one step of the time grid below the limit. No trained cell ran here, so keeping is
+not judged at this size.
+
+**Protocol.** Everything here was [fixed](../runs/e2-256/settings.json) and pushed before
+the first of these streams was made. Use seeds **20301 to 20310** with groups of four.
+The maintainer [chose](https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8232278129)
+ten streams of 262,144 pulls per drawer, four times the usual length, without the
+trained cells. The four sources are those of the
+[study before](#why-do-accurate-items-miss-at-256-drawers), and all of them have centred heads.
+
+| Source | Items | At most |
+|---|---|---:|
+| Exact beliefs | None. The filter's own beliefs | |
+| Handed items | One for each of the 96 causes, from the start | 96 |
+| Found, at most N/2 | Made by the learner, copies removed | 128 |
+| Found, at most 2N | Made by the learner, copies kept | 512 |
+
+**The rule** is that of [stage 1](#stage-1--frozen-comparison-at-16-and-64-drawers) for finding,
+at each limit. It is judged if more than 5 of the 10 handed runs arrive. It fails if more
+than 5 found runs miss, or if their median time is more than twice the handed items'. Two
+points were settled for this series.
+
+- **If exactly 5 found runs arrive, there is no verdict**, even if they are late.
+- **More than twice means by more than 2 pulls.** Checks stand at whole pulls. So a check
+  one doubling later can be one pull more than twice, as 21,247,419 and 42,494,839.
+  Rounding should not decide a tie.
+
+**A finer time grid decides.** The doubling grid can only say 1, 2 or 4. The handed items
+cross the target close to one of its checks, so chance could have decided. This series has
+16 checks per doubling, and each is 4% later than the one before. The verdict on the doubling
+grid stands beside it, because that grid decided at 16 and 64 drawers. The learner does not
+see the checks. With them, the program [repeats](../runs/e2-256/replay) the development runs
+of the study before in everything else it prints.
+
+**Result.** All 40 runs finished and none failed. Every run arrives. Times are
+[medians](../runs/e2-256/ratios.csv) in pulls over the ten streams.
+
+| Source | Arrive | Finer grid, decides | Over handed | Doubling grid | Over handed |
+|---|---:|---:|---:|---:|---:|
+| Exact beliefs | 10 of 10 | 1,878,024 | | 2,048,000 | |
+| Handed items | 10 of 10 | 16,384,000 | | 16,384,000 | |
+| Found, at most N/2 | 10 of 10 | 26,386,274 | 1.61 | 32,768,000 | 2.00 |
+| Found, at most 2N | 10 of 10 | 31,378,744 | 1.92 | 32,768,000 | 2.00 |
+
+| [Verdict](../runs/e2-256/verdict.json) on finding | Finer grid, decides | Doubling grid |
+|---|---|---|
+| At most N/2 items | **Holds** | Holds, on a tie |
+| At most 2N items | **Holds**, one step below the limit | Holds, on a tie |
+
+- *The two grids agree at both limits.* On the doubling grid both verdicts rest on a tie:
+  the medians stand at exactly twice, and only more than twice would fail.
+- *At most N/2* has room. Its median is five steps of the finer grid below the limit, and all
+  ten streams stay within twice.
+- *At most 2N* has little. On eight of the ten streams the learner stays within twice the
+  handed items' time, on three of them at exactly twice. On the other two it takes 2.18 times.
+
+**The error that is left**, as means over the [last 10,000 pulls](../runs/e2-256/table.csv). The
+target is about 0.0064.
+
+| Source | Conventions | Sticking | Coins | Overall |
+|---|---:|---:|---:|---:|
+| Exact beliefs | 0.00004 | 0.00033 | 0.00021 | 0.00015 |
+| Handed items | 0.00061 | 0.00382 | 0.00020 | 0.00131 |
+| Found, at most N/2 | 0.00055 | 0.00142 | 0.00032 | 0.00071 |
+| Found, at most 2N | 0.00051 | 0.00087 | 0.00045 | 0.00058 |
+
+Sticking drawers keep the most error with every source. Found items end lower than handed
+ones there, although each arrives later. The heads start their step again whenever an item
+arrives, which may be why. With handed items none arrives later.
+
+**Items, copies and the last cause.** Each entry is a mean over the ten streams, or a median for
+times, with the range in brackets.
+
+| | At most N/2, copies removed | At most 2N |
+|---|---|---|
+| Items made | 106.4 (104 to 111) | 142.5 (136 to 149) |
+| Items at the end | 96 on every stream | 142.5 (136 to 149) |
+| Copies among them | 0 | 46.5 (40 to 53) |
+| Items removed, all of them copies | 10.4 (8 to 15) | None |
+| Steps at which items arrive | 95.6 (89 to 104) | 128.9 (116 to 137) |
+| Last cause gets its first item, million pulls | 22.6 (21.1 to 24.6) | 29.4 (26.3 to 31.9) |
+| From when that item can be read to arrival, million pulls | 3.2 (2.4 to 3.7) | 2.4 (0.8 to 3.3) |
+
+No cause is left out, no coin gets an item, and neither limit ever turns one away. At twice the
+handed items' time every cause [has an item](../runs/e2-256/deadline.csv) that has finished
+watching. So found runs wait for the search and not for the heads: most of their time passes
+before the last cause has its item. Copies probably make this longer. The steps at which items arrive
+are about 237,000 pulls apart, and with copies kept there are a third more of them.
+
+**Was it foreseen?** These [predictions](../runs/e2-256/settings.json) were fixed with the rule.
+
+| | Predicted | Came out |
+|---|---|---|
+| Arrivals | All 40 | All 40 |
+| Handed items, median in million pulls | 16.4 | 16.4 |
+| At most N/2, median and ratio | 27, about 1.65 | 26.4, 1.61 |
+| At most 2N, median and ratio | 33, about 2.0, between 1.85 and 2.2 | 31.4, 1.92 |
+| Verdict at most N/2 | Holds, with a tie on the doubling grid | The same |
+| Verdict at most 2N | Close to a coin toss, rather holds, with a tie on the doubling grid | Holds, with that tie |
+| Error at the end: handed, N/2, 2N | 0.0013, 0.0008, 0.0006 | 0.0013, 0.0007, 0.0006 |
+| Copies removed at most N/2 | 9 to 12 | 8 to 15 |
+| Copies kept at most 2N | 43 to 57 | 40 to 53 |
+| Last cause gets its item, N/2 and 2N, million pulls | 22 to 24, 29 to 32 | 22.6, 29.4 |
+
+**What this does not say.**
+
+- **Anything about keeping.** It was judged at 16 and 64 drawers only. It fails at 16, where the
+  trace cell arrives in exactly twice the handed items' time, and holds at 64, where neither
+  cell arrives. At 256 nobody knows whether a trained cell reaches the target. Ten streams of
+  both at the usual length alone would take about
+  [610 core-hours](https://github.com/lukstafi/deep-schema/issues/20#issuecomment-8232278129).
+- **Whether to drop item construction.** That decision was to wait for 256 drawers. One reason
+  for it is now gone: the learner does find its items in time there. The other half is
+  open. If a trained cell reached the target at 256 as well, items would not be needed for
+  that. If none did, the case for them would be stronger than at 64.
+- **How a verdict changes with size.** The [verdicts at 16 and 64](#do-the-verdicts-change-on-fresh-streams)
+  used the older step of the heads, and the learner with N/2 items did not yet remove
+  copies. It failed at both sizes and holds here, but it is another learner. The three sizes
+  are not one curve. On three development streams at 64 drawers, items at 2N took
+  [four times](#why-do-accurate-items-miss-at-256-drawers) the handed items' time with centred heads.
+- **Which limit is better.** The two learners differ in the copies they keep as well as in
+  their limit.
+- **Larger worlds.** The number of causes and the time to find each both grow with N. Nothing
+  here says that found items stay within twice beyond 256.
 
 ### Q3 · A change of structure
 

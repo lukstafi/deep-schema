@@ -32,7 +32,7 @@ continuous integration.
 | [e2-look](e2-look/lengths.csv) | [A first look at 256 drawers](../docs/experiments.md#does-the-learner-reach-the-target-at-256-drawers), exact beliefs and handed items on three development seeds, four times the usual length | `nice -n 15 sh runs/e2-look/regenerate.sh --phase first --workers 3` |
 | [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds, and [the two trained cells](../docs/experiments.md#do-the-trained-cells-gain-from-centred-heads-too) with them at [16 and 64](e2-centre/cells.csv) | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
 | [e2-pair](e2-pair/table.csv) | [Centred heads and removal together](../docs/experiments.md#do-centred-heads-and-the-removal-of-stale-items-work-together), in a world that changes and one that does not, at 16 and 64 drawers on three development seeds | `nice -n 15 sh runs/e2-pair/regenerate.sh` |
-| [e2-256](e2-256/settings.json) | The series on finding at 256 drawers, ten fresh seeds with the learners of `e2-centre` | [Commands](#the-series-at-256-drawers) |
+| [e2-256](e2-256/table.csv) | [The series at 256 drawers](../docs/experiments.md#does-finding-hold-at-256-drawers), which judges finding on ten fresh seeds with the learners of `e2-centre` | [Commands](#the-series-at-256-drawers) |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
@@ -963,7 +963,24 @@ python3 -B runs/e2-256/check.py
 * **Records.** They follow the rules of `e2-fresh`. `checks` has a row for each of 16 checks per
   doubling: the pulls before it, the error, and that of conventions, sticking drawers and coins.
   `finest` is the arrival on them.
-* **Checks.** Hand checks are in `python3 -B runs/e2-256/test_study.py`.
+* **Tables.** [seeds.csv](e2-256/seeds.csv) has a row for each run. `T` is the arrival on the
+  doubling grid, `fine` on 4 checks per doubling and `finest` on 16. `made` and `copies_made` count
+  items that went again too, `items` and `copies` those at the end. `all_made_at` is the step
+  at which the last cause got its first item, `all_ready_at` that at which the last cause had one
+  that had looked, and `waited` the pulls from there to `finest`. `gap` is the median number of
+  pulls between two steps at which items arrive. [table.csv](e2-256/table.csv) sums each of these
+  up over the streams.
+* **Ratios.** [ratios.csv](e2-256/ratios.csv) sets found items beside handed ones on each grid.
+  `steps` is the distance of the ratio of medians from two, in steps of the finest grid.
+  [deadline.csv](e2-256/deadline.csv) has each found run at twice the handed items' median.
+* **Verdict.** [verdict.json](e2-256/verdict.json) has the grid that decides and the one beside it.
+  `changed_since` names the tables or the check if they are no longer what they were when the
+  runs were made.
+* **Cost.** The series took 24.3 core-hours at eight processes, streams included, and the replay 2.7
+  at three.
+* **Checks.** `check.py` makes every stream again, finds every arrival from the saved errors,
+  rebuilds each item's look, and works out the tables and the verdict anew. It takes about
+  seven minutes. Hand checks are in `python3 -B runs/e2-256/test_study.py`.
 
 ## Centred heads and removal together
 
