@@ -1,0 +1,17 @@
+{
+  "commit": "f0528ae4cfc741cf64eb89a0a98e87acaeef7c27",
+  "program": "227771962e926caab8da8ca539c5b284e665910eac16bd59ed3ccf579d82a67a",
+  "command": ["_build/default/bin/e2.exe","--generate","16","4","20240","1048576"],
+  "inputs": "09680ad16685c0ffb0e8d843cd001a1bb1e4cc780b7a258a7a9802b11951987f",
+  "sha256": "6f7e8ad6485bd8eba41ad312215ac0af36cf2b7e52e528b8ccdcb390c5a48864",
+  "checksum": "d070b535ca1a5f787dfdd6bfefe0d0b8b82176542329173eea3a9a42b310eab2",
+  "result": {
+    "command": ["_build/default/bin/e2.exe","--generate","16","4","20240","1048576"],
+    "sha256": "6f7e8ad6485bd8eba41ad312215ac0af36cf2b7e52e528b8ccdcb390c5a48864",
+    "host": "bf684f04776ada5e",
+    "system": "Darwin",
+    "machine": "arm64",
+    "ocaml": "5.5.1",
+    "precision": "float64"
+  }
+}
