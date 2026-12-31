@@ -22,9 +22,6 @@ class Study(unittest.TestCase):
         runs = [dict(a=scored(0.2), b=scored(0.1), c=None),
                 dict(a=scored(0.2), b=scored(0.3), c=scored(0.0))]
         self.assertEqual(s.best(dict(a=1, b=2, c=3), runs)["winner"], "a", "MISMATCH choice")
-        for code, clean in (("old", True), ("new", False)):
-            with self.assertRaisesRegex(ValueError, "MISMATCH commit", msg="MISMATCH gate"):
-                s.committed(dict(code="new"), code, clean)
 
     def test_saved(self):
         """The programs and lib/ as they are, in a repository of their own with made-up edits."""

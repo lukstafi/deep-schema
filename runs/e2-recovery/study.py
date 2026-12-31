@@ -132,11 +132,6 @@ def choose(pilot, resume):
     save(selection, dict(code=code, seeds=seeds, fit=fit, constant=constant, group=group))
 
 
-def committed(choice, code, clean):
-    if not clean or choice["code"] != code:
-        raise ValueError("MISMATCH commit matching choices before reporting")
-
-
 def used(files, programs):
     """The names of all modules that the programs refer to, through other modules too. The
     programs open Deep_schema. A module named as Deep_schema.Growth would not be seen."""

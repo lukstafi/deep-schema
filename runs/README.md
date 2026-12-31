@@ -33,12 +33,69 @@ continuous integration.
 | [e2-centre](e2-centre/lengths.csv) | [Why accurate items miss at 256 drawers](../docs/experiments.md#why-do-accurate-items-miss-at-256-drawers), heads that learn on their inputs less their means, at 16, 64 and 256 drawers on three development seeds, and [the two trained cells](../docs/experiments.md#do-the-trained-cells-gain-from-centred-heads-too) with them at [16 and 64](e2-centre/cells.csv) | [Phases](#centred-heads) of `sh runs/e2-centre/regenerate.sh` |
 | [e2-pair](e2-pair/table.csv) | [Centred heads and removal together](../docs/experiments.md#do-centred-heads-and-the-removal-of-stale-items-work-together), in a world that changes and one that does not, at 16 and 64 drawers on three development seeds | `nice -n 15 sh runs/e2-pair/regenerate.sh` |
 | [e2-256](e2-256/table.csv) | [The series at 256 drawers](../docs/experiments.md#does-finding-hold-at-256-drawers), which judges finding on ten fresh seeds with the learners of `e2-centre` | [Commands](#the-series-at-256-drawers) |
-| [e2-lean](e2-lean/settings.json) | [The smallest learner across a change](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) at 64 drawers, 30 fresh seeds with the learners of `e2-pair` and the rule of `e2-change` | [Commands](#the-smallest-learner-across-a-change) |
+| [e2-lean](e2-lean/table.csv) | [The smallest learner across a change](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) at 64 drawers, 30 fresh seeds with the learners of `e2-pair` and the rule of `e2-change` | [Commands](#the-smallest-learner-across-a-change) |
+| [e2-search](e2-search/table.csv) | [Searching for several items at once](../docs/experiments.md#can-the-learner-search-for-several-items-at-once), three forms of the search at 16 and 64 drawers and two of them at 256, on three development seeds | [Phases](#searching-for-several-items-at-once) of `sh runs/e2-search/regenerate.sh` |
 | [e2](e2/confirmation/table.csv) | [Workshop growth](#workshop-growth), [development](e2/development/table.csv) and 30 confirmation seeds at 16 and 64 drawers | `nice -n 15 sh runs/e2/regenerate.sh --phase confirmation --workers 4 --resume` |
 | [e2-reach](e2-reach/table.csv) | [Longer histories](../docs/experiments.md#does-the-creation-test-look-back-far-enough) for parallel workshop growth on three development seeds | `nice -n 15 sh runs/e2-reach/regenerate.sh` |
 | [e4](e4/table.txt) | [Speech frames](../docs/experiments.md#e4--speech-frames), one pass with twelve arms | `sh runs/e4/regenerate.sh` |
 | [e3](e3/confirmation/table.txt) | [Drawer decisions](../docs/experiments.md#e3--the-drawer-game), five logs of 10,000 episodes per seed | `sh runs/e3/regenerate.sh` |
 | [e3-lag](e3-lag/table.txt) | [Rare right pulls](../docs/experiments.md#which-step-is-slow), four matched logs per seed | `nice -n 15 sh runs/e3-lag/regenerate.sh` |
+
+## Do recorded runs still count?
+
+A run of a workshop study counts for a later commit if three things hold there. The
+program built there is byte for byte the one that made the run. The stream still has the
+recorded digest. The study's script still asks for the same command. Text and other files
+may change. If the program did change through the study's own work, everything it ran is
+repeated. If only a neighbour's merge changed it, the two programs are compared on short
+streams instead. This was decided in
+[#83](https://github.com/lukstafi/deep-schema/issues/83#issuecomment-8177490732),
+[#95](https://github.com/lukstafi/deep-schema/issues/95#issuecomment-8215718364) and
+[#114](https://github.com/lukstafi/deep-schema/issues/114#issuecomment-8241415467).
+
+[recheck.py](recheck.py) reads these facts off, under `opam exec --`. It builds the
+program first, and prints the commit, whether the tree is clean and the program's
+checksum. It decides nothing.
+
+| Question | Command | What it does not replace |
+|---|---|---|
+| What did a replay run? | `python3 -B runs/e2-grouping/check.py --replay e2-heads` prints it first | A clean tree. It says that a tree has uncommitted files and runs all the same |
+| Did every record come from the program built here? | `python3 -B runs/recheck.py records e2-256` | The study's own `check.py`, which holds commands, streams, tables and verdict against the records |
+| Do two builds differ on any recorded kind of command? | `python3 -B runs/recheck.py builds origin/master` compares that commit with this checkout | A whole replay. Two programs can agree on every short stream and part on a long one |
+
+* **Status.** 0 says that nothing differs, 1 that something does, and 2 that there is no
+  answer. A failed build and a command that neither program takes give 2, never 0.
+* **Where records come from.** `records`, `builds` and a replay read the records of the last
+  commit from Git, never from the disk. So nothing on the disk can hide or change one. A
+  record that is not committed is not read. Programs are built from the files on the disk.
+  A commit that lands before the program is built gives 2. Do not edit or commit in a checkout
+  while the tool runs in it, since it does not promise to notice other changes.
+* **A replay starts from the arms.** An arm whose folder has no committed stream gives 2. A
+  `count.json` is not an arm. Without `--replay`, `runs/e2-grouping/check.py` checks those of
+  the reporting streams.
+* **What a record is.** `records` and `builds` read each JSON file in a study's folders. It
+  must be a whole JSON object with a command, at the top or
+  in its `result`. The top one counts if there are both. If it names its `program`, it also
+  has `command`, `inputs`, `sha256`, `checksum` and `result`. If not, it has `checksum`,
+  `inputs` and `result`, but for the old `stream.json` files of `e2` and `e2-reach`. A file
+  that breaks a rule gives 2.
+* **Limits.** A record that was committed in this form with a wrong content is not found by
+  the form. The saved checksums find it where a record has them, and otherwise only a replay
+  does. No tool here knows of an arm that was never committed. The study's own `check.py` does.
+* **Digests of streams.** `recheck.py` does not compare them. `check.py --replay` and the
+  studies' own `check.py` do.
+* **Records without a program.** Studies older than `e2-clock` did not save the checksum
+  of their program. For these `records` has no answer, and only a replay can tell.
+* **Kinds of command.** Two commands are of one kind if they differ only in the seed, the
+  length, the step size and the pulls that a schedule or a change names. Items that are there
+  from the start make a kind of their own. There are 304 kinds, and all of them take about
+  four minutes with `--workers 3`. At 16 drawers items arrive, look and go within a short
+  stream. At 64 and 256 drawers none arrives. The arms of `--supplied` alone run on a stream
+  as long as a recorded one, since they accept only the usual length or 4 or 16 times it. A build is a commit or a program file.
+  `builds` leaves out the times, the memory and the compiler's name, and it
+  covers `bin/e2.exe` only: it counts the records of `e2_recovery.exe` and `e2_grouping.exe`
+  that it did not compare.
+* **Tests.** `python3 -B runs/test_recheck.py` plants a difference for each question.
 
 ## Two predictions on Float-Reset
 
@@ -331,10 +388,13 @@ then run `--phase report`, all under `opam exec --`. The rules above
 for a clean checkout, resuming and unedited records hold here too.
 Run hand checks with `python3 -B runs/e2-climb/test_study.py`.
 
-The saved choice belongs to the code at commit `1e4c495`. Regenerate the
-report from a checkout of that commit. On later code the runner refuses
-the choice. Test the records there with
-`python3 -B runs/e2-grouping/check.py --replay e2-climb`.
+The saved choice belongs to the code at commit `1e4c495`. The runner
+refuses it by the rule of [the recovery study](#learning-recovery), and
+today's code is refused. Regenerate the report from a checkout of that
+commit. Test the records on later code with
+`python3 -B runs/e2-grouping/check.py --replay e2-climb`. Hand checks of
+the refusal, here and in [the grouping study](#which-pulls-matter), are
+in `opam exec -- python3 -B runs/test_saved.py`.
 
 * **Choosing files** are named `fit-c-limit`. The first part is the
   forgetting setting `c` of the section above. The second is how the
@@ -432,9 +492,11 @@ then run `--phase report`, all under `opam exec --`. The rules of the two
 sections above for a clean checkout, resuming and unedited records hold
 here too. Run hand checks with `python3 -B runs/e2-grouping/test_study.py`.
 
-The saved choice belongs to the code at commit `e35c57e`. Regenerate the
-report from a checkout of that commit. On later code the runner refuses
-the choice. The checker of later code can still test the records, with
+The saved choice belongs to the code at commit `e35c57e`. The runner
+refuses it by the rule of [the recovery study](#learning-recovery), and
+today's code is refused. The climb study's code, settings and choice count
+too. Regenerate the report from a checkout of that commit. The checker of
+later code can still test the records, with
 `python3 -B runs/e2-grouping/check.py --replay e2-grouping`.
 
 * **A rule's name** is its test, level and window. `change:0.2:16` is the
@@ -458,10 +520,11 @@ the choice. The checker of later code can still test the records, with
 * **Verdict.** [verdict.json](e2-grouping/verdict.json) applies the
   conditions in [settings.json](e2-grouping/settings.json) to `new` at
   each size. `both` is true only if both sizes pass.
-* **Checks.** After a build, `python3 -B runs/e2-grouping/check.py`
+* **Checks.** Under `opam exec --`, after a build, `python3 -B runs/e2-grouping/check.py`
   rebuilds every reporting selection from the streams, independently of
   the OCaml code. With `--replay` and the name of a study it reruns every
-  recorded arm of that study instead and compares the results. It knows
+  recorded arm of that study instead and compares the results. A replay builds its
+  programs, and first says [what it runs](#do-recorded-runs-still-count). It knows
   `e2-recovery`, `e2-climb`, `e2-grouping`, `e2-reach`, `e2-found`,
   `e2-heads`, `e2-clock`, `e2/confirmation` and `e1-startup`.
 * **The slow cells.** In `e2/confirmation` the trace cell and the GRU at 64
@@ -1002,6 +1065,43 @@ streams, in brackets what was predicted for them. Errors are means.
 * **Checks.** `check.py` makes every stream again, finds every arrival from the saved errors,
   rebuilds each item's look, and works out the tables and the verdict anew. It takes about
   seven minutes. Hand checks are in `python3 -B runs/e2-256/test_study.py`.
+
+## Searching for several items at once
+
+Run the phases below under `opam exec --`, each with `nice -n 15 sh
+runs/e2-search/regenerate.sh --phase`, then `python3 -B runs/e2-search/tables.py`. The tables
+write the verdict that `large` reads, so make and commit them after `small`. With the records
+there and the same program, a phase checks them and runs nothing. `--drawers`, `--sources`,
+`--forms` and `--seeds` run a part.
+
+| Phase | What runs | Core-hours |
+|---|---|---:|
+| `small` | Three forms of the search with both sources, at 16 and 64 drawers | 0.3 |
+| `replay` | The recorded arms again, which must repeat their records | 0.2 |
+| `large` | At 256, twice the usual length, a form with a source that passed at 16 and 64 | 3.0 |
+| `diagnosis` | At 256, one run, only if nothing passed. It was not needed | |
+| `long` | At 256, four times the usual length, for what is still open. Nothing was, so it was not needed | |
+
+* **Settings.** [settings.json](e2-search/settings.json) holds the forms, the lengths, the rule and
+  the predictions, all fixed before the first run. [rule.py](e2-search/rule.py) applies the rule.
+  A form has the recorded command and its own words. `chosen` keeps the evidence of a waiting
+  handle until an item that chose it has looked. With `waiting` a handle also watches before it
+  asks. With `window` the step of its fits also starts again after every 512 labels.
+* **Records.** They follow the rules of `e2-fresh`. The recorded arms stay in `e2-centre`. A run at
+  256 drawers reads the first half of the recorded stream.
+* **Tables.** [seeds.csv](e2-search/seeds.csv) has a row for each run and for the recorded run beside
+  it. At 256 the recorded run is cut at the same pull, so the figures of its end are blank.
+  `copies_before_look` came before an item of the same cause had looked and `copies_after_look`
+  after it. `most_items` is the most there were at once. `convention_last` is the step at which
+  the last convention got its first item. `waiting_counters` are the counters that all handles
+  start with when they watch, beside the `test_initial` weights of their fits.
+  [table.csv](e2-search/table.csv) sums each figure up over the three streams.
+* **Verdict.** [verdict.json](e2-search/verdict.json) has each figure of the rule, a form's before the
+  record's, and which conditions fail.
+* **Checks.** After a build, `python3 -B runs/e2-search/check.py` makes every stream again,
+  rebuilds each item's look from it, and works out the tables and the verdict anew. Hand checks
+  are in `python3 -B runs/e2-search/test_study.py`, and those of the learner in
+  [test_growth.ml](../test/test_growth.ml).
 
 ## Centred heads and removal together
 
