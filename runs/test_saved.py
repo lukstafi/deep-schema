@@ -18,7 +18,12 @@ real = subprocess.check_output
 
 def output(command, **options):
     # The compiler of the choices, so that the files alone decide.
-    return "5.5.1\n" if command == ["ocamlc", "-version"] else real(command, **options)
+    if command == ["ocamlc", "-version"]:
+        return "5.5.1\n"
+    # A stream of the right length. No learner reads it.
+    if "--generate" in command:
+        return bytes(65536*int(command[2]) + 1)
+    return real(command, **options)
 
 
 def load(name):
@@ -52,6 +57,8 @@ class Saved(unittest.TestCase):
         chosen = choice["fit"]["parameters"] if name == "climb" else choice["winner"]
         root = Path.cwd()
         self.addCleanup(os.chdir, root)
+        stream = study.root / "choose/64-20031/stream.json"
+        batch = (study if name == "climb" else study.climb).batch
 
         def report():
             """What the report would run on, or the refusal."""
@@ -62,6 +69,13 @@ class Saved(unittest.TestCase):
                 except ValueError as error:
                     return str(error)
             return chosen if chosen in tables.call_args.args else tables.call_args
+
+        def pilot():
+            """What a choosing run of the code as it is now leaves for its first stream."""
+            with (patch.object(subprocess, "check_output", output), patch("sys.argv", ["study.py", "--phase", "choose"]),
+                  patch.object(study, "choose", lambda *_: batch("choose", 64, 20031, {}, False))):
+                study.main()
+            return json.loads(stream.read_text())
 
         def refused(why):
             answer = str(report())
@@ -81,12 +95,23 @@ class Saved(unittest.TestCase):
                 self.assertFalse(set(unused) & set(changed), f"MISMATCH {name} unused file named today")
 
             git("checkout", "-q", "--detach", made)
+            self.assertEqual(pilot()["result"]["code"], choice["code"], f"MISMATCH {name} code of the choice")
+            record = stream.read_text()
+            git("reset", "-q", "--hard")
             study.selection.unlink(missing_ok=True)
             commit("lib/speech.ml")
             commit(study.selection, text=text)
             with self.subTest("the choice committed apart, after an unused module changed"):
                 self.assertEqual(report(), chosen, f"MISMATCH {name} refused a choice committed apart")
-            commit(study.root / "choose/64-20031/stream.json")
+            stream.write_text(record)
+            commit("lib/speech.ml")
+            with self.subTest("its records committed later"):
+                self.assertEqual(report(), chosen, f"MISMATCH {name} refused a choice with its records")
+            later = git("rev-parse", "HEAD")
+            new = pilot()
+            self.assertEqual(new["commit"], later, f"MISMATCH {name} commit of the later pilot")
+            self.assertNotEqual(new["result"]["code"], choice["code"], f"MISMATCH {name} code of the later pilot")
+            commit()
             with self.subTest("a later pilot"):
                 self.assertEqual(report(), chosen, f"MISMATCH {name} refused a choice after a later pilot")
             whole = git("rev-parse", "HEAD")
