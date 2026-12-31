@@ -1151,6 +1151,20 @@ python3 -B runs/e2-lean/tables.py
 python3 -B runs/e2-lean/check.py
 ```
 
+The learner that drops stale items recovers on all 30 streams, at a median of 1,722,156 pulls against
+2,048,000 for its fresh start. The one that keeps them recovers on none.
+[E2](../docs/experiments.md#does-the-smallest-learner-recover-at-64-drawers) has the table, with the
+predictions.
+
+* **Frozen.** The arms, command, seeds, rule, wording, predictions, tables and check were pushed as
+  commit `07a48df748d83a3f7fcd46d1c393d81e6aa95166` before the first of these streams was made. The
+  streams' records name it. Those of the runs name the next commit, which only adds the streams. The
+  tables and the check refuse records made under other settings, another rule or another runner.
+* **Two programs.** The series ran on the program with SHA-256 `c09a7aad…`, on an Apple machine that
+  repeats the records of `e2-pair` made on another. A wider search came to `bin/e2.ml` later, and with
+  it the program is `8657d1ad…`. `recheck.py builds` finds that both answer alike on each recorded
+  kind of command that both accept, and the later one repeats the three arms on seed 20031 whole.
+* **Cost.** The series took 3.9 core-hours, 62 minutes with four processes.
 * **Settings.** [settings.json](e2-lean/settings.json) holds the arms, the command, the seeds, how
   the rule gives the two answers, their wording and the predictions. [rule.py](e2-lean/rule.py)
   turns the verdicts of the rule for Q3 into the answers.
@@ -1162,9 +1176,10 @@ python3 -B runs/e2-lean/check.py
   with the number of processes, read before each run starts.
 * **Records** and the columns of the tables are those of [e2-change](#a-change-of-structure), with
   the `means` and `folds` of [e2-pair](#centred-heads-and-removal-together). `verdict.json` has
-  the verdicts of the rule for each arm, then `first` and `second`, the two answers.
+  the verdicts of the rule for each arm, then `first` and `second`, the two answers. The tables are
+  [seeds](e2-lean/seeds.csv), [table](e2-lean/table.csv) and [pairs](e2-lean/pairs.csv).
 * **Checks.** `check.py` reads each stream with the check of `e2-change`, then works out the tables
-  and the verdict anew. Hand checks of the rule, and both scripts on the development streams, are
+  and the verdict anew, in about three minutes. Hand checks of the rule, and both scripts on the development streams, are
   in `python3 -B runs/e2-lean/test_study.py`. It takes under a minute.
 
 ## Drawer decisions

@@ -3343,7 +3343,8 @@ a learner that keeps all its items could hardly recover. The question would be
 settled by that rule and not by what stale items cost. That learner is a source
 of its own here, beside its own fresh start, and does not decide about garbage
 collection. In the series it runs at 16 drawers only. At 64 it would take
-another 5 core-hours, so there it has the three streams of the trial.
+another 5 core-hours, so there it has the three streams of the trial. With centred heads it later
+[ran on 30](#does-the-smallest-learner-recover-at-64-drawers).
 
 #### The rule for Q3
 
@@ -3627,6 +3628,9 @@ drawers it recovered on all 30 fresh streams. At 64 it had run on three developm
 This series asks whether it recovers there as well as its own fresh start, and whether it does so
 only when stale items go.
 
+**Yes to both.** It recovers on all 30 fresh streams and is faster than its fresh start. The same
+learner with its stale items recovers on none.
+
 **Protocol.** The changed world, its lengths and [the rule for Q3](#the-rule-for-q3) stay as they
 are. The [arms, commands, rule, answers and predictions](../runs/e2-lean/settings.json) were fixed
 and pushed before the first of these streams was made. Use seeds **20271 to 20300**. All three
@@ -3652,6 +3656,57 @@ only if the kept one had arrived before the change on more than 15 streams.
 Slower means here what it means in the rule, a lead of at least 12 streams. The second condition in
 the first row is the one that the rule for Q3 has for the arm that deletes its items. That arm does
 not run here, so this series says nothing on garbage collection for the learner with 2N items.
+
+**Result.** All 90 runs finished and none failed. The [first row](../runs/e2-lean/verdict.json)
+holds. Times are [medians](../runs/e2-lean/table.csv) in pulls after the change. In brackets is what
+was predicted.
+
+| | Kept | Weeded | Fresh start |
+|---|---:|---:|---:|
+| Arrive before the change | 30 of 30 (30) | 30 of 30 (30) | |
+| Recover | 0 of 30 (0 or 1) | 30 of 30 (30) | 30 of 30 (30) |
+| Time, finer grid, decides | | 1,722,156 (1,448,155) | 2,048,000 (1,722,156) |
+| Time, doubling grid | | 2,048,000 (2,048,000) | 2,048,000 (2,048,000) |
+| Streams [later](../runs/e2-lean/pairs.csv) than the fresh start | 30 (29 or 30) | 0 (0 to 3) | |
+| Tied with it | 0 | 3 (6 to 13) | |
+| Earlier | 0 | 27 (16 to 23) | |
+| Items at the end | 32 (32) | 24 (24) | 24 (24) |
+
+The kept arm is also later than the weeded one on all 30 streams.
+
+**The error that is left**, as means over the last 10,000 pulls of all 30 streams. The target is
+about 0.0064. All streams of the kept arm miss, so its column is also the error of the misses.
+
+| Drawers | Kept | Weeded | Fresh start |
+|---|---:|---:|---:|
+| All | 0.05077 (0.055) | 0.00044 (0.0005) | 0.00046 (0.0005) |
+| Conventions | 0.10088 (0.11) | 0.00048 | 0.00049 |
+| Sticking, stayed | 0.00062 | 0.00051 | 0.00059 |
+| Sticking, new | 0.00082 | 0.00060 | 0.00062 |
+| Coin, stayed | 0.00043 | 0.00026 | 0.00028 |
+| Coin, new | 0.00077 | 0.00025 | 0.00026 |
+
+- **Why the kept arm never recovers.** A stale item goes on speaking for the handles it chose. At
+  the change every handle of the eight new groups was spoken for, on every stream. So none of these
+  groups ever got an item. The eight drawers that began to stick all got one. The kept arm ends with
+  its 24 old items, 16 of them stale, and these eight.
+- **What weeding does.** On each stream all 16 stale items went, the last one after a median of
+  186,000 pulls. Then every new cause got an item. Seven more items went over the 30 streams though
+  their cause was the same, where at most five were predicted. Each had chosen a wrong pull.
+- **What the past is worth.** The items of the eight sticking drawers that stayed remain. On 27
+  streams the weeded arm recovers one check before its fresh start, which is 16% of the time. The
+  doubling grid does not show this gain.
+- **Where the predictions were wrong.** Both arms that recover took one check longer than the three
+  development streams had suggested, and the weeded one led on more streams.
+
+**What this means for a learner that goes on.** A learner that makes no second item for what an old
+one covers has to keep testing its items in a changing world and drop those that fail. If not, old
+items hide the new causes from it for good. If so, it needs no word of the change, and does better
+than starting again.
+
+**What this does not show.** There was one change, at one moment, and no old group stayed whole. The
+kept arm had twice the usual stream to recover, and no longer. At 256 drawers no learner has met a
+change.
 
 ### A decision readout
 
