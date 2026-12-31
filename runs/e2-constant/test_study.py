@@ -1,7 +1,11 @@
-"""Exact fixtures only. No learner runs and nothing is written. Run it with python3 -B from the
+"""Exact fixtures only. No learner runs, and only a temporary file is written. Run it with python3 -B from the
 root of the checkout."""
+import json
 from math import log
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import check
 import rule
@@ -72,6 +76,29 @@ class Steps(unittest.TestCase):
                         self.assertIsNone(value, f"MISMATCH steps before an item {looks}")
                     else:
                         self.assertAlmostEqual(value, own, 9, f"MISMATCH steps {looks} {starts} {at}")
+
+
+class Records(unittest.TestCase):
+    """What the tables and the check refuse. Needs the records."""
+    def test_partial(self):
+        saved = study.saved
+        with patch.object(study, "saved", lambda *job: None if job == (64, 20032, "constant") else saved(*job)), patch.object(tables, "write") as write:
+            with self.assertRaisesRegex(ValueError, "MISMATCH no whole record", msg="MISMATCH a partial study"):
+                tables.main()
+        write.assert_not_called()
+
+    def test_digests(self):
+        """A record with another program, or from a commit with other settings, is refused."""
+        path = study.path(16, 20031, None)
+        own = json.loads(path.read_text())
+        self.assertEqual(check.whole(path, own["command"]), own)
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder)/"copy.json"
+            copy.write_text(json.dumps(dict(own, program="0")))
+            with self.assertRaisesRegex(ValueError, "MISMATCH inputs"):
+                check.whole(copy, own["command"])
+        with patch.object(check.subprocess, "check_output", lambda *_: b"{}"), self.assertRaisesRegex(ValueError, "MISMATCH settings.json since"):
+            check.whole(path, own["command"])
 
 
 class Commands(unittest.TestCase):

@@ -1,7 +1,7 @@
 """Check the records, tables and verdict in runs/e2-constant without study.py, tables.py or rule.py.
 
 Make each stream again and compare its digests. Hold every command, checksum and digest against the
-records. Up to the pull at which the runs of runs/e2-wait stopped, a run must have the items and
+records. The settings and the rule must be those of every commit that made one. Up to the pull at which the runs of runs/e2-wait stopped, a run must have the items and
 the errors that the same form had there, on another machine. The first item of each convention must
 come at the same pull with and without a constant. Count items, copies, causes and times from the
 saved events, find the arrivals from the saved errors, and rebuild every item's look from the
@@ -24,8 +24,8 @@ import subprocess
 
 root, block, seeds = Path("runs/e2-constant"), 10000, (20031, 20032, 20033)
 search = runpy.run_path("runs/e2-search/check.py")
-figures, watched, numbers, whole, words, geometric, middle, close, cause, generator, group, digest = (
-    search[k] for k in ("figures", "watched", "numbers", "whole", "words", "geometric", "middle", "close", "cause", "generator", "group", "digest"))
+figures, watched, numbers, words, geometric, middle, close, cause, generator, group, digest = (
+    search[k] for k in ("figures", "watched", "numbers", "words", "geometric", "middle", "close", "cause", "generator", "group", "digest"))
 full, made = {16: 1048576, 64: 4194304, 256: 67108864}, {n: 65536*n for n in (16, 64, 256)}
 forms, waited = {"constant": 14, "own-constant": 0}, {64: 1048576, 256: 4194304}
 
@@ -33,6 +33,16 @@ forms, waited = {"constant": 14, "own-constant": 0}, {64: 1048576, 256: 4194304}
 def need(yes, what):
     if not yes:
         raise ValueError(f"MISMATCH {what}")
+
+
+def whole(path, command):
+    """A record or receipt of this study with the right command, all its digests and its commit's rule."""
+    own = search["whole"](path, command)
+    need(own["inputs"] == digest([own["program"], command, own["sha256"]]), f"inputs of {path}")
+    for name in ("settings.json", "rule.py"):
+        then = subprocess.check_output(["git", "show", f"{own['commit']}:{root/name}"])
+        need(then == (root/name).read_bytes(), f"{name} since {path}")
+    return own
 
 
 def recorded(n, seed):
@@ -62,7 +72,6 @@ def one(job):
         own = whole(folder / f"{form}.json", [generator, str(n), "4", str(seed), str(end), *words(n, "first-half", "waiting"), f"test={form}"])
         r = own["result"]
         need((own["sha256"], r["stream_digest"], r["head_updates"], r["failed"]) == (sha, md5, end, None), f"stream or end of {job} {form}")
-        need(own["inputs"] == digest([own["program"], own["command"], sha]), f"inputs of {job} {form}")
         if n in waited:
             before = json.loads(Path(f"runs/e2-wait/{n}-{seed}/{form}.json").read_text())["result"]
             need(first(r, waited[n]) == first(before, waited[n]), f"the shorter run of {job} {form}")
@@ -80,6 +89,9 @@ def one(job):
     conventions = [{c: at for at, host, *_ in reversed(r["growth"]["events"]) if (c := cause(n, host)) is not None and c < n//8}
                    for form, r in runs.items() if form != "handed"]
     need(len(conventions[0]) == n//8 and all(own == conventions[0] for own in conventions), f"times of the conventions of {job}")
+    # A convention may have the item at another of its handles, though.
+    there = {(at, host) for at, host, *_ in runs["waiting"]["growth"]["events"] if host < n}
+    same = {form: len(there & {(at, host) for at, host, *_ in runs[form]["growth"]["events"]}) for form in forms}
     if n < 256:
         kept = whole(root / "replay" / f"{n}-{seed}.json", [generator, str(n), "4", str(seed), str(end), *words(n, "first-half", "waiting")])
         need(kept["sha256"] == sha, f"stream of the replay of {job}")
@@ -87,7 +99,7 @@ def one(job):
         need((kept["result"]["repeats"], kept["result"]["plain"]) == (str(recorded(n, seed)), digest(plain)), f"replay of {job}")
         programs.add(kept["program"])
         hosts.add(kept["result"]["host"])
-    return rows, {(n, form, seed): curve(n, r) for form, r in runs.items()}, programs, hosts, looks
+    return rows, {(n, form, seed): curve(n, r) for form, r in runs.items()}, programs, hosts, looks, same
 
 
 def curve(n, r):
@@ -167,14 +179,15 @@ def verdict(by):
 def main():
     keys = [(n, seed) for n in reversed(made) for seed in seeds]
     need({p.name for p in (root / "replay").iterdir()} == {f"{n}-{seed}.json" for n, seed in keys if n < 256}, "replays")
-    by, curved, programs, hosts, looks = {}, {}, set(), set(), 0
+    by, curved, programs, hosts, looks, same = {}, {}, set(), set(), 0, []
     with ProcessPoolExecutor(max_workers=3) as pool:
-        for rows, own, made_by, ran_on, count in pool.map(one, keys):
+        for rows, own, made_by, ran_on, count, at_once in pool.map(one, keys):
             by.update(rows)
             curved.update(own)
             programs |= made_by
             hosts |= ran_on
             looks += count
+            same.append(at_once)
     need(len(programs) == 1, "one program for all records")
     need(len(hosts) == 1, "one machine for all records")
     table("seeds", ("drawers", "seed", "source", "form", "pulls"), {(n, seed, "first-half", form, made[n]): row for (n, form, seed), row in by.items()})
@@ -186,6 +199,7 @@ def main():
             means[n, form, at] = dict(streams=3, **{k: None if None in [v[k] for v in own] else mean(v[k] for v in own) for k in own[0]})
     table("curves", ("drawers", "form", "check"), means)
     need(close(json.loads((root / "verdict.json").read_text()), json.loads(json.dumps(verdict(by)))), "verdict")
+    print("conventions with the item at the same handle as without a constant, of n/8:", dict(zip(keys, same)))
     print(f"{len(keys)} streams, {len(by)} rows, {len(means)} checks, {looks} looks, both tables and the verdict agree, program {programs.pop()}")
 
 

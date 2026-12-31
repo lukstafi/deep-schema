@@ -2,7 +2,7 @@
 and the handed items of runs/e2-centre. No learner runs.
 
 Read the fixed records that study.py names and write fixed paths in runs/e2-constant only, under the
-rules at the head of study.py. A run that is not there has no row, and the verdict needs them all.
+rules at the head of study.py. Nothing is written unless every run is there.
 
 seeds.csv has a row for each run and for each recorded run, `waiting` in the column of forms. Its
 columns are those of runs/e2-search/seeds.csv. At 256 the recorded run is cut at the usual length,
@@ -49,9 +49,7 @@ def collect():
     for n in study.pulls:
         for arm in arms[1:]:
             for seed in seeds:
-                r = result(n, seed, arm)
-                if r is not None:
-                    out[n, arm, seed] = search.row(n, seed, study.recorded[0], arm, r, study.pulls[n])
+                out[n, arm, seed] = search.row(n, seed, study.recorded[0], arm, result(n, seed, arm), study.pulls[n])
     return out
 
 
@@ -74,8 +72,8 @@ def steps(n, r, at):
 def curves():
     for n in study.pulls:
         for arm in arms:
-            runs = [r for r in (result(n, seed, arm) for seed in seeds) if r is not None]
-            for at in [b[0] for b in runs[0]["blocks"] if b[0] + block <= study.pulls[n]] if runs else []:
+            runs = [result(n, seed, arm) for seed in seeds]
+            for at in [b[0] for b in runs[0]["blocks"] if b[0] + block <= study.pulls[n]]:
                 own = [next(b for b in r["blocks"] if b[0] == at) for r in runs]
                 kinds = [search.centre.by_kind(n, b) for b in own]
                 learned = [steps(n, r, at) for r in runs]
@@ -102,13 +100,12 @@ def write(name, own):
 
 
 def main():
+    missing = [job for job in study.jobs("runs") if study.saved(*job) is None]
+    if missing:
+        raise ValueError(f"MISMATCH no whole record of {missing}, so the tables stay as they are")
     rows = collect()
     write("seeds", rows.values())
     write("curves", curves())
-    missing = [(n, form, seed) for n in study.pulls for form in study.forms for seed in seeds if (n, form, seed) not in rows]
-    if missing:
-        print("no verdict without", *missing, flush=True)
-        return
     said = verdict(rows)
     fresh.save(study.root / "verdict.json", said)
     print(json.dumps(said, indent=1))

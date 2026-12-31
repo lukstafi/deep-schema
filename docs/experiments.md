@@ -3528,8 +3528,9 @@ which still have to learn to read the items.
   out from the times of the items and the average number of labels. `waiting` has twice the sum of
   the learners with a constant, although its items come later. The more a learner has, the smaller its
   error on sticking drawers.
-- **Conventions show the same without a difference in items.** Each convention gets its first item at
-  the same pull in all three learners. Still their error ends 1.6 times as large with a constant.
+- **Conventions show the same, although their items come at the same time.** Each convention gets its
+  item at the same pull in all three learners, and in 94 of 96 cases at the same handle. Still their
+  error ends 1.6 times as large with a constant.
 - **The handed items show it too.** They are there from the start, and at 256 drawers they do no better
   than the learner with a constant. So items that come sooner cannot help much more here.
 
