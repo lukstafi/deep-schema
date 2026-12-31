@@ -19,6 +19,7 @@ from pathlib import Path
 import runpy
 from statistics import mean, median
 import subprocess
+import sys
 
 root, block, seeds = Path("runs/e2-search"), 10000, (20031, 20032, 20033)
 centre, look = runpy.run_path("runs/e2-centre/check.py"), runpy.run_path("runs/e2-look/check.py")
@@ -71,7 +72,7 @@ def figures(n, r, end):
         out.update({f"{kind}_first": min(own, default=None), f"{kind}_median": median(own) if own else None, f"{kind}_last": max(own, default=None)})
     # The places in use after each step at which something came or went. A removal comes first.
     gone, steps = [v[0] for v in r.get("removals", []) if v[0] <= end], sorted({e[0] for e in events})
-    out["most_items"] = max(sum(e[0] <= at for e in events) - sum(g <= at for g in gone) for at in steps)
+    out["most_items"] = max(sum(e[0] <= at for e in events) - sum(g <= at for g in gone) for at in steps) if steps else 0
     out["gap"] = median(b - a for a, b in zip(steps, steps[1:])) if len(steps) > 1 else None
     out["items"] = len(events) - len(gone)
     chosen = [v for v in r["items"] if v["looked"] is not None]
@@ -102,6 +103,8 @@ def numbers(raw, wide):
     if wide == 1:
         return raw
     out = look["Pulls"]("H", raw)
+    if sys.byteorder != "little":
+        out.byteswap()
     out.index()
     return out
 
@@ -117,14 +120,16 @@ def one(job):
         raise ValueError(f"MISMATCH stream of {n}-{seed}")
     rows, programs, looks, runs = {}, {receipt["program"]}, 0, {}
     names = {"stream.json"}
-    for source in sources:
-        for end in ends[n]:
-            data = numbers(raw[:wide*(end + 1)], wide)
+    for end in ends[n]:
+        data = None
+        for source in sources:
             for form in forms:
                 path = folder / f"{source}-{form}{'-long' if end == 67108864 else ''}.json"
                 if not path.exists():
                     continue
                 names.add(path.name)
+                if data is None:
+                    data = numbers(raw[:wide*(end + 1)], wide)
                 own = whole(path, [generator, str(n), "4", str(seed), str(end), *words(n, source, form)])
                 part, r = raw[:wide*(end + 1)], own["result"]
                 if (own["sha256"], r["stream_digest"], r["head_updates"], r["failed"]) != (hashlib.sha256(part).hexdigest(), hashlib.md5(part).hexdigest(), end, None):
@@ -137,16 +142,28 @@ def one(job):
                     if {k: v.get(k) for k in known} != known:
                         raise ValueError(f"MISMATCH look of {v['host']} in {path}")
                     looks += 1
-            if any(key[2] == source and key[4] == end for key in rows):
-                old = json.loads(Path(f"runs/e2-centre/{n}-{seed}/{source}-centred.json").read_text())["result"]
-                rows[n, seed, source, "recorded", end] = figures(n, old, end)
     if {p.name for p in folder.iterdir()} != names:
         raise ValueError(f"MISMATCH files of {n}-{seed}")
     for (source, form, end), r in runs.items():
         short = runs.get((source, form, 33554432))
         if end == 67108864 and [b for b in r["blocks"] if b[0] + block <= 33554432] != short["blocks"]:
             raise ValueError(f"MISMATCH the shorter run of {source} {form} on {seed}")
-    return rows, programs, looks
+    return rows, programs, looks, {(n, seed): hashlib.sha256(raw[:wide*(repeated(n) + 1)]).hexdigest()}
+
+
+def repeated(n):
+    """How many pulls a replay has."""
+    return 4194304 if n == 256 else full[n]
+
+
+def beside(by):
+    """The recorded run of every seed, for each size, source and length at which some form ran."""
+    out = {}
+    for n, source, end in {(k[0], k[2], k[4]) for k in by}:
+        for seed in seeds:
+            old = json.loads(Path(f"runs/e2-centre/{n}-{seed}/{source}-centred.json").read_text())["result"]
+            out[n, seed, source, "recorded", end] = figures(n, old, end)
+    return out
 
 
 def geometric(new, old, k):
@@ -237,8 +254,9 @@ def summed(by):
     return out
 
 
-def replays(program):
-    want = {(n, seed, source): full[n] for n in (16, 64) for seed in seeds for source in sources} | {(256, 20031, source): 4194304 for source in sources}
+def replays(program, digests):
+    """Hold the receipts against the records and the streams made again."""
+    want = {(n, seed, source): repeated(n) for n, own in ((16, seeds), (64, seeds), (256, seeds[:1])) for seed in own for source in sources}
     if {p.name for p in (root / "replay").iterdir()} != {f"{n}-{seed}-{source}.json" for n, seed, source in want}:
         raise ValueError("MISMATCH replays")
     for (n, seed, source), steps in want.items():
@@ -248,24 +266,28 @@ def replays(program):
         r = own["result"]
         if (r["repeats"], r["pulls"], r["plain"], own["program"]) != (str(there), steps, digest({k: v for k, v in old.items() if k not in volatile}), program):
             raise ValueError(f"MISMATCH receipt of {there}")
+        if own["sha256"] != digests.get((n, seed)):
+            raise ValueError(f"MISMATCH stream of the receipt of {there}")
     return len(want)
 
 
 def main():
     folders = sorted({tuple(map(int, p.name.split("-"))) for p in root.glob("[0-9]*-*")}, reverse=True)
-    by, programs, looks = {}, set(), 0
+    by, programs, looks, digests = {}, set(), 0, {}
     with ProcessPoolExecutor(max_workers=4) as pool:
-        for rows, made_by, count in pool.map(one, folders):
+        for rows, made_by, count, known in pool.map(one, folders):
             by.update(rows)
             programs |= made_by
             looks += count
+            digests.update(known)
+    by.update(beside(by))
     if len(programs) != 1:
         raise ValueError("MISMATCH programs")
     matched("seeds", ("drawers", "seed", "source", "form", "pulls"), by)
     matched("table", ("drawers", "source", "form", "pulls", "figure"), summed(by))
     if not close(json.loads((root / "verdict.json").read_text()), json.loads(json.dumps(verdict(by)))):
         raise ValueError("MISMATCH verdict")
-    print(f"{len(folders)} streams, {len(by)} rows, {looks} looks, {replays(*programs)} replays, the tables and the verdict agree", flush=True)
+    print(f"{len(folders)} streams, {len(by)} rows, {looks} looks, {replays(*programs, digests)} replays, the tables and the verdict agree", flush=True)
 
 
 if __name__ == "__main__":

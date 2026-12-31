@@ -76,12 +76,16 @@ def jobs(phase, verdict):
             (n, seed, source, None, pulls[n]) for n in reversed(small) for source in reversed(sources) for seed in seeds]
     if phase == "small":
         return [(n, seed, source, form, pulls[n]) for n in reversed(small) for source in reversed(sources) for form in forms for seed in seeds]
-    passed = [(source, form) for source in reversed(sources) for form in forms if verdict["small"][source][form]["yes"]]
+    # A form that has not run on every stream at 16 and 64 is in no verdict. It has neither passed nor failed.
+    said = {(source, form): verdict["small"][source][form]["yes"] for source in reversed(sources) for form in forms if form in verdict["small"][source]}
+    passed = [arm for arm, yes in said.items() if yes]
     if phase == "large":
         return [(big, seed, source, form, pulls[big]) for source, form in passed for seed in seeds]
     if phase == "diagnosis":
         if passed:
             raise ValueError("MISMATCH a form passed, so there is nothing to diagnose")
+        if len(said) < len(sources)*len(forms):
+            raise ValueError("MISMATCH a form has not been judged yet")
         return [(big, seeds[0], "first-half", "waiting", pulls[big])]
     return [(big, seed, source, form, long) for source, own in verdict["large"].items() for form, judged in own.items() for seed in judged["open"]]
 

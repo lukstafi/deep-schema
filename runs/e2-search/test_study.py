@@ -85,6 +85,29 @@ class Counts(unittest.TestCase):
         own = self.both(r, 40000)
         self.assertEqual((own["missed"], own["not_ready"], own["all_made_at"], own["all_ready_at"]), (0, 1, 1000, None), "MISMATCH an item that never looked")
 
+    def test_no_item(self):
+        own = self.both(run([], []), 40000)
+        self.assertEqual((own["made"], own["most_items"], own["missed"], own["gap"]), (0, 0, 6, None), "MISMATCH a run without items")
+
+
+class Parts(unittest.TestCase):
+    """A run of some seeds or forms only."""
+    def test_recorded_rows(self):
+        there, saved = (16, 20032, "first-half", "waiting", study.pulls[16]), study.saved
+        with patch.object(study, "saved", lambda *key: saved(*key) if key == there else None):
+            own = set(tables.collect())
+        self.assertEqual(own, {there} | {(16, seed, "first-half", "recorded", study.pulls[16]) for seed in study.seeds}, "MISMATCH rows of one run")
+        self.assertEqual(own, {there} | set(check.beside([there])), "MISMATCH the check has other rows")
+
+    def test_receipts(self):
+        """Every receipt names its stream, and another one is refused."""
+        names = [p.name.split("-")[:2] for p in (check.root / "replay").iterdir()]
+        digests = {tuple(map(int, name)): study.fresh.load(check.root / "replay" / f"{'-'.join(name)}-first-half.json")["sha256"] for name in names}
+        program = study.fresh.load(check.root / "replay" / "16-20031-first-half.json")["program"]
+        self.assertEqual(check.replays(program, digests), 14)
+        with self.assertRaisesRegex(ValueError, "MISMATCH stream of the receipt"):
+            check.replays(program, digests | {(64, 20033): digests[64, 20032]})
+
 
 class Commands(unittest.TestCase):
     def test_words(self):
@@ -109,6 +132,12 @@ class Commands(unittest.TestCase):
         self.assertEqual(study.jobs("diagnosis", verdict()), [(256, 20031, "first-half", "waiting", 33554432)], "MISMATCH the diagnosis")
         with self.assertRaisesRegex(ValueError, "MISMATCH a form passed"):
             study.jobs("diagnosis", verdict(("first-half", "chosen")))
+        part = dict(small={"first-half": {"waiting": dict(yes=True)}, "found-wide": {}})
+        self.assertEqual({j[2:4] for j in study.jobs("large", part)}, {("first-half", "waiting")}, "MISMATCH a form that was not judged")
+        part["small"]["first-half"]["waiting"]["yes"] = False
+        self.assertEqual(study.jobs("large", part), [], "MISMATCH nothing passed")
+        with self.assertRaisesRegex(ValueError, "MISMATCH a form has not been judged"):
+            study.jobs("diagnosis", part)
 
 
 class Program(unittest.TestCase):
