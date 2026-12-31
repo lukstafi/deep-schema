@@ -103,6 +103,25 @@ class Conclusions(unittest.TestCase):
                     if name == "figure":
                         self.assertEqual((any("beside" in line for line in wrong), unknown), (True, []), f"MISMATCH {name} in {study}\n{said}")
 
+    def test_series(self):
+        """The series of e2-copies reads the committed choice, and the trial's own one is left to compare."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            own = root / "runs/e2-copies"
+            own.mkdir(parents=True)
+            shutil.copy(here / "rebuild.py", root / "runs")
+            (own / "selection.json").write_text("committed")
+            (own / "tables.py").write_text("""import sys
+from pathlib import Path
+choice = Path("runs/e2-copies/selection.json")
+if sys.argv[2] == "trial": choice.write_text("of the replay")
+else: Path("runs/e2-copies/read").write_text(choice.read_text())
+""")
+            for words in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "t"]):
+                subprocess.run(["git", *words], cwd=root, check=True)
+            subprocess.run([sys.executable, "-B", "runs/rebuild.py", "e2-copies"], cwd=root, check=True)
+            self.assertEqual(((own / "read").read_text(), (own / "selection.json").read_text()), ("committed", "of the replay"), "MISMATCH the choice of the series")
+
     def test_command(self):
         """A study that asks for another command than the recorded one gets no result."""
         rebuild = runpy.run_path(str(here / "rebuild.py"))
