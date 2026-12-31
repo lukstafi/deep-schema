@@ -10,6 +10,7 @@ OCaml counterpart yet.
 """
 
 import os
+import re
 import sys
 from fractions import Fraction
 
@@ -88,6 +89,27 @@ def require(label, condition):
     print(f"  {label}: {'ok' if condition else 'MISMATCH'}")
     if not condition:
         _failures.append(label)
+
+
+def passage(name, heading):
+    """The text of docs/experiments.md under one heading, up to the next of its level or above."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "../docs/experiments.md"), encoding="utf-8") as f:
+        parts = f.read().split(f"\n{heading}\n")
+    if len(parts) != 2:
+        raise SystemExit(f"{name}: expected one heading {heading}   MISMATCH")
+    level = len(heading.split()[0])
+    return re.split(rf"\n#{{1,{level}}} ", parts[1], maxsplit=1)[0]
+
+
+def require_tables(name, text, tables):
+    """Require a text to hold these tables, line for line and in this order, and no other."""
+    for line in (line for table in tables for line in table):
+        require(f"{name} table: {line}", line in text.splitlines())
+    # A blank line ends a table, and one that is indented or lacks its first | still adds a row.
+    there = [p.strip("\n") for p in re.split(r"\n[ \t]*(?=\n)", text) if "|" in p]
+    count = "one table" if len(tables) == 1 else f"{len(tables)} tables"
+    require(f"{name} table: {count}, whole and with no other line", there == ["\n".join(table) for table in tables])
 
 
 def finish():
