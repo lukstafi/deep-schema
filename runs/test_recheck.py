@@ -23,6 +23,7 @@ esac
 """
 dune = """#!/bin/sh
 shift 3
+if [ -f .git/land ]; then sh .git/land; fi
 mkdir -p _build/default/bin
 for exe; do
   source="${exe%.exe}.ml"
@@ -121,7 +122,7 @@ class Recheck(unittest.TestCase):
             path.write_text(whole.replace(old, new))
             self.commit()
             self.says(1, "DIFFERS .*found.json was edited\n", "records", "e2-some")
-        self.says(2, "NO ANSWER no record in runs/e2-other of the last commit\n", "records", "e2-other")
+        self.says(2, "NO ANSWER no record in runs/e2-other of commit .*\n", "records", "e2-other")
 
     def disks(self, path):
         """Bring the disk into states where a search of it misses or misreads a committed record."""
@@ -194,7 +195,7 @@ class Recheck(unittest.TestCase):
         self.refuses(".*found.json was cut short")
         blob = self.git("rev-parse", "HEAD:runs/e2-some/16-7/found.json")
         (self.root / ".git/objects" / blob[:2] / blob[2:]).unlink()
-        self.refuses("git cannot read .*found.json from the last commit")
+        self.refuses("git cannot read .*found.json as it was committed")
 
     def test_old_forms(self):
         """A command in the result, one in both places, and a stream of the first studies."""
@@ -229,8 +230,23 @@ class Recheck(unittest.TestCase):
             self.says(status, line, "builds", self.first)
             self.says(status, line.replace("only the old", "only the new"), "builds", exe, self.first)
 
-    def replay(self, study):
-        done = subprocess.run([sys.executable, "runs/e2-grouping/check.py", "--replay", study], cwd=self.root, env=self.env, capture_output=True, text=True)
+    def land(self, name):
+        """Commit a file while the next program of the checkout builds."""
+        (self.root / ".git/land").write_text(f"rm .git/land\ngit add {name}\ngit -c user.name=t -c user.email=t@t commit -qm landed {name}\n")
+
+    def test_one_commit(self):
+        """A commit that lands during a run changes neither the commit that is named nor its records."""
+        for i, (words, now, then) in enumerate(((("records", "e2-some"), "e2-some: 3 records", "e2-some: 4 records"),
+                                                (("builds", self.first), "8 kinds", "9 kinds"))):
+            before = self.git("rev-parse", "HEAD")
+            self.record(f"new{i}", [*found[:-1], ("copies=both", "copies=last")[i]])
+            self.land(f"runs/e2-some/16-7/new{i}.json")
+            self.says(0, f"records of commit {before}, not of the disk\n(.*\n)*{now}", *words)
+            self.assertNotEqual(self.git("rev-parse", "HEAD"), before, "MISMATCH nothing landed")
+            self.says(0, then, *words)
+
+    def replay(self, study, *words):
+        done = subprocess.run([sys.executable, "runs/e2-grouping/check.py", "--replay", study, *words], cwd=self.root, env=self.env, capture_output=True, text=True)
         return done.returncode, done.stdout, done.stderr
 
     def test_replay(self):
@@ -259,13 +275,34 @@ class Recheck(unittest.TestCase):
             self.assertEqual(code, 0, f"MISMATCH a replay of {study}\n{text}{error}")
             self.assertEqual([line.split()[1] for line in text.splitlines() if line.startswith("program ")], programs, f"MISMATCH programs of {study}")
         self.write("bin/e2_recovery.ml", "# broken\n")
-        self.assertEqual([self.replay(study)[0] for study in ("e2-heads", "e2-climb")], [0, 1], "MISMATCH a build that a study does not need")
+        self.assertEqual([self.replay(study)[0] for study in ("e2-heads", "e2-climb")], [0, 2], "MISMATCH a build that a study does not need")
         self.write("bin/e2_recovery.ml", plain)
         for state in self.disks(self.root / "runs/e2-heads/report/16-7/e2.json"):
             with self.subTest(state):
                 code, text, error = self.replay("e2-heads")
                 self.assertEqual(code, 0, f"MISMATCH a replay with {state}\n{text}{error}")
                 self.assertIn("\n1 of 1 recorded arms of e2-heads repeat, 0 differ", text, f"MISMATCH arms with {state}")
+        # Another size of the same seed, and then a stream that is on the disk alone.
+        folder = self.root / "runs/e2-heads/report"
+        before = self.git("rev-parse", "HEAD")
+        self.write("runs/e2-heads/report/64-7/e2.json", (folder / "16-7/e2.json").read_text())
+        self.write("runs/e2-heads/report/64-7/stream.json", json.dumps(dict(command=[exe, "--generate", "64", "4", "7", "9"], sha256=sha256(b"pairs --generate 64 4 7 9\n"))))
+        self.land("runs/e2-heads/report/64-7")
+        for named, arms in ((before, 1), (None, 2)):
+            code, text, error = self.replay("e2-heads", "--seeds", "7")
+            self.assertEqual(code, 0, f"MISMATCH a replay of {arms} sizes\n{text}{error}")
+            self.assertIn(f"records of commit {named or self.git('rev-parse', 'HEAD')}", text, "MISMATCH the commit of a replay")
+            self.assertIn(f"\n{arms} of {arms} recorded arms", text, "MISMATCH the arms of a commit")
+        self.git("rm", "-q", "--cached", "runs/e2-heads/report/16-7/stream.json")
+        self.git("commit", "-qm", "no stream")
+        code, text, error = self.replay("e2-heads", "--seeds", "7")
+        self.assertEqual((code, text, error), (2, "", "NO ANSWER runs/e2-heads/report/16-7 has arms and no committed stream\n"), "MISMATCH arms without a stream")
+        self.commit()
+        blob = self.git("rev-parse", "HEAD:runs/e2-heads/report/64-7/stream.json")
+        (self.root / ".git/objects" / blob[:2] / blob[2:]).unlink()
+        code, text, error = self.replay("e2-heads")
+        self.assertEqual((code, text, error), (2, "", "NO ANSWER git cannot read runs/e2-heads/report/64-7/stream.json as it was committed\n"),
+                         "MISMATCH a record that git cannot read")
 
     def test_which_builds(self):
         """A program file is compared as it was when the comparison began, though this checkout then

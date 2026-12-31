@@ -62,17 +62,21 @@ def built(programs=(exe,), root="."):
     return {p: sha256((Path(root) / p).read_bytes()) for p in programs}
 
 
-def announce(programs):
+def head():
+    """The last commit. A run looks it up once, since another may land while a program builds."""
+    return call(["git", "rev-parse", "--verify", "HEAD^{commit}"]).decode().strip()
+
+
+def announce(programs, commit):
     """Print the commit, whether the tree is clean, and the checksum of each program after building
     it. Return the checksums. The records are read from that commit, so say so too."""
-    commit, changed = (call(["git", *words]).decode() for words in (("rev-parse", "HEAD"), ("status", "--porcelain", "--untracked-files=normal")))
-    changed = changed.splitlines()
-    print("commit", commit.strip())
+    changed = call(["git", "status", "--porcelain", "--untracked-files=normal"]).decode().splitlines()
+    print("commit", commit)
     print("tree clean" if not changed else f"TREE NOT CLEAN, {len(changed)} paths: " + ", ".join(line[3:] for line in changed[:5]))
     own = built(programs) if programs else {}
     for path, checksum in own.items():
         print("program", path, checksum, flush=True)
-    print(f"records of commit {commit.strip()}, not of the disk", flush=True)
+    print(f"records of commit {commit}, not of the disk", flush=True)
     return own
 
 
@@ -91,12 +95,12 @@ def generator(command):
     return [command[0], "--generate-change" if before else "--generate", first, group, seed, *before, steps]
 
 
-def committed(study):
-    """The records of a study in the last commit: each JSON file in a folder of its folder, with
+def committed(study, commit):
+    """The records of a study in a commit: each JSON file in a folder of its folder, with
     the name of its content. The settings, choices and verdicts lie one level above. A search of
     the disk could miss one, since links, permissions and Git's own settings can hide a file."""
     folder = Path("runs", study)
-    tree = call(["git", "ls-tree", "-r", "-z", "HEAD", "--", str(folder)]).decode().split("\0")[:-1]
+    tree = call(["git", "ls-tree", "-r", "-z", commit, "--", str(folder)]).decode().split("\0")[:-1]
     files = {Path(path): entry.split()[2] for entry, path in (line.split("\t", 1) for line in tree)}
     return {p: files[p] for p in sorted(files) if p.suffix == ".json" and p.parent != folder}
 
@@ -109,15 +113,15 @@ def contents(files):
             git.stdin.flush()
             head = git.stdout.readline().split()
             if head[1:2] != [b"blob"]:
-                raise NoAnswer(f"git cannot read {path} from the last commit")
+                raise NoAnswer(f"git cannot read {path} as it was committed")
             yield path, git.stdout.read(int(head[2]))
             git.stdout.read(1)
 
 
-def recorded(study):
+def recorded(study, commit):
     """Each record of a study with its path and its command, one at a time. The rules for a record
     are those of runs/README.md, and one that breaks them leaves the question open."""
-    for path, data in contents(committed(study)):
+    for path, data in contents(committed(study, commit)):
         try:
             record = json.loads(data)
         except ValueError:
@@ -139,17 +143,17 @@ def recorded(study):
         yield path, record, command
 
 
-def records(study, program, e2):
+def records(study, commit, program, e2):
     """Print where the records of a study came from. Return what differs and what stays open."""
     by, wrong, unknown = defaultdict(list), [], []
-    for path, r, _ in recorded(study):
+    for path, r, _ in recorded(study, commit):
         by[r.get("program")].append(path)
         # A record that names its program holds one digest over that, its command and its stream.
         if "checksum" in r and r["checksum"] != e2["checksum"](r["result"]) or (
                 "program" in r and r["inputs"] != e2["digest"]([r["program"], r["command"], r["sha256"]])):
             wrong.append(f"{path} was edited")
     if not by:
-        raise NoAnswer(f"no record in runs/{study} of the last commit")
+        raise NoAnswer(f"no record in runs/{study} of commit {commit}")
     print(f"{study}: {sum(map(len, by.values()))} records", flush=True)
     for own, paths in by.items():
         what = "that name no program" if own is None else f"by {own}, " + ("the program built here" if own == program else "ANOTHER PROGRAM")
@@ -204,13 +208,13 @@ def shorten(command):
     return [command[0], n, group, "20031", str(own), *map(fit, words)]
 
 
-def kinds():
+def kinds(commit):
     """One short command for each recorded kind, and how many records other programs made."""
     out, others = {}, Counter()
-    names = call(["git", "ls-tree", "--name-only", "HEAD", "runs/"]).decode().splitlines()
+    names = call(["git", "ls-tree", "--name-only", commit, "runs/"]).decode().splitlines()
     # Git lists e2 last. The first record of a kind gives its step size, so the order is fixed here.
     studies = sorted(Path(name).name for name in names if Path(name).name.startswith("e2"))
-    for path, _, command in (item for study in studies for item in recorded(study)):
+    for path, _, command in (item for study in studies for item in recorded(study, commit)):
         if command[0] != exe:
             others[command[0]] += 1
             continue
@@ -262,11 +266,11 @@ def compare(old, new, command, explain):
     return [] if one == two else list(explain(one, two))
 
 
-def builds(old, new, workers):
+def builds(old, new, commit, workers):
     if sha256(Path(old).read_bytes()) == sha256(Path(new).read_bytes()):
         print("the two programs are the same byte for byte, so each command runs once", flush=True)
         new = old
-    every, others = kinds()
+    every, others = kinds(commit)
     explain = runpy.run_path("runs/e2-grouping/check.py")["explain"]
     wrong, unknown = [], []
 
@@ -315,12 +319,13 @@ def main(words=None):
     args = parser.parse_args(words)
     wrong, unknown = [], []
     try:
+        commit = head()
         if args.does == "records":
-            own = announce([exe])[exe]
+            own = announce([exe], commit)[exe]
             e2 = runpy.run_path("runs/e2/study.py")
             for study in args.study:
                 try:
-                    differs, open_ = records(study, own, e2)
+                    differs, open_ = records(study, commit, own, e2)
                 except NoAnswer as error:
                     differs, open_ = [], [str(error)]
                 wrong += differs
@@ -330,9 +335,9 @@ def main(words=None):
             with tempfile.TemporaryDirectory() as folder:
                 # A program file may be the one that building this checkout replaces.
                 old = program(args.old, Path(folder) / "old")
-                announce([] if args.new else [exe])
+                announce([] if args.new else [exe], commit)
                 new = program(args.new or exe, Path(folder) / "new")
-                wrong, unknown = builds(old, new, args.workers)
+                wrong, unknown = builds(old, new, commit, args.workers)
             good = "the two builds do the same on every recorded kind of command, on short streams"
     except NoAnswer as error:
         unknown.append(str(error))

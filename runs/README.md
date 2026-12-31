@@ -66,6 +66,10 @@ checksum. It decides nothing.
 * **Where records come from.** `records`, `builds` and a replay read the records of the last
   commit from Git, never from the disk. So nothing on the disk can hide or change one. A
   record that is not committed is not read. Programs are built from the files on the disk.
+  The commit is looked up once, so one that lands during a run changes nothing.
+* **A replay starts from the arms.** An arm whose folder has no committed stream gives 2. A
+  `count.json` is not an arm. Without `--replay`, `runs/e2-grouping/check.py` checks those of
+  the reporting streams.
 * **What a record is.** `records` and `builds` read each JSON file in a study's folders. It
   must be a whole JSON object with a command, at the top or
   in its `result`. The top one counts if there are both. If it names its `program`, it also
@@ -74,7 +78,7 @@ checksum. It decides nothing.
   that breaks a rule gives 2.
 * **Limits.** A record that was committed in this form with a wrong content is not found by
   the form. The saved checksums find it where a record has them, and otherwise only a replay
-  does.
+  does. No tool here knows of an arm that was never committed. The study's own `check.py` does.
 * **Digests of streams.** `recheck.py` does not compare them. `check.py --replay` and the
   studies' own `check.py` do.
 * **Records without a program.** Studies older than `e2-clock` did not save the checksum

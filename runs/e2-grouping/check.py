@@ -8,7 +8,9 @@ in e2/confirmation run only with --cells, since they take up to 52 minutes a see
 whole study is evidence that the records repeat, in one run or in pieces that share no seed
 and skip none. A replay takes the records of the last commit, whatever the disk holds. First it
 builds the programs that it runs, and says at which commit, whether the tree is clean and the
-checksum of each. The comparison is exact. Under an arm that differs, a few lines say how far
+checksum of each. It starts from the arms: without a committed stream beside each, or if git
+cannot read a record, or a program does not build, it gives no answer and leaves with status 2.
+The files count.json are no arms. The comparison is exact. Under an arm that differs, a few lines say how far
 its numbers moved and whether anything but a rounded number changed. They do not alter the
 verdict.
 
@@ -32,6 +34,10 @@ import runpy
 import shlex
 import struct
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import recheck  # noqa: E402
 
 root = Path("runs/e2-grouping")
 programs = ("_build/default/bin/e2.exe", "_build/default/bin/e2_recovery.exe")
@@ -278,9 +284,9 @@ def close(study, count, wrong, skipped, left, cells=0):
         raise ValueError("MISMATCH replay " + ", ".join(wrong))
 
 
-def begin(own):
+def begin(own, commit):
     """Build the programs that a replay runs, print what runs and return their checksums."""
-    return runpy.run_path("runs/recheck.py")["announce"](sorted(own))
+    return recheck.announce(sorted(own), commit)
 
 
 def finish(before):
@@ -294,8 +300,8 @@ def startup(quick=False, seeds=None):
     whole = runpy.run_path("runs/e2/study.py")["checksum"]
     kept = runpy.run_path("runs/e1-clock/study.py")["arm"]
     development = json.loads(Path("runs", study, "settings.json").read_text())["development"]
-    recheck = runpy.run_path("runs/recheck.py")
-    records = {path: json.loads(data) for path, data in recheck["contents"](recheck["committed"](study))}
+    commit = recheck.head()
+    records = {path: json.loads(data) for path, data in recheck.contents(recheck.committed(study, commit))}
     chosen = piece([((path.parent.name, r["seed"] in development), r["seed"]) for path, r in records.items()], quick, seeds)
 
     def run(job):
@@ -315,7 +321,7 @@ def startup(quick=False, seeds=None):
 
     jobs = [(path, r) for path, r in records.items() if r["seed"] in chosen]
     rest = [r for r in records.values() if r["seed"] not in chosen]
-    before = begin({chains})
+    before = begin({chains}, commit)
     with ThreadPoolExecutor(max_workers=2) as pool:
         wrong = sum(pool.map(run, jobs), [])
     finish(before)
@@ -340,18 +346,23 @@ def replay(study, quick=False, seeds=None, cells=False):
             raise ValueError(f"MISMATCH {path} edited")
         return None if rerun(whole, path, record["result"], result, arrives) else str(path)
 
-    recheck = runpy.run_path("runs/recheck.py")
-    files, folders = recheck["committed"](study), defaultdict(list)
+    commit = recheck.head()
+    files, folders = recheck.committed(study, commit), defaultdict(list)
 
     def read(paths):
-        return [(p, json.loads(data)) for p, data in recheck["contents"]({p: files[p] for p in paths})]
+        return [(p, json.loads(data)) for p, data in recheck.contents({p: files[p] for p in paths})]
 
     for path in files:
         # Without --replay this script checks the counts.
         if path.name not in ("stream.json", "count.json"):
             folders[path.parent].append(path)
+    if not folders:
+        raise recheck.NoAnswer(f"no arm of {study} in commit {commit}")
+    for folder in folders:
+        if folder / "stream.json" not in files:
+            raise recheck.NoAnswer(f"{folder} has arms and no committed stream")
     # The reach study keeps its receipt at the top level.
-    streams = {path: stream.get("result", stream) for path, stream in read(p for p in files if p.name == "stream.json")}
+    streams = {path: stream.get("result", stream) for path, stream in read(folder / "stream.json" for folder in folders)}
     chosen = piece([((path.parent.parent, stream["command"][2]), int(stream["command"][4])) for path, stream in streams.items()],
                    quick, seeds)
     count, skipped, left, slow, wrong, work = 0, 0, set(), 0, [], []
@@ -370,7 +381,7 @@ def replay(study, quick=False, seeds=None, cells=False):
             raise ValueError(f"MISMATCH {path.parent} program")
         # A whole study's results would take most of a gigabyte, so only their paths stay.
         work.append((path, stream, [p for p, _ in jobs], own))
-    before = begin(set().union(*(own for *_, own in work)))
+    before = begin(set().union(*(own for *_, own in work)), commit)
     for path, stream, paths, _ in work:
         jobs = read(paths)
         pairs = subprocess.check_output(stream["command"])
@@ -396,7 +407,10 @@ def main(words=None):
     if args.cells and args.replay != "e2/confirmation":
         parser.error("--cells belongs to --replay e2/confirmation")
     if args.replay:
-        replay(args.replay, args.quick, args.seeds, args.cells)
+        try:
+            replay(args.replay, args.quick, args.seeds, args.cells)
+        except recheck.NoAnswer as error:
+            parser.exit(2, f"NO ANSWER {error}\n")
     else:
         jobs = inventory()
         if set(jobs) != {p.name for p in (root / "report").iterdir()}:
